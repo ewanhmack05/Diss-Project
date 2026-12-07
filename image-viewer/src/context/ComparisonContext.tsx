@@ -3,6 +3,7 @@ import type { Comparison, Counter } from "../components/realtime/realtime";
 import { useRealtimeContext } from "./RealtimeContext";
 import { useCollectionContext } from "./CollectionContext";
 import { useCellCountDrawContext } from "./CellCountDrawContext";
+import { useSliceContext } from "./SliceContext";
 import { useToolbarContext } from "./ToolbarContext";
 import { useEmitEvent } from "./EventContext";
 
@@ -56,7 +57,10 @@ function ComparisonContextProvider({ children }: { children: ReactNode }) {
 		setRoiConfirmed,
 		setPending,
 		resetCount,
+		slice,
+		setSlice,
 	} = useCellCountDrawContext();
+	const { volume, current, showSlice } = useSliceContext();
 	const { openTool } = useToolbarContext();
 	const emit = useEmitEvent();
 
@@ -118,8 +122,10 @@ function ComparisonContextProvider({ children }: { children: ReactNode }) {
 	const canHost = status === "connected" && canEdit && others.some((p) => p.canEdit) && (!comparison || comparison.revealed) && !busy;
 
 	// Same set up for host and joiner - comparing needs the dots, and
-	// everyone needs to be in the same box.
-	const beginCounting = (roiConfirmed: boolean) => {
+	// everyone needs to be in the same box, on the same slice.
+	const beginCounting = (roiConfirmed: boolean, onSlice: number | null) => {
+		setSlice(onSlice);
+		if (onSlice !== null) showSlice(onSlice);
 		setWithAnnotation(true);
 		setWithRoi(true);
 		resetCount();
@@ -131,12 +137,12 @@ function ComparisonContextProvider({ children }: { children: ReactNode }) {
 	const host = () => {
 		if (!canHost) return;
 		setHosting(true);
-		beginCounting(false);
+		beginCounting(false, volume ? current : null);
 	};
 
 	const start = (roiGeoJson: string, matchRadius: number) => {
 		if (!hosting) return;
-		startComparison({ roiGeoJson, dotSize, matchRadius })
+		startComparison({ roiGeoJson, dotSize, matchRadius, slice })
 			.catch(() => emit("comparison:start-error"))
 			.finally(() => setHosting(false));
 	};
@@ -148,7 +154,7 @@ function ComparisonContextProvider({ children }: { children: ReactNode }) {
 			.then(() => {
 				setDotSize(settings.dotSize);
 				setFixedRoiGeoJson(settings.roiGeoJson);
-				beginCounting(true);
+				beginCounting(true, settings.slice ?? null);
 			})
 			.catch(() => emit("comparison:join-error"));
 	};

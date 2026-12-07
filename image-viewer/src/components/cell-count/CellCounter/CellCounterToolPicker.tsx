@@ -11,6 +11,7 @@ import CountInvites from "../CountInvites";
 import { useComparisonContext } from "../../../context/ComparisonContext";
 import { useSharedCountContext } from "../../../context/SharedCountContext";
 import { useCollectionContext } from "../../../context/CollectionContext";
+import { useSliceContext } from "../../../context/SliceContext";
 import "../comparison/Comparison.css";
 import "./CellCounterToolPicker.css";
 
@@ -32,7 +33,9 @@ function CellCounterToolPicker() {
 		setBoxSizeMicrons,
 		setRoiConfirmed,
 		resetCount,
+		setSlice,
 	} = useCellCountDrawContext();
+	const { volume, current } = useSliceContext();
 	// Mirrors FreeFormToolPicker's disabling the other way - a map click
 	// can't mean both "add a shape vertex" and "tally a cell" at once, so
 	// counting can't start while a shape tool is selected.
@@ -46,6 +49,7 @@ function CellCounterToolPicker() {
 	const handleStart = () => {
 		resetCount();
 		setRoiConfirmed(false);
+		setSlice(volume ? current : null);
 		setCounting(true);
 	};
 

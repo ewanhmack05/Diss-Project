@@ -9,6 +9,7 @@ import {
 	remoteRulerFeatures,
 	cellCountSketch,
 	remoteCellCountFeatures,
+	onMySlice,
 	type SketchLook,
 } from "./sketch";
 import { featureToGeoJson, geoJsonToFeature } from "../open-layers/GeoJSON";
@@ -334,5 +335,53 @@ describe("one sketch per tool", () => {
 		expect(remoteSketchFeatures([someone])).toHaveLength(1);
 		expect(remoteRulerFeatures([someone])).toHaveLength(1);
 		expect(remoteCellCountFeatures([someone])).toHaveLength(1);
+	});
+});
+
+describe("on a z-stack", () => {
+	const at = (z: number | null) => ({ center: [0, 0] as [number, number], resolution: 1, rotation: 0, extent: [0, 0, 1, 1] as [number, number, number, number], z });
+	const shape = annotationSketch(
+		new LineString([
+			[0, 0],
+			[10, 0],
+		]),
+		look,
+		1,
+	);
+	const ruler = rulerSketch(
+		[
+			[0, 0],
+			[10, 0],
+		],
+		false,
+	)!;
+
+	it("shows a half-drawn shape and a ruler only on the slice they're being made on", () => {
+		const onThree = participant({ viewport: at(3), sketches: sketching(shape, ruler) });
+		expect(remoteSketchFeatures([onThree], 3)).toHaveLength(1);
+		expect(remoteSketchFeatures([onThree], 4)).toHaveLength(0);
+		expect(remoteRulerFeatures([onThree], 3)).toHaveLength(1);
+		expect(remoteRulerFeatures([onThree], 4)).toHaveLength(0);
+	});
+
+	it("shows a count on its own slice, even with them looking at another", () => {
+		const count = cellCountSketch([{ x: 1, y: 1, colour: "#fff" }], 6, 1, null, 2);
+		const lookingElsewhere = participant({ viewport: at(5), sketches: sketching(count) });
+		expect(remoteCellCountFeatures([lookingElsewhere], 2)).toHaveLength(1);
+		expect(remoteCellCountFeatures([lookingElsewhere], 5)).toHaveLength(0);
+	});
+
+	it("goes by where they are for a count from before counts had a slice", () => {
+		const old: Sketch = { tool: "cellCount", data: { dots: [{ x: 1, y: 1, colour: "#fff" }], dotSize: 6, count: 1, roiGeoJson: null } };
+		expect(remoteCellCountFeatures([participant({ viewport: at(1), sketches: sketching(old) })], 1)).toHaveLength(1);
+		expect(remoteCellCountFeatures([participant({ viewport: at(1), sketches: sketching(old) })], 2)).toHaveLength(0);
+	});
+
+	it("shows everything on a flat slide, or from someone whose slice isn't known", () => {
+		expect(onMySlice(3, null)).toBe(true);
+		expect(onMySlice(null, 3)).toBe(true);
+		expect(onMySlice(undefined, 3)).toBe(true);
+		expect(onMySlice(2, 3)).toBe(false);
+		expect(remoteSketchFeatures([participant({ viewport: null, sketches: sketching(shape) })], 3)).toHaveLength(1);
 	});
 });

@@ -22,6 +22,7 @@ import {
 	toBase64,
 	viewportDisplay,
 	viewportShown,
+	pickedBoxes,
 	viewportFrom,
 	viewportRing,
 	watchView,
@@ -356,6 +357,16 @@ describe("viewport boxes", () => {
 	it("has everyone's box on in a small session and off in a large one", () => {
 		expect(viewportShown("amy", {}, false)).toBe(true);
 		expect(viewportShown("amy", {}, true)).toBe(false);
+	});
+
+	it("reads back what was picked, and nothing from a broken save", () => {
+		expect(pickedBoxes(JSON.stringify({ amy: false, ben: true }))).toEqual({ amy: false, ben: true });
+		expect(pickedBoxes(JSON.stringify({ amy: false, ben: "yes", cal: null }))).toEqual({ amy: false });
+		expect(pickedBoxes(null)).toEqual({});
+		expect(pickedBoxes("")).toEqual({});
+		expect(pickedBoxes("{not json")).toEqual({});
+		expect(pickedBoxes("[true]")).toEqual({});
+		expect(pickedBoxes("true")).toEqual({});
 	});
 
 	it("goes by what you picked over the default, either way", () => {

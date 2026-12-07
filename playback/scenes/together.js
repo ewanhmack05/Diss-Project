@@ -17,6 +17,7 @@ import {
 	openSaved,
 	row,
 	saveAnnotation,
+	saveBehind,
 	savedTabButton,
 	seesSaved,
 	shape,
@@ -563,10 +564,17 @@ export async function sessionAdmin({ sam, jo }) {
 	await sam.click(collections.getByRole("tab", { name: "Collections" }));
 	await sam.press("Back to mine", collections);
 	await sam.pause(1200);
-	await sam.caption("Sam: only the host can reopen it", 300);
+	await sam.caption("Sam: looks in on it without opening it up", 300);
 	const session = collections.locator(".collections-list li").filter({ hasText: "Review" });
-	await sam.press("Reopen", session);
+	await sam.press("View", session);
 	await expect(collections.getByText("Showing").first()).toBeVisible({ timeout: 10_000 });
+	// Nobody's in it, so there's no room for this to come through live.
+	await saveBehind(sam, "Review", "Added while it was quiet");
+	await sam.caption("Sam: something's added while it's quiet - only the host can reopen it", 300);
+	await sam.press("Reopen", session);
+	await sam.tool("Annotations");
+	await seesSaved(sam, sam.panel("Annotations"), "Added while it was quiet");
+	await closePanel(sam, "Annotations");
 	sam.did("session-reopen");
 
 	await both(sam, jo, "lets Jo back in with a new link", "joins, then leaves for good");

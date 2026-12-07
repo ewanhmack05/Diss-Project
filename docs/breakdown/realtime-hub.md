@@ -240,7 +240,9 @@ the geometry to half a screen pixel - a long freehand stroke can have
 thousands of points nobody could tell apart. The hub keeps only the latest
 sketch per person, so a late joiner sees a half-drawn shape too. Finishing
 sends `null` straight away (skipping the throttle) so the sketch and the
-saved shape are never on screen together.
+saved shape are never on screen together. On a z-stack the viewer only draws
+someone's sketch on the slice their viewport says they're on, or for a
+presented count, the slice in its own data. The hub never looks.
 
 **Ops** are the real change. The hub checks the op has an id (and data,
 unless it's a delete), then stamps it:

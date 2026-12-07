@@ -203,7 +203,12 @@ function MapNode() {
 		undoSignal,
 		redoSignal,
 		cancelling,
+		slice: countSlice,
 	} = useCellCountDrawContext();
+	// A count in progress is on one slice - anywhere else its dots are hidden
+	// and clicks don't add to it.
+	const countHere = !volume || countSlice === null || countSlice === currentSlice;
+	const mySlice = volume ? currentSlice : null;
 	const { cellCounts, viewedCellCountId, setViewedCellCountId } = useCellCountStoreContext();
 	const { activeTools } = useToolbarContext();
 	const isOnTheMap = useOnTheMap();
@@ -784,22 +789,22 @@ function MapNode() {
 	useEffect(() => {
 		const source = remoteSketchesSourceRef.current;
 		source.clear();
-		source.addFeatures(remoteSketchFeatures(others));
-	}, [others]);
+		source.addFeatures(remoteSketchFeatures(others, mySlice));
+	}, [others, mySlice]);
 
 	// Same for everyone else's measuring lines.
 	useEffect(() => {
 		const source = remoteRulersSourceRef.current;
 		source.clear();
-		source.addFeatures(remoteRulerFeatures(others));
-	}, [others]);
+		source.addFeatures(remoteRulerFeatures(others, mySlice));
+	}, [others, mySlice]);
 
 	// And the host's count while they present.
 	useEffect(() => {
 		const source = remoteCountsSourceRef.current;
 		source.clear();
-		source.addFeatures(remoteCellCountFeatures(others));
-	}, [others]);
+		source.addFeatures(remoteCellCountFeatures(others, mySlice));
+	}, [others, mySlice]);
 
 	// Presenting a count - everyone watching sees the dots and tally as they
 	// go, from starting until it's saved or thrown away. Never during a
@@ -826,8 +831,8 @@ function MapNode() {
 		const dots = cellCountPending ? cellCountPending.dots : dotHistory;
 		const count = cellCountPending ? cellCountPending.count : cellCount;
 		countSentRef.current = true;
-		sendSketch(cellCountSketch(dots, dotSize, count, roi ? featureToGeoJson(roi) : null));
-	}, [presentingCount, dotHistory, cellCount, cellCountPending, dotSize, roiVersion, sendSketch]);
+		sendSketch(cellCountSketch(dots, dotSize, count, roi ? featureToGeoJson(roi) : null, volume ? countSlice : null));
+	}, [presentingCount, dotHistory, cellCount, cellCountPending, dotSize, roiVersion, sendSketch, volume, countSlice]);
 
 	// Keep annotation shapes off the image unless the annotations panel is
 	// actually open - re-applied on every toggle; the layers' own construction
@@ -850,16 +855,18 @@ function MapNode() {
 
 	// Same idea as the annotations layer above, for the cell-count panel.
 	// Your own dots hide behind comparison results or a shared count while
-	// either is up - both draw them again with everyone else's.
+	// either is up - both draw them again with everyone else's. All of it is
+	// the count in progress, so only on its slice.
 	useEffect(() => {
-		cellCountDotsLayerRef.current?.setVisible(cellCountVisible && !comparisonResults && !sharedCounting);
-		comparisonLayerRef.current?.setVisible(cellCountVisible);
-		sharedDotsLayerRef.current?.setVisible(cellCountVisible);
-		doubleCountLayerRef.current?.setVisible(cellCountVisible);
-		roiLayerRef.current?.setVisible(cellCountVisible);
+		const shown = cellCountVisible && countHere;
+		cellCountDotsLayerRef.current?.setVisible(shown && !comparisonResults && !sharedCounting);
+		comparisonLayerRef.current?.setVisible(shown);
+		sharedDotsLayerRef.current?.setVisible(shown);
+		doubleCountLayerRef.current?.setVisible(shown);
+		roiLayerRef.current?.setVisible(shown);
 		viewedDotsLayerRef.current?.setVisible(cellCountVisible);
 		viewedRoiLayerRef.current?.setVisible(cellCountVisible);
-	}, [cellCountVisible, comparisonResults, sharedCounting]);
+	}, [cellCountVisible, countHere, comparisonResults, sharedCounting]);
 
 	// Same as annotations: closing the Cell Count panel takes the viewed count
 	// off the map for good, rather than it coming back on reopening.
@@ -1361,6 +1368,10 @@ function MapNode() {
 		const handleClick = (event: MapBrowserEvent) => {
 			// Waiting on the hub to start the shared count - nowhere to send it yet.
 			if (sharedRef.current.stage === "hosting") return;
+			if (!countHere) {
+				emit("cellcount:off-slice");
+				return;
+			}
 			if (withRoi) {
 				const extent = roiFeatureRef.current?.getGeometry()?.getExtent();
 				if (!extent || !containsCoordinate(extent, event.coordinate)) {
@@ -1392,7 +1403,7 @@ function MapNode() {
 		return () => {
 			map.un("click", handleClick);
 		};
-	}, [counting, withAnnotation, withRoi, roiConfirmed, cellCountColour, dotSize, incrementCount, setDotHistory, emit]);
+	}, [counting, countHere, withAnnotation, withRoi, roiConfirmed, cellCountColour, dotSize, incrementCount, setDotHistory, emit]);
 
 	// Undoes/redoes the last tally click - pops (or re-pushes) a dot feature
 	// between the two stacks and removes/re-adds it from the map, alongside
@@ -1531,6 +1542,7 @@ function MapNode() {
 			dotSize,
 			location: center ? { x: center[0], y: center[1] } : null,
 			roiGeoJson: withRoi && roiFeatureRef.current ? featureToGeoJson(roiFeatureRef.current) : null,
+			slice: volume ? countSlice : null,
 		});
 		// Deliberately only depends on `counting` - reads the other session
 		// values fresh off this same render's closure at the exact instant it

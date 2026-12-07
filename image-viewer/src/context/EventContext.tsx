@@ -34,6 +34,7 @@ const TOAST_MESSAGES: Record<string, { message: string; variant: "success" | "er
 	"cellcount:deleted:error": { message: "Couldn't delete cell count", variant: "error" },
 	"cellcounts:load-error": { message: "Couldn't reach the annotation store", variant: "error" },
 	"cellcount:click-outside-roi": { message: "Can't click here", variant: "error" },
+	"cellcount:off-slice": { message: "This count is on another slice - go back to it to add to it", variant: "error" },
 	"slide:load-error": { message: "Couldn't reach the tile server", variant: "error" },
 	"collection:load-error": { message: "Couldn't reach the annotation store", variant: "error" },
 	"imageadjustment:created": { message: "Preset saved", variant: "success" },

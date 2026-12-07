@@ -140,6 +140,29 @@ export async function dragPanel(person, title, to, stepsEach = 20) {
 	await person.pause(400);
 }
 
+// Saves a copy of one of a collection's annotations straight to the store, the
+// way a script would, so no live update goes out with it.
+export async function saveBehind(person, collectionName, label) {
+	await person.page.evaluate(
+		async ({ slide, collectionName, label }) => {
+			const key = Object.keys(sessionStorage).find((name) => name.startsWith("oidc.user:"));
+			const headers = { Authorization: `Bearer ${JSON.parse(sessionStorage.getItem(key)).access_token}`, "Content-Type": "application/json" };
+			const collections = await (await fetch(`/store/collections?slideId=${encodeURIComponent(slide)}`, { headers })).json();
+			const collection = collections.find((c) => c.collectionName.includes(collectionName));
+			if (!collection) throw new Error(`no collection called ${collectionName}`);
+			const { collectionId } = collection;
+			const [first] = await (await fetch(`/store/annotations?collectionId=${collectionId}`, { headers })).json();
+			const response = await fetch("/store/annotations", {
+				method: "POST",
+				headers,
+				body: JSON.stringify({ ...first, id: crypto.randomUUID(), label, collectionId }),
+			});
+			if (!response.ok) throw new Error(`saving behind: ${response.status}`);
+		},
+		{ slide: SLIDE, collectionName, label },
+	);
+}
+
 // The two of them in one session. Returns their Collaboration panels, left open.
 export async function startTogether(sam, jo, { maxEditors, policy } = {}) {
 	await sam.tool("Collaboration");

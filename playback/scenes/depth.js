@@ -1,6 +1,6 @@
 // A volume: serial sections of one liver, stepped through, drawn on and
 // turned into a block. On the "liver" slide, 15 slices.
-import { countDots, countLine, drawTwoClick, expect, fillName, row, saveAnnotation, shape } from "./helpers.js";
+import { around, countDots, countLine, drawTwoClick, expect, fillName, row, saveAnnotation, shape, toast } from "./helpers.js";
 
 export const VOLUME = "liver";
 const SLICES = 15;
@@ -117,6 +117,15 @@ export async function depthAlone({ sam }) {
 		[50, -10],
 	]);
 	await expect(countLine(counter)).toContainText("Count 3");
+	await sam.caption("Off its slice its dots are hidden, and a click doesn't add to it", 500);
+	await sam.press("Next", panel);
+	await onSlice(sam, 4);
+	await sam.clickAt(around(ON_TISSUE, 0, 60));
+	await expect(toast(sam, "This count is on another slice")).toBeVisible({ timeout: 5000 });
+	await expect(countLine(counter)).toContainText("Count 3");
+	await sam.press("Go back to it", counter);
+	await onSlice(sam, 3);
+	sam.did("depth-count-off-slice");
 	await sam.press("Stop counting", counter);
 	await fillName(sam, "Name this count", "Counted on 3");
 	await sam.press("Save", counter.locator(".cell-count-form"));

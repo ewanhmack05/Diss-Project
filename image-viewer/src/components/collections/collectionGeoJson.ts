@@ -33,6 +33,8 @@ interface GeoFeatureCollection {
 	// The collection's groups, for their notes - which annotation is in which
 	// is on each feature, as properties.group.
 	groups?: { name: string; notes: string }[];
+	// The same for cell count groups - each count's is its properties.group.
+	cellCountGroups?: { name: string; notes: string }[];
 	features: GeoFeature[];
 }
 
@@ -54,7 +56,7 @@ interface ParsedImport {
 	// Annotations that were in a group, by its name - annotation-store puts
 	// them in the collection's group of that name, making it if need be.
 	groups: { name: string; annotationIds: string[]; notes?: string }[];
-	// The same for cell counts. Not in a file yet, only something sent in a message.
+	// The same for cell counts.
 	cellCountGroups?: { name: string; cellCountIds: string[]; notes?: string }[];
 	// Features that couldn't be used, and why - for the preview.
 	skipped: { index: number; reason: string }[];
@@ -121,7 +123,7 @@ function annotationFeature(annotation: Annotation, groupNames: Map<string, strin
 // The dots as one MultiPoint, with each one's colour (and who placed it,
 // for a shared count) alongside in the same order. A count made without
 // dots has no geometry, just its count.
-function cellCountFeature(cellCount: CellCount): GeoFeature {
+function cellCountFeature(cellCount: CellCount, groupNames: Map<string, string>): GeoFeature {
 	const dots = parseCellCountDots(cellCount.dots);
 	const roi = cellCount.regionOfInterest ? storedGeometry(cellCount.regionOfInterest.geoJson) : null;
 	return {
@@ -140,6 +142,7 @@ function cellCountFeature(cellCount: CellCount): GeoFeature {
 			location: cellCount.locationX !== null && cellCount.locationY !== null ? flipPosition([cellCount.locationX, cellCount.locationY]) : null,
 			regionOfInterest: roi && flipGeometry(roi),
 			slice: cellCount.slice ?? null,
+			group: (cellCount.groupId && groupNames.get(cellCount.groupId)) || null,
 			created: cellCount.created,
 			createdBy: cellCount.createdByName ?? null,
 		},
@@ -148,13 +151,18 @@ function cellCountFeature(cellCount: CellCount): GeoFeature {
 
 function collectionToGeoJson(collection: FullCollection, now = new Date()): GeoFeatureCollection {
 	const groupNames = new Map((collection.groups ?? []).map((g) => [g.id, g.name]));
+	const countGroupNames = new Map((collection.cellCountGroups ?? []).map((g) => [g.id, g.name]));
 	return {
 		type: "FeatureCollection",
 		name: collection.collectionName,
 		slideId: collection.slideId,
 		exported: now.toISOString(),
 		groups: (collection.groups ?? []).map((g) => ({ name: g.name, notes: g.notes ?? "" })),
-		features: [...collection.annotations.map((a) => annotationFeature(a, groupNames)), ...collection.cellCounts.map(cellCountFeature)],
+		cellCountGroups: (collection.cellCountGroups ?? []).map((g) => ({ name: g.name, notes: g.notes ?? "" })),
+		features: [
+			...collection.annotations.map((a) => annotationFeature(a, groupNames)),
+			...collection.cellCounts.map((c) => cellCountFeature(c, countGroupNames)),
+		],
 	};
 }
 
@@ -347,13 +355,22 @@ function parseImport(fileText: string, now = new Date()): ParsedImport {
 	if (!features) throw new Error("This file isn't a GeoJSON Feature or FeatureCollection");
 
 	const created = now.toISOString();
-	const result: ParsedImport = { annotations: [], cellCounts: [], groups: [], skipped: [] };
+	const result: ParsedImport = { annotations: [], cellCounts: [], groups: [], cellCountGroups: [], skipped: [] };
 	const grouped = new Map<string, string[]>();
+	const countsGrouped = new Map<string, string[]>();
+	const addTo = (groups: Map<string, string[]>, properties: Record<string, unknown>, id: string) => {
+		const group = text(properties.group).trim().slice(0, 64);
+		if (group) groups.set(group, [...(groups.get(group) ?? []), id]);
+	};
 	const addAnnotation = (properties: Record<string, unknown>, geometry: Geometry & { type: "LineString" | "Polygon" }) => {
 		const annotation = annotationFrom(properties, geometry, created);
 		result.annotations.push(annotation);
-		const group = text(properties.group).trim().slice(0, 64);
-		if (group) grouped.set(group, [...(grouped.get(group) ?? []), annotation.id]);
+		addTo(grouped, properties, annotation.id);
+	};
+	const addCount = (properties: Record<string, unknown>, points: Position[]) => {
+		const count = cellCountFrom(properties, points, created, toMap);
+		result.cellCounts.push(count);
+		addTo(countsGrouped, properties, count.id);
 	};
 	const readable = features.map((feature) => {
 		const { geometry, properties } = (feature ?? {}) as { geometry?: unknown; properties?: unknown };
@@ -370,7 +387,7 @@ function parseImport(fileText: string, now = new Date()): ParsedImport {
 		const isCount = properties.objectType === "cellCount";
 		// A count saved without dots has no geometry, just its number.
 		if (isCount && raw === null) {
-			result.cellCounts.push(cellCountFrom(properties, [], created, toMap));
+			addCount(properties, []);
 			return;
 		}
 		if (!geometry) {
@@ -383,7 +400,7 @@ function parseImport(fileText: string, now = new Date()): ParsedImport {
 		}
 		const onMap = toMap(geometry);
 		if (onMap.type === "Point" || onMap.type === "MultiPoint") {
-			result.cellCounts.push(cellCountFrom(properties, allPositions(onMap), created, toMap));
+			addCount(properties, allPositions(onMap));
 		} else if (onMap.type === "LineString" || onMap.type === "Polygon") {
 			addAnnotation(properties, onMap);
 		} else if (onMap.type === "MultiLineString") {
@@ -392,14 +409,21 @@ function parseImport(fileText: string, now = new Date()): ParsedImport {
 			for (const coordinates of onMap.coordinates) addAnnotation(properties, { type: "Polygon", coordinates });
 		}
 	});
-	// Notes come from the file's own list of groups, if it has one.
-	const listed = (json as { groups?: unknown }).groups;
-	const notesByName = new Map<string, string>();
+	const { groups, cellCountGroups } = json as { groups?: unknown; cellCountGroups?: unknown };
+	const notes = notesByName(groups);
+	result.groups = [...grouped].map(([name, annotationIds]) => ({ name, annotationIds, notes: notes.get(name) }));
+	const countNotes = notesByName(cellCountGroups);
+	result.cellCountGroups = [...countsGrouped].map(([name, cellCountIds]) => ({ name, cellCountIds, notes: countNotes.get(name) }));
+	return result;
+}
+
+// Group notes come from the file's own list of groups, if it has one.
+function notesByName(listed: unknown): Map<string, string> {
+	const notes = new Map<string, string>();
 	if (Array.isArray(listed))
 		for (const g of listed as { name?: unknown; notes?: unknown }[])
-			if (typeof g?.name === "string" && typeof g.notes === "string" && g.notes.trim()) notesByName.set(g.name.trim(), g.notes.slice(0, 10_000));
-	result.groups = [...grouped].map(([name, annotationIds]) => ({ name, annotationIds, notes: notesByName.get(name) }));
-	return result;
+			if (typeof g?.name === "string" && typeof g.notes === "string" && g.notes.trim()) notes.set(g.name.trim(), g.notes.slice(0, 10_000));
+	return notes;
 }
 
 export { collectionToGeoJson, exportFileName, parseImport };

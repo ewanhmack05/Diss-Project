@@ -42,6 +42,7 @@ const cellCount: CellCount = {
 	locationX: 15,
 	locationY: -15,
 	regionOfInterest: { id: "r1", geoJson: stored({ type: "Polygon", coordinates: [square] }), created: "" },
+	groupId: "cg1",
 	created: "2026-10-01T00:00:00.000Z",
 };
 
@@ -52,6 +53,7 @@ const collection: FullCollection = {
 	annotations: [annotation],
 	cellCounts: [cellCount],
 	groups: [{ id: "g1", name: "Tumour", notes: "margins clear" }],
+	cellCountGroups: [{ id: "cg1", name: "Hotspots", notes: "top three fields" }],
 };
 
 describe("collectionToGeoJson", () => {
@@ -87,7 +89,14 @@ describe("collectionToGeoJson", () => {
 			count: 2,
 			dotColours: ["#0913FB", "#FB0909"],
 			location: [15, 15],
+			group: "Hotspots",
 		});
+		expect(out.cellCountGroups).toEqual([{ name: "Hotspots", notes: "top three fields" }]);
+	});
+
+	it("leaves a count in no group, or a group it can't find, as null", () => {
+		const out = collectionToGeoJson({ ...collection, annotations: [], cellCounts: [{ ...cellCount, groupId: null }, { ...cellCount, id: "c2", groupId: "gone" }] });
+		expect(out.features.map((f) => f.properties?.group)).toEqual([null, null]);
 	});
 
 	it("gives a count without dots no geometry", () => {
@@ -120,6 +129,21 @@ describe("parseImport", () => {
 		expect(JSON.parse(count.dots!)).toEqual(JSON.parse(cellCount.dots!));
 		expect(count).toMatchObject({ label: "Mitoses", count: 2, dotSize: 8, withRoi: true, locationX: 15, locationY: -15 });
 		expect(JSON.parse(count.regionOfInterest!.geoJson).geometry).toEqual({ type: "Polygon", coordinates: [square] });
+		expect(parsed.cellCountGroups).toEqual([{ name: "Hotspots", cellCountIds: [count.id], notes: "top three fields" }]);
+	});
+
+	it("keeps annotation and cell count groups of the same name apart", () => {
+		const file = JSON.stringify({
+			type: "FeatureCollection",
+			features: [
+				{ type: "Feature", geometry: { type: "LineString", coordinates: [[0, 0], [5, 5]] }, properties: { group: "Slide 1" } },
+				{ type: "Feature", geometry: { type: "Point", coordinates: [1, 1] }, properties: { objectType: "cellCount", group: "Slide 1" } },
+				{ type: "Feature", geometry: null, properties: { objectType: "cellCount", count: 4, group: " Slide 1 " } },
+			],
+		});
+		const parsed = parseImport(file);
+		expect(parsed.groups).toEqual([{ name: "Slide 1", annotationIds: [parsed.annotations[0].id], notes: undefined }]);
+		expect(parsed.cellCountGroups).toEqual([{ name: "Slide 1", cellCountIds: parsed.cellCounts.map((c) => c.id), notes: undefined }]);
 	});
 
 	it("reads a QuPath-style file", () => {

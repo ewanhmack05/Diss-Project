@@ -40,7 +40,7 @@ const byName = (a: CellCountGroup, b: CellCountGroup) => a.name.localeCompare(b.
 // it's asked again whenever that may have changed.
 function CellCountGroupContextProvider({ baseUrl, children }: { baseUrl: string; children: ReactNode }) {
 	const { authFetch } = useAuthContext();
-	const { collectionId } = useCollectionContext();
+	const { collectionId, reopened } = useCollectionContext();
 	const { sendOp, onOp } = useRealtimeContext();
 	const { cellCounts, revision, markGrouped, forgetGroup, theirGroups } = useCellCountStoreContext();
 	const emit = useEmitEvent();
@@ -55,6 +55,11 @@ function CellCountGroupContextProvider({ baseUrl, children }: { baseUrl: string;
 	const queueRef = useRef(oneAtATime());
 	const [reloads, setReloads] = useState(0);
 	const reload = useCallback(() => setReloads((current) => current + 1), []);
+
+	// Anything changed while it was dormant - see CollectionContext's reopened.
+	useEffect(() => {
+		if (reopened) reload();
+	}, [reopened, reload]);
 
 	useEffect(() => {
 		let cancelled = false;
