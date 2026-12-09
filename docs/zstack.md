@@ -388,10 +388,12 @@ Done - see the [tiler README](../tiler/README.md#volumes).
   people on the host's slice and viewport boxes can say "slice 3". In 3D it
   also needs the camera and the clip plane. That's a contract change, so the
   hub and the viewer go together.
-- Sketches are opaque and need nothing. Live ops carry the annotation, so its
-  `Z` comes along.
-- Comparison counts: `MatchRadius` is flat today. Matching needs a depth rule
-  too.
+- Sketches are opaque and need nothing. The viewer draws one only on the
+  slice its maker's viewport is on (a presented count says its own). Live ops
+  carry the annotation, so its `Z` comes along.
+- Comparison and shared counts: their settings carry the host's `Slice`, so
+  everyone counts on it and it's saved there. `MatchRadius` is still flat;
+  matching across slices would need a depth rule.
 
 ## 8. The 3D view
 
@@ -468,7 +470,10 @@ to look.
    [volume-live.md](volume-live.md#56-phase-6-built)), and a shape drawn in
    2D on a volume goes on the slice it was drawn on unless it's put on every
    slice. Cell counts have a `Slice`, the one they were counted on, fixed once
-   saved. An annotation's range can be moved from its edit form, checked for
+   saved. A count in progress, solo, shared or a comparison, is on the slice it
+   started on (the host's for the last two): joining one goes there, on any
+   other slice its dots are hidden and a click doesn't add to it, and it saves
+   there wherever you are. An annotation's range can be moved from its edit form, checked for
    conflicts under either policy (see
    [volume-live.md](volume-live.md#7-open-questions)); every restore path puts a
    move back, and files carry both. A change's History detail names the slices

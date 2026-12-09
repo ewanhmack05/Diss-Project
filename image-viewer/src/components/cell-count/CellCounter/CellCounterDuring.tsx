@@ -6,6 +6,7 @@ import { formatDistancePixels } from "../../ruler/ruler";
 import { useComparisonContext } from "../../../context/ComparisonContext";
 import { useSharedCountContext } from "../../../context/SharedCountContext";
 import { useRealtimeContext } from "../../../context/RealtimeContext";
+import { useSliceContext } from "../../../context/SliceContext";
 import "./CellCounterToolPicker.css";
 import "../comparison/Comparison.css";
 
@@ -29,7 +30,11 @@ function CellCounterDuring() {
 		resetCount,
 		requestUndo,
 		requestRedo,
+		slice,
 	} = useCellCountDrawContext();
+	// The map hides the count's dots on any other slice - this says where it is.
+	const { volume, current, showSlice } = useSliceContext();
+	const elsewhere = volume && slice !== null && slice !== current ? slice : null;
 	const { stage, submit, quit } = useComparisonContext();
 	// Hosting still, once the box is confirmed, means the hub hasn't answered
 	// yet - hand in waits for that.
@@ -91,6 +96,14 @@ function CellCounterDuring() {
 
 	return (
 		<div className="cell-counter-tool-picker">
+			{elsewhere !== null && (
+				<p className="cell-counter-tool-picker-hint">
+					This count is on slice {elsewhere + 1}.{" "}
+					<button type="button" className="cell-counter-tool-picker-button" onClick={() => showSlice(elsewhere)}>
+						Go back to it
+					</button>
+				</p>
+			)}
 			<DockedCard className="cell-counter-tool-picker-field-card">
 				<label className="cell-counter-tool-picker-field">
 					Dot size

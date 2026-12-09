@@ -26,6 +26,7 @@ export const FEATURES = {
 	"depth-shape-on-slice": "A shape drawn in 2D going on the slice it was drawn on",
 	"depth-view-on-slice": "Viewing a shape from another slice going to its slice",
 	"depth-count-on-slice": "A cell count going on the slice it was counted on",
+	"depth-count-off-slice": "A count in progress hidden on another slice, a click there refused, and going back to it",
 	"depth-block": "The 3D block",
 	"depth-turn": "Dragging to turn the block",
 	"depth-cut": "Cutting the block open, and moving the cut",

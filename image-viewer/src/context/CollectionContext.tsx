@@ -93,6 +93,10 @@ interface CollectionContextValue {
 	// The active session was opened just to look at, because nobody was in
 	// it - read-only, and no room. reopen() takes it live again.
 	dormant: boolean;
+	// Goes up on every reopen. The id stays the same, so the stores wouldn't
+	// load again without it, and anything changed while it was dormant had no
+	// room to arrive through.
+	reopened: number;
 	// The list as it came back, or null if it couldn't be had.
 	refresh: () => Promise<Collection[] | null>;
 	// Moves into a collection you're in - rejoining a session, or opening an
@@ -195,6 +199,7 @@ function CollectionContextProvider({ baseUrl, maxEditors, editPolicy, children }
 	const [viewOnly, setViewOnly] = useState(false);
 	const [status, setStatus] = useState<Status>("loading");
 	const [inviteChanges, setInviteChanges] = useState(0);
+	const [reopened, setReopened] = useState(0);
 	const activeIdRef = useRef(activeId);
 	const collectionsRef = useRef(collections);
 	useEffect(() => {
@@ -505,8 +510,11 @@ function CollectionContextProvider({ baseUrl, maxEditors, editPolicy, children }
 				dormant: !!session && !session.ended && viewOnly,
 				refresh,
 				open: (id, options) => setActive(id, options?.viewOnly ?? false),
+				reopened,
 				reopen: () => {
-					if (activeIdRef.current) setActive(activeIdRef.current, false);
+					if (!activeIdRef.current) return;
+					setActive(activeIdRef.current, false);
+					setReopened((n) => n + 1);
 				},
 				// There's nowhere else for a guest to go, so leaving is them going.
 				leaveSession: () => (guestSessionId ? signOut() : setActive(null)),

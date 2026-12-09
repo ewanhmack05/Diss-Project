@@ -39,7 +39,7 @@ const byName = (a: AnnotationGroup, b: AnnotationGroup) => a.name.localeCompare(
 
 function AnnotationGroupContextProvider({ baseUrl, children }: { baseUrl: string; children: ReactNode }) {
 	const { authFetch } = useAuthContext();
-	const { collectionId } = useCollectionContext();
+	const { collectionId, reopened } = useCollectionContext();
 	const { sendOp, onOp } = useRealtimeContext();
 	const { annotations, markGrouped, forgetGroup } = useAnnotationStoreContext();
 	const emit = useEmitEvent();
@@ -57,6 +57,11 @@ function AnnotationGroupContextProvider({ baseUrl, children }: { baseUrl: string
 	// Same as AnnotationStoreContext - the whole collection was put back.
 	const [reloads, setReloads] = useState(0);
 	const reload = useCallback(() => setReloads((current) => current + 1), []);
+
+	// Anything changed while it was dormant - see CollectionContext's reopened.
+	useEffect(() => {
+		if (reopened) reload();
+	}, [reopened, reload]);
 
 	useEffect(() => {
 		let cancelled = false;

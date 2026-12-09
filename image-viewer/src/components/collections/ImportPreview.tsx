@@ -72,6 +72,12 @@ function ImportPreview({ target, fileName, parsed, onDone }: ImportPreviewProps)
 							<span className="collections-found-detail"> ({parsed.groups.map((g) => g.name).join(", ")})</span>
 						</li>
 					)}
+					{!!parsed.cellCountGroups?.length && (
+						<li>
+							{parsed.cellCountGroups.length} {parsed.cellCountGroups.length === 1 ? "cell count group" : "cell count groups"}
+							<span className="collections-found-detail"> ({parsed.cellCountGroups.map((g) => g.name).join(", ")})</span>
+						</li>
+					)}
 				</ul>
 			</section>
 

@@ -794,7 +794,8 @@ public class SlideHubTests : IClassFixture<HubFactory>
         Assert.Equal(new DocSummary("ann-1", state.InstanceId, 2, 2, 8), doc);
     }
 
-    private static readonly ComparisonSettings Settings = new("{\"type\":\"Polygon\"}", 6, 20);
+    // On a slice, so the equality checks below show it reaches everyone.
+    private static readonly ComparisonSettings Settings = new("{\"type\":\"Polygon\"}", 6, 20, Slice: 4);
 
     private static Task<Comparison> StartComparison(HubConnection c) =>
         c.InvokeAsync<Comparison>("StartComparison", Settings);
@@ -945,7 +946,7 @@ public class SlideHubTests : IClassFixture<HubFactory>
         Assert.Null(await gone);
     }
 
-    private static readonly SharedCountSettings SharedSettings = new(null, 6, 20);
+    private static readonly SharedCountSettings SharedSettings = new(null, 6, 20, Slice: 4);
 
     private static Task<SharedCount> StartShared(HubConnection c) =>
         c.InvokeAsync<SharedCount>("StartSharedCount", SharedSettings);
@@ -975,6 +976,7 @@ public class SlideHubTests : IClassFixture<HubFactory>
         Assert.Equal(ContributorState.Joined, started.Contributors.Single(c => c.ConnectionId == aId).State);
         Assert.Equal(ContributorState.Invited, started.Contributors.Single(c => c.ConnectionId == bId).State);
         Assert.Equal("b", started.Contributors.Single(c => c.ConnectionId == bId).UserId);
+        Assert.Equal(SharedSettings, started.Settings);
         await b.InvokeAsync("JoinSharedCount", started.Id);
 
         var toB = Listen<SharedDotAdded>(b, nameof(ISlideClient.SharedDotAdded));

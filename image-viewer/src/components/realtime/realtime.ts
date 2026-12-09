@@ -118,6 +118,8 @@ interface CellCountSketch {
 	dotSize: number;
 	count: number;
 	roiGeoJson: string | null;
+	// The slice the count is on - see onMySlice in sketch.ts.
+	slice?: number | null;
 }
 
 // A measuring line, end to end in map units. Done once they let go - it
@@ -229,6 +231,8 @@ interface ComparisonSettings {
 	dotSize: number;
 	// Map units. Dots closer than this are the same cell.
 	matchRadius: number;
+	// The z-stack slice it's counted on, from 0. Null or missing on a flat slide.
+	slice?: number | null;
 }
 
 interface Comparison {
@@ -266,6 +270,8 @@ interface SharedCountSettings {
 	roiGeoJson: string | null;
 	dotSize: number;
 	matchRadius: number;
+	// As in ComparisonSettings.
+	slice?: number | null;
 }
 
 interface SharedCount {
@@ -341,6 +347,18 @@ function viewportRing({ center, rotation, extent }: Viewport): Coord[] {
 // editors there'd be a box per person all over the slide.
 function viewportShown(userId: string, shown: Record<string, boolean>, large: boolean): boolean {
 	return shown[userId] ?? !large;
+}
+
+// What you'd picked, as kept for a reload. Anything that isn't a yes or no
+// for someone is dropped, and a broken one is nothing picked.
+function pickedBoxes(saved: string | null): Record<string, boolean> {
+	try {
+		const parsed: unknown = saved ? JSON.parse(saved) : null;
+		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+		return Object.fromEntries(Object.entries(parsed).filter(([, on]) => typeof on === "boolean"));
+	} catch {
+		return {};
+	}
 }
 
 // How someone's box is drawn. Pointing at a name shows that person's box
@@ -623,6 +641,7 @@ export {
 	isRollbackOp,
 	viewportRing,
 	viewportShown,
+	pickedBoxes,
 	viewportDisplay,
 	viewportFrom,
 	watchView,

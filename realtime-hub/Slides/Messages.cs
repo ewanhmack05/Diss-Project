@@ -103,7 +103,8 @@ public record Counter(
 
 // What the host picks. MatchRadius is in map units - two dots closer than
 // this count as the same cell. Worked out by the host so everyone uses one.
-public record ComparisonSettings(string RoiGeoJson, int DotSize, double MatchRadius);
+// Slice is the z-stack slice it's counted on, from 0 - null on a flat slide.
+public record ComparisonSettings(string RoiGeoJson, int DotSize, double MatchRadius, int? Slice = null);
 
 public record Comparison(
     Guid Id,
@@ -132,8 +133,8 @@ public record Contributor(string ConnectionId, string UserId, string DisplayName
 public record SharedDot(Guid Id, double X, double Y, string Colour, string ConnectionId = "");
 
 // No ROI means the whole slide. MatchRadius is in map units, for spotting
-// two people counting the same cell.
-public record SharedCountSettings(string? RoiGeoJson, int DotSize, double MatchRadius);
+// two people counting the same cell. Slice as in ComparisonSettings.
+public record SharedCountSettings(string? RoiGeoJson, int DotSize, double MatchRadius, int? Slice = null);
 
 public record SharedCount(
     Guid Id,

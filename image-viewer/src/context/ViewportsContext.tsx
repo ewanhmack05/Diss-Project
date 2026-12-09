@@ -1,4 +1,6 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { pickedBoxes } from "../components/realtime/realtime";
+import { useAuthContext } from "./AuthContext";
 
 interface ViewportsContextValue {
 	// The user id of whoever's name the pointer is over, in the chips on the
@@ -16,16 +18,37 @@ interface ViewportsContextValue {
 
 const ViewportsContext = createContext<ViewportsContextValue | null>(null);
 
+function loadPicks(key: string): Record<string, boolean> {
+	try {
+		return pickedBoxes(sessionStorage.getItem(key));
+	} catch {
+		return {};
+	}
+}
+
 // Which of everyone else's viewport boxes you see. Yours alone - nobody else
 // hears what you switch on or off. Its own context rather than part of
 // RealtimeContext, so hovering a name doesn't re-render everything that
-// uses that.
+// uses that. Kept in this tab for a reload, like the collection you're in,
+// and per person, so switching user doesn't carry them over.
 function ViewportsContextProvider({ children }: { children: ReactNode }) {
+	const { user } = useAuthContext();
+	const key = `viewport-boxes:${user.id}`;
 	const [pointedAt, pointAt] = useState<string | null>(null);
-	const [shown, setShownState] = useState<Record<string, boolean>>({});
-	const setShown = useCallback((userId: string, on: boolean) => setShownState((current) => ({ ...current, [userId]: on })), []);
+	const [picks, setPicks] = useState(() => ({ key, shown: loadPicks(key) }));
+	if (picks.key !== key) setPicks({ key, shown: loadPicks(key) });
+	const { shown } = picks;
+	useEffect(() => {
+		try {
+			sessionStorage.setItem(picks.key, JSON.stringify(picks.shown));
+		} catch {
+			// Just not kept past a reload.
+		}
+	}, [picks]);
+	const setShown = useCallback((userId: string, on: boolean) => setPicks((current) => ({ ...current, shown: { ...current.shown, [userId]: on } })), []);
 	const setManyShown = useCallback(
-		(userIds: string[], on: boolean) => setShownState((current) => ({ ...current, ...Object.fromEntries(userIds.map((id) => [id, on])) })),
+		(userIds: string[], on: boolean) =>
+			setPicks((current) => ({ ...current, shown: { ...current.shown, ...Object.fromEntries(userIds.map((id) => [id, on])) } })),
 		[],
 	);
 	return <ViewportsContext.Provider value={{ pointedAt, pointAt, shown, setShown, setManyShown }}>{children}</ViewportsContext.Provider>;

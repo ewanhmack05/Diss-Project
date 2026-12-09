@@ -5,6 +5,7 @@ import { findDoubleCounts, savedDots, tallyByContributor } from "../components/c
 import { useRealtimeContext } from "./RealtimeContext";
 import { useCollectionContext } from "./CollectionContext";
 import { useCellCountDrawContext } from "./CellCountDrawContext";
+import { useSliceContext } from "./SliceContext";
 import { useToolbarContext } from "./ToolbarContext";
 import { useEmitEvent } from "./EventContext";
 
@@ -47,8 +48,22 @@ const SharedCountContext = createContext<SharedCountContextValue | null>(null);
 // the map draws everyone's dots from here rather than your own layer.
 function SharedCountContextProvider({ children }: { children: ReactNode }) {
 	const { status, me, others, sharedCount, startSharedCount, joinSharedCount, leaveSharedCount, finishSharedCount } = useRealtimeContext();
-	const { counting, pending, dotSize, withRoi, setCounting, cancelCounting, setWithAnnotation, setWithRoi, setDotSize, setRoiConfirmed, resetCount } =
-		useCellCountDrawContext();
+	const {
+		counting,
+		pending,
+		dotSize,
+		withRoi,
+		setCounting,
+		cancelCounting,
+		setWithAnnotation,
+		setWithRoi,
+		setDotSize,
+		setRoiConfirmed,
+		resetCount,
+		slice,
+		setSlice,
+	} = useCellCountDrawContext();
+	const { volume, current, showSlice } = useSliceContext();
 	const { openTool } = useToolbarContext();
 	const emit = useEmitEvent();
 
@@ -113,7 +128,10 @@ function SharedCountContextProvider({ children }: { children: ReactNode }) {
 	const { canEdit } = useCollectionContext();
 	const canHost = status === "connected" && canEdit && others.some((p) => p.canEdit) && !sharedCount && !busy;
 
-	const beginCounting = (roi: boolean, roiConfirmed: boolean) => {
+	// On the host's slice for everyone - see CellCountDrawContext's slice.
+	const beginCounting = (roi: boolean, roiConfirmed: boolean, onSlice: number | null) => {
+		setSlice(onSlice);
+		if (onSlice !== null) showSlice(onSlice);
 		setFinishedDots(null);
 		setWithAnnotation(true);
 		setWithRoi(roi);
@@ -127,12 +145,12 @@ function SharedCountContextProvider({ children }: { children: ReactNode }) {
 	const host = () => {
 		if (!canHost) return;
 		setHosting(true);
-		beginCounting(withRoi, false);
+		beginCounting(withRoi, false, volume ? current : null);
 	};
 
 	const start = (roiGeoJson: string | null, radius: number) => {
 		if (!hosting) return;
-		startSharedCount({ roiGeoJson, dotSize, matchRadius: radius })
+		startSharedCount({ roiGeoJson, dotSize, matchRadius: radius, slice })
 			.catch(() => emit("sharedcount:start-error"))
 			.finally(() => setHosting(false));
 	};
@@ -144,7 +162,7 @@ function SharedCountContextProvider({ children }: { children: ReactNode }) {
 			.then(() => {
 				setDotSize(settings.dotSize);
 				setFixedRoiGeoJson(settings.roiGeoJson);
-				beginCounting(settings.roiGeoJson !== null, true);
+				beginCounting(settings.roiGeoJson !== null, true, settings.slice ?? null);
 			})
 			.catch(() => emit("sharedcount:join-error"));
 	};

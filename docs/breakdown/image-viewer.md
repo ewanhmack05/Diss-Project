@@ -256,7 +256,11 @@ three tabs, kept in the panel itself so Present doesn't follow the host's:
 
 When you're not in your own, the Collections and History tabs show which
 one you are in, with the way back (**Back to mine**, **Rejoin** or
-**Reopen**). On the map shows it in its own header instead.
+**Reopen**). On the map shows it in its own header instead. A quiet session
+looked at read-only has no room, so nothing changed in it meanwhile comes
+through live. Reopen and Rejoin load it all again (`reopened` in
+CollectionContext, which each store's `reload` follows), since the collection
+id doesn't change and nothing else would.
 
 The counts reload whenever an annotation or cell count is added or deleted.
 
@@ -264,7 +268,9 @@ The counts reload whenever an annotation or cell count is added or deleted.
 ([collectionGeoJson.ts](../../image-viewer/src/components/collections/collectionGeoJson.ts)):
 annotations as their line or polygon, cell counts as one MultiPoint of their
 dots with each dot's colour alongside, and the ROI box in the properties.
-Coordinates are slide pixels from the top left with y going down - what
+Each one's group is its `group` property, by name, and the file lists the
+groups with their notes - `groups` for annotations, `cellCountGroups` for
+counts. Coordinates are slide pixels from the top left with y going down - what
 QuPath and most slide tools use - so y is flipped from the map's.
 
 **Import** reads a file, shows what it found and what it can't use, then
@@ -272,7 +278,9 @@ sends everything to `POST /collections/{id}/import` in one go. Lines and
 polygons become annotations (each part of a Multi- one on its own), points
 become cell counts. Names and colours are taken from `label`/`name`/QuPath's
 `classification` and `colour`/`color`. A file where nothing has y above 0
-is taken to be in the map's own space already and isn't flipped.
+is taken to be in the map's own space already and isn't flipped. A `group`
+puts it in the collection's group of that name, made if there isn't one, kept
+apart for annotations and counts.
 
 ### One row's timeline
 
@@ -970,11 +978,6 @@ build on every push that touches the viewer.
   made into features in one go. Chunks or a worker would fix it.
 - **Saves aren't rolled back** if they fail - you get a toast, but the item
   stays on screen (and on everyone else's).
-- **Reopening a session doesn't reload it.** Looking at a quiet session
-  read-only has no live room, so changes made meanwhile (by a script, say)
-  don't arrive, and Reopen keeps the same collection id, so nothing loads it
-  again - the map shows the old annotations until a reload. Found while
-  testing the On the map tab; not from it.
 - **`MapNode.tsx` is ~1500 lines.** It's the one place with the map, so
   everything that touches it ends up there.
 - **Dev server only.** It's run with `vite`, whose proxy is what joins the

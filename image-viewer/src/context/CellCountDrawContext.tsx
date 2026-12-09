@@ -25,6 +25,8 @@ interface PendingCellCount {
 	// box feature when counting stops, not recomputed from boxSizeMicrons -
 	// the box can be dragged from where it started.
 	roiGeoJson: string | null;
+	// The z-stack slice it was counted on - see slice below. Null on a flat slide.
+	slice: number | null;
 }
 
 interface CellCountDrawContextValue {
@@ -37,6 +39,11 @@ interface CellCountDrawContextValue {
 	boxSizeMicrons: number;
 	roiConfirmed: boolean;
 	pending: PendingCellCount | null;
+	// On a z-stack, the slice the count belongs to - where it started, or the
+	// host's for a shared count or comparison. Set by whatever starts it. Its
+	// dots only show, and clicks only count, on that slice, and it saves there.
+	slice: number | null;
+	setSlice: (slice: number | null) => void;
 	// Live click-by-click record for the current session, kept in step with
 	// MapNode's own cellCountHistoryRef (push/undo/redo/reset) - see
 	// CellCounterDuring's history card. Only ever populated when
@@ -97,6 +104,7 @@ function CellCountDrawContextProvider({ children }: { children: ReactNode }) {
 	const [boxSizeMicrons, setBoxSizeMicrons] = useState(DEFAULT_BOX_SIZE_MICRONS);
 	const [roiConfirmed, setRoiConfirmed] = useState(false);
 	const [pending, setPending] = useState<PendingCellCount | null>(null);
+	const [slice, setSlice] = useState<number | null>(null);
 	const [dotHistory, setDotHistory] = useState<CellCountDot[]>([]);
 	const [undoSignal, setUndoSignal] = useState(0);
 	const [redoSignal, setRedoSignal] = useState(0);
@@ -130,6 +138,8 @@ function CellCountDrawContextProvider({ children }: { children: ReactNode }) {
 				boxSizeMicrons,
 				roiConfirmed,
 				pending,
+				slice,
+				setSlice,
 				dotHistory,
 				setCounting,
 				cancelling,

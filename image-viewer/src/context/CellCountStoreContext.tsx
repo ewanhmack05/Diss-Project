@@ -80,7 +80,7 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 	const { source } = useImageViewerContext();
 	const { slideId } = source;
 	const emit = useEmitEvent();
-	const { collectionId, status: collectionStatus, canEdit } = useCollectionContext();
+	const { collectionId, status: collectionStatus, canEdit, reopened } = useCollectionContext();
 	const { sendOp, onOp } = useRealtimeContext();
 	const { authFetch, user } = useAuthContext();
 
@@ -113,6 +113,11 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 		setReloads((current) => current + 1);
 		setRevision((current) => current + 1);
 	}, [storedText]);
+
+	// Anything changed while it was dormant - see CollectionContext's reopened.
+	useEffect(() => {
+		if (reopened) reload();
+	}, [reopened, reload]);
 
 	useEffect(() => {
 		let cancelled = false;

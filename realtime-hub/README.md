@@ -183,7 +183,8 @@ type JoinResult = {
 	navigation: NavigationMode;
 };
 // matchRadius is in map units - dots closer than this are the same cell.
-type ComparisonSettings = { roiGeoJson: string; dotSize: number; matchRadius: number };
+// slice is the z-stack slice it's counted on, from 0 - null or missing on a flat slide.
+type ComparisonSettings = { roiGeoJson: string; dotSize: number; matchRadius: number; slice?: number | null };
 type ComparisonDot = { x: number; y: number };
 type Counter = {
 	connectionId: string;
@@ -200,8 +201,8 @@ type Comparison = {
 	revealed: boolean;
 	counters: Counter[];
 };
-// roiGeoJson null means the whole slide.
-type SharedCountSettings = { roiGeoJson: string | null; dotSize: number; matchRadius: number };
+// roiGeoJson null means the whole slide. slice as in ComparisonSettings.
+type SharedCountSettings = { roiGeoJson: string | null; dotSize: number; matchRadius: number; slice?: number | null };
 // connectionId is filled in by the hub, whatever the client sends.
 type SharedDot = { id: string; x: number; y: number; colour: string; connectionId: string };
 type Contributor = { connectionId: string; userId: string; displayName: string; colour: string; state: "invited" | "joined" | "left" };

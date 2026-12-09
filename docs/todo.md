@@ -18,7 +18,7 @@ afternoon, medium a few days, large a week or more.
 - **Viewport boxes per person** - click someone's chip to switch their box
   on or off, hover to see it picked out even when it's off. On by default
   in a small session, off in a large one. Your choice only, nobody else
-  sees it
+  sees it, and it's kept past a reload (in the tab, per person signed in)
 - **Small vs large sessions** - an edit link lets in the first `maxEditors`
   editors, the host included. The host picks the number when they start
   the session (1 to 50), starting from the viewer's `maxEditors` in
@@ -160,6 +160,20 @@ afternoon, medium a few days, large a week or more.
 - **Four viewers read** - Cytomine 2013, xOpat, PIMIP and CytoBrowser, in
   [background.md](background.md#read-and-noted). What came out of them is in
   [section 12](#12-ideas-from-the-reading)
+- **Reopening a quiet session loads it again** - changes made while you were
+  looking at it read only (by a script, say) had no room to come through, and
+  Reopen kept the same collection id, so they didn't show until a reload. The
+  session-admin playback scene saves one behind the viewer's back and checks
+  it's there after Reopen
+- **Cell count groups in GeoJSON files** - a count's group goes in the file as its
+  `group`, with the file's `cellCountGroups` holding their notes, and comes back on
+  import. The import preview lists them
+- **Live things know the slice** - a count in progress is on the slice it
+  started on, the host's for a shared count or comparison (`Slice` on their
+  settings in the hub). Joining goes there, on another slice its dots are hidden
+  and a click doesn't add to it, and it saves there. Someone's half-drawn shape,
+  ruler or presented count only shows on its own slice. The depth playback scene
+  tries a click off the slice
 - **Playback videos** - `node record.js` in [playback](../playback/README.md) remakes
   them all, messaging included, and each scene checks what it shows
 
@@ -316,7 +330,6 @@ The per-person on/off is done (see Done). Still open:
 
 - Switching boxes on or off from the Collaboration panel's Active tab too -
   it only previews on hover for now
-- What you picked isn't kept past a reload
 - Games parallel for the write up: a minimap showing where your teammates
   are, and spectator views you pick from
 
@@ -349,8 +362,6 @@ The per-person on/off is done (see Done). Still open:
 
 Built (see Done). Still open:
 
-- **Cell count groups in GeoJSON files** - exporting a collection to a file leaves
-  them out. Sending one, and the store's own export, keep them
 - **Send buttons not tried by hand** - on annotation groups, the Select tab and
   collections. Same path as the ones that were, but no video or click has been through them
 - **Session chat isn't in the playback video** - see
@@ -509,14 +520,6 @@ Built (see Done). Still open, with the rest in
 [zstack.md](zstack.md#10-open-questions) and
 [volume-live.md](volume-live.md#7-open-questions):
 
-- **Live things that don't know the slice** - shared and comparison counts, and
-  2D shapes part way through being drawn, carry no slice. So dots placed from
-  different slices land in one count, saved on one slice, and someone's
-  half-drawn shape shows on your slice too. Read from the code (`SharedDot` and
-  `ComparisonDot` in the hub's
-  [Messages.cs](../realtime-hub/Slides/Messages.cs), sketches in
-  [sketch.ts](../image-viewer/src/components/realtime/sketch.ts)), not tried.
-  Medium - the counts need a hub contract change
 - **A shape's outline can't change after saving**, only its slices, and a
   count's slice can't change at all
 - **Non-rigid registration** - rigid stops at a 43 um median on Kartasalo's
@@ -543,8 +546,6 @@ the write up, from the [viewer](breakdown/image-viewer.md#16-known-gaps),
 [annotation-store](breakdown/annotation-store.md#15-known-gaps) and
 [hub](breakdown/realtime-hub.md#12-known-gaps):
 
-- **Reopening a session doesn't reload it** - a bug. Changes made while you were
-  looking at it read only don't show until a reload
 - **Saves aren't rolled back if they fail** - there's a toast, but it stays on
   screen, and on everyone else's
 - **Viewing a big count freezes the page** while its dots are read

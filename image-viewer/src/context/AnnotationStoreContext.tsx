@@ -128,7 +128,7 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 	const { source } = useImageViewerContext();
 	const { slideId } = source;
 	const emit = useEmitEvent();
-	const { collectionId, status: collectionStatus, canEdit, editPolicy } = useCollectionContext();
+	const { collectionId, status: collectionStatus, canEdit, editPolicy, reopened } = useCollectionContext();
 	const { sendOp, onOp } = useRealtimeContext();
 	const { authFetch, user } = useAuthContext();
 	const { addToast } = useToastContext();
@@ -202,6 +202,11 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 		setReloads((current) => current + 1);
 		bumpRevision();
 	}, [bumpRevision, storedText]);
+
+	// Anything changed while it was dormant - see CollectionContext's reopened.
+	useEffect(() => {
+		if (reopened) reload();
+	}, [reopened, reload]);
 
 	// Load whatever's already saved for this slide - the reason to have a
 	// backend at all is that this survives a reload, unlike plain React state.
