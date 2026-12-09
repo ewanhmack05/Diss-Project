@@ -684,13 +684,26 @@ flowchart LR
   C --> D["emit annotation:created"]
   C --> E["sendOp to hub<br/>(others see it)"]
   C --> F["POST to annotation-store"]
-  F -- fails --> G["emit annotation:created:error"]
+  F -- fails --> G["taken off here and for everyone,<br/>emit annotation:created:error"]
   F --> H["revision + 1<br/>(Saved list refetches)"]
 ```
 
-- **Shown before it's saved.** The UI doesn't wait for the server. If the
-  save fails you get an error toast, but it isn't rolled back - fine for a
-  proof of concept.
+- **Shown before it's saved, put back if it isn't.** The UI doesn't wait for
+  the server. If annotation-store turns a save down, the store context puts
+  it back how the store has it and sends that to everyone who was told -
+  a new annotation or count comes off again, a delete comes back, a colour,
+  group or slices go back to what was stored. `undoOp` in
+  [failedSave.ts](../../image-viewer/src/components/realtime/failedSave.ts)
+  works out the op; it goes through the same `applyOp` as anyone else's.
+  - A bulk delete that half went in restores its change set, so it's all or
+    nothing, the same as Undo.
+  - A bulk change goes back only for the batches that were turned down.
+  - Text being typed stays as typed - the form still has it and its next
+    save tries again. A cell count's figures are the same, and weren't sent
+    to anyone before the save.
+  - A delete turned down with 404 was already gone, so there's no toast.
+  - A failed save no longer marks the store as errored, so the Saved list
+    keeps working.
 - **The op goes out before the save**, to keep the delay down for everyone
   else. The id is made in the browser (`newId()`) so the op and the saved
   row match. A label or notes is the exception: everyone with the form open can
@@ -976,8 +989,9 @@ build on every push that touches the viewer.
   the rest - see [rendering.md](../rendering.md#what-would-move-the-limits).
 - **Viewing a big count freezes the page** while its dots are parsed and
   made into features in one go. Chunks or a worker would fix it.
-- **Saves aren't rolled back** if they fail - you get a toast, but the item
-  stays on screen (and on everyone else's).
+- **A create that went in but whose answer was lost** (a dropped connection
+  after the store committed) is taken off as if it failed, until the next
+  load shows it.
 - **`MapNode.tsx` is ~1500 lines.** It's the one place with the map, so
   everything that touches it ends up there.
 - **Dev server only.** It's run with `vite`, whose proxy is what joins the

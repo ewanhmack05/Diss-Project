@@ -5,7 +5,8 @@ import { useEmitEvent } from "./EventContext";
 import { useCollectionContext } from "./CollectionContext";
 import { useRealtimeContext } from "./RealtimeContext";
 import { useAuthContext } from "./AuthContext";
-import { applyOp, isRollbackOp } from "../components/realtime/realtime";
+import { applyOp, isRollbackOp, type AnnotationOp } from "../components/realtime/realtime";
+import { deleteStillThere, failedStatus, undoOp } from "../components/realtime/failedSave";
 import { useSavedTotalAt } from "../components/saved/useSavedTotal";
 import { jsonHeaders } from "../components/annotation/bulk";
 import { oneAtATime } from "../components/realtime/editPolicy";
@@ -185,6 +186,21 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 		[onOp, reload, storedText],
 	);
 
+	// The same as AnnotationStoreContext's putBack - a turned down save, put
+	// back here and for everyone else.
+	const putBack = (op: AnnotationOp, before?: object | null) => {
+		const back = undoOp(op, before);
+		if (!back) return;
+		if (back.kind === "create") deletedIdsRef.current.delete(back.id);
+		if (back.kind === "delete") {
+			deletedIdsRef.current.add(back.id);
+			setSelectedCellCountId((current) => (current === back.id ? null : current));
+			setViewedCellCountId((current) => (current === back.id ? null : current));
+		}
+		setCellCounts((current) => applyOp(current, back));
+		sendOp(back);
+	};
+
 	const addCellCount = (unstamped: CellCount) => {
 		// Shows who saved it straight away - annotation-store sets the same from the token.
 		const cellCount = { ...unstamped, createdById: user.id, createdByName: user.name };
@@ -213,7 +229,7 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 				if (!response.ok) throw new Error(String(response.status));
 			})
 			.catch(() => {
-				setStatus("error");
+				putBack({ kind: "create", entity: "cellCount", id: cellCount.id });
 				emit("cellcount:created:error", cellCount);
 			})
 			.finally(bumpRevision);
@@ -299,14 +315,14 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 					return { saved: null, now, at };
 				}),
 			)
-			.catch(() => {
-				setStatus("error");
-				emit("cellcount:updated:error", { id, patch });
-			});
+			// Nobody else was told yet, and the form still has it - its next save
+			// tries again.
+			.catch(() => emit("cellcount:updated:error", { id, patch }));
 		return { turnedDown };
 	};
 
 	const deleteCellCount = (id: string) => {
+		const before = cellCounts.find((c) => c.id === id);
 		deletedIdsRef.current.add(id);
 		setCellCounts((current) => current.filter((c) => c.id !== id));
 		emit("cellcount:deleted", { id });
@@ -315,8 +331,10 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 			.then((response) => {
 				if (!response.ok) throw new Error(String(response.status));
 			})
-			.catch(() => {
-				setStatus("error");
+			.catch((error: unknown) => {
+				// 404 is someone else deleting it first - gone either way, nothing to say.
+				if (!deleteStillThere(failedStatus(error))) return;
+				putBack({ kind: "delete", entity: "cellCount", id }, before);
 				emit("cellcount:deleted:error", { id });
 			})
 			.finally(bumpRevision);

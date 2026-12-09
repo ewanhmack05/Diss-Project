@@ -1,4 +1,5 @@
 // More than one person, side by side.
+import { REMOTE_CLIP } from "../lib/actor.js";
 import {
 	answerDialog,
 	answerToast,
@@ -118,6 +119,24 @@ export async function collaboration({ sam, jo }) {
 	sam.did("live-colour");
 	await sam.press("Done", samAnnotations);
 	await jo.press("Done", joAnnotations);
+
+	await both(sam, jo, "draws one the store turns down", "sees it come, then go again");
+	await jo.tiles();
+	await jo.pause(600);
+	const joBefore = await jo.pixels(REMOTE_CLIP);
+	const turnDown = (route) => (route.request().method() === "POST" ? route.fulfill({ status: 500 }) : route.fallback());
+	await sam.page.route("**/annotations", turnDown);
+	await sam.click(samAnnotations.getByRole("button", { name: "Free Form" }));
+	await sam.click(shape(samAnnotations, "Polygon"));
+	await jo.seesChange(() =>
+		drawPolygon(sam, [around(MIDDLE, -60, -40), around(MIDDLE, 60, -50), around(MIDDLE, 40, 70)]),
+	);
+	await saveAnnotation(sam, "Never saved");
+	await expect(toast(sam, "Couldn't save annotation - it's been taken off")).toBeVisible({ timeout: 10_000 });
+	// Back to just how it was, so it's gone off Jo's map, not just left there.
+	await expect.poll(async () => joBefore.equals(await jo.pixels(REMOTE_CLIP)), { timeout: 8000 }).toBe(true);
+	await sam.page.unroute("**/annotations", turnDown);
+	sam.did("live-save-failed");
 	await closePanel(sam, "Annotations");
 	await closePanel(jo, "Annotations");
 

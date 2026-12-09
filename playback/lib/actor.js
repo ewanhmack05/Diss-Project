@@ -5,7 +5,7 @@ import { easedPath, pathThrough, sliderX, stepsFor } from "./motion.js";
 const STEP_MS = 14;
 
 // Side by side, the map right of the panels, clear of the overview, captions and toasts.
-const REMOTE_CLIP = { x: 500, y: 60, width: 320, height: 590 };
+export const REMOTE_CLIP = { x: 500, y: 60, width: 320, height: 590 };
 
 // One person in a video. Everything goes through the real mouse and keyboard,
 // moved at a speed you can follow, so a video shows what using the app is

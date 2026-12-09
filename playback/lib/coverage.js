@@ -175,6 +175,7 @@ export const FEATURES = {
 	"live-point": "Hovering someone to pick them out",
 	"live-draw": "Someone else's shape appearing as they draw it",
 	"live-saved": "A saved shape reaching everyone",
+	"live-save-failed": "A shape the store turns down taken off again, for everyone",
 	"live-shared-typing": "Two people typing in one label",
 	"live-colour": "Colour changes reaching everyone",
 	"live-count-private": "A count staying private until it's saved, outside Present",

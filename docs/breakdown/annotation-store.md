@@ -807,8 +807,9 @@ test class would take them past it.
 - **History is never purged.** Every deleted row is kept whole in
   `history.Entries`, stress test runs included - `clean_stress.py` deletes
   through the API, so `sql/delete_stress_test.sql` clears its copies too.
-- **The hub's ops aren't checked against here.** The hub trusts the viewer
-  to have saved before broadcasting.
+- **The hub's ops aren't checked against here.** The hub trusts the viewer,
+  which puts back anything this turns down - see
+  [version-control.md](version-control.md#12-known-gaps).
 - **Dots are one big blob.** A million-dot count is one 60MB row. Fine to
   save and load whole, but you can't query or page individual dots.
 

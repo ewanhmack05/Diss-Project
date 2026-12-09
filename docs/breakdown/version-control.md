@@ -744,8 +744,11 @@ for the write-up have [their own list](../todo.md#games-parallels-to-write-up).
 - **Nothing is purged**, and change sets and entries keep names, user ids and
   whole rows for good.
 - **Not logged:** making a collection or starting a session, and guests joining.
-- **The hub doesn't check ops against the store** - it trusts the viewer to
-  have saved, or restored, before telling everyone.
+- **The hub doesn't check ops against the store** - it trusts the viewer.
+  Most ops go out before the save, so a turned down save is put back by the
+  viewer that made it, for everyone (see
+  [image-viewer.md](image-viewer.md#10-saving---optimistic-writes)). A viewer that
+  closes before the answer leaves the others showing it until they load again.
 - **Last change wins counts can run high by a few.** Ops go out before the
   save there, so another viewer can take a change as stored a moment before
   it is, and a save of theirs in that moment counts as overwriting.

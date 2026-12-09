@@ -8,6 +8,7 @@ import {
 	type ImageAdjustmentValues,
 } from "../components/adjustments/adjustments";
 import { useImageViewerContext } from "./ImageViewerContext";
+import { deleteStillThere, failedStatus } from "../components/realtime/failedSave";
 import { useEmitEvent } from "./EventContext";
 import { useCollectionContext } from "./CollectionContext";
 import { useAuthContext } from "./AuthContext";
@@ -85,9 +86,9 @@ function AdjustmentsContextProvider({ baseUrl, children }: AdjustmentsContextPro
 		};
 	}, [baseUrl, slideId, collectionId, collectionStatus, emit, authFetch]);
 
-	// Writes are optimistic, same pattern as AnnotationStoreContext - update
-	// local state immediately, fire the request, and emit a separate :error
-	// event if it didn't actually persist.
+	// Writes are optimistic, same as AnnotationStoreContext - shown straight
+	// away, and put back with a toast if annotation-store turns them down. Presets
+	// aren't sent to anyone, so it's only here.
 	const savePreset = (name: string) => {
 		// Same reasoning as AnnotationStoreContext.addAnnotation - the panel
 		// doesn't wait on this context's own status before letting Save happen.
@@ -113,7 +114,7 @@ function AdjustmentsContextProvider({ baseUrl, children }: AdjustmentsContextPro
 				if (!response.ok) throw new Error(String(response.status));
 			})
 			.catch(() => {
-				setStatus("error");
+				setPresets((current) => current.filter((p) => p.imageAdjustmentId !== preset.imageAdjustmentId));
 				emit("imageadjustment:created:error", preset);
 			});
 	};
@@ -142,20 +143,22 @@ function AdjustmentsContextProvider({ baseUrl, children }: AdjustmentsContextPro
 				if (!response.ok) throw new Error(String(response.status));
 			})
 			.catch(() => {
-				setStatus("error");
+				setPresets((current) => current.map((p) => (p.imageAdjustmentId === id ? preset : p)));
 				emit("imageadjustment:updated:error", updated);
 			});
 	};
 
 	const deletePreset = (id: string) => {
+		const preset = presets.find((p) => p.imageAdjustmentId === id);
 		setPresets((current) => current.filter((p) => p.imageAdjustmentId !== id));
 		emit("imageadjustment:deleted", { id });
 		authFetch(`${baseUrl}/imageadjustments/${id}`, { method: "DELETE" })
 			.then((response) => {
 				if (!response.ok) throw new Error(String(response.status));
 			})
-			.catch(() => {
-				setStatus("error");
+			.catch((error: unknown) => {
+				if (!deleteStillThere(failedStatus(error))) return;
+				if (preset) setPresets((current) => (current.some((p) => p.imageAdjustmentId === id) ? current : [...current, preset]));
 				emit("imageadjustment:deleted:error", { id });
 			});
 	};

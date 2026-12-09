@@ -174,6 +174,13 @@ afternoon, medium a few days, large a week or more.
   and a click doesn't add to it, and it saves there. Someone's half-drawn shape,
   ruler or presented count only shows on its own slice. The depth playback scene
   tries a click off the slice
+- **A save the store turns down is put back** - for everyone, not just you. A new
+  annotation or count comes off again, a delete comes back, a colour, group or
+  slices go back to what's stored, and a bulk delete that half went in is
+  restored whole. A failed save doesn't stop the Saved list working any more.
+  The collaboration playback scene turns one of Sam's saves down and checks it's
+  gone off Jo's map. See
+  [image-viewer.md](breakdown/image-viewer.md#10-saving---optimistic-writes)
 - **Playback videos** - `node record.js` in [playback](../playback/README.md) remakes
   them all, messaging included, and each scene checks what it shows
 
@@ -265,7 +272,9 @@ The full list is in
 [version-control.md](breakdown/version-control.md#12-known-gaps). The ones that
 matter most:
 
-- **The hub trusts the viewer** to have saved before it tells everyone
+- **The hub trusts the viewer** - a turned down save is put back by the viewer
+  that made it, but one that closes before the answer leaves it on everyone else's
+  screen until they load again
 
 ### Games parallels to write up
 
@@ -546,8 +555,6 @@ the write up, from the [viewer](breakdown/image-viewer.md#16-known-gaps),
 [annotation-store](breakdown/annotation-store.md#15-known-gaps) and
 [hub](breakdown/realtime-hub.md#12-known-gaps):
 
-- **Saves aren't rolled back if they fail** - there's a toast, but it stays on
-  screen, and on everyone else's
 - **Viewing a big count freezes the page** while its dots are read
 - **The map loads every annotation** in a collection, not just what's in view
 - **Transparent corners are black on tiles**

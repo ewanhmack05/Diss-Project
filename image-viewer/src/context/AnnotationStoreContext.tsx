@@ -6,7 +6,8 @@ import { useEmitEvent } from "./EventContext";
 import { useCollectionContext } from "./CollectionContext";
 import { useRealtimeContext } from "./RealtimeContext";
 import { useAuthContext } from "./AuthContext";
-import { applyOp, isRollbackOp } from "../components/realtime/realtime";
+import { applyOp, isRollbackOp, type AnnotationOp } from "../components/realtime/realtime";
+import { deleteStillThere, failedStatus, undoOp } from "../components/realtime/failedSave";
 import { useSavedTotalAt } from "../components/saved/useSavedTotal";
 import type { SavedFilters } from "../components/saved/filters";
 import { changeSetHeaders, deleteAsOneChange, inBatches, jsonHeaders, newChangeSet } from "../components/annotation/bulk";
@@ -271,11 +272,23 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 		[onOp, remember, reload, emit],
 	);
 
-	// Writes are optimistic - update local state immediately for a responsive
-	// UI (and emit the corresponding event right away), fire the request, and
-	// emit a matching :error event - separately - if it didn't actually
-	// persist. Fine for a proof of concept; a real conflict/rollback story can
-	// wait until this has more than one collaborator writing to it.
+	// A save annotation-store turned down, put back how the store has it - here,
+	// and for everyone else if they were told of it. See failedSave.ts.
+	const putBack = (op: AnnotationOp, before?: object | null, tellOthers = true) => {
+		const back = undoOp(op, before);
+		if (!back) return;
+		if (back.kind === "create") deletedIdsRef.current.delete(back.id);
+		if (back.kind === "delete") {
+			deletedIdsRef.current.add(back.id);
+			setSelectedAnnotationId((current) => (current === back.id ? null : current));
+			setViewedAnnotationId((current) => (current === back.id ? null : current));
+		}
+		setAnnotations((current) => applyOp(current, back));
+		if (tellOthers) sendOp(back);
+	};
+
+	// Writes are optimistic - shown and sent straight away, then put back with
+	// putBack, and a toast, if annotation-store turns them down.
 	const addAnnotation = (unstamped: Annotation) => {
 		// Shows who saved it straight away - annotation-store sets the same from the token.
 		const annotation = { ...unstamped, createdById: user.id, createdByName: user.name };
@@ -297,7 +310,6 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 		setAnnotations((current) => [...current, annotation]);
 		emit("annotation:created", annotation);
 		// Sent straight away rather than after the save, to keep the delay down.
-		// A save that then fails isn't rolled back for anyone, same as locally.
 		sendOp({ kind: "create", entity: "annotation", id: annotation.id, data: annotation });
 		authFetch(`${baseUrl}/annotations`, {
 			method: "POST",
@@ -309,7 +321,7 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 				remember([annotation]);
 			})
 			.catch(() => {
-				setStatus("error");
+				putBack({ kind: "create", entity: "annotation", id: annotation.id });
 				emit("annotation:created:error", annotation);
 			})
 			.finally(bumpRevision);
@@ -353,8 +365,10 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 			key in patch
 				? Object.fromEntries(batch.flatMap((id) => (storedRef.current.has(id) ? [[id, storedRef.current.get(id)![key]]] : [])))
 				: undefined;
-		Promise.all(
-			inBatches(ids).map((batch) =>
+		const batches = inBatches(ids);
+		// Settled one by one - a batch that went in stays, one that didn't goes back.
+		Promise.allSettled(
+			batches.map((batch) =>
 				authFetch(`${baseUrl}/annotations/bulk`, {
 					method: "PUT",
 					headers: changeSetHeaders(changeSet),
@@ -373,14 +387,17 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 				}),
 			),
 		)
-			.then((batches) => {
-				const conflicts = batches.flat();
-				const left = new Set(conflicts.map((c) => c.id));
+			.then((results) => {
+				const failed = results.flatMap((result, i) => (result.status === "rejected" ? batches[i] : []));
+				const conflicts = results.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
+				const left = new Set([...conflicts.map((c) => c.id), ...failed]);
 				const changed = ids.filter((id) => !left.has(id));
 				remember(changed.map((id) => ({ id, ...patch })));
 				if (afterSave) for (const id of changed) sendOp({ kind: "update", entity: "annotation", id, data: patch });
+				for (const id of failed) putBack({ kind: "update", entity: "annotation", id, data: patch }, storedRef.current.get(id), !afterSave);
+				if (failed.length > 0) emit("annotations:updated:error", { count: failed.length });
 				if (conflicts.length === 0) {
-					emit("annotations:updated", { count: ids.length });
+					if (failed.length === 0) emit("annotations:updated", { count: ids.length });
 				} else {
 					// Theirs is what's there - show it, and offer to put ours over it.
 					remember(conflicts);
@@ -397,10 +414,6 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 					});
 				}
 				if ("groupId" in patch) bumpRevision();
-			})
-			.catch(() => {
-				setStatus("error");
-				emit("annotations:updated:error", { count: ids.length });
 			});
 	};
 
@@ -431,18 +444,8 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 				}),
 			(path) => authFetch(`${baseUrl}${path}`, { method: "POST" }),
 		);
-		deleted
-			.catch(() => emit("annotations:deleted:error", { count: removed.length }))
-			.finally(() => {
-				bumpRevision();
-				const settledAt = revisionRef.current;
-				setRemovals((current) => current.map((r) => (r.key === key ? { ...r, settledAt } : r)));
-				// Every fetch made since has caught up well before this.
-				setTimeout(() => setRemovals((current) => current.filter((r) => r.key !== key)), REMOVAL_KEEP_MS);
-			});
-
 		let undone = false;
-		return () => {
+		const undoDelete = () => {
 			if (undone) return;
 			undone = true;
 			undo()
@@ -453,6 +456,22 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 				})
 				.catch(() => emit("annotations:restored:error", { count: removed.length }));
 		};
+		deleted
+			// Some batches may have gone in - restoring the change set puts those
+			// back too, so it's all or nothing.
+			.catch(() => {
+				emit("annotations:deleted:error", { count: removed.length });
+				undoDelete();
+			})
+			.finally(() => {
+				bumpRevision();
+				const settledAt = revisionRef.current;
+				setRemovals((current) => current.map((r) => (r.key === key ? { ...r, settledAt } : r)));
+				// Every fetch made since has caught up well before this.
+				setTimeout(() => setRemovals((current) => current.filter((r) => r.key !== key)), REMOVAL_KEEP_MS);
+			});
+
+		return undoDelete;
 	};
 
 	const markGrouped = (ids: string[], groupId: string) => {
@@ -522,7 +541,9 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 				}),
 			)
 			.catch(() => {
-				setStatus("error");
+				// The text stays as typed - the form still has it and its next save
+				// tries again. A colour others were already sent goes back.
+				if (recolours) putBack({ kind: "update", entity: "annotation", id, data: { colour } }, storedRef.current.get(id), !afterSave);
 				emit("annotation:updated:error", { id, patch });
 			});
 		return { turnedDown };
@@ -556,7 +577,10 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 				remember([saved]);
 				if (afterSave) sendOp({ kind: "update", entity: "annotation", id, data: { sliceFrom: saved.sliceFrom ?? null, sliceTo: saved.sliceTo ?? null } });
 			})
-			.catch(() => setStatus("error"));
+			.catch(() => {
+				putBack({ kind: "update", entity: "annotation", id, data: range }, storedRef.current.get(id), !afterSave);
+				emit("annotation:updated:error", { id, patch: range });
+			});
 	};
 
 	// Someone else moved it first: theirs is shown, and "Use mine" moves it again.
@@ -601,6 +625,7 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 	};
 
 	const deleteAnnotation = (id: string) => {
+		const before = annotations.find((a) => a.id === id);
 		deletedIdsRef.current.add(id);
 		setAnnotations((current) => current.filter((a) => a.id !== id));
 		setViewedAnnotationId((current) => (current === id ? null : current));
@@ -610,8 +635,10 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 			.then((response) => {
 				if (!response.ok) throw new Error(String(response.status));
 			})
-			.catch(() => {
-				setStatus("error");
+			.catch((error: unknown) => {
+				// 404 is someone else deleting it first - gone either way, nothing to say.
+				if (!deleteStillThere(failedStatus(error))) return;
+				putBack({ kind: "delete", entity: "annotation", id }, before);
 				emit("annotation:deleted:error", { id });
 			})
 			.finally(bumpRevision);
