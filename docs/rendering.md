@@ -14,10 +14,10 @@ are now in use:
 | Layer                             | Renderer                                                               |
 | --------------------------------- | ---------------------------------------------------------------------- |
 | Slide tiles                       | WebGL (`WebGLTileLayer`) - brightness/contrast/gamma run in its shader |
-| Saved annotations                 | WebGL (`WebGLVectorLayer`)                                             |
+| Saved annotations                 | WebGL, our own layer - `AnnotationLayer.ts`, see below                 |
 | Cell-count dots, live and viewed  | WebGL                                                                  |
 | ROI boxes, live and viewed        | WebGL                                                                  |
-| Arrowheads                        | canvas - WebGL can't draw a shape at a line's end                      |
+| Arrowheads                        | WebGL, in our own layer                                                |
 | Shape being drawn / awaiting save | canvas - 1-2 features, needs style functions                           |
 | Ruler                             | canvas - needs a text label                                            |
 
@@ -26,6 +26,10 @@ are now in use:
 - Compared against canvas with `?renderer=canvas` - see
   [evaluation.md](evaluation.md#canvas-against-webgl). Open the Annotations tool first,
   or the layer isn't drawing
+- Saved annotations and their arrowheads have been drawn by our own WebGL
+  layer since 9 December 2026 - see [below](#our-own-webgl-layer---2026-12-09).
+  `?renderer=webgl` puts OpenLayers' `WebGLVectorLayer` and a canvas
+  arrowhead layer back, which is what the measurements before that were of
 
 ## Where the map breaks - measured 2026-10-13
 
@@ -197,3 +201,168 @@ here, but close to what's here, since the slide tiles already go through
 Their requirements list also has the line for this page: with data this size,
 "emphasis should therefore be put on rendering performance and low latency of
 the interactions" - what the measurements above are for.
+
+## Our own WebGL layer - 2026-12-09
+
+OpenLayers' WebGL layer was what made 25k annotations slow (above), and it
+can't draw an arrowhead, so those came from a canvas layer on top. Both are
+replaced by one layer of our own,
+[AnnotationLayer.ts](../image-viewer/src/components/open-layers/AnnotationLayer.ts),
+with the buffers built by
+[AnnotationBuffers.ts](../image-viewer/src/components/open-layers/AnnotationBuffers.ts).
+It's the default. `?renderer=webgl` gives OpenLayers' layer back and
+`?renderer=canvas` the canvas one, for comparing; a browser without WebGL2
+gets OpenLayers' layer, which manages on WebGL1
+([renderer.ts](../image-viewer/src/components/open-layers/renderer.ts)).
+
+### What it does differently
+
+- **The view is a uniform.** OpenLayers rebuilds a WebGL vector layer's
+  buffers every time the view stops moving, relative to the new centre -
+  that's the settle hitch measured above. Ours stores each shape once, in
+  slide coordinates relative to a nearby origin (so they fit a float32 at
+  full zoom), and passes the view to the shader as a 2x2 matrix and an
+  offset. Moving the view never rebuilds anything.
+- **An outline is one instance per segment**, drawn as a capsule (a line
+  with round ends) in the fragment shader. Joins and caps come free, so
+  nothing on the CPU works out miters or triangulates a stroke. Dashes are
+  measured along the line and each dash is a capsule too, matching
+  OpenLayers' round-capped dashes, with the same period as `dashPeriod` in
+  Styles.ts.
+- **A circle is one instance**, drawn from its centre and radius, not 50
+  segments. A saved circle is a 50-sided polygon; anything with every
+  corner within 0.5% of the same distance from the middle counts, so a
+  reshaped circle is drawn as the polygon it now is. It's exact at every
+  zoom, where the polygon was 50 straight edges.
+- **An arrowhead is one instance**, a triangle at the arrow's last point,
+  sized in the shader the way `arrowHeadRadius` sizes it - the smaller of
+  its largest size and 9/40 of the last segment on screen. The canvas
+  arrowhead layer comes off the map.
+- **Fills** are triangles from earcut, drawn first, so every fill is under
+  every outline, as in OpenLayers' layer.
+- **Chunks of 512 shapes.** An edit rebuilds only its chunk. Building is
+  spread across frames, 6ms at a time, so loading 50k shapes or zooming to
+  a new level never freezes the page - shapes come in over a few frames
+  instead. A chunk being rebuilt keeps drawing its old buffers until the
+  new ones are ready.
+- **Two LessDetail levels kept per chunk** - the one it's drawing and the
+  one before, built from the saved shapes. Zooming back a step costs
+  nothing; going further back builds that level again, a few frames at a
+  time once the view stops. A new level is built once the view stops, as
+  LessDetail does; while moving, a chunk draws the last level it had.
+
+### Does it draw the same thing
+
+[map_compare.js](../scripts/map_compare.js) draws up to 60 shapes that
+don't touch each other three ways - OpenLayers' WebGL layer plus its canvas
+arrowheads, ours, and OpenLayers' canvas layer - and compares the pixels.
+Shapes that don't touch, because with thousands overlapping the order two
+layers draw opaque lines in decides the colour, and that's all a dense view
+measures. OpenLayers' layer gets the same LessDetail copy it gets in the
+viewer. Headless Chrome, 1582x804 at device pixel ratio 1, Intel graphics.
+A pixel differs if any channel is off by more than 64 of 255.
+
+| Slide px per screen px | Shapes | Inked px | Differ | Slightly (16-64) |
+| ---------------------- | ------ | -------- | ------ | ---------------- |
+| 8                      | 12     | 205,918  | 0.23%  | 2.55%            |
+| 40                     | 60     | 46,773   | 1.19%  | 11.96%           |
+| 200                    | 60     | 5,780    | 7.11%  | 21.38%           |
+
+By kind, as a share of that kind's inked pixels (the kinds with a few
+thousand pixels or more):
+
+| Kind             | At 8               | At 40            | At 200          |
+| ---------------- | ------------------ | ---------------- | --------------- |
+| Rectangle dashed | 0.01% of 115,017   | 0.44% of 12,510  | 8.6% of 372     |
+| Polygon          | 0.03% of 32,788    | 0.31% of 7,194   | 2.97% of 1,382  |
+| Polygon dashed   | 0.18% of 30,721    | -                | 13.3% of 150    |
+| Rectangle        | -                  | 0.20% of 16,486  | 5.84% of 908    |
+| Circle           | 1.43% of 24,059    | 1.37% of 2,990   | 6.87% of 1,077  |
+| Line dashed      | 0.14% of 1,479     | 0.49% of 1,016   | 0.37% of 267    |
+| Freehand         | 1.64% of 794       | 1.84% of 1,632   | 4.95% of 303    |
+| Arrow            | 3.79% of 449       | 6.02% of 1,960   | 14.7% of 109    |
+
+All of it is in [evaluation-data/rendering-compare.json](evaluation-data/rendering-compare.json).
+To see it, `--compare compare.png` saves OpenLayers, ours and the
+differences in red side by side.
+
+- **Fills, rectangles, polygons, lines and dashes match** to within half a
+  percent. Dashes start and end on the same pixels as OpenLayers' and
+  canvas's: a 3px dashed line gave 15px dashes at the same 6 positions all
+  three ways.
+- **Arrowheads match in size.** Ink in a 60px box round the tip, arrow and
+  head together, against the canvas layer at device pixel ratio 1.25: 316
+  against 314, 200 against 199 for a short arrow whose head shrinks, 311
+  against 311 pointing straight up. The differences are on the triangle's
+  edges, because OpenLayers' canvas renderer rounds where it puts a
+  symbol to a whole pixel once the view stops (`snapToPixel` in
+  `ol/renderer/canvas/VectorLayer.js`). Ours sits on the arrow's end.
+- **Circles differ on purpose.** OpenLayers draws the 50-sided polygon,
+  simplified zoomed out; ours is round.
+- **Small shapes zoomed out** (200 slide pixels a screen pixel) differ more
+  in percent because there are only a few hundred inked pixels, so a
+  handful of edge pixels is a lot.
+- **Where lines land.** A 3px horizontal and vertical line, off any pixel
+  boundary, against where OpenLayers' own transform puts them. At device
+  pixel ratio 1 all three are within 0.05px. At 1.25 (a laptop's 125%
+  scaling) ours was 0.13px off and OpenLayers' WebGL layer 0.48px up - so
+  on a scaled screen part of any difference on thin lines is OpenLayers'
+  half pixel, not ours.
+
+### How fast
+
+Headless Chrome on the GPU, timed with
+[map_bench.js](../scripts/map_bench.js) through
+[map_bench_headless.mjs](../scripts/map_bench_headless.mjs). Full table in
+[evaluation.md](evaluation.md#our-own-webgl-against-openlayers). Panning at
+the fitted view and the redraw once the view stops:
+
+| Annotations | OpenLayers WebGL pan | Ours pan | OpenLayers settle | Ours settle |
+| ----------- | -------------------- | -------- | ----------------- | ----------- |
+| 10,000      | 20 fps               | 60 fps   | 87 ms             | 2.5 ms      |
+| 25,000      | 5.8 fps              | 55 fps   | 250 ms            | 2.0 ms      |
+| 50,000      | 3.0 fps              | 44 fps   | 381 ms            | 5.9 ms      |
+
+- **The settle hitch is gone.** It was OpenLayers rebuilding buffers, and
+  ours has none to rebuild. What's left is drawing.
+- **Nothing on the main thread over 50ms** at any count, against 0.7 to
+  2.5 seconds of long tasks per step for OpenLayers' layer.
+- **The canvas arrowhead layer was costing more than it looked.** With our
+  layer drawing everything else, switching the arrowheads layer off took
+  20k annotations from 11 fps to 59 fps panning and the settle from 134 ms
+  to 2.2 ms (one run each) - its style function runs on every annotation
+  each time the view stops. The earlier "costs nothing worth measuring" above was true
+  only while OpenLayers' WebGL layer was the slower of the two. Drawing
+  the heads ourselves is what took it off the map.
+- **At 50k it's the GPU.** 44 fps panning, 33 at worst zooming in, with
+  98 chunks and 46MB on the GPU. It holds up; it just isn't 60 on
+  integrated graphics.
+
+### Limits
+
+- **GPU memory is two levels' worth.** alice's 20k shapes, zoomed from the
+  fitted view right in and back out, measured with the layer's `stats()`:
+
+  | Slide px per screen px | On the GPU |
+  | ---------------------- | ---------- |
+  | 300 (fitted)           | 12.8MB     |
+  | 80                     | 20MB       |
+  | 20                     | 28.7MB     |
+  | 5                      | 34.3MB     |
+  | 1 (full detail)        | 34.3MB     |
+
+  Full detail and the level next to it is the most it holds - about 18MB
+  and 16MB. Keeping every level, as the first version did, came to about
+  60MB.
+- **No culling.** Every chunk draws every frame, on screen or not. Chunks
+  are filled in load order, not by place, so a chunk's extent is most of
+  the slide and culling by chunk wouldn't skip much.
+- **Overlapping joins.** Each segment is its own capsule, so where two meet
+  the soft edges overlap and the outside of a sharp bend is a touch
+  darker than one stroke would be. A see-through stroke colour would show
+  the overlap; the colour picker only gives solid colours.
+- **WebGL2 only.** Without it the viewer uses OpenLayers' layer instead.
+  Every desktop browser of the last few years has it.
+- **No hit detection**, same as OpenLayers' layer here - picking reads the
+  saved shapes.
+

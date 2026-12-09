@@ -219,6 +219,61 @@ This is a laptop's integrated graphics, and [rendering.md](rendering.md)'s numbe
 is open, so they only timed the slide. A redraw of 0.4ms against an earlier 64ms gave it away, and those runs were thrown out. `map_bench.js`
 now says which layers are drawing, and warns if the annotations aren't.
 
+## Our own WebGL against OpenLayers
+
+Saved annotations drawn by OpenLayers' WebGL layer (with its canvas arrowhead layer, as
+the viewer had it, now `?renderer=webgl`) against our own WebGL layer, now the default - see
+[rendering.md](rendering.md#our-own-webgl-layer---2026-12-09) for how it works and the
+check that it draws the same thing. Measured 9 December 2026 on the same laptop as above
+(Intel integrated graphics, Direct3D 11), with
+[map_bench_headless.mjs](../scripts/map_bench_headless.mjs): headless Chrome 158 on the
+GPU, a 1582x804 map at device pixel ratio 1, slide 003. The counts are set in the page
+from alice's 20,000 saved annotations - copied and shifted for 25k and 50k - so every
+renderer draws the same shapes. A fresh page per count and renderer, 3 runs, the first a
+warm-up: each cell is the median of the other 2. Data in
+[evaluation-data/rendering-custom.json](evaluation-data/rendering-custom.json).
+
+| Annotations | Step                   | OpenLayers fps | Ours fps | OpenLayers worst frame | Ours worst frame | OpenLayers long tasks | Ours long tasks |
+| ----------- | ---------------------- | -------------- | -------- | ---------------------- | ---------------- | --------------------- | --------------- |
+| 10,000      | Pan                    | 20.4           | 60       | 67ms                   | 17ms             | 63ms                  | 0               |
+| 10,000      | Zoom in                | 14.7           | 59.5     | 383ms                  | 17ms             | 852ms                 | 0               |
+| 10,000      | Pan zoomed in          | 24.8           | 60       | 84ms                   | 17ms             | 156ms                 | 0               |
+| 10,000      | Zoom out               | 14             | 60       | 500ms                  | 18ms             | 1,118ms               | 0               |
+| 10,000      | Pan back out           | 20.9           | 60       | 100ms                  | 18ms             | 155ms                 | 0               |
+| 10,000      | A redraw once it stops | 87ms           | 2.5ms    | 122ms                  | 5.6ms            | -                     | -               |
+| 25,000      | Pan                    | 5.8            | 55.3     | 500ms                  | 18ms             | 670ms                 | 0               |
+| 25,000      | Zoom in                | 5.5            | 53.9     | 666ms                  | 18ms             | 1,540ms               | 0               |
+| 25,000      | Pan zoomed in          | 7.7            | 60       | 200ms                  | 18ms             | 666ms                 | 0               |
+| 25,000      | Zoom out               | 3.3            | 60       | 1,433ms                | 17ms             | 1,850ms               | 0               |
+| 25,000      | Pan back out           | 5.1            | 60       | 467ms                  | 17ms             | 1,031ms               | 0               |
+| 25,000      | A redraw once it stops | 250ms          | 2.0ms    | 435ms                  | 4.9ms            | -                     | -               |
+| 50,000      | Pan                    | 3.0            | 43.7     | 583ms                  | 50ms             | 1,823ms               | 0               |
+| 50,000      | Zoom in                | 4.1            | 32.8     | 583ms                  | 34ms             | 659ms                 | 0               |
+| 50,000      | Pan zoomed in          | 3.7            | 44.9     | 917ms                  | 50ms             | 1,183ms               | 0               |
+| 50,000      | Zoom out               | 2.8            | 41.9     | 750ms                  | 34ms             | 2,483ms               | 0               |
+| 50,000      | Pan back out           | 3.1            | 52.5     | 600ms                  | 18ms             | 1,969ms               | 0               |
+| 50,000      | A redraw once it stops | 381ms          | 5.9ms    | 648ms                  | 11ms             | -                     | -               |
+
+- **Ours is 60fps to 25k and still usable at 50k**, where OpenLayers' layer is 3-8fps from
+  25k up. At 50k ours is 33-53fps with no long tasks, so what's left is the GPU drawing,
+  not the main thread.
+- **The redraw once the view stops drops from hundreds of milliseconds to a few.** That
+  was OpenLayers rebuilding its buffers; ours never rebuilds them for a change of view.
+- **No long tasks at all with ours**, so the page answers input the whole time.
+- **Most of what was left at 20k was the canvas arrowheads.** A first version of ours
+  still had OpenLayers' canvas arrowhead layer on top. Switching that layer off
+  (`--hide arrowheads`) took panning at 20k from 11fps to 59fps and the redraw once it
+  stops from 134ms to 2.2ms, one run each. Ours now draws the heads itself, so there's no
+  such layer.
+
+**How far to trust this:** one machine, integrated graphics, 2 counted runs each. Headless
+Chrome draws on the real GPU (it reports the same Intel adapter) but isn't composited to a
+screen, so absolute numbers will differ from a visible window - the gap between the two
+layers is the finding. Idle at 10k came out at 30fps for OpenLayers' layer, which is still
+taking the copied shapes in when timing starts; the other steps are after that. Copies
+shifted a few hundred pixels overlap the originals more than real annotations would, which
+if anything costs ours more (fill area) than OpenLayers'.
+
 ## Running these again
 
 Point them at a throwaway database, since they leave sessions and collections behind. They need Keycloak, the tiler,
@@ -240,7 +295,18 @@ python scripts/eval_latency.py --store http://localhost:5253 --hub http://localh
 python scripts/time_rollback.py --store http://localhost:5253 --rows 20000 --sizes 1 1000 20000 --repeats 5 --json rollback.json
 ```
 
-The conflict grid takes over an hour, and the rest a few minutes each. The simulated people are the Keycloak test users
+The two renderer comparisons need the viewer's dev server (`npm run dev:http`) with alice's annotations on slide 003.
+They write nothing to the database:
+
+```bash
+node --experimental-websocket scripts/map_bench_headless.mjs --counts 10000 25000 50000 --renderers webgl custom --out rendering-custom.json
+```
+
+```bash
+node --experimental-websocket scripts/map_bench_headless.mjs --compare compare.png --out rendering-compare.json
+```
+
+The conflict grid takes over an hour, the renderer benchmark about 25 minutes, and the rest a few minutes each. The simulated people are the Keycloak test users
 `sim1` and up, made the first time they're needed, and `scripts/teardown_users.py` removes them.
 
 Still not measured: real people. Everything here is simulated, so a session with real users, if [ethics](ethics.md) allow it, is what

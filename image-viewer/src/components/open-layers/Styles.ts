@@ -589,5 +589,7 @@ export {
 	sharedDotFlatStyle,
 	penPosition,
 	arrowHeadRadius,
+	arrowHeadMaxRadius,
+	ARROWHEAD_LENGTH_RATIO,
 	dashPattern,
 };

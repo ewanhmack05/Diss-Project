@@ -186,8 +186,13 @@ any edge of the screen - two panels on the same edge split it evenly.
 ## Rendering
 
 Slide tiles, saved annotations, cell-count dots and ROI boxes are drawn with
-WebGL layers. Canvas is only used for arrowheads, the shape currently being
-drawn, and the ruler label. See `docs/rendering.md`.
+WebGL layers. Saved annotations and their arrowheads use our own WebGL layer
+(`open-layers/AnnotationLayer.ts`); the rest are OpenLayers'. Canvas is only
+used for the shape currently being drawn and the ruler label.
+`?renderer=webgl` swaps in OpenLayers' annotation layer with canvas
+arrowheads, and `?renderer=canvas` draws them all on canvas, both for
+comparing. Without WebGL2 the viewer uses OpenLayers' layer. See
+`docs/rendering.md`.
 
 On a volume the slice showing has its neighbours loaded too, as tile layers
 at opacity 0 - a hidden layer wouldn't load anything - so a step to the next
@@ -264,7 +269,8 @@ src/
   components/
     MapNode.tsx           mounts the OpenLayers map, syncs features onto it
     open-layers/          map/view/layer setup, styles, GeoJSON (de)serialisation,
-                            WebGL or canvas renderer, less detail zoomed out
+                            WebGL, our own WebGL or canvas renderer, less
+                            detail zoomed out
     annotation/           FreeForm/ (tool picker, add form), Saved/ (list, edit),
                             Select/ (box and lasso picking, groups), bulk batches
     cell-count/           CellCounter/ (tool picker, during-count, add form),

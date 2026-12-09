@@ -469,14 +469,19 @@ builds the map once the slide's size has come back from the tiler:
 [MapNode.tsx](../../image-viewer/src/components/MapNode.tsx) adds every
 layer and keeps them in step with the contexts. Big sets of features go on
 WebGL layers; small ones that need things WebGL can't do (text, a shape at a
-line's end, style functions) stay on canvas.
+line's end, style functions) stay on canvas. Saved annotations and their
+arrowheads are drawn by our own WebGL layer
+([AnnotationLayer.ts](../../image-viewer/src/components/open-layers/AnnotationLayer.ts),
+see [rendering.md](../rendering.md#our-own-webgl-layer---2026-12-09)), and
+only with `?renderer=webgl`, or without WebGL2, by the two OpenLayers layers
+in the table.
 
 | Layer                             | Renderer | Shows                                                                                                                                                                                                                                                                                                                |
 | --------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Slide tiles                       | WebGL    | The image. Brightness, contrast, gamma and colour gains run in its shader                                                                                                                                                                                                                                            |
 | Saved annotations                 | WebGL    | Every annotation in the collection - minus hidden groups and people, and anything the open Saved list's search and filters leave out. Drawn with less detail zoomed out ([LessDetail.ts](../../image-viewer/src/components/open-layers/LessDetail.ts), see [rendering.md](../rendering.md#less-detail-zoomed-out---2026-10-25)) |
 | Selected annotations              | Canvas   | A teal halo round what's picked on the Select tab                                                                                                                                                                                                                                                                    |
-| Arrowheads                        | Canvas   | The heads of arrow annotations                                                                                                                                                                                                                                                                                       |
+| Arrowheads                        | Canvas   | The heads of arrow annotations - only with `?renderer=webgl`, ours draws them otherwise                                                                                                                                                                                                                              |
 | Viewed annotation                 | Canvas   | A halo round the one picked with View on map                                                                                                                                                                                                                                                                         |
 | Draw                              | Canvas   | The shape being drawn or waiting to be named                                                                                                                                                                                                                                                                         |
 | Cell count dots, ROI              | WebGL    | Your live count                                                                                                                                                                                                                                                                                                      |

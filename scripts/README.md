@@ -81,6 +81,8 @@ layers for annotations and cell-count dots.
 | `seed_stress.py`          | Adds lots of annotations and cell counts to a slide's collection                                                                                                                  |
 | `clean_stress.py`         | Removes exactly what `seed_stress.py` added, and nothing else                                                                                                                     |
 | `map_bench.js`            | Measures the viewer's frame rate while panning and zooming                                                                                                                        |
+| `map_bench_headless.mjs`  | Runs `map_bench.js` in a headless Chrome, for several annotation counts and renderers in one go                                                                                   |
+| `map_compare.js`          | Checks the custom WebGL annotation layer draws what OpenLayers' layers draw                                                                                                       |
 | `simulate_session.py`     | Fills a session with simulated people who move round live - see [below](#simulated-people-in-a-session)                                                                           |
 | `drive_host_3d.py`        | Plays a session's host in 3D on a volume - Follow or Present, camera moves on a timer, a cut, a look here, a marker placed live, going to 2D - for following in a browser and timing it ([volume-live.md](../docs/volume-live.md#54-phase-4-built)) |
 | `simulate_annotations.py` | Same, and the editors draw shapes live in what they're looking at - see [below](#drawing-and-counting)                                                                            |
@@ -173,6 +175,30 @@ options are at the top of the file.
 
 Results so far, and what breaks first, are in
 [docs/rendering.md](../docs/rendering.md#where-the-map-breaks---measured-2026-10-13).
+
+`map_bench_headless.mjs` does the same without a visible window, in a
+headless Chrome that still uses the GPU, and compares the annotation
+renderers (`?renderer=webgl`, `custom`, `canvas`) at several counts. It
+signs in as `alice`, opens the Annotations tool, and sets the count in the
+page by copying or dropping saved shapes, so nothing is written to the
+database. Needs the dev server on port 5174 (`npm run dev:http`), Keycloak,
+the tiler and annotation-store. Node 20 needs the flag; 22 doesn't.
+
+```bash
+node --experimental-websocket scripts/map_bench_headless.mjs --counts 10000 25000 50000 --renderers webgl custom --out bench.json
+node --experimental-websocket scripts/map_bench_headless.mjs --hide arrowheads   # what's left costs what
+node --experimental-websocket scripts/map_bench_headless.mjs --compare compare.png
+```
+
+`--compare` runs `map_compare.js`: up to 60 shapes that don't touch, drawn
+by OpenLayers' WebGL layer (with its canvas arrowheads), by our own layer
+and by OpenLayers' canvas layer, and counts the pixels where they differ,
+overall and by kind of shape. It also checks where a line lands against
+where OpenLayers' own transform says it should, and saves the two side by
+side with the differences in red. `map_compare.js` can also be pasted into
+devtools on the dev server: `await mapCompare()`, `mapCompare.show(40)`,
+`await mapCompare.placement()`. Results are in
+[docs/rendering.md](../docs/rendering.md#our-own-webgl-layer---2026-12-09).
 
 ### Tests
 

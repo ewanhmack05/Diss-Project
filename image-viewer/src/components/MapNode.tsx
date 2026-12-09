@@ -41,9 +41,10 @@ import {
 	sentAreaStyle,
 } from "./open-layers/Styles";
 import { featureToGeoJson, geoJsonToFeature } from "./open-layers/GeoJSON";
+import AnnotationLayer from "./open-layers/AnnotationLayer";
 import { LessDetail } from "./open-layers/LessDetail";
 import { translatePending } from "./open-layers/TranslatePending";
-import { annotationRenderer } from "./open-layers/renderer";
+import { annotationRenderer, hasWebGL2 } from "./open-layers/renderer";
 import { useMapSelection } from "./annotation/Select/useMapSelection";
 import { useOnTheMap } from "./collections/map/useOnTheMap";
 import { degreesToRadians, radiansToDegrees } from "./rotation/rotation";
@@ -302,7 +303,7 @@ function MapNode() {
 	// Whether our measurement is out there, so closing the ruler only clears
 	// our sketch when it's a ruler one, not an annotation half drawn.
 	const rulerSentRef = useRef(false);
-	const annotationsLayerRef = useRef<WebGLVectorLayer<VectorSource> | VectorLayer<VectorSource> | null>(null);
+	const annotationsLayerRef = useRef<WebGLVectorLayer<VectorSource> | VectorLayer<VectorSource> | AnnotationLayer | null>(null);
 	const annotationArrowsLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
 	const viewedAnnotationLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
 	const drawLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
@@ -376,13 +377,17 @@ function MapNode() {
 				// canvas - they only ever hold a feature or two, and need style
 				// functions and text that WebGL layers don't support.
 				// Nothing hit-tests these layers, so that's switched off too.
-				// The GPU draws a copy of the saved annotations with less detail
-				// when zoomed out (see LessDetail); everything else reads the
-				// shapes as saved from annotationsSource.
-				const lessDetail = new LessDetail(annotationsSource);
+				// Saved annotations draw with less detail when zoomed out (see
+				// LessDetail); everything else reads the shapes as saved from
+				// annotationsSource. Our own WebGL layer is the default - it
+				// works out its own levels and draws the arrowheads too, so the
+				// canvas arrowhead layer only goes on the map for the others.
+				const renderer = annotationRenderer(window.location.search, hasWebGL2());
+				const lessDetail = renderer === "custom" ? null : new LessDetail(annotationsSource);
 				lessDetailRef.current = lessDetail;
-				const annotationsLayer =
-					annotationRenderer(window.location.search) === "canvas"
+				const annotationsLayer = !lessDetail
+					? new AnnotationLayer({ source: annotationsSource, visible: annotationsVisible })
+					: renderer === "canvas"
 						? new VectorLayer({
 								source: lessDetail.source,
 								style: annotationStyle,
@@ -514,7 +519,7 @@ function MapNode() {
 					[
 						viewedAnnotationLayer,
 						annotationsLayer,
-						annotationArrowsLayer,
+						...(lessDetail ? [annotationArrowsLayer] : []),
 						drawLayer,
 						cellCountDotsLayer,
 						roiLayer,
@@ -537,7 +542,7 @@ function MapNode() {
 						style: (feature) => remoteViewportOverviewStyle(feature, overviewMap.getSize()?.[0] ?? 0),
 					}),
 				);
-				lessDetail.follow(map);
+				lessDetail?.follow(map);
 				mapRef.current = map;
 				tilesRef.current = tiles;
 				showSlideRef.current = showSlide;
@@ -548,13 +553,14 @@ function MapNode() {
 						viewerMap: {
 							map,
 							lessDetail,
+							annotationsSource,
 							layers: {
 								// Whichever slice is showing.
 							get tiles() {
 								return tiles.current();
 							},
 								annotations: annotationsLayer,
-								arrowheads: annotationArrowsLayer,
+								...(lessDetail ? { arrowheads: annotationArrowsLayer } : {}),
 								dots: cellCountDotsLayer,
 								roi: roiLayer,
 								viewedDots: viewedDotsLayer,
