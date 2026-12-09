@@ -334,6 +334,9 @@ the fitted view and the redraw once the view stops:
   each time the view stops. The earlier "costs nothing worth measuring" above was true
   only while OpenLayers' WebGL layer was the slower of the two. Drawing
   the heads ourselves is what took it off the map.
+- **On other hardware** - a 4x slower CPU and no GPU at all - see
+  [evaluation.md](evaluation.md#other-hardware). On a slow CPU it stays
+  usable to 25k where OpenLayers' layer doesn't; with no GPU nothing is.
 - **At 50k it's the GPU.** 44 fps panning, 33 at worst zooming in, with
   98 chunks and 46MB on the GPU. It holds up; it just isn't 60 on
   integrated graphics.

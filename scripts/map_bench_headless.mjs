@@ -8,6 +8,22 @@
 //   node --experimental-websocket scripts/map_bench_headless.mjs --hide arrowheads tiles   // what's left costs what
 //   node --experimental-websocket scripts/map_bench_headless.mjs --out bench.json
 //   node --experimental-websocket scripts/map_bench_headless.mjs --compare compare.png
+//   node --experimental-websocket scripts/map_bench_headless.mjs --cpu 4 --profile pan   // where the main thread goes
+//
+// --profile records a CPU profile of the last counted run, saves it as
+// <name>-<count>-<renderer>.cpuprofile (open it in devtools' Performance
+// panel) and prints the functions that took the most time themselves.
+//
+// Other hardware, without having it - two tiers that bracket it:
+//
+//   --cpu 4             Chrome's own CPU throttling (DevTools' "4x slowdown",
+//                       what Lighthouse uses for a mid-range phone). Slows the
+//                       main thread only - the GPU runs at full speed.
+//   --gpu software      SwiftShader, Chrome's software WebGL, instead of the GPU
+//                       - what a machine with no usable GPU gets (a VM, remote
+//                       desktop, a blocklisted driver). The floor.
+//
+// Chrome can't slow a GPU down, so anything between the two is a projection.
 //
 // --compare runs map_compare.js instead - whether the custom layer draws
 // what OpenLayers draws - and saves OL, custom and where they differ at
@@ -45,7 +61,10 @@ function options(argv) {
 		out: null,
 		port: 9333,
 		hide: [],
+		profile: null,
 		compare: null,
+		cpu: 1,
+		gpu: "hardware",
 	};
 	for (let i = 2; i < argv.length; i++) {
 		const name = argv[i].replace(/^--/, "");
@@ -55,14 +74,19 @@ function options(argv) {
 		else if (name === "renderers") opts.renderers = values;
 		else if (name === "hide") opts.hide = values;
 		else if (name === "size") opts.size = values[0].split("x").map(Number);
-		else if (name === "runs" || name === "port") opts[name] = Number(values[0]);
+		else if (name === "runs" || name === "port" || name === "cpu") opts[name] = Number(values[0]);
 		else if (name in opts) opts[name] = values[0];
 		else throw new Error(`Unknown option --${name}`);
 	}
+	if (!(opts.cpu >= 1)) throw new Error("--cpu is a slowdown, 1 or more");
+	if (!["hardware", "software"].includes(opts.gpu)) throw new Error("--gpu is hardware or software");
 	return opts;
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Longest one count and renderer can take before it's called a hang.
+const ConfigTimeoutMs = 20 * 60_000;
 
 // Just enough of the DevTools protocol: send a command, wait for its answer.
 async function connect(wsUrl) {
@@ -147,6 +171,24 @@ const setCount = (count) => `(() => {
 	return source.getFeatures().length;
 })()`;
 
+// Time each function spent itself (not in what it called), from a sampled
+// CPU profile, biggest first.
+function selfTimes(profile) {
+	const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+	const ms = new Map();
+	const total = (profile.endTime - profile.startTime) / 1000;
+	profile.samples.forEach((id, i) => {
+		const gap = (profile.timeDeltas[i + 1] ?? 0) / 1000;
+		const { functionName, url, lineNumber } = byId.get(id).callFrame;
+		const file = url.split("/").pop()?.split("?")[0] || "";
+		const key = `${functionName || "(anonymous)"} ${file}${file ? `:${lineNumber + 1}` : ""}`;
+		ms.set(key, (ms.get(key) ?? 0) + gap);
+	});
+	return [...ms]
+		.sort((a, b) => b[1] - a[1])
+		.map(([fn, t]) => ({ function: fn, ms: +t.toFixed(1), "%": +((100 * t) / total).toFixed(1) }));
+}
+
 function median(values) {
 	const ordered = values.filter((v) => typeof v === "number").sort((a, b) => a - b);
 	return ordered.length ? ordered[Math.floor((ordered.length - 1) / 2)] : null;
@@ -164,8 +206,7 @@ async function main() {
 			`--user-data-dir=${profile}`,
 			`--window-size=${opts.size[0]},${opts.size[1]}`,
 			"--force-device-scale-factor=1",
-			"--ignore-gpu-blocklist",
-			"--enable-gpu",
+			...(opts.gpu === "software" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : ["--ignore-gpu-blocklist", "--enable-gpu"]),
 			"--disable-renderer-backgrounding",
 			"--disable-background-timer-throttling",
 			"--no-first-run",
@@ -174,6 +215,7 @@ async function main() {
 		{ stdio: "ignore" },
 	);
 	const rows = [];
+	const save = () => opts.out && writeFileSync(opts.out, JSON.stringify(rows, null, "\t"));
 	try {
 		let target;
 		for (let i = 0; i < 40 && !target; i++) {
@@ -184,9 +226,13 @@ async function main() {
 				.catch(() => undefined);
 		}
 		if (!target) throw new Error("Chrome didn't start");
-		const page = await connect(target.webSocketDebuggerUrl);
-		await page.send("Page.enable");
-		await page.send("Runtime.enable");
+		const attach = async (t) => {
+			const tab = await connect(t.webSocketDebuggerUrl);
+			await tab.send("Page.enable");
+			await tab.send("Runtime.enable");
+			return tab;
+		};
+		let page = await attach(target);
 
 		if (opts.compare) {
 			await openViewer(page, opts, "webgl");
@@ -200,56 +246,104 @@ async function main() {
 			await sleep(500);
 			const { data } = await page.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true });
 			writeFileSync(opts.compare, Buffer.from(data, "base64"));
-			if (opts.out) writeFileSync(opts.out, JSON.stringify({ results, kinds, placement }, null, "	"));
+			if (opts.out) writeFileSync(opts.out, JSON.stringify({ results, kinds, placement }, null, "\t"));
 			opts.counts = [];
 			opts.out = null;
 		}
 
+		const benchOne = async (count, renderer) => {
+			await openViewer(page, opts, renderer);
+			const gpu = await page.evaluate(`(() => {
+				const gl = document.createElement("canvas").getContext("webgl2");
+				const info = gl.getExtension("WEBGL_debug_renderer_info");
+				return gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+			})()`);
+			const have = await page.evaluate(setCount(count));
+			for (const name of opts.hide) await page.evaluate(`window.viewerMap.layers[${JSON.stringify(name)}]?.setVisible(false)`);
+			// Slowed from here, once signed in and loaded - the timing, and
+			// the layers taking in the new shapes, are what it's for.
+			await page.send("Emulation.setCPUThrottlingRate", { rate: opts.cpu });
+			// Give the layers time to take in the new shapes before timing.
+			await sleep(3000 * opts.cpu);
+			await page.evaluate(bench);
+			const runs = [];
+			for (let run = 0; run < opts.runs; run++) {
+				const profiling = opts.profile && run === opts.runs - 1;
+				if (profiling) {
+					await page.send("Profiler.enable");
+					await page.send("Profiler.setSamplingInterval", { interval: 200 });
+					await page.send("Profiler.start");
+				}
+				const result = await page.evaluate(`window.mapBench().then((r) => JSON.parse(JSON.stringify(r)))`);
+				if (profiling) {
+					const { profile } = await page.send("Profiler.stop");
+					const file = `${opts.profile}-${count}-${renderer}.cpuprofile`;
+					writeFileSync(file, JSON.stringify(profile));
+					console.log(`
+${renderer}, ${count} annotations - main thread by function, saved as ${file}`);
+					console.table(selfTimes(profile).slice(0, 20));
+				}
+				if (run > 0 || opts.runs === 1) runs.push(result);
+				process.stderr.write(`${renderer} ${have} run ${run + 1}/${opts.runs}${run === 0 ? " (warm-up)" : ""}\n`);
+			}
+			await page.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+			const size = await page.evaluate(`window.viewerMap.map.getSize().join("x")`);
+			const custom = await page.evaluate(`window.viewerMap.layers.annotations.gl?.stats() ?? null`);
+			for (const step of runs[0].map((r) => r.step)) {
+				const of = runs.map((r) => r.find((s) => s.step === step));
+				rows.push({
+					annotations: have,
+					renderer,
+					cpu: opts.cpu,
+					gpu: opts.gpu,
+					step,
+					fps: median(of.map((s) => s.fps)),
+					"p50 ms": median(of.map((s) => s["p50 ms"])),
+					"p95 ms": median(of.map((s) => s["p95 ms"])),
+					"max ms": median(of.map((s) => s["max ms"])),
+					"long task ms": median(of.map((s) => s["long task ms"])),
+				});
+			}
+			rows.push({ annotations: have, renderer, step: "-", note: `${gpu}, CPU ${opts.cpu}x slower, map ${size}${custom ? `, ${custom.chunks} chunks, ${custom.gpuMegabytes} MB on the GPU` : ""}` });
+		};
+
 		for (const count of opts.counts) {
 			for (const renderer of opts.renderers) {
-				await openViewer(page, opts, renderer);
-				const gpu = await page.evaluate(`(() => {
-					const gl = document.createElement("canvas").getContext("webgl2");
-					const info = gl.getExtension("WEBGL_debug_renderer_info");
-					return gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
-				})()`);
-				const have = await page.evaluate(setCount(count));
-				for (const name of opts.hide) await page.evaluate(`window.viewerMap.layers[${JSON.stringify(name)}]?.setVisible(false)`);
-				// Give the layers time to take in the new shapes before timing.
-				await sleep(3000);
-				await page.evaluate(bench);
-				const runs = [];
-				for (let run = 0; run < opts.runs; run++) {
-					const result = await page.evaluate(`window.mapBench().then((r) => JSON.parse(JSON.stringify(r)))`);
-					if (run > 0 || opts.runs === 1) runs.push(result);
-					process.stderr.write(`${renderer} ${have} run ${run + 1}/${opts.runs}${run === 0 ? " (warm-up)" : ""}\n`);
+				// A tab that crashes or hangs is a result too - software
+				// rendering can run out of memory. Note it, open a fresh tab, and
+				// carry on with the rest.
+				try {
+					await Promise.race([
+						benchOne(count, renderer),
+						sleep(ConfigTimeoutMs).then(() => {
+							throw new Error(`no result after ${ConfigTimeoutMs / 60_000} minutes`);
+						}),
+					]);
+				} catch (error) {
+					process.stderr.write(`${renderer} ${count} failed: ${error.message}\n`);
+					rows.push({ annotations: count, renderer, cpu: opts.cpu, gpu: opts.gpu, step: "-", note: `failed: ${error.message}` });
+					page.close();
+					const fresh = await fetch(`http://127.0.0.1:${opts.port}/json/new?about:blank`, { method: "PUT" }).then((r) => r.json());
+					page = await attach(fresh);
 				}
-				const size = await page.evaluate(`window.viewerMap.map.getSize().join("x")`);
-				const custom = await page.evaluate(`window.viewerMap.layers.annotations.gl?.stats() ?? null`);
-				for (const step of runs[0].map((r) => r.step)) {
-					const of = runs.map((r) => r.find((s) => s.step === step));
-					rows.push({
-						annotations: have,
-						renderer,
-						step,
-						fps: median(of.map((s) => s.fps)),
-						"p50 ms": median(of.map((s) => s["p50 ms"])),
-						"p95 ms": median(of.map((s) => s["p95 ms"])),
-						"max ms": median(of.map((s) => s["max ms"])),
-						"long task ms": median(of.map((s) => s["long task ms"])),
-					});
-				}
-				rows.push({ annotations: have, renderer, step: "-", note: `${gpu}, map ${size}${custom ? `, ${custom.chunks} chunks, ${custom.gpuMegabytes} MB on the GPU` : ""}` });
+				// Saved after each one, so a crash later loses nothing.
+				save();
 			}
 		}
 		page.close();
 	} finally {
 		chrome.kill();
-		await sleep(500);
-		rmSync(profile, { recursive: true, force: true });
+		// Chrome can still be letting go of its files for a moment after it's
+		// killed. A profile left in the temp folder isn't worth losing a
+		// run's results over.
+		try {
+			rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+		} catch (error) {
+			console.warn(`Couldn't remove ${profile}: ${error.message}`);
+		}
 	}
 	if (rows.length) console.table(rows);
-	if (opts.out) writeFileSync(opts.out, JSON.stringify(rows, null, "\t"));
+	save();
 }
 
 main().catch((error) => {

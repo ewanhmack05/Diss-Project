@@ -274,6 +274,81 @@ taking the copied shapes in when timing starts; the other steps are after that. 
 shifted a few hundred pixels overlap the originals more than real annotations would, which
 if anything costs ours more (fill area) than OpenLayers'.
 
+## Other hardware
+
+The numbers above are one laptop. Two tiers bracket other machines without having them,
+both from [map_bench_headless.mjs](../scripts/map_bench_headless.mjs) on the same laptop,
+same map size and data, same 2 counted runs after a warm-up:
+
+- **Slow CPU** (`--cpu 4`) - Chrome's own CPU throttling, 4x slower, the setting
+  Lighthouse uses for a mid-range phone. It slows the main thread only; the GPU runs at
+  full speed. Stands in for an older or low-power laptop.
+- **No usable GPU** (`--gpu software`) - SwiftShader, Chrome's software WebGL, which is
+  what a machine gets when the GPU is missing or blocked: a VM, remote desktop, a
+  blocklisted driver. The floor.
+
+Chrome can't slow a GPU down, so a weaker graphics card than this laptop's sits somewhere
+between the full-speed numbers above and the software floor, and isn't measured.
+
+Each tier also ran with the annotations layer hidden (`--hide annotations`), so what the
+rest of the map costs on its own is known. Data in
+[evaluation-data](evaluation-data): `rendering-cpu4.json`, `rendering-software.json` and
+the two `-no-annotations` files.
+
+### Slow CPU
+
+| Annotations | OpenLayers pan | Ours pan | OpenLayers zoom out | Ours zoom out | OpenLayers settle | Ours settle | OpenLayers long tasks (pan) | Ours long tasks (pan) |
+| ----------- | -------------- | -------- | ------------------- | ------------- | ----------------- | ----------- | --------------------------- | --------------------- |
+| None        | -              | 44.3     | -                   | 46.4          | -                 | 2.1ms       | -                           | 52ms                  |
+| 10,000      | 6.8            | 21.3     | 4.0                 | 26.4          | 448ms             | 15ms        | 2,376ms                     | 520ms                 |
+| 25,000      | 8.8            | 27.8     | 2.3                 | 27.6          | 1,210ms           | 11ms        | 3,378ms                     | 629ms                 |
+| 50,000      | 0.7            | 16.1     | 0.8                 | 9.7           | 1,476ms           | 12ms        | 8,577ms                     | 941ms                 |
+
+- **Ours stays usable at 25k on a slow CPU, OpenLayers' doesn't.** Ours pans at 21-28fps
+  to 25k and 16fps at 50k; OpenLayers' layer is under 10fps from 10k and under 1fps at 50k,
+  with up to 8.6 seconds of long tasks - the page not answering - in one 3-second pan.
+- **The settle stays small.** Ours rises from 2ms to 11-15ms with the CPU 4x slower;
+  OpenLayers' rises from 87-381ms to 0.4-1.5 seconds.
+- **Ours cost main-thread time on a slow CPU, and that's fixed.** The map with no
+  annotations pans at 44fps here; with ours drawing 10k it was 21fps. A CPU profile
+  (`--profile`) put about 14% of the main thread in WebGL setup calls - every chunk's
+  attributes and uniforms set again on every draw, about 35 calls a draw, 7,000 a frame.
+  Each chunk now keeps its layout in a vertex array object, and the view's uniforms go
+  once per pass, so a draw is about 3 calls. The pixel compare is unchanged.
+
+| Annotations | Step     | Before (fps) | After (fps) | Long tasks before | Long tasks after |
+| ----------- | -------- | ------------ | ----------- | ----------------- | ---------------- |
+| 10,000      | Pan      | 21.3         | 53.1        | 520ms             | 113ms            |
+| 10,000      | Zoom out | 26.4         | 43.9        | 609ms             | 0ms              |
+| 25,000      | Pan      | 27.8         | 44.8        | 629ms             | 373ms            |
+| 25,000      | Zoom out | 27.6         | 21.9        | 797ms             | 476ms            |
+| 50,000      | Pan      | 16.1         | 41.5        | 941ms             | 109ms            |
+| 50,000      | Zoom out | 9.7          | 16.7        | 1,937ms           | 495ms            |
+
+  Panning is now within 10% of the map with no annotations at 10k. Zooming at 25k came out
+  slower (zoom in 22.7 to 14.8fps, zoom out 27.6 to 21.9), and the 50k settle went from 12
+  to 26ms. Nothing in the change touches the zoom path beyond the panning draws, and 2
+  counted runs can't tell noise from a real cost - a repeat run would settle it. Data in
+  `rendering-cpu4-vao.json`; the table further up is before the fix.
+- OpenLayers' layer did better at 25k (8.8fps) than at 10k (6.8fps) panning. With 2 runs
+  each that's within how much runs vary; the zoom and settle columns go the expected way.
+
+### No usable GPU
+
+| Annotations | OpenLayers pan | Ours pan | OpenLayers settle | Ours settle |
+| ----------- | -------------- | -------- | ----------------- | ----------- |
+| None        | -              | 9.4      | -                 | 2.1ms       |
+| 10,000      | 0.4            | 1.0      | 809ms             | 5.4ms       |
+
+- **Without a GPU the viewer isn't usable, whatever draws the annotations.** The map with
+  none at all manages 3-9fps across the steps - the slide's tiles go through WebGL too.
+  Annotations take it to about 1fps with ours and under half that with OpenLayers'.
+- **25,000 wasn't run to the end.** An earlier attempt crashed the tab with OpenLayers'
+  layer at 25k, and the 10k result already shows the floor. The runner now notes a crash
+  as a result and carries on.
+- The viewer could say so: a browser reporting SwiftShader as its WebGL renderer could be
+  told the slide will be slow. Not built.
+
 ## Running these again
 
 Point them at a throwaway database, since they leave sessions and collections behind. They need Keycloak, the tiler,
@@ -306,7 +381,19 @@ node --experimental-websocket scripts/map_bench_headless.mjs --counts 10000 2500
 node --experimental-websocket scripts/map_bench_headless.mjs --compare compare.png --out rendering-compare.json
 ```
 
-The conflict grid takes over an hour, the renderer benchmark about 25 minutes, and the rest a few minutes each. The simulated people are the Keycloak test users
+For the hardware tiers, the same with `--cpu 4` or `--gpu software`, and `--hide annotations` for the map on its
+own:
+
+```bash
+node --experimental-websocket scripts/map_bench_headless.mjs --cpu 4 --counts 10000 25000 50000 --renderers webgl default --out rendering-cpu4.json
+```
+
+```bash
+node --experimental-websocket scripts/map_bench_headless.mjs --gpu software --counts 10000 --renderers webgl default --runs 2 --out rendering-software.json
+```
+
+The conflict grid takes over an hour, the renderer benchmark about 25 minutes a tier (longer on software), and the rest
+a few minutes each. The simulated people are the Keycloak test users
 `sim1` and up, made the first time they're needed, and `scripts/teardown_users.py` removes them.
 
 Still not measured: real people. Everything here is simulated, so a session with real users, if [ethics](ethics.md) allow it, is what

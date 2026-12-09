@@ -190,6 +190,25 @@ node --experimental-websocket scripts/map_bench_headless.mjs --hide arrowheads  
 node --experimental-websocket scripts/map_bench_headless.mjs --compare compare.png
 ```
 
+For other hardware without having it, two tiers that bracket it:
+`--cpu 4` slows the main thread with Chrome's own throttling (the GPU runs
+at full speed), and `--gpu software` draws with SwiftShader, Chrome's
+software WebGL - what a machine with no usable GPU gets. Chrome can't slow
+a GPU down, so anything between the two is a projection. Results in
+[docs/evaluation.md](../docs/evaluation.md#other-hardware).
+
+```bash
+node --experimental-websocket scripts/map_bench_headless.mjs --cpu 4 --renderers webgl default
+node --experimental-websocket scripts/map_bench_headless.mjs --gpu software --counts 10000 --renderers default
+```
+
+`default` as a renderer leaves `?renderer` off, so the viewer picks.
+
+`--profile <name>` records a CPU profile of the last counted run, saves it as
+`<name>-<count>-<renderer>.cpuprofile` (open it in devtools' Performance panel) and prints
+the functions that took the most time themselves. Run it once with `--hide annotations`
+too, so you can see what's the annotations and what's the rest of the map.
+
 `--compare` runs `map_compare.js`: up to 60 shapes that don't touch, drawn
 by OpenLayers' WebGL layer (with its canvas arrowheads), by our own layer
 and by OpenLayers' canvas layer, and counts the pixels where they differ,

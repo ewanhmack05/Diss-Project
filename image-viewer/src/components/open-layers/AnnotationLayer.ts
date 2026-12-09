@@ -39,6 +39,10 @@ interface Gpu {
 	fillIndexCount: number;
 	arrows: WebGLBuffer;
 	arrowCount: number;
+	// Each kind's buffers and attribute layout, set up once at upload, so a
+	// draw is a bind and a draw call - setting attributes up again on every
+	// draw was most of this layer's main-thread time on a slow CPU.
+	vaos: { fill: WebGLVertexArrayObject; circle: WebGLVertexArrayObject; segment: WebGLVertexArrayObject; arrow: WebGLVertexArrayObject };
 	origin: [number, number];
 	bytes: number;
 }
@@ -411,6 +415,7 @@ export class AnnotationGL {
 			gl.deleteBuffer(gpu.fillVertices);
 			gl.deleteBuffer(gpu.fillIndices);
 			gl.deleteBuffer(gpu.arrows);
+			for (const vao of Object.values(gpu.vaos)) gl.deleteVertexArray(vao);
 		}
 	}
 
@@ -422,19 +427,71 @@ export class AnnotationGL {
 			gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
 			return buffer;
 		};
+		const segments = array(buffers.segments);
+		const circles = array(buffers.circles);
+		const fillVertices = array(buffers.fillVertices);
+		const arrows = array(buffers.arrows);
+		const attribute = (location: number, size: number, type: number, normalised: boolean, stride: number, offset: number, divisor: number) => {
+			gl.enableVertexAttribArray(location);
+			gl.vertexAttribPointer(location, size, type, normalised, stride, offset);
+			gl.vertexAttribDivisor(location, divisor);
+		};
+		const vao = (layout: () => void) => {
+			const made = gl.createVertexArray();
+			gl.bindVertexArray(made);
+			layout();
+			gl.bindVertexArray(null);
+			return made;
+		};
+		const corners = () => {
+			gl.bindBuffer(gl.ARRAY_BUFFER, this.corners);
+			attribute(0, 2, gl.FLOAT, false, 0, 0, 0);
+		};
 		const fillIndices = gl.createBuffer();
-		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, fillIndices);
-		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, buffers.fillIndices, gl.STATIC_DRAW);
+		const vaos = {
+			fill: vao(() => {
+				gl.bindBuffer(gl.ARRAY_BUFFER, fillVertices);
+				attribute(0, 2, gl.FLOAT, false, FillStride, 0, 0);
+				attribute(1, 4, gl.UNSIGNED_BYTE, true, FillStride, 8, 0);
+				// The index buffer binding is part of the VAO.
+				gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, fillIndices);
+				gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, buffers.fillIndices, gl.STATIC_DRAW);
+			}),
+			circle: vao(() => {
+				corners();
+				gl.bindBuffer(gl.ARRAY_BUFFER, circles);
+				attribute(1, 3, gl.FLOAT, false, CircleStride, 0, 1);
+				attribute(2, 2, gl.FLOAT, false, CircleStride, 12, 1);
+				attribute(3, 4, gl.UNSIGNED_BYTE, true, CircleStride, 20, 1);
+				attribute(4, 4, gl.UNSIGNED_BYTE, true, CircleStride, 24, 1);
+			}),
+			segment: vao(() => {
+				corners();
+				gl.bindBuffer(gl.ARRAY_BUFFER, segments);
+				attribute(1, 2, gl.FLOAT, false, SegmentStride, 0, 1);
+				attribute(2, 2, gl.FLOAT, false, SegmentStride, 8, 1);
+				attribute(3, 3, gl.FLOAT, false, SegmentStride, 16, 1);
+				attribute(4, 4, gl.UNSIGNED_BYTE, true, SegmentStride, 28, 1);
+			}),
+			arrow: vao(() => {
+				gl.bindBuffer(gl.ARRAY_BUFFER, arrows);
+				attribute(1, 2, gl.FLOAT, false, ArrowStride, 0, 1);
+				attribute(2, 2, gl.FLOAT, false, ArrowStride, 8, 1);
+				attribute(3, 2, gl.FLOAT, false, ArrowStride, 16, 1);
+				attribute(4, 4, gl.UNSIGNED_BYTE, true, ArrowStride, 24, 1);
+			}),
+		};
 		return {
-			segments: array(buffers.segments),
+			segments,
 			segmentCount: buffers.segmentCount,
-			circles: array(buffers.circles),
+			circles,
 			circleCount: buffers.circleCount,
-			fillVertices: array(buffers.fillVertices),
+			fillVertices,
 			fillIndices,
 			fillIndexCount: buffers.fillIndices.length,
-			arrows: array(buffers.arrows),
+			arrows,
 			arrowCount: buffers.arrowCount,
+			vaos,
 			origin: buffers.origin,
 			bytes: buffers.segments.byteLength + buffers.circles.byteLength + buffers.fillVertices.byteLength + buffers.fillIndices.byteLength + buffers.arrows.byteLength,
 		};
@@ -504,82 +561,48 @@ export class AnnotationGL {
 			// What it last drew is what levelsToFree keeps alongside a new one.
 			chunk.shown = level;
 		}
+		// The view's matrix, size and scale go to each program once a frame;
+		// only the chunk's origin changes from draw to draw. Worked out here
+		// rather than per draw, so a frame makes no garbage.
 		const transform = frameState.coordinateToPixelTransform;
-		const bindProgram = (program: Program, origin: [number, number], fillPass = 0) => {
-			const u = viewUniforms(transform, origin);
+		const view = viewUniforms(transform, [0, 0]);
+		const [a, b, c, d, e, f] = transform;
+		const pass = (program: Program, fillPass: number, count: (gpu: Gpu) => number, draw: (gpu: Gpu) => void) => {
 			gl.useProgram(program.program);
-			gl.uniformMatrix2fv(program.uniforms.u_linear, false, u.linear);
-			gl.uniform2fv(program.uniforms.u_offset, u.offset);
+			gl.uniformMatrix2fv(program.uniforms.u_linear, false, view.linear);
 			gl.uniform2f(program.uniforms.u_size, width, height);
-			gl.uniform1f(program.uniforms.u_scale, u.scale);
+			gl.uniform1f(program.uniforms.u_scale, view.scale);
 			if (program.uniforms.u_fillPass) gl.uniform1f(program.uniforms.u_fillPass, fillPass);
-		};
-		const attribute = (location: number, size: number, type: number, normalised: boolean, stride: number, offset: number, divisor: number) => {
-			gl.enableVertexAttribArray(location);
-			gl.vertexAttribPointer(location, size, type, normalised, stride, offset);
-			gl.vertexAttribDivisor(location, divisor);
-		};
-		const cornersAt = () => {
-			gl.bindBuffer(gl.ARRAY_BUFFER, this.corners);
-			attribute(0, 2, gl.FLOAT, false, 0, 0, 0);
-		};
-		const off = () => {
-			for (let i = 0; i < 5; i++) {
-				gl.vertexAttribDivisor(i, 0);
-				gl.disableVertexAttribArray(i);
+			for (const gpu of drawn) {
+				if (!count(gpu)) continue;
+				const [ox, oy] = gpu.origin;
+				gl.uniform2f(program.uniforms.u_offset, a * ox + c * oy + e, b * ox + d * oy + f);
+				draw(gpu);
 			}
 		};
+		const programs = this.programs;
 
 		// Every fill under every outline, as OpenLayers' layer draws them.
-		for (const gpu of drawn) {
-			if (!gpu.fillIndexCount) continue;
-			bindProgram(this.programs.fill, gpu.origin);
-			gl.bindBuffer(gl.ARRAY_BUFFER, gpu.fillVertices);
-			attribute(0, 2, gl.FLOAT, false, FillStride, 0, 0);
-			attribute(1, 4, gl.UNSIGNED_BYTE, true, FillStride, 8, 0);
-			gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gpu.fillIndices);
-			gl.drawElements(gl.TRIANGLES, gpu.fillIndexCount, gl.UNSIGNED_INT, 0);
-			off();
-		}
-		const circles = (fillPass: number) => {
-			for (const gpu of drawn) {
-				if (!gpu.circleCount) continue;
-				bindProgram(this.programs!.circle, gpu.origin, fillPass);
-				cornersAt();
-				gl.bindBuffer(gl.ARRAY_BUFFER, gpu.circles);
-				attribute(1, 3, gl.FLOAT, false, CircleStride, 0, 1);
-				attribute(2, 2, gl.FLOAT, false, CircleStride, 12, 1);
-				attribute(3, 4, gl.UNSIGNED_BYTE, true, CircleStride, 20, 1);
-				attribute(4, 4, gl.UNSIGNED_BYTE, true, CircleStride, 24, 1);
-				gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, gpu.circleCount);
-				off();
-			}
-		};
+		pass(programs.fill, 0, (g) => g.fillIndexCount, (g) => {
+			gl.bindVertexArray(g.vaos.fill);
+			gl.drawElements(gl.TRIANGLES, g.fillIndexCount, gl.UNSIGNED_INT, 0);
+		});
+		const circles = (fillPass: number) =>
+			pass(programs.circle, fillPass, (g) => g.circleCount, (g) => {
+				gl.bindVertexArray(g.vaos.circle);
+				gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.circleCount);
+			});
 		circles(1);
-		for (const gpu of drawn) {
-			if (!gpu.segmentCount) continue;
-			bindProgram(this.programs.segment, gpu.origin);
-			cornersAt();
-			gl.bindBuffer(gl.ARRAY_BUFFER, gpu.segments);
-			attribute(1, 2, gl.FLOAT, false, SegmentStride, 0, 1);
-			attribute(2, 2, gl.FLOAT, false, SegmentStride, 8, 1);
-			attribute(3, 3, gl.FLOAT, false, SegmentStride, 16, 1);
-			attribute(4, 4, gl.UNSIGNED_BYTE, true, SegmentStride, 28, 1);
-			gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, gpu.segmentCount);
-			off();
-		}
+		pass(programs.segment, 0, (g) => g.segmentCount, (g) => {
+			gl.bindVertexArray(g.vaos.segment);
+			gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.segmentCount);
+		});
 		circles(0);
-		for (const gpu of drawn) {
-			if (!gpu.arrowCount) continue;
-			bindProgram(this.programs.arrow, gpu.origin);
-			gl.bindBuffer(gl.ARRAY_BUFFER, gpu.arrows);
-			attribute(1, 2, gl.FLOAT, false, ArrowStride, 0, 1);
-			attribute(2, 2, gl.FLOAT, false, ArrowStride, 8, 1);
-			attribute(3, 2, gl.FLOAT, false, ArrowStride, 16, 1);
-			attribute(4, 4, gl.UNSIGNED_BYTE, true, ArrowStride, 24, 1);
-			gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, gpu.arrowCount);
-			off();
-		}
+		pass(programs.arrow, 0, (g) => g.arrowCount, (g) => {
+			gl.bindVertexArray(g.vaos.arrow);
+			gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, g.arrowCount);
+		});
+		gl.bindVertexArray(null);
 		return this.canvas;
 	}
 }
