@@ -309,27 +309,45 @@ the two `-no-annotations` files.
   with up to 8.6 seconds of long tasks - the page not answering - in one 3-second pan.
 - **The settle stays small.** Ours rises from 2ms to 11-15ms with the CPU 4x slower;
   OpenLayers' rises from 87-381ms to 0.4-1.5 seconds.
-- **Ours cost main-thread time on a slow CPU, and that's fixed.** The map with no
-  annotations pans at 44fps here; with ours drawing 10k it was 21fps. A CPU profile
-  (`--profile`) put about 14% of the main thread in WebGL setup calls - every chunk's
-  attributes and uniforms set again on every draw, about 35 calls a draw, 7,000 a frame.
-  Each chunk now keeps its layout in a vertex array object, and the view's uniforms go
-  once per pass, so a draw is about 3 calls. The pixel compare is unchanged.
+- **Ours cost main-thread time on a slow CPU; vertex array objects cut some of it.** The map
+  with no annotations panned at 44fps in this run; with ours drawing 10k it was 21fps. A CPU
+  profile (`--profile`) put about 14% of the main thread in WebGL setup calls - every
+  chunk's attributes and uniforms set again on every draw, about 35 calls a draw. Each chunk
+  now keeps its layout in a vertex array object and the view's uniforms go once per pass, so
+  a draw is about 3 calls. The pixel compare is unchanged.
 
-| Annotations | Step     | Before (fps) | After (fps) | Long tasks before | Long tasks after |
-| ----------- | -------- | ------------ | ----------- | ----------------- | ---------------- |
-| 10,000      | Pan      | 21.3         | 53.1        | 520ms             | 113ms            |
-| 10,000      | Zoom out | 26.4         | 43.9        | 609ms             | 0ms              |
-| 25,000      | Pan      | 27.8         | 44.8        | 629ms             | 373ms            |
-| 25,000      | Zoom out | 27.6         | 21.9        | 797ms             | 476ms            |
-| 50,000      | Pan      | 16.1         | 41.5        | 941ms             | 109ms            |
-| 50,000      | Zoom out | 9.7          | 16.7        | 1,937ms           | 495ms            |
+  Measured before and after in one sitting per block, 4 counted runs each. 10k had its own
+  sitting, with a run with the annotations hidden alongside:
 
-  Panning is now within 10% of the map with no annotations at 10k. Zooming at 25k came out
-  slower (zoom in 22.7 to 14.8fps, zoom out 27.6 to 21.9), and the 50k settle went from 12
-  to 26ms. Nothing in the change touches the zoom path beyond the panning draws, and 2
-  counted runs can't tell noise from a real cost - a repeat run would settle it. Data in
-  `rendering-cpu4-vao.json`; the table further up is before the fix.
+| Annotations | Step          | None (fps) | Before (fps) | After (fps) | Long tasks before | Long tasks after |
+| ----------- | ------------- | ---------- | ------------ | ----------- | ----------------- | ---------------- |
+| 10,000      | Pan           | 57.8       | 52.6         | 56.9        | 199ms             | 0ms              |
+| 10,000      | Pan zoomed in | 57.0       | 49.8         | 55.6        | 143ms             | 53ms             |
+| 10,000      | Zoom in       | 37.5       | 37.4         | 39.4        | 286ms             | 116ms            |
+| 10,000      | Settle        | 1.9ms      | 6.2ms        | 3.2ms       | -                 | -                |
+
+  At 10k, ours now pans within 2% of the map with no annotations at all, and the long
+  tasks while panning are gone.
+
+| Annotations | Step         | Before (fps) | After (fps) | Long tasks before | Long tasks after |
+| ----------- | ------------ | ------------ | ----------- | ----------------- | ---------------- |
+| 25,000      | Pan          | 53.4         | 55.8        | 96ms              | 52ms             |
+| 25,000      | Zoom in      | 26.1         | 27.4        | 605ms             | 394ms            |
+| 25,000      | Zoom out     | 38.0         | 32.7        | 502ms             | 429ms            |
+| 50,000      | Pan          | 42.3         | 50.8        | 187ms             | 0ms              |
+| 50,000      | Zoom out     | 23.8         | 32.9        | 701ms             | 549ms            |
+| 50,000      | Pan back out | 38.4         | 51.4        | 240ms             | 0ms              |
+
+  A modest gain, biggest at 50k, and long tasks down nearly everywhere. Zoom out at 25k is
+  the one step that came out lower, by less than runs vary.
+
+- **Compare runs from one sitting only.** A first after-run, against the table above, seemed
+  to show panning at 10k going from 21 to 53fps and zooming at 25k getting slower. Both were
+  the laptop: the same old code panned at 53fps at 25k later the same day. `--cpu 4` slows
+  the CPU relative to how fast it is right then - power, heat and whatever else is running
+  all move it. The tables in this section are each from one sitting; numbers from different
+  ones aren't comparable. Data: `rendering-cpu4-vao-before.json` and
+  `rendering-cpu4-vao-after.json` for 25k and 50k, `rendering-cpu4-vao-10k-*.json` for 10k.
 - OpenLayers' layer did better at 25k (8.8fps) than at 10k (6.8fps) panning. With 2 runs
   each that's within how much runs vary; the zoom and settle columns go the expected way.
 

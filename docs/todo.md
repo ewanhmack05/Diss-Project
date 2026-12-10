@@ -356,10 +356,6 @@ The per-person on/off is done (see Done). Still open:
   it's only been timed on this laptop's Intel graphics, with a slow-CPU and
   a no-GPU tier projected from it. See
   [evaluation.md](evaluation.md#other-hardware)
-- Zooming at 25k on a 4x slower CPU came out slower after the vertex
-  array object change (22.7 to 14.8fps zoom in) while panning more than
-  doubled - run the slow-CPU tier again to tell noise from a real cost.
-  See [evaluation.md](evaluation.md#slow-cpu)
 - Tell people on a machine with no usable GPU (WebGL renderer reports
   SwiftShader) that the slide will be slow - the tiles alone are 3-9fps there
 - Cell-count dots don't need it - OpenLayers already draws them as circles

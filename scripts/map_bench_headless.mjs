@@ -312,11 +312,12 @@ ${renderer}, ${count} annotations - main thread by function, saved as ${file}`);
 				// A tab that crashes or hangs is a result too - software
 				// rendering can run out of memory. Note it, open a fresh tab, and
 				// carry on with the rest.
+				let timer;
 				try {
 					await Promise.race([
 						benchOne(count, renderer),
-						sleep(ConfigTimeoutMs).then(() => {
-							throw new Error(`no result after ${ConfigTimeoutMs / 60_000} minutes`);
+						new Promise((_, reject) => {
+							timer = setTimeout(() => reject(new Error(`no result after ${ConfigTimeoutMs / 60_000} minutes`)), ConfigTimeoutMs);
 						}),
 					]);
 				} catch (error) {
@@ -326,6 +327,8 @@ ${renderer}, ${count} annotations - main thread by function, saved as ${file}`);
 					const fresh = await fetch(`http://127.0.0.1:${opts.port}/json/new?about:blank`, { method: "PUT" }).then((r) => r.json());
 					page = await attach(fresh);
 				}
+				// A timer left running keeps Node alive for up to 20 minutes after the last run.
+				clearTimeout(timer);
 				// Saved after each one, so a crash later loses nothing.
 				save();
 			}
