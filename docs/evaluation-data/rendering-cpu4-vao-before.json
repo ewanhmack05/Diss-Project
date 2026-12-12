@@ -1,0 +1,182 @@
+[
+	{
+		"annotations": 25000,
+		"renderer": "default",
+		"cpu": 4,
+		"gpu": "hardware",
+		"step": "idle",
+		"fps": 60,
+		"p50 ms": 16.7,
+		"p95 ms": 16.8,
+		"max ms": 18.5,
+		"long task ms": 0
+	},
+	{
+		"annotations": 25000,
+		"renderer": "default",
+		"cpu": 4,
+		"gpu": "hardware",
+		"step": "pan",
+		"fps": 53.4,
+		"p50 ms": 16.7,
+		"p95 ms": 33.3,
+		"max ms": 99,
+		"long task ms": 96
+	},
+	{
+		"annotations": 25000,
+		"renderer": "default",
+		"cpu": 4,
+		"gpu": "hardware",
+		"step": "zoom in",
+		"fps": 26.1,
+		"p50 ms": 16.8,
+		"p95 ms": 83.4,
+		"max ms": 133.2,
+		"long task ms": 605
+	},
+	{
+		"annotations": 25000,
+		"renderer": "default",
+		"cpu": 4,
+		"gpu": "hardware",
+		"step": "pan zoomed in",
+		"fps": 46.6,
+		"p50 ms": 16.7,
+		"p95 ms": 33.3,
+		"max ms": 116.7,
+		"long task ms": 321
+	},
+	{
+		"annotations": 25000,
+		"renderer": "default",
+		"cpu": 4,
+		"gpu": "hardware",
+		"step": "zoom out",
+		"fps": 38,
+		"p50 ms": 16.7,
+		"p95 ms": 66.5,
+		"max ms": 150.2,
+		"long task ms": 502
+	},
+	{
+		"annotations": 25000,
+		"renderer": "default",
+		"cpu": 4,
+		"gpu": "hardware",
+		"step": "pan back out",
+		"fps": 54.2,
+		"p50 ms": 16.7,
+		"p95 ms": 33.3,
+		"max ms": 66.8,
+		"long task ms": 72
+	},
+	{
+		"annotations": 25000,
+		"renderer": "default",
+		"cpu": 4,
+		"gpu": "hardware",
+		"step": "settle (redraw ms)",
+		"fps": null,
+		"p50 ms": 4.8,
+		"p95 ms": null,
+		"max ms": 9.7,
+		"long task ms": null
+	},
+	{
+		"annotations": 25000,
+		"renderer": "default",
+		"step": "-",
+		"note": "ANGLE (Intel, Intel(R) Graphics (0x00007DD5) Direct3D11 vs_5_0 ps_5_0, D3D11), CPU 4x slower, map 1582x804, 49 chunks, 19.5 MB on the GPU"
+	},
+	{
+		"annotations": 50000,
+		"renderer": "default",
+		"cpu": 4,
+		"gpu": "hardware",
+		"step": "idle",
+		"fps": 60,
+		"p50 ms": 16.7,
+		"p95 ms": 16.8,
+		"max ms": 16.9,
+		"long task ms": 0
+	},
+	{
+		"annotations": 50000,
+		"renderer": "default",
+		"cpu": 4,
+		"gpu": "hardware",
+		"step": "pan",
+		"fps": 42.3,
+		"p50 ms": 16.7,
+		"p95 ms": 33.4,
+		"max ms": 83.3,
+		"long task ms": 187
+	},
+	{
+		"annotations": 50000,
+		"renderer": "default",
+		"cpu": 4,
+		"gpu": "hardware",
+		"step": "zoom in",
+		"fps": 25.5,
+		"p50 ms": 33.3,
+		"p95 ms": 83.2,
+		"max ms": 216.7,
+		"long task ms": 672
+	},
+	{
+		"annotations": 50000,
+		"renderer": "default",
+		"cpu": 4,
+		"gpu": "hardware",
+		"step": "pan zoomed in",
+		"fps": 35.2,
+		"p50 ms": 16.8,
+		"p95 ms": 50.1,
+		"max ms": 116.6,
+		"long task ms": 435
+	},
+	{
+		"annotations": 50000,
+		"renderer": "default",
+		"cpu": 4,
+		"gpu": "hardware",
+		"step": "zoom out",
+		"fps": 23.8,
+		"p50 ms": 33.3,
+		"p95 ms": 66.8,
+		"max ms": 149.9,
+		"long task ms": 701
+	},
+	{
+		"annotations": 50000,
+		"renderer": "default",
+		"cpu": 4,
+		"gpu": "hardware",
+		"step": "pan back out",
+		"fps": 38.4,
+		"p50 ms": 16.7,
+		"p95 ms": 33.5,
+		"max ms": 100,
+		"long task ms": 240
+	},
+	{
+		"annotations": 50000,
+		"renderer": "default",
+		"cpu": 4,
+		"gpu": "hardware",
+		"step": "settle (redraw ms)",
+		"fps": null,
+		"p50 ms": 11.5,
+		"p95 ms": null,
+		"max ms": 25.3,
+		"long task ms": null
+	},
+	{
+		"annotations": 50000,
+		"renderer": "default",
+		"step": "-",
+		"note": "ANGLE (Intel, Intel(R) Graphics (0x00007DD5) Direct3D11 vs_5_0 ps_5_0, D3D11), CPU 4x slower, map 1582x804, 98 chunks, 33.1 MB on the GPU"
+	}
+]

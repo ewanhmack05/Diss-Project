@@ -61,6 +61,8 @@ gone without caring about the API.
 | [clean_stress.py](../../scripts/clean_stress.py)                                                                         | Removes exactly what `seed_stress.py` added, and nothing else.                                                                                            |
 | [keycloak_login.py](../../scripts/keycloak_login.py)                                                                     | Signs the Python scripts in through Keycloak's real sign-in page. Not run on its own.                                                                     |
 | [map_bench.js](../../scripts/map_bench.js)                                                                               | Pasted into the browser console. Pans and zooms the map and reports frame times.                                                                          |
+| [map_bench_headless.mjs](../../scripts/map_bench_headless.mjs)                                                           | Runs map_bench.js in a headless Chrome on the GPU, for several counts and renderers.                                                                      |
+| [map_compare.js](../../scripts/map_compare.js)                                                                           | Pixel check that the custom WebGL layer draws what OpenLayers draws.                                                                                      |
 | [sql/](../../scripts/sql)                                                                                                | Row counts, targeted deletes and a full reset for the annotation-store database.                                                                          |
 | [test_keycloak_login.py](../../scripts/test_keycloak_login.py), [test_seed_stress.py](../../scripts/test_seed_stress.py) | Unit tests for the parts that don't need anything running.                                                                                                |
 
@@ -242,8 +244,9 @@ with ruff.
 - **No realtime load.** Nothing stress-tests the hub - many people in a room,
   op rates, or what happens when a big count goes over the hub's 1MB
   message limit.
-- **`map_bench.js` is manual.** Paste, run, copy the table. It isn't wired
-  into CI or a headless browser.
+- **`map_bench.js` isn't in CI.** `map_bench_headless.mjs` runs it in a
+  headless Chrome, but needs the dev server and the services up, so it's
+  run by hand.
 - **Hard-coded ports and dev credentials** as defaults (`alice` /
   `password`, `localhost:5252`) - fine for local use, all overridable.
 

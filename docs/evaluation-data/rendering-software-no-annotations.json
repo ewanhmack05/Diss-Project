@@ -1,0 +1,92 @@
+[
+	{
+		"annotations": 10000,
+		"renderer": "default",
+		"cpu": 1,
+		"gpu": "software",
+		"step": "idle",
+		"fps": 54.1,
+		"p50 ms": 16.7,
+		"p95 ms": 16.7,
+		"max ms": 116.7,
+		"long task ms": 0
+	},
+	{
+		"annotations": 10000,
+		"renderer": "default",
+		"cpu": 1,
+		"gpu": "software",
+		"step": "pan",
+		"fps": 9.4,
+		"p50 ms": 116.6,
+		"p95 ms": 166.5,
+		"max ms": 266.7,
+		"long task ms": 0
+	},
+	{
+		"annotations": 10000,
+		"renderer": "default",
+		"cpu": 1,
+		"gpu": "software",
+		"step": "zoom in",
+		"fps": 8.6,
+		"p50 ms": 133.3,
+		"p95 ms": 516.5,
+		"max ms": 516.5,
+		"long task ms": 0
+	},
+	{
+		"annotations": 10000,
+		"renderer": "default",
+		"cpu": 1,
+		"gpu": "software",
+		"step": "pan zoomed in",
+		"fps": 3.2,
+		"p50 ms": 349.9,
+		"p95 ms": 449.9,
+		"max ms": 449.9,
+		"long task ms": 880
+	},
+	{
+		"annotations": 10000,
+		"renderer": "default",
+		"cpu": 1,
+		"gpu": "software",
+		"step": "zoom out",
+		"fps": 3.5,
+		"p50 ms": 283.3,
+		"p95 ms": 416.6,
+		"max ms": 416.6,
+		"long task ms": 190
+	},
+	{
+		"annotations": 10000,
+		"renderer": "default",
+		"cpu": 1,
+		"gpu": "software",
+		"step": "pan back out",
+		"fps": 6.6,
+		"p50 ms": 150,
+		"p95 ms": 216.7,
+		"max ms": 283.2,
+		"long task ms": 0
+	},
+	{
+		"annotations": 10000,
+		"renderer": "default",
+		"cpu": 1,
+		"gpu": "software",
+		"step": "settle (redraw ms)",
+		"fps": null,
+		"p50 ms": 2.1,
+		"p95 ms": null,
+		"max ms": 57.2,
+		"long task ms": null
+	},
+	{
+		"annotations": 10000,
+		"renderer": "default",
+		"step": "-",
+		"note": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver), CPU 1x slower, map 1582x804, 40 chunks, 0.3 MB on the GPU"
+	}
+]

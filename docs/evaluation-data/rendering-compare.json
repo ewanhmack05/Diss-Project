@@ -1,0 +1,268 @@
+{
+	"results": [
+		{
+			"slide px per screen px": 8,
+			"shapes": "2 circle, 2 freehand, 3 polygon, 2 rectangle, 2 line, 1 arrow",
+			"inked px": 205918,
+			"differ %": 0.23,
+			"slightly %": 2.55,
+			"OL off by": "-1.02, -0.26",
+			"custom off by": "-1.45, -0.58"
+		},
+		{
+			"slide px per screen px": 40,
+			"shapes": "5 polygon, 18 rectangle, 14 line, 6 freehand, 15 arrow, 2 circle",
+			"inked px": 46773,
+			"differ %": 1.19,
+			"slightly %": 11.96,
+			"OL off by": "-0.38, -0.17",
+			"custom off by": "0.32, -0.08"
+		},
+		{
+			"slide px per screen px": 200,
+			"shapes": "7 circle, 15 line, 9 polygon, 6 arrow, 7 freehand, 16 rectangle",
+			"inked px": 5780,
+			"differ %": 7.11,
+			"slightly %": 21.38,
+			"OL off by": "-0.42, 0.38",
+			"custom off by": "-0.86, 0.86"
+		}
+	],
+	"kinds": [
+		{
+			"slide px per screen px": 8,
+			"kind": "circle",
+			"shapes": 2,
+			"inked px": 24059,
+			"differ %": 1.43
+		},
+		{
+			"slide px per screen px": 8,
+			"kind": "freehand dashed",
+			"shapes": 1,
+			"inked px": 576,
+			"differ %": 2.26
+		},
+		{
+			"slide px per screen px": 8,
+			"kind": "polygon",
+			"shapes": 1,
+			"inked px": 32788,
+			"differ %": 0.03
+		},
+		{
+			"slide px per screen px": 8,
+			"kind": "rectangle dashed",
+			"shapes": 2,
+			"inked px": 115017,
+			"differ %": 0.01
+		},
+		{
+			"slide px per screen px": 8,
+			"kind": "freehand",
+			"shapes": 1,
+			"inked px": 794,
+			"differ %": 1.64
+		},
+		{
+			"slide px per screen px": 8,
+			"kind": "line dashed",
+			"shapes": 2,
+			"inked px": 1479,
+			"differ %": 0.14
+		},
+		{
+			"slide px per screen px": 8,
+			"kind": "arrow",
+			"shapes": 1,
+			"inked px": 449,
+			"differ %": 3.79
+		},
+		{
+			"slide px per screen px": 8,
+			"kind": "polygon dashed",
+			"shapes": 2,
+			"inked px": 30721,
+			"differ %": 0.18
+		},
+		{
+			"slide px per screen px": 40,
+			"kind": "polygon",
+			"shapes": 5,
+			"inked px": 7194,
+			"differ %": 0.31
+		},
+		{
+			"slide px per screen px": 40,
+			"kind": "rectangle dashed",
+			"shapes": 8,
+			"inked px": 12510,
+			"differ %": 0.44
+		},
+		{
+			"slide px per screen px": 40,
+			"kind": "line dashed",
+			"shapes": 9,
+			"inked px": 1016,
+			"differ %": 0.49
+		},
+		{
+			"slide px per screen px": 40,
+			"kind": "freehand dashed",
+			"shapes": 2,
+			"inked px": 642,
+			"differ %": 4.52
+		},
+		{
+			"slide px per screen px": 40,
+			"kind": "line",
+			"shapes": 5,
+			"inked px": 1020,
+			"differ %": 0.2
+		},
+		{
+			"slide px per screen px": 40,
+			"kind": "arrow",
+			"shapes": 8,
+			"inked px": 1960,
+			"differ %": 6.02
+		},
+		{
+			"slide px per screen px": 40,
+			"kind": "circle",
+			"shapes": 2,
+			"inked px": 2990,
+			"differ %": 1.37
+		},
+		{
+			"slide px per screen px": 40,
+			"kind": "freehand",
+			"shapes": 4,
+			"inked px": 1632,
+			"differ %": 1.84
+		},
+		{
+			"slide px per screen px": 40,
+			"kind": "rectangle",
+			"shapes": 10,
+			"inked px": 16486,
+			"differ %": 0.2
+		},
+		{
+			"slide px per screen px": 40,
+			"kind": "arrow dashed",
+			"shapes": 7,
+			"inked px": 1213,
+			"differ %": 14.34
+		},
+		{
+			"slide px per screen px": 200,
+			"kind": "circle",
+			"shapes": 6,
+			"inked px": 1077,
+			"differ %": 6.87
+		},
+		{
+			"slide px per screen px": 200,
+			"kind": "line",
+			"shapes": 7,
+			"inked px": 188,
+			"differ %": 0
+		},
+		{
+			"slide px per screen px": 200,
+			"kind": "polygon dashed",
+			"shapes": 2,
+			"inked px": 150,
+			"differ %": 13.33
+		},
+		{
+			"slide px per screen px": 200,
+			"kind": "arrow dashed",
+			"shapes": 4,
+			"inked px": 152,
+			"differ %": 5.26
+		},
+		{
+			"slide px per screen px": 200,
+			"kind": "line dashed",
+			"shapes": 8,
+			"inked px": 267,
+			"differ %": 0.37
+		},
+		{
+			"slide px per screen px": 200,
+			"kind": "freehand",
+			"shapes": 5,
+			"inked px": 303,
+			"differ %": 4.95
+		},
+		{
+			"slide px per screen px": 200,
+			"kind": "polygon",
+			"shapes": 7,
+			"inked px": 1382,
+			"differ %": 2.97
+		},
+		{
+			"slide px per screen px": 200,
+			"kind": "rectangle",
+			"shapes": 10,
+			"inked px": 908,
+			"differ %": 5.84
+		},
+		{
+			"slide px per screen px": 200,
+			"kind": "arrow",
+			"shapes": 2,
+			"inked px": 109,
+			"differ %": 14.68
+		},
+		{
+			"slide px per screen px": 200,
+			"kind": "rectangle dashed",
+			"shapes": 6,
+			"inked px": 372,
+			"differ %": 8.6
+		},
+		{
+			"slide px per screen px": 200,
+			"kind": "freehand dashed",
+			"shapes": 2,
+			"inked px": 48,
+			"differ %": 10.42
+		},
+		{
+			"slide px per screen px": 200,
+			"kind": "circle dashed",
+			"shapes": 1,
+			"inked px": 824,
+			"differ %": 17.72
+		}
+	],
+	"placement": [
+		{
+			"layer": "where it should be",
+			"x": 656.48,
+			"y": 278.55
+		},
+		{
+			"layer": "ol",
+			"x": 656.5,
+			"y": 278.51,
+			"canvas size": "1582x804"
+		},
+		{
+			"layer": "custom",
+			"x": 656.48,
+			"y": 278.55,
+			"canvas size": "1582x804"
+		},
+		{
+			"layer": "canvas",
+			"x": 656.5,
+			"y": 278.5,
+			"canvas size": "1582x804"
+		}
+	]
+}

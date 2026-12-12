@@ -219,6 +219,154 @@ This is a laptop's integrated graphics, and [rendering.md](rendering.md)'s numbe
 is open, so they only timed the slide. A redraw of 0.4ms against an earlier 64ms gave it away, and those runs were thrown out. `map_bench.js`
 now says which layers are drawing, and warns if the annotations aren't.
 
+## Our own WebGL against OpenLayers
+
+Saved annotations drawn by OpenLayers' WebGL layer (with its canvas arrowhead layer, as
+the viewer had it, now `?renderer=webgl`) against our own WebGL layer, now the default - see
+[rendering.md](rendering.md#our-own-webgl-layer---2026-12-09) for how it works and the
+check that it draws the same thing. Measured 9 December 2026 on the same laptop as above
+(Intel integrated graphics, Direct3D 11), with
+[map_bench_headless.mjs](../scripts/map_bench_headless.mjs): headless Chrome 158 on the
+GPU, a 1582x804 map at device pixel ratio 1, slide 003. The counts are set in the page
+from alice's 20,000 saved annotations - copied and shifted for 25k and 50k - so every
+renderer draws the same shapes. A fresh page per count and renderer, 3 runs, the first a
+warm-up: each cell is the median of the other 2. Data in
+[evaluation-data/rendering-custom.json](evaluation-data/rendering-custom.json).
+
+| Annotations | Step                   | OpenLayers fps | Ours fps | OpenLayers worst frame | Ours worst frame | OpenLayers long tasks | Ours long tasks |
+| ----------- | ---------------------- | -------------- | -------- | ---------------------- | ---------------- | --------------------- | --------------- |
+| 10,000      | Pan                    | 20.4           | 60       | 67ms                   | 17ms             | 63ms                  | 0               |
+| 10,000      | Zoom in                | 14.7           | 59.5     | 383ms                  | 17ms             | 852ms                 | 0               |
+| 10,000      | Pan zoomed in          | 24.8           | 60       | 84ms                   | 17ms             | 156ms                 | 0               |
+| 10,000      | Zoom out               | 14             | 60       | 500ms                  | 18ms             | 1,118ms               | 0               |
+| 10,000      | Pan back out           | 20.9           | 60       | 100ms                  | 18ms             | 155ms                 | 0               |
+| 10,000      | A redraw once it stops | 87ms           | 2.5ms    | 122ms                  | 5.6ms            | -                     | -               |
+| 25,000      | Pan                    | 5.8            | 55.3     | 500ms                  | 18ms             | 670ms                 | 0               |
+| 25,000      | Zoom in                | 5.5            | 53.9     | 666ms                  | 18ms             | 1,540ms               | 0               |
+| 25,000      | Pan zoomed in          | 7.7            | 60       | 200ms                  | 18ms             | 666ms                 | 0               |
+| 25,000      | Zoom out               | 3.3            | 60       | 1,433ms                | 17ms             | 1,850ms               | 0               |
+| 25,000      | Pan back out           | 5.1            | 60       | 467ms                  | 17ms             | 1,031ms               | 0               |
+| 25,000      | A redraw once it stops | 250ms          | 2.0ms    | 435ms                  | 4.9ms            | -                     | -               |
+| 50,000      | Pan                    | 3.0            | 43.7     | 583ms                  | 50ms             | 1,823ms               | 0               |
+| 50,000      | Zoom in                | 4.1            | 32.8     | 583ms                  | 34ms             | 659ms                 | 0               |
+| 50,000      | Pan zoomed in          | 3.7            | 44.9     | 917ms                  | 50ms             | 1,183ms               | 0               |
+| 50,000      | Zoom out               | 2.8            | 41.9     | 750ms                  | 34ms             | 2,483ms               | 0               |
+| 50,000      | Pan back out           | 3.1            | 52.5     | 600ms                  | 18ms             | 1,969ms               | 0               |
+| 50,000      | A redraw once it stops | 381ms          | 5.9ms    | 648ms                  | 11ms             | -                     | -               |
+
+- **Ours is 60fps to 25k and still usable at 50k**, where OpenLayers' layer is 3-8fps from
+  25k up. At 50k ours is 33-53fps with no long tasks, so what's left is the GPU drawing,
+  not the main thread.
+- **The redraw once the view stops drops from hundreds of milliseconds to a few.** That
+  was OpenLayers rebuilding its buffers; ours never rebuilds them for a change of view.
+- **No long tasks at all with ours**, so the page answers input the whole time.
+- **Most of what was left at 20k was the canvas arrowheads.** A first version of ours
+  still had OpenLayers' canvas arrowhead layer on top. Switching that layer off
+  (`--hide arrowheads`) took panning at 20k from 11fps to 59fps and the redraw once it
+  stops from 134ms to 2.2ms, one run each. Ours now draws the heads itself, so there's no
+  such layer.
+
+**How far to trust this:** one machine, integrated graphics, 2 counted runs each. Headless
+Chrome draws on the real GPU (it reports the same Intel adapter) but isn't composited to a
+screen, so absolute numbers will differ from a visible window - the gap between the two
+layers is the finding. Idle at 10k came out at 30fps for OpenLayers' layer, which is still
+taking the copied shapes in when timing starts; the other steps are after that. Copies
+shifted a few hundred pixels overlap the originals more than real annotations would, which
+if anything costs ours more (fill area) than OpenLayers'.
+
+## Other hardware
+
+The numbers above are one laptop. Two tiers bracket other machines without having them,
+both from [map_bench_headless.mjs](../scripts/map_bench_headless.mjs) on the same laptop,
+same map size and data, same 2 counted runs after a warm-up:
+
+- **Slow CPU** (`--cpu 4`) - Chrome's own CPU throttling, 4x slower, the setting
+  Lighthouse uses for a mid-range phone. It slows the main thread only; the GPU runs at
+  full speed. Stands in for an older or low-power laptop.
+- **No usable GPU** (`--gpu software`) - SwiftShader, Chrome's software WebGL, which is
+  what a machine gets when the GPU is missing or blocked: a VM, remote desktop, a
+  blocklisted driver. The floor.
+
+Chrome can't slow a GPU down, so a weaker graphics card than this laptop's sits somewhere
+between the full-speed numbers above and the software floor, and isn't measured.
+
+Each tier also ran with the annotations layer hidden (`--hide annotations`), so what the
+rest of the map costs on its own is known. Data in
+[evaluation-data](evaluation-data): `rendering-cpu4.json`, `rendering-software.json` and
+the two `-no-annotations` files.
+
+### Slow CPU
+
+| Annotations | OpenLayers pan | Ours pan | OpenLayers zoom out | Ours zoom out | OpenLayers settle | Ours settle | OpenLayers long tasks (pan) | Ours long tasks (pan) |
+| ----------- | -------------- | -------- | ------------------- | ------------- | ----------------- | ----------- | --------------------------- | --------------------- |
+| None        | -              | 44.3     | -                   | 46.4          | -                 | 2.1ms       | -                           | 52ms                  |
+| 10,000      | 6.8            | 21.3     | 4.0                 | 26.4          | 448ms             | 15ms        | 2,376ms                     | 520ms                 |
+| 25,000      | 8.8            | 27.8     | 2.3                 | 27.6          | 1,210ms           | 11ms        | 3,378ms                     | 629ms                 |
+| 50,000      | 0.7            | 16.1     | 0.8                 | 9.7           | 1,476ms           | 12ms        | 8,577ms                     | 941ms                 |
+
+- **Ours stays usable at 25k on a slow CPU, OpenLayers' doesn't.** Ours pans at 21-28fps
+  to 25k and 16fps at 50k; OpenLayers' layer is under 10fps from 10k and under 1fps at 50k,
+  with up to 8.6 seconds of long tasks - the page not answering - in one 3-second pan.
+- **The settle stays small.** Ours rises from 2ms to 11-15ms with the CPU 4x slower;
+  OpenLayers' rises from 87-381ms to 0.4-1.5 seconds.
+- **Ours cost main-thread time on a slow CPU; vertex array objects cut some of it.** The map
+  with no annotations panned at 44fps in this run; with ours drawing 10k it was 21fps. A CPU
+  profile (`--profile`) put about 14% of the main thread in WebGL setup calls - every
+  chunk's attributes and uniforms set again on every draw, about 35 calls a draw. Each chunk
+  now keeps its layout in a vertex array object and the view's uniforms go once per pass, so
+  a draw is about 3 calls. The pixel compare is unchanged.
+
+  Measured before and after in one sitting per block, 4 counted runs each. 10k had its own
+  sitting, with a run with the annotations hidden alongside:
+
+| Annotations | Step          | None (fps) | Before (fps) | After (fps) | Long tasks before | Long tasks after |
+| ----------- | ------------- | ---------- | ------------ | ----------- | ----------------- | ---------------- |
+| 10,000      | Pan           | 57.8       | 52.6         | 56.9        | 199ms             | 0ms              |
+| 10,000      | Pan zoomed in | 57.0       | 49.8         | 55.6        | 143ms             | 53ms             |
+| 10,000      | Zoom in       | 37.5       | 37.4         | 39.4        | 286ms             | 116ms            |
+| 10,000      | Settle        | 1.9ms      | 6.2ms        | 3.2ms       | -                 | -                |
+
+  At 10k, ours now pans within 2% of the map with no annotations at all, and the long
+  tasks while panning are gone.
+
+| Annotations | Step         | Before (fps) | After (fps) | Long tasks before | Long tasks after |
+| ----------- | ------------ | ------------ | ----------- | ----------------- | ---------------- |
+| 25,000      | Pan          | 53.4         | 55.8        | 96ms              | 52ms             |
+| 25,000      | Zoom in      | 26.1         | 27.4        | 605ms             | 394ms            |
+| 25,000      | Zoom out     | 38.0         | 32.7        | 502ms             | 429ms            |
+| 50,000      | Pan          | 42.3         | 50.8        | 187ms             | 0ms              |
+| 50,000      | Zoom out     | 23.8         | 32.9        | 701ms             | 549ms            |
+| 50,000      | Pan back out | 38.4         | 51.4        | 240ms             | 0ms              |
+
+  A modest gain, biggest at 50k, and long tasks down nearly everywhere. Zoom out at 25k is
+  the one step that came out lower, by less than runs vary.
+
+- **Compare runs from one sitting only.** A first after-run, against the table above, seemed
+  to show panning at 10k going from 21 to 53fps and zooming at 25k getting slower. Both were
+  the laptop: the same old code panned at 53fps at 25k later the same day. `--cpu 4` slows
+  the CPU relative to how fast it is right then - power, heat and whatever else is running
+  all move it. The tables in this section are each from one sitting; numbers from different
+  ones aren't comparable. Data: `rendering-cpu4-vao-before.json` and
+  `rendering-cpu4-vao-after.json` for 25k and 50k, `rendering-cpu4-vao-10k-*.json` for 10k.
+- OpenLayers' layer did better at 25k (8.8fps) than at 10k (6.8fps) panning. With 2 runs
+  each that's within how much runs vary; the zoom and settle columns go the expected way.
+
+### No usable GPU
+
+| Annotations | OpenLayers pan | Ours pan | OpenLayers settle | Ours settle |
+| ----------- | -------------- | -------- | ----------------- | ----------- |
+| None        | -              | 9.4      | -                 | 2.1ms       |
+| 10,000      | 0.4            | 1.0      | 809ms             | 5.4ms       |
+
+- **Without a GPU the viewer isn't usable, whatever draws the annotations.** The map with
+  none at all manages 3-9fps across the steps - the slide's tiles go through WebGL too.
+  Annotations take it to about 1fps with ours and under half that with OpenLayers'.
+- **25,000 wasn't run to the end.** An earlier attempt crashed the tab with OpenLayers'
+  layer at 25k, and the 10k result already shows the floor. The runner now notes a crash
+  as a result and carries on.
+- The viewer could say so: a browser reporting SwiftShader as its WebGL renderer could be
+  told the slide will be slow. Not built.
+
 ## Running these again
 
 Point them at a throwaway database, since they leave sessions and collections behind. They need Keycloak, the tiler,
@@ -240,7 +388,30 @@ python scripts/eval_latency.py --store http://localhost:5253 --hub http://localh
 python scripts/time_rollback.py --store http://localhost:5253 --rows 20000 --sizes 1 1000 20000 --repeats 5 --json rollback.json
 ```
 
-The conflict grid takes over an hour, and the rest a few minutes each. The simulated people are the Keycloak test users
+The two renderer comparisons need the viewer's dev server (`npm run dev:http`) with alice's annotations on slide 003.
+They write nothing to the database:
+
+```bash
+node --experimental-websocket scripts/map_bench_headless.mjs --counts 10000 25000 50000 --renderers webgl custom --out rendering-custom.json
+```
+
+```bash
+node --experimental-websocket scripts/map_bench_headless.mjs --compare compare.png --out rendering-compare.json
+```
+
+For the hardware tiers, the same with `--cpu 4` or `--gpu software`, and `--hide annotations` for the map on its
+own:
+
+```bash
+node --experimental-websocket scripts/map_bench_headless.mjs --cpu 4 --counts 10000 25000 50000 --renderers webgl default --out rendering-cpu4.json
+```
+
+```bash
+node --experimental-websocket scripts/map_bench_headless.mjs --gpu software --counts 10000 --renderers webgl default --runs 2 --out rendering-software.json
+```
+
+The conflict grid takes over an hour, the renderer benchmark about 25 minutes a tier (longer on software), and the rest
+a few minutes each. The simulated people are the Keycloak test users
 `sim1` and up, made the first time they're needed, and `scripts/teardown_users.py` removes them.
 
 Still not measured: real people. Everything here is simulated, so a session with real users, if [ethics](ethics.md) allow it, is what

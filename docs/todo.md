@@ -7,6 +7,13 @@ afternoon, medium a few days, large a week or more.
 
 ## Done
 
+- **Our own WebGL layer** for saved annotations, now the default -
+  arrowheads and circles as one instance each, buffers built once so the
+  view moving never rebuilds them, two detail levels kept per chunk.
+  Checked pixel for pixel against OpenLayers' layers and timed at 10k, 25k
+  and 50k. OpenLayers' layer is `?renderer=webgl`, and what a browser
+  without WebGL2 gets. See
+  [rendering.md](rendering.md#our-own-webgl-layer---2026-12-09)
 - **Telling sessions apart** - new sessions are named with when they
   started ("Bob Hughes's session, 17 Nov 14:05"), each row in the
   Collections tab says when it started or ended, and ended ones fold under
@@ -316,7 +323,8 @@ Measured, simulated - results and how far to trust them in
 - **Yjs vs last write wins** for labels and notes
 - **History cost** - how much the log grows per change, and how long a
   rollback of 1, 1k and 20k items takes
-- **Canvas vs WebGL frame times**
+- **Canvas vs WebGL frame times** - done, and our own WebGL against
+  OpenLayers', see [evaluation.md](evaluation.md#our-own-webgl-against-openlayers)
 - Already there to build on: the hub's `/rooms/{roomId}/docs` endpoint (doc
   sizes), the Grafana [dashboard](../dashboard/README.md),
   `scripts/seed_stress.py`
@@ -344,9 +352,14 @@ The per-person on/off is done (see Done). Still open:
 
 ## 5. Rendering
 
-- Write our own WebGL drawing for the shapes OpenLayers' WebGL can't do -
-  triangles (arrowheads, now drawn on a canvas) and circles (dots) - and
-  compare it with what's there
+- Try our own WebGL layer on a desktop graphics card and a Mac - so far
+  it's only been timed on this laptop's Intel graphics, with a slow-CPU and
+  a no-GPU tier projected from it. See
+  [evaluation.md](evaluation.md#other-hardware)
+- Tell people on a machine with no usable GPU (WebGL renderer reports
+  SwiftShader) that the slide will be slow - the tiles alone are 3-9fps there
+- Cell-count dots don't need it - OpenLayers already draws them as circles
+  on the GPU, 60fps at 450k
 - Explain WebGL's limits in the write up - the table in
   [rendering.md](rendering.md) is a start
 - WebGPU - could take on part of the load in theory. A paragraph in the
