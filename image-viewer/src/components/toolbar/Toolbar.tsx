@@ -13,11 +13,13 @@ import realtimeIconSvg from "../../icons/realtime.svg?raw";
 import collectionsIconSvg from "../../icons/collections.svg?raw";
 import messagesIconSvg from "../../icons/messages.svg?raw";
 import galleryIconSvg from "../../icons/gallery.svg?raw";
+import handIconSvg from "../../icons/hand.svg?raw";
 import { useMessagingContext } from "../../context/MessagingContext";
 import { isTypingTarget } from "../../typing";
 import { useSliceContext } from "../../context/SliceContext";
 import { useMapTally } from "../collections/map/useMapTally";
 import { offTheMap } from "../collections/map/layers";
+import { setHandTracking, useHandTracking } from "../hand-tracking/handTrackingSwitch";
 import "./Toolbar.css";
 
 
@@ -36,7 +38,8 @@ type ToolName =
 	| "realtime"
 	| "collections"
 	| "messages"
-	| "gallery";
+	| "gallery"
+	| "hand";
 
 const DEFAULT_TOOLS: ToolName[] = [
 	"fullscreen",
@@ -50,6 +53,7 @@ const DEFAULT_TOOLS: ToolName[] = [
 	"realtime",
 	"collections",
 	"messages",
+	"hand",
 ];
 
 interface ToolbarProps {
@@ -66,6 +70,7 @@ function Toolbar({ tools: wanted = DEFAULT_TOOLS }: ToolbarProps) {
 	// which is on one slide - and isn't a named person anyone can message.
 	const tools = user.guest ? wanted.filter((tool) => tool !== "collections" && tool !== "messages" && tool !== "gallery") : wanted;
 	const [isFullscreen, setIsFullscreen] = useState(false);
+	const handTracking = useHandTracking();
 
 	// Depth is only for a volume. Moving to a flat slide closes it.
 	const depthOpen = activeTools.includes("depth");
@@ -209,6 +214,17 @@ function Toolbar({ tools: wanted = DEFAULT_TOOLS }: ToolbarProps) {
 				>
 					<Icon svg={messagesIconSvg} />
 					{unread > 0 && <span className="toolbar-badge">{unread > 99 ? "99+" : unread}</span>}
+				</button>
+			)}
+			{tools.includes("hand") && (
+				<button
+					type="button"
+					className={`toolbar-button${handTracking ? " toolbar-button--active" : ""}`}
+					title={handTracking ? "Hand tracking on - turn the camera off" : "Hand tracking - draw with a pinch, using the camera"}
+					aria-pressed={handTracking}
+					onClick={() => setHandTracking(!handTracking)}
+				>
+					<Icon svg={handIconSvg} />
 				</button>
 			)}
 		</div>

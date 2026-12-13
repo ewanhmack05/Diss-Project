@@ -92,6 +92,7 @@ layers for annotations and cell-count dots.
 | `db_docs.py`              | Writes annotation-store's database diagram and columns into its README, from the migrations and `schema-notes.json`. Run it after changing the schema - a test fails until you do |
 | `eval_conflicts.py`       | Runs `simulate_conflicts.py` under both policies at several sizes and notice delays, and adds it up - see [docs/evaluation.md](../docs/evaluation.md)                             |
 | `eval_text_merge.mjs`     | Simulated typing through real Yjs and a plain last-save-wins box                                                                                                                  |
+| `eval_hand.mjs`           | Hand tracking against the mouse, from the viewer's Measure accuracy files, with the brief's pass or fail - see [docs/hand-tracking.md](../docs/hand-tracking.md#measuring-it) |
 | `eval_latency.py`         | How long an op takes to reach everyone, at several room sizes, using `eval_latency.mjs`                                                                                           |
 | `time_rollback.py`        | Times putting a whole collection back, with a snapshot and without - see [below](#timing-rollback)                                                                                |
 | `seed_history.py`         | A session with a few days of made-up changes, for the History tab - see [below](#history-test-data)                                                                               |
