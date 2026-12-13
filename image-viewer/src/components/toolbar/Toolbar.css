@@ -36,6 +36,11 @@
 	color: var(--accent);
 }
 
+/* Pushes it, and anything after it, to the right end of the bar. */
+.toolbar-button--end {
+	margin-left: auto;
+}
+
 .toolbar-button--active {
 	color: var(--accent-active);
 }

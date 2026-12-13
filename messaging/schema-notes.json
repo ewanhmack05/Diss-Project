@@ -1,4 +1,13 @@
 {
+	"KnownNames": {
+		"summary": "The name each person was last seen under, from their token. When someone turns up under a new one - they changed it in Keycloak - every `FromName` with their id is changed to it. See `Auth/NameCatchUp.cs`.",
+		"make": "Any request, the first time someone's seen or the first time under a new name.",
+		"columns": {
+			"UserId": ["server", "Their Keycloak id, from their token"],
+			"Name": ["server", "The name they were last seen under"],
+			"Seen": ["server", "When that name was first seen"]
+		}
+	},
 	"Conversations": {
 		"summary": "Who's talking: either two people, or everyone in a session. Two people only ever have one between them, whichever of them wrote first.",
 		"make": "Made by the first `POST /messages` between two people, or the first time a session's chat is opened or written in.",
@@ -25,13 +34,13 @@
 		}
 	},
 	"Messages": {
-		"summary": "One message. Who sent it comes from their token, along with their name when they sent it, so a list doesn't have to ask Keycloak.",
+		"summary": "One message. Who sent it comes from their token, along with their name, so a list doesn't have to ask Keycloak. The name follows them if they change it - see `KnownNames`.",
 		"make": "`POST /messages` with an `id` the viewer made, `toUserId` or `sessionId`, and `body`.",
 		"columns": {
 			"Id": ["client", "Made by the viewer, so sending again after a dropped connection is the same message"],
 			"ConversationId": ["server", "Found or made from who it's to"],
 			"Body": ["client", "Up to 4,000 characters. Can be empty if there's an attachment"],
-			"FromName": ["server", "Their name then"],
+			"FromName": ["server", "Their name, from their token. Kept up to date - see `KnownNames`"],
 			"FromUserId": ["server", "Their Keycloak id, from their token"],
 			"Sent": ["server", ""]
 		}

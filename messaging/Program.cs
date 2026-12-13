@@ -25,6 +25,7 @@ builder.Services.AddDbContext<MessagingDbContext>(options =>
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader()));
 
 builder.Services.AddOpenApi();
+builder.Services.AddSingleton<NameCatchUp>();
 builder.AddKeycloakAuth();
 
 // Who's in which session lives in annotation-store - see Sessions/SessionAccess.cs.
@@ -77,6 +78,7 @@ app.Use(async (context, next) =>
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseNameCatchUp();
 
 if (app.Environment.IsDevelopment())
 {

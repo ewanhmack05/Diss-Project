@@ -13,6 +13,7 @@ import realtimeIconSvg from "../../icons/realtime.svg?raw";
 import collectionsIconSvg from "../../icons/collections.svg?raw";
 import messagesIconSvg from "../../icons/messages.svg?raw";
 import galleryIconSvg from "../../icons/gallery.svg?raw";
+import userIconSvg from "../../icons/user.svg?raw";
 import { useMessagingContext } from "../../context/MessagingContext";
 import { isTypingTarget } from "../../typing";
 import { useSliceContext } from "../../context/SliceContext";
@@ -211,9 +212,20 @@ function Toolbar({ tools: wanted = DEFAULT_TOOLS }: ToolbarProps) {
 					{unread > 0 && <span className="toolbar-badge">{unread > 99 ? "99+" : unread}</span>}
 				</button>
 			)}
+			{/* Your own things, apart from the tools - kept at the far right. Always
+			    there, whatever tools the viewer was given, since signing out is in it. */}
+			<button
+				type="button"
+				className={`toolbar-button toolbar-button--end${activeTools.includes("user") ? " toolbar-button--active" : ""}`}
+				title="User"
+				onClick={() => toggleTool("user")}
+			>
+				<Icon svg={userIconSvg} />
+			</button>
 		</div>
 	);
 }
 
 export default Toolbar;
+export { DEFAULT_TOOLS };
 export type { ToolName };

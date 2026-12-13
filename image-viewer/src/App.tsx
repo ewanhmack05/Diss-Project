@@ -35,6 +35,7 @@ import RealTimePanel from "./components/realtime/RealTimePanel";
 import CollectionsPanel from "./components/collections/CollectionsPanel";
 import MessagesPanel from "./components/messages/MessagesPanel";
 import GalleryPanel from "./components/gallery/GalleryPanel";
+import UserPanel from "./components/user-panel/UserPanel";
 import MoveGuard from "./components/gallery/MoveGuard";
 import { MessagingContextProvider } from "./context/MessagingContext";
 import { AnnotationGroupContextProvider } from "./context/AnnotationGroupContext";
@@ -69,6 +70,8 @@ import ToastStack from "./components/toast/ToastStack";
 import DialogHost from "./components/dialog/DialogHost";
 import PresenceList from "./components/presence/PresenceList";
 import GuestEditPrompt from "./components/guest/GuestEditPrompt";
+import ShortcutWheel from "./components/shortcut-wheel/ShortcutWheel";
+import { ShortcutWheelContextProvider } from "./components/shortcut-wheel/ShortcutWheelContext";
 import type { EditPolicy } from "./components/realtime/editPolicy";
 import "./App.css";
 
@@ -160,7 +163,9 @@ function App({ source, tilerServiceUrl, annotationStoreUrl, realtimeHubUrl, mess
 																										<SharedCountContextProvider>
 																											<MessagingContextProvider baseUrl={messagingUrl}>
 																												<LayersContextProvider>
-																													<ViewerShell fontSize={options?.fontSize} tools={options?.tools} storeUrl={annotationStoreUrl} />
+																													<ShortcutWheelContextProvider baseUrl={annotationStoreUrl}>
+																														<ViewerShell fontSize={options?.fontSize} tools={options?.tools} storeUrl={annotationStoreUrl} />
+																													</ShortcutWheelContextProvider>
 																												</LayersContextProvider>
 																											</MessagingContextProvider>
 																										</SharedCountContextProvider>
@@ -240,6 +245,7 @@ function ViewerShell({ fontSize, tools, storeUrl }: ViewerShellProps) {
 		collections: createRef<HTMLDivElement>(),
 		messages: createRef<HTMLDivElement>(),
 		"gallery-panel": createRef<HTMLDivElement>(),
+		"user-panel": createRef<HTMLDivElement>(),
 	}).current;
 	// One hidden, always-mounted probe per edge, sized/positioned exactly
 	// like a real DockEdge (see .dock-edge--probe in DockEdge.css) purely so
@@ -267,6 +273,7 @@ function ViewerShell({ fontSize, tools, storeUrl }: ViewerShellProps) {
 			tool: "gallery",
 			content: <GalleryPanel storeUrl={storeUrl} dockedSide={sideOfPanel(dockAssignments, "gallery-panel")} />,
 		},
+		{ id: "user-panel", title: "User", tool: "user", content: <UserPanel /> },
 	];
 
 	// Docked, it's the whole edge that comes forward.
@@ -504,6 +511,7 @@ function ViewerShell({ fontSize, tools, storeUrl }: ViewerShellProps) {
 		<div ref={appRef} className="app" style={shellStyle}>
 			<MapNode />
 			<MoveGuard />
+			<ShortcutWheel tools={tools} />
 
 			<DndContext
 				onDragStart={handleDragStart}

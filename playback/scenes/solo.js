@@ -1160,10 +1160,10 @@ export async function signingIn({ visitor }, { url }) {
 	await logIn(PEOPLE.sam);
 	visitor.did("account-sign-in");
 
-	await visitor.caption("Who you are is in the Collaboration panel", 500);
-	await visitor.tool("Collaboration");
-	const panel = visitor.panel("Collaboration");
-	await expect(panel.getByText("Signed in as")).toBeVisible();
+	await visitor.caption("Who you are is in the User panel, at the right of the bar", 500);
+	await visitor.tool("User");
+	const panel = visitor.panel("User");
+	await expect(panel.locator(".user-panel-name")).toBeVisible();
 	await visitor.pause(1000);
 
 	await visitor.caption("Switch user asks for the password again - the icon picks another account", 500);
@@ -1173,13 +1173,13 @@ export async function signingIn({ visitor }, { url }) {
 	await visitor.pause(1300);
 	await visitor.click(another);
 	await logIn(PEOPLE.jo);
-	await visitor.tool("Collaboration");
-	await expect(visitor.panel("Collaboration").locator(".realtime-signed-in")).toContainText("Jo Bell", { timeout: 8000 });
+	await visitor.tool("User");
+	await expect(visitor.panel("User").locator(".user-panel-name")).toContainText("Jo Bell", { timeout: 8000 });
 	await visitor.pause(1100);
 	visitor.did("account-switch");
 
 	await visitor.caption("Sign out ends it", 500);
-	await visitor.press("Sign out", visitor.panel("Collaboration"));
+	await visitor.press("Sign out", visitor.panel("User"));
 	await expect(page.locator("[data-testid=toolbar]")).toHaveCount(0, { timeout: 15_000 });
 	await visitor.pause(1500);
 	visitor.did("account-sign-out");

@@ -5,6 +5,7 @@ import { useRealtimeContext } from "../../context/RealtimeContext";
 import { gapsAround, sliceLabel } from "./slices";
 import { spacingText, type CutAxis } from "./volume";
 import MarkerSection from "./MarkerSection";
+import SliceRangeBar from "./SliceRangeBar";
 import "./DepthPanel.css";
 
 const MARKS_WITH_GAPS = 60;
@@ -135,27 +136,10 @@ function DepthPanel() {
 									{settings.firstSlice + 1} to {settings.lastSlice + 1}
 								</span>
 							</div>
-							<input
-								type="range"
-								min={0}
-								max={count - 1}
-								value={settings.firstSlice}
-								aria-label="First slice drawn"
-								onChange={(event) => {
-									const value = numberFrom(event);
-									if (value !== null) changeSettings({ firstSlice: Math.min(value, settings.lastSlice) });
-								}}
-							/>
-							<input
-								type="range"
-								min={0}
-								max={count - 1}
-								value={settings.lastSlice}
-								aria-label="Last slice drawn"
-								onChange={(event) => {
-									const value = numberFrom(event);
-									if (value !== null) changeSettings({ lastSlice: Math.max(value, settings.firstSlice) });
-								}}
+							<SliceRangeBar
+								range={settings}
+								count={count}
+								onChange={(range) => changeSettings({ firstSlice: range.firstSlice, lastSlice: range.lastSlice })}
 							/>
 						</div>
 

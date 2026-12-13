@@ -56,7 +56,17 @@ Keycloak is in, locally, and everything needs signing in.
   is `https://<that address>:5173/auth/realms/diss` - the services accept
   any address as long as it's the `diss` realm and the signature checks out.
 - **Viewer** - `oidc-client-ts`, sign-in with PKCE, tokens per tab so two
-  tabs can be two people ("Switch user" in the Collaboration panel).
+  tabs can be two people ("Switch user" in the User panel).
+- **Your own account** - from the User panel's Account tab. Edit Details
+  changes your first and last name through Keycloak's Account REST API
+  (`/auth/realms/diss/account`), with your own token - that needs the
+  account roles from `default-roles-diss`, which every user gets. Change
+  password goes to Keycloak's own password page (`kc_action:
+  UPDATE_PASSWORD`) and back, so the viewer never sees a password; Keycloak
+  asks for the current one first if you signed in a while ago. Names are
+  copied onto what people save, and annotation-store and messaging bring
+  those up to date the next time someone turns up under a new name (see
+  `KnownNames` in their READMEs).
 - **annotation-store** checks the token on every request (`AddJwtBearer`),
   with the audience `diss-api`.
 - **Real-time hub** checks the same token, sent in the query string.

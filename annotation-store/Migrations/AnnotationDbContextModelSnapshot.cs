@@ -120,6 +120,23 @@ namespace AnnotationStore.Migrations
                     b.ToTable("AnnotationGroups");
                 });
 
+            modelBuilder.Entity("AnnotationStore.Auth.KnownName", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("Seen")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("KnownNames");
+                });
+
             modelBuilder.Entity("AnnotationStore.CellCounts.CellCount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -496,6 +513,26 @@ namespace AnnotationStore.Migrations
                     b.HasIndex("SlideId");
 
                     b.ToTable("ImageAdjustments");
+                });
+
+            modelBuilder.Entity("AnnotationStore.Preferences.UserPreference", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Key")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("Updated")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("UserId", "Key");
+
+                    b.ToTable("UserPreferences");
                 });
 
             modelBuilder.Entity("AnnotationStore.Annotations.Annotation", b =>

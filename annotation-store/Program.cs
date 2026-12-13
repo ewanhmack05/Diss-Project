@@ -9,6 +9,7 @@ using AnnotationStore.Conflicts;
 using AnnotationStore.History;
 using AnnotationStore.ImageAdjustments;
 using AnnotationStore.Paging;
+using AnnotationStore.Preferences;
 using DotNetEnv;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -77,6 +78,8 @@ builder.Services.AddOpenTelemetry()
     })
     .WithLogging(logging => logging.AddOtlpExporter());
 
+builder.Services.AddSingleton<NameCatchUp>();
+
 // The tests take snapshots when they want them.
 if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<SnapshotService>();
 
@@ -84,6 +87,7 @@ var app = builder.Build();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseNameCatchUp();
 
 // The API reference stays open - it's only the data that needs signing in.
 if (app.Environment.IsDevelopment())
@@ -116,6 +120,7 @@ app.MapSlideSummaryEndpoints();
 app.MapAnnotationGroupEndpoints();
 app.MapCellCountGroupEndpoints();
 app.MapChangeSetEndpoints();
+app.MapPreferenceEndpoints();
 
 // Annotation endpoints
 

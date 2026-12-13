@@ -3,6 +3,7 @@ using AnnotationStore.Collections;
 using AnnotationStore.Conflicts;
 using AnnotationStore.History;
 using AnnotationStore.ImageAdjustments;
+using AnnotationStore.Preferences;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -22,6 +23,8 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
     public DbSet<ChangeSet> ChangeSets => Set<ChangeSet>();
     public DbSet<HistoryEntry> HistoryEntries => Set<HistoryEntry>();
     public DbSet<CollectionSnapshot> Snapshots => Set<CollectionSnapshot>();
+    public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
+    public DbSet<Auth.KnownName> KnownNames => Set<Auth.KnownName>();
 
     // The change set this request's writes go in - set by ChangeSetAsync.
     // Every save writes what it did to versioned rows under it (HistoryLog).
@@ -36,6 +39,7 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         RoundNewShapes();
+        await UseKnownNamesAsync(cancellationToken);
         var history = HistoryLog.Capture(this);
         if (history.Count == 0) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         await using var transaction = await HistoryLog.BeginAsync(this);
@@ -44,6 +48,27 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         DeleteNotes.Clear();
         return saved;
+    }
+
+    // A shape or count put back from history comes back with the name it was
+    // saved under. If its creator has been seen under a newer one since (see
+    // NameCatchUp), it gets that instead.
+    private async Task UseKnownNamesAsync(CancellationToken cancellationToken)
+    {
+        var added = ChangeTracker.Entries()
+            .Where(e => e.State == EntityState.Added && e.Entity is Annotation or CellCount)
+            .Select(e => e.Entity)
+            .ToList();
+        if (added.Count == 0) return;
+        string CreatorOf(object row) => row is Annotation a ? a.CreatedById : ((CellCount)row).CreatedById;
+        var ids = added.Select(CreatorOf).Distinct().ToList();
+        var names = await KnownNames.AsNoTracking().Where(k => ids.Contains(k.UserId)).ToDictionaryAsync(k => k.UserId, k => k.Name, cancellationToken);
+        foreach (var row in added)
+        {
+            if (!names.TryGetValue(CreatorOf(row), out var name)) continue;
+            if (row is Annotation annotation) annotation.CreatedByName = name;
+            else ((CellCount)row).CreatedByName = name;
+        }
     }
 
     // A shape is fixed once saved, so only new ones need it.
@@ -168,6 +193,11 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
         // Class name is plural ("ImageAdjustments"), so EF's Id-by-convention
         // key discovery (Id or <TypeName>Id) doesn't match ImageAdjustmentId -
         // needs the key spelled out explicitly.
+        modelBuilder.Entity<Auth.KnownName>().HasKey(k => k.UserId);
+
+        // One row per person per setting.
+        modelBuilder.Entity<UserPreference>().HasKey(p => new { p.UserId, p.Key });
+
         modelBuilder.Entity<ImageAdjustments.ImageAdjustments>().HasKey(a => a.ImageAdjustmentId);
         modelBuilder.Entity<ImageAdjustments.ImageAdjustments>().HasIndex(a => a.SlideId);
         modelBuilder.Entity<ImageAdjustments.ImageAdjustments>().HasIndex(a => a.CollectionId);

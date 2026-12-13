@@ -264,6 +264,9 @@ public class GuestAccessTests : IClassFixture<CellCountApiFactory>
             (HttpMethod.Get, $"/invites/{seeded.InviteCode}"),
             (HttpMethod.Post, $"/invites/{seeded.InviteCode}/accept"),
             (HttpMethod.Post, $"/changesets/{Guid.NewGuid()}/restore"),
+            (HttpMethod.Get, "/preferences/shortcut-wheel"),
+            (HttpMethod.Put, "/preferences/shortcut-wheel"),
+            (HttpMethod.Delete, "/preferences/shortcut-wheel"),
         ];
 
         foreach (var (method, url) in refused)

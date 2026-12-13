@@ -754,49 +754,13 @@ function GuestSessionGone() {
 	);
 }
 
-function SignedIn() {
-	const { user, signOut, switchUser, signIn } = useAuthContext();
-	if (user.guest) {
-		return (
-			<section className="realtime-account">
-				<p className="realtime-signed-in">
-					Here as a guest - <strong>{user.name}</strong>
-				</p>
-				<div className="realtime-button-row">
-					<button type="button" className="realtime-button" onClick={() => signIn(false)}>
-						Sign in
-					</button>
-					<button type="button" className="realtime-button" onClick={signOut}>
-						Leave
-					</button>
-				</div>
-			</section>
-		);
-	}
-	return (
-		<section className="realtime-account">
-			<p className="realtime-signed-in">
-				Signed in as <strong>{user.name}</strong>
-			</p>
-			<div className="realtime-button-row">
-				<button type="button" className="realtime-button" onClick={switchUser}>
-					Switch user
-				</button>
-				<button type="button" className="realtime-button" onClick={signOut}>
-					Sign out
-				</button>
-			</div>
-		</section>
-	);
-}
-
 type RealTimeTab = "session" | "active" | "users" | "settings";
 
 // Session: working alone, hosting a session, in someone else's, or looking
 // back at one that's ended. Active: who's in the session right now, guests
 // included - only while you're in one. Users: everyone with an account,
 // online first. Settings: the host's link and the session's rules, only
-// while it's live. All say who you're signed in as. The tab is kept here rather
+// while it's live. Who you're signed in as is in the User panel. The tab is kept here rather
 // than in the toolbar's context - it's your own, so Present doesn't follow
 // the host's.
 function RealTimePanel() {
@@ -858,7 +822,6 @@ function RealTimePanel() {
 			</div>
 			<div className="realtime-panel" role="tabpanel">
 				{body}
-				<SignedIn />
 			</div>
 		</div>
 	);

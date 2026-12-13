@@ -169,7 +169,7 @@ by default for Postgres' `postgres` superuser) as well as the schema.
 ## API
 
 Everything is per collection - reading needs you in it, writing needs
-editor or owner.
+editor or owner - apart from [preferences](#preferences), which are per person.
 
 Every write to annotations, groups, cell counts, image adjustments, an
 import, a collection delete or a change to its settings (name, sharing, ending,
@@ -397,6 +397,27 @@ isn't one and adding the file's notes for it.
 Bad `skip`/`take` is a 400. Paging is newest first with the id breaking
 ties, so no row turns up on two pages.
 
+### Preferences
+
+A person's own viewer settings, so they follow them to any browser. Not
+per collection, and not in any change set - nothing to put back.
+Signed-in people only: a guest gets a 401, and the viewer keeps a guest's
+in the tab instead.
+
+- `GET /preferences/{key}` - `{ key, value, updated }`, yours. `value` is
+  null when you've never set it, so the viewer uses its defaults
+- `PUT /preferences/{key}` - body `{ value }`, any JSON up to 4096
+  characters. Replaces what's there. A missing or null `value` is a 400 -
+  use DELETE
+- `DELETE /preferences/{key}` - back to the defaults. 204 whether or not
+  there was one
+
+Only keys the store knows (`Keys` in `Preferences/UserPreferences.cs`) -
+anything else is a 404, so it can't be used to keep anything at all. Just
+`shortcut-wheel` for now, the viewer's 8 wheel slots as ids
+(`["shape:polygon", "panel:gallery", null, ...]`). Whose it is always
+comes from the token, never the request.
+
 ## Where a change came from
 
 Adding something sent in a [message](../messaging/README.md) is an import with a `source`:
@@ -439,8 +460,9 @@ Some things point outside the database, so they aren't foreign keys:
 
 - **`SlideId`** is the tiler's id for a slide file.
 - **`UserId`, `CreatedById`** and similar are Keycloak ids, from the token. Names
-  are copied in when the row's written, so a list doesn't have to ask Keycloak and
-  history says what someone was called then. Guests are view only, so they're never
+  are copied in when the row's written, so a list doesn't have to ask Keycloak.
+  Someone who changes their name has every copy changed to the new one on their
+  next request - see `KnownNames`. Guests are view only, so they're never
   in these.
 - **`history.Entries.EntityId`** is the row it's about, which may be gone.
 
@@ -589,11 +611,24 @@ erDiagram
         Created timestamp_with_time_zone "not null"
     }
 
+    KnownNames {
+        UserId text PK "not null"
+        Name text "not null"
+        Seen timestamp_with_time_zone "not null"
+    }
+
     RegionsOfInterest {
         Id uuid PK "not null"
         CellCountId uuid FK "not null"
         GeoJson text "not null"
         Created timestamp_with_time_zone "not null"
+    }
+
+    UserPreferences {
+        UserId text PK "not null"
+        Key text PK "not null"
+        Value text "not null"
+        Updated timestamp_with_time_zone "not null"
     }
 
     AnnotationGroups |o--o{ Annotations : "Annotations(GroupId) -> AnnotationGroups(Id)"
@@ -674,7 +709,7 @@ Who's in a collection and as what. One row per person per collection, and what e
 |---|---|---|---|---|
 | `CollectionId` | uuid | PK, FK | server | Half of the key |
 | `UserId` | text | PK | server | Their Keycloak id. The other half of the key |
-| `DisplayName` | text |  | server | Their name then, from their token, so the panel can list people without asking Keycloak |
+| `DisplayName` | text |  | server | Their name, from their token, so the panel can list people without asking Keycloak. Kept up to date - see `KnownNames` |
 | `Role` | text |  | server, host can change | `Viewer`, `Editor` or `Owner` |
 | `Added` | timestamp with time zone |  | server |  |
 
@@ -731,7 +766,7 @@ One shape someone drew on a slide. The shape itself is fixed once saved - only t
 | `LineThickness` | integer |  | client | In pixels |
 | `Colour` | text |  | client | Hex. Can change |
 | `CreatedById` | text |  | server | Who drew it, from their token |
-| `CreatedByName` | text |  | server | Their name then |
+| `CreatedByName` | text |  | server | Their name, from their token. Kept up to date - see `KnownNames` |
 | `GeoJson` | text |  | client | The drawn feature, in slide pixels, coordinates rounded to a tenth on save. Fixed once saved |
 | `Label` | text |  | client | Can change. Merged live with Yjs while it's being edited |
 | `LineStyle` | text |  | client | `solid` or `dashed` |
@@ -781,7 +816,7 @@ A manual count of cells, such as mitotic figures: every dot placed, and the tall
 | `Count` | integer |  | client | The tally. Can be more than the dots, since a click with `WithAnnotation` off counts without placing one |
 | `DotSize` | integer |  | client | Marker size on the map |
 | `CreatedById` | text |  | server | Who saved it, the host for a shared count |
-| `CreatedByName` | text |  | server | Their name then |
+| `CreatedByName` | text |  | server | Their name, from their token. Kept up to date - see `KnownNames` |
 | `Dots` | text |  | client | JSON array of `{x, y, colour}`, in slide pixels, with `placedBy` on a shared count. Fixed once saved |
 | `Label` | text |  | client | Can change |
 | `Notes` | text |  | client | Can change |
@@ -835,6 +870,31 @@ A saved preset of brightness, contrast, gamma and colour. Personal, so the viewe
 - Index on `SlideId`
 - `CollectionId` points at `Collections.CollectionId`. Deleted with it
 
+### KnownNames
+
+The name each person was last seen under, from their token. When someone turns up under a new one - they changed it in Keycloak - every `CreatedByName`, `DisplayName` and `UserName` with their id is changed to it, straight in the database so it isn't a change in the history, and a shape put back from the history gets it too. See `Auth/NameCatchUp.cs`.
+
+**To make one:** Any request, the first time someone's seen or the first time under a new name.
+
+| Column | Type | Key | Set by | Notes |
+|---|---|---|---|---|
+| `UserId` | text | PK | server | Their Keycloak id, from their token |
+| `Name` | text |  | server | The name they were last seen under |
+| `Seen` | timestamp with time zone |  | server | When that name was first seen |
+
+### UserPreferences
+
+One of a person's own viewer settings, like the shortcut wheel's slots, so it follows them to any browser. Not in any collection, so it has no history, and only its owner can read it. Guests don't have any.
+
+**To make one:** `PUT /preferences/{key}` with `{ value }`, for yourself. `DELETE /preferences/{key}` takes it away, back to the viewer's defaults.
+
+| Column | Type | Key | Set by | Notes |
+|---|---|---|---|---|
+| `UserId` | text | PK | server | Whose it is, from their token - never sent by the client |
+| `Key` | text | PK | client | Which setting, from the URL. Only ones the store knows - `shortcut-wheel` for now |
+| `Value` | text |  | client | The setting as JSON, up to 4096 characters. What's in it is the viewer's business |
+| `Updated` | timestamp with time zone |  | server | When it was last saved |
+
 ### history.ChangeSets
 
 One change someone made, like a commit - a single save, or a 21,000 row delete sent in batches under one id. Nothing can change a versioned row outside one.
@@ -846,7 +906,7 @@ One change someone made, like a commit - a single save, or a 21,000 row delete s
 | `Id` | uuid | PK | client or server | From the `Change-Set-Id` header, or made by the store |
 | `CollectionId` | uuid | FK | server | The collection it changed |
 | `UserId` | text |  | server | Who made it, from their token |
-| `UserName` | text |  | server | Their name then |
+| `UserName` | text |  | server | Their name, from their token. Kept up to date - see `KnownNames` |
 | `What` | text |  | server | What the first request in it did, such as `delete annotations` or `restore collection` |
 | `Created` | timestamp with time zone |  | server |  |
 | `Source` | jsonb, null |  | client | Where it came from, when it's something sent in a message: who sent it, the message, the collection and how many of each it added. `What` is then `add from message` |

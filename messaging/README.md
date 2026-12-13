@@ -173,6 +173,12 @@ erDiagram
         SessionId uuid "null"
     }
 
+    KnownNames {
+        UserId text PK "not null"
+        Name text "not null"
+        Seen timestamp_with_time_zone "not null"
+    }
+
     Messages {
         Id uuid PK "not null"
         ConversationId uuid FK "not null"
@@ -217,6 +223,18 @@ The diagram puts underscores in a type with spaces, since it can't draw them oth
 | A bar and a circle | Zero or one |
 | A circle and three prongs | Zero or more |
 
+### KnownNames
+
+The name each person was last seen under, from their token. When someone turns up under a new one - they changed it in Keycloak - every `FromName` with their id is changed to it. See `Auth/NameCatchUp.cs`.
+
+**To make one:** Any request, the first time someone's seen or the first time under a new name.
+
+| Column | Type | Key | Set by | Notes |
+|---|---|---|---|---|
+| `UserId` | text | PK | server | Their Keycloak id, from their token |
+| `Name` | text |  | server | The name they were last seen under |
+| `Seen` | timestamp with time zone |  | server | When that name was first seen |
+
 ### Conversations
 
 Who's talking: either two people, or everyone in a session. Two people only ever have one between them, whichever of them wrote first.
@@ -253,7 +271,7 @@ One person's place in a conversation: how far they've read, and whether they've 
 
 ### Messages
 
-One message. Who sent it comes from their token, along with their name when they sent it, so a list doesn't have to ask Keycloak.
+One message. Who sent it comes from their token, along with their name, so a list doesn't have to ask Keycloak. The name follows them if they change it - see `KnownNames`.
 
 **To make one:** `POST /messages` with an `id` the viewer made, `toUserId` or `sessionId`, and `body`.
 
@@ -262,7 +280,7 @@ One message. Who sent it comes from their token, along with their name when they
 | `Id` | uuid | PK | client | Made by the viewer, so sending again after a dropped connection is the same message |
 | `ConversationId` | uuid | FK | server | Found or made from who it's to |
 | `Body` | text |  | client | Up to 4,000 characters. Can be empty if there's an attachment |
-| `FromName` | text |  | server | Their name then |
+| `FromName` | text |  | server | Their name, from their token. Kept up to date - see `KnownNames` |
 | `FromUserId` | text |  | server | Their Keycloak id, from their token |
 | `Sent` | timestamp with time zone |  | server |  |
 
