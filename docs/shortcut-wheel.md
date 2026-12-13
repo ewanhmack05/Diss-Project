@@ -46,9 +46,9 @@ Annotations, Gallery, Rotate, Adjustments.
 
 ## Settings
 
-The **User** panel (the person at the right end of the toolbar) has a
-picture of the wheel and a list of the 8 slots, each a dropdown, under who
-you're signed in as. Pointing at a row lights its wedge. **Back to the
+The **User** panel's **Wheel** tab (the person at the right end of the
+toolbar) has a picture of the wheel and a list of the 8 slots, each a
+dropdown. Pointing at a row lights its wedge. **Back to the
 defaults** puts the defaults back. A slot can also open the User panel
 itself.
 

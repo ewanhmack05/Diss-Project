@@ -108,14 +108,16 @@ any edge of the screen - two panels on the same edge split it evenly.
     (`src/components/collections/`)
 - **Fullscreen** - uses the Fullscreen API (`requestFullscreen`)
 - **User** - at the right end of the toolbar, and always there whatever
-  `tools` the viewer is given, since signing out is in it. Who you're
-  signed in as, **Switch user** and **Sign out** (**Sign in** and **Leave**
-  for a guest), and your own settings - for now the shortcut wheel's 8
-  slots (`src/components/user-panel/`)
+  `tools` the viewer is given, since signing out is in it. **Account** and
+  **Wheel** tabs
+  - **Account** - who you're signed in as, **Switch user** and **Sign out**
+    (**Sign in** and **Leave** for a guest)
+  - **Wheel** - what each of the shortcut wheel's 8 slots does
+    (`src/components/user-panel/`)
 - **Shortcut wheel** - right-click the slide for a ring of 8 shortcuts
   round the pointer: a shape tool, or a panel to open. Hold and let go on
   one, or click and then click one; Escape or a click off it closes it.
-  Each person picks their own in the **User** panel, kept in
+  Each person picks their own in the **User** panel's **Wheel** tab, kept in
   annotation-store as one of their preferences so it follows them to any
   browser (`src/preferences.ts`), with a copy in the browser for when the
   store can't be reached. Shift+right-click still gets the
