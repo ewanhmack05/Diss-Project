@@ -1,0 +1,269 @@
+/* Where the camera sees the fingertip. Never takes a pointer event itself -
+   the pen's events go to the map underneath. */
+.hand-cursor {
+	position: fixed;
+	left: -14px;
+	top: -14px;
+	width: 28px;
+	height: 28px;
+	border: 3px solid var(--accent);
+	border-radius: 50%;
+	box-shadow: 0 0 0 2px var(--black-35);
+	pointer-events: none;
+	z-index: 60;
+	will-change: transform;
+}
+
+.hand-cursor[hidden] {
+	display: none;
+}
+
+.hand-cursor-down {
+	background: var(--accent);
+}
+
+.hand-tracking-card {
+	position: fixed;
+	left: 0.75em;
+	bottom: 4.5em;
+	width: 19em;
+	padding: 0.75em;
+	color: var(--chrome-text);
+	background: var(--chrome-bg);
+	border-radius: 0.5em;
+	z-index: 31;
+	font-size: 0.85rem;
+}
+
+.hand-tracking-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+.hand-tracking-link {
+	color: var(--accent);
+	background: none;
+	border: none;
+	cursor: pointer;
+	padding: 0;
+	font: inherit;
+}
+
+.hand-tracking-privacy,
+.hand-tracking-stats {
+	color: var(--chrome-text-secondary);
+	margin: 0.5em 0;
+}
+
+.hand-tracking-error {
+	color: var(--danger);
+}
+
+.hand-tracking-warning {
+	color: var(--accent);
+}
+
+.hand-tracking-preview {
+	aspect-ratio: 16 / 9;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--black-35);
+	border-radius: 0.25em;
+	overflow: hidden;
+	color: var(--chrome-text-secondary);
+}
+
+/* Mirrored, so moving a hand right moves it right in the preview. */
+.hand-tracking-preview video {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	transform: scaleX(-1);
+}
+
+/* Down until the projection stops clipping to white in the preview. */
+.hand-tracking-exposure {
+	display: flex;
+	align-items: flex-end;
+	gap: 0.5em;
+	margin: 0.25em 0;
+}
+
+.hand-tracking-exposure label {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	color: var(--chrome-text-secondary);
+}
+
+.hand-tracking-exposure input {
+	accent-color: var(--accent);
+}
+
+.hand-tracking-link:disabled {
+	color: var(--chrome-text-secondary);
+	cursor: default;
+}
+
+.hand-tracking-actions {
+	display: flex;
+	gap: 0.5em;
+	flex-wrap: wrap;
+	margin-top: 0.5em;
+}
+
+.hand-tracking-actions button {
+	padding: 0.4em 0.8em;
+	color: var(--chrome-text);
+	background: var(--white-10);
+	border: 1px solid var(--white-22);
+	border-radius: 0.25em;
+	cursor: pointer;
+	font: inherit;
+}
+
+.hand-tracking-actions button:hover:not(:disabled) {
+	border-color: var(--accent);
+}
+
+.hand-tracking-actions button:disabled {
+	color: var(--disabled);
+	cursor: default;
+}
+
+/* Calibration and the accuracy test: the whole window, plain dark, so the
+   camera sees the targets and the hand against something steady. */
+.hand-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 50;
+	background: var(--chrome-bg-solid);
+	color: var(--chrome-text);
+	touch-action: none;
+}
+
+.hand-overlay-panel {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	transform: translate(-50%, -50%);
+	width: min(32em, 90vw);
+	padding: 1.5em;
+	background: var(--white-06);
+	border-radius: 0.5em;
+	display: flex;
+	flex-direction: column;
+	gap: 0.6em;
+	z-index: 1;
+}
+
+.hand-overlay-panel h2 {
+	margin: 0;
+}
+
+.hand-overlay-panel label {
+	display: flex;
+	flex-direction: column;
+	gap: 0.2em;
+	color: var(--chrome-text-secondary);
+}
+
+.hand-overlay-panel input:not([type="radio"]) {
+	padding: 0.4em;
+	color: var(--chrome-text);
+	background: var(--white-08);
+	border: 1px solid var(--white-22);
+	border-radius: 0.25em;
+	font: inherit;
+}
+
+.hand-measure-input {
+	display: flex;
+	gap: 1em;
+	border: none;
+	padding: 0;
+}
+
+.hand-measure-input label {
+	flex-direction: row;
+	align-items: center;
+	gap: 0.3em;
+}
+
+.hand-overlay-hint {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 1.5em;
+	text-align: center;
+	color: var(--chrome-text-secondary);
+	pointer-events: none;
+}
+
+/* A ring that fills as the fingertip is held on it (--progress, 0 to 1). */
+.hand-target {
+	position: absolute;
+	width: 64px;
+	height: 64px;
+	margin: -32px 0 0 -32px;
+	border-radius: 50%;
+	background: conic-gradient(var(--accent) calc(var(--progress, 0) * 360deg), var(--white-10) 0);
+	pointer-events: none;
+}
+
+.hand-target::after {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 10px;
+	height: 10px;
+	margin: -5px 0 0 -5px;
+	border-radius: 50%;
+	background: var(--white);
+}
+
+.hand-target-aim {
+	width: 40px;
+	height: 40px;
+	margin: -20px 0 0 -20px;
+	background: none;
+	border: 2px solid var(--accent);
+}
+
+.hand-measure-canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	color: var(--accent);
+	pointer-events: none;
+}
+
+.hand-measure-rect,
+.hand-measure-circle {
+	position: absolute;
+	border: 2px dashed var(--chrome-text-secondary);
+	pointer-events: none;
+}
+
+.hand-measure-circle {
+	border-radius: 50%;
+}
+
+.hand-measure-drawn {
+	border: 2px solid var(--accent);
+}
+
+.hand-measure-count {
+	font-size: 1.4em;
+}
+
+.hand-measure-results th {
+	text-align: left;
+	font-weight: normal;
+	color: var(--chrome-text-secondary);
+	padding-right: 1em;
+}

@@ -105,6 +105,12 @@ any edge of the screen - two panels on the same edge split it evenly.
     by name. **Import** reads that or a QuPath-style file, shows what it
     found and what it can't use, then saves it all in one go
     (`src/components/collections/`)
+- **Hand tracking** - draw on a projected slide with a pinch, seen by a webcam
+  (MediaPipe's hand landmarker, run in the browser). Off until the hand button's
+  turned on; calibrates once per camera; a harness measures it against the mouse.
+  Needs `npm run hand-assets` once, and `localhost` or https for the camera. See
+  [docs/hand-tracking.md](../docs/hand-tracking.md); code in
+  `src/components/hand-tracking/`
 - **Fullscreen** - uses the Fullscreen API (`requestFullscreen`)
 - **Depth** - moving through a volume's slices: serial sections lined up on
   one canvas (see [docs/zstack.md](../docs/zstack.md)). The button's only

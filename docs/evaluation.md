@@ -367,6 +367,33 @@ the two `-no-annotations` files.
 - The viewer could say so: a browser reporting SwiftShader as its WebGL renderer could be
   told the slide will be slow. Not built.
 
+## Hand tracking
+
+Drawing on a projected slide with a pinch, seen by a webcam, against a mouse. How it
+works and how to run it are in [hand-tracking.md](hand-tracking.md#measuring-it).
+
+**Not run yet.** It needs a person at a projected wall, so this is the next session's
+job, and nothing below is a result. Each run is one file in
+[evaluation-data](evaluation-data) (`hand-accuracy-hand-*.json`, `hand-accuracy-mouse-*.json`),
+and `node scripts/eval_hand.mjs` prints the table and the verdict to paste here.
+
+The bar for carrying on, from the brief:
+
+| Measure                                      | Bar                  | Result  |
+| -------------------------------------------- | -------------------- | ------- |
+| Median error on the wall, 20 targets         | Under 15mm           | Not run |
+| Pinches firing on their own in a minute      | None                 | Not run |
+| Rectangle time, hand against mouse           | No more than 2x      | Not run |
+
+Conditions to record with each run: room light, projector (make and brightness), camera
+(make, where it sits), camera to wall and person to wall distances, and the measured
+width of the projected window, which turns pixels into millimetres.
+
+What's been checked without a person is in
+[hand-tracking.md](hand-tracking.md#what-the-numbers-showed): the harness's arithmetic
+against a scripted run, 22ms a detection on this laptop's GPU, and the smoothing
+defaults from a sweep on synthetic data.
+
 ## Running these again
 
 Point them at a throwaway database, since they leave sessions and collections behind. They need Keycloak, the tiler,
@@ -413,6 +440,13 @@ node --experimental-websocket scripts/map_bench_headless.mjs --gpu software --co
 The conflict grid takes over an hour, the renderer benchmark about 25 minutes a tier (longer on software), and the rest
 a few minutes each. The simulated people are the Keycloak test users
 `sim1` and up, made the first time they're needed, and `scripts/teardown_users.py` removes them.
+
+The hand tracking harness runs in the viewer (Measure accuracy on the hand tracking card), once with the hand and once
+with the mouse. Save both files into `docs/evaluation-data/`, then:
+
+```bash
+node scripts/eval_hand.mjs
+```
 
 Still not measured: real people. Everything here is simulated, so a session with real users, if [ethics](ethics.md) allow it, is what
 would say how often this happens in practice.

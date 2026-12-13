@@ -18,6 +18,7 @@ No real data and no real people, so none of this applies yet.
 | Playback videos | Made up people. Labels are made up and the dots don't mark real cells              |
 | Evaluation      | Simulated, every number in [evaluation.md](evaluation.md)                          |
 | Where it runs   | Locally. Nothing's deployed - see [azure.md](azure.md)                             |
+| Hand tracking   | A webcam, read in the browser only. Nothing kept - see [below](#hand-tracking-camera) |
 
 ## Ethical approval
 
@@ -154,6 +155,28 @@ knows who saved, not who was at the keyboard. Typing left by someone whose conne
 dropped is saved by whoever still has the form open, under their name.
 
 It's free text in the log, so it comes under the same purge and retention rules.
+
+## Hand tracking camera
+
+[Hand tracking](hand-tracking.md) points a webcam at the projected slide, and whoever's
+standing at the wall is in the picture. What's true today:
+
+- The video never leaves the browser. Each frame goes from the camera into MediaPipe
+  running in the page, and only the 21 points of a hand come out
+- Nothing is recorded, saved or sent - no video, no stills. The model is served by the
+  viewer itself, so nothing is fetched from anywhere else either
+- It's off by default, on only while the toolbar button's on, and the card says the
+  video stays in the browser whenever the camera is on. Turning it off stops the camera
+- What's kept is a calibration matrix in the browser's storage, and the harness's JSON
+  if someone downloads it: screen positions, timings and pinch values, no images
+
+Two things would need answering before it's used with anyone else:
+
+- **Bystanders.** Anyone else in front of the wall is in the camera's view too. Nothing
+  is kept, but people in the room should know a camera is on
+- **The accuracy study is people.** Measuring it properly means people other than me
+  drawing at a wall and their results being written up. That comes under
+  [real people](#ethical-approval), so it's me only until that's answered
 
 ## Before any real data
 

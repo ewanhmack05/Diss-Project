@@ -7,6 +7,7 @@ import Polygon, { fromExtent } from "ol/geom/Polygon";
 import { containsCoordinate, type Extent } from "ol/extent";
 import type { Coordinate } from "ol/coordinate";
 import Draw, { type DrawEvent } from "ol/interaction/Draw";
+import HandTracking from "./hand-tracking/HandTracking";
 import DragPan from "ol/interaction/DragPan";
 import DragRotate from "ol/interaction/DragRotate";
 import DragZoom from "ol/interaction/DragZoom";
@@ -1782,6 +1783,7 @@ function MapNode() {
 	return (
 		<>
 			<div ref={mapElement} className="map-node" />
+			<HandTracking map={mapVersion > 0 ? mapRef.current : null} activeTool={annotationsVisible && !pending ? activeTool : null} />
 			{volume && depthView === "3d" && slideSize && !error && (
 				<Suspense fallback={<div className="volume-view" />}>
 					<VolumeView
