@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { saveName } from "./account";
+
+const URL = "/auth/realms/diss/account";
+const PROFILE = { id: "u1", username: "alice", firstName: "Alice", lastName: "Moore", email: "alice@example.test", emailVerified: true };
+
+type Call = { method: string; body: unknown; auth: string | null };
+
+// A fake Keycloak: answers the GET with PROFILE and the POST with postStatus.
+function keycloak(postStatus = 204, postBody: unknown = null, getStatus = 200) {
+	const calls: Call[] = [];
+	const fetchFn = (async (_url: string, init?: RequestInit) => {
+		const method = init?.method ?? "GET";
+		calls.push({ method, body: init?.body ? JSON.parse(String(init.body)) : null, auth: new Headers(init?.headers).get("Authorization") });
+		if (method === "GET") return new Response(getStatus === 200 ? JSON.stringify(PROFILE) : "{}", { status: getStatus });
+		return new Response(postBody === null ? null : JSON.stringify(postBody), { status: postStatus });
+	}) as typeof fetch;
+	return { fetchFn, calls };
+}
+
+describe("saveName", () => {
+	it("reads the profile, then sends it back whole with the new names", async () => {
+		const { fetchFn, calls } = keycloak();
+		expect(await saveName(URL, "tok", "  Ally ", "Moore-Jones ", fetchFn)).toBeNull();
+		expect(calls.map((c) => c.method)).toEqual(["GET", "POST"]);
+		expect(calls[1].body).toEqual({ ...PROFILE, firstName: "Ally", lastName: "Moore-Jones" });
+		expect(calls.every((c) => c.auth === "Bearer tok")).toBe(true);
+	});
+
+	it("doesn't call Keycloak for an empty name", async () => {
+		const { fetchFn, calls } = keycloak();
+		expect(await saveName(URL, "tok", "Ally", "   ", fetchFn)).toMatch(/first and a last name/);
+		expect(calls).toHaveLength(0);
+	});
+
+	it("puts Keycloak's refusals into plain English", async () => {
+		const bad = { field: "firstName", errorMessage: "error-person-name-invalid-character", errors: [{ field: "firstName", errorMessage: "error-person-name-invalid-character" }] };
+		expect(await saveName(URL, "tok", "<b>", "Moore", keycloak(400, bad).fetchFn)).toMatch(/can't have characters/);
+		expect(await saveName(URL, "tok", "A", "B", keycloak(400, { errorMessage: "something-new" }).fetchFn)).toBe("Couldn't save - Keycloak said 400 (something-new).");
+		expect(await saveName(URL, "tok", "A", "B", keycloak(409).fetchFn)).toBe("Couldn't save - Keycloak said 409.");
+	});
+
+	it("stops at a failed read rather than sending a half profile", async () => {
+		const { fetchFn, calls } = keycloak(204, null, 500);
+		expect(await saveName(URL, "tok", "A", "B", fetchFn)).toBe("Couldn't save - Keycloak said 500.");
+		expect(calls.map((c) => c.method)).toEqual(["GET"]);
+	});
+
+	it("says what to do when Keycloak won't take the token", async () => {
+		for (const status of [401, 403]) {
+			const { fetchFn } = keycloak(204, null, status);
+			expect(await saveName(URL, "tok", "A", "B", fetchFn)).toMatch(/sign out and back in/);
+		}
+	});
+
+	it("says so when Keycloak can't be reached", async () => {
+		const down = (async () => {
+			throw new TypeError("Failed to fetch");
+		}) as typeof fetch;
+		expect(await saveName(URL, "tok", "A", "B", down)).toMatch(/Couldn't reach Keycloak/);
+	});
+});

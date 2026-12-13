@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAuthContext } from "../../context/AuthContext";
 import WheelSettings from "../shortcut-wheel/WheelSettings";
+import EditDetails from "./EditDetails";
 import "./UserPanel.css";
 
 type UserTab = "account" | "wheel";
@@ -41,13 +42,29 @@ function UserPanel() {
 
 function Account() {
 	const { user, signOut, switchUser, signIn } = useAuthContext();
+	const [editing, setEditing] = useState(false);
+	if (editing) return <EditDetails onDone={() => setEditing(false)} />;
 	return (
 		<section className="user-panel-section" aria-labelledby="user-panel-you">
-			<h3 id="user-panel-you" className="user-panel-heading">
+
+			<h3 id="user-panel-name" className="user-panel-name">
 				You
+				{/* A guest has no account to edit. */}
+				{!user.guest && (
+					<button type="button" className="user-panel-edit" onClick={() => setEditing(true)}>
+						Edit Details
+					</button>
+				)}
 			</h3>
-			<p className="user-panel-name">{user.name}</p>
-			<p className="user-panel-detail">{user.guest ? "Here as a guest, for this one session" : user.username && `Signed in as ${user.username}`}</p>
+			<h3 id="user-panel-name" className="user-panel-heading">
+				Name: {user.name}
+			</h3>
+			<h3 id="user-panel-username" className="user-panel-heading">
+				{user.guest ? `Guest User` : `Username: ${user.username}`}
+			</h3>
+			<h3 id="user-panel-email" className="user-panel-heading">
+				Email: {user.email}
+			</h3>
 			<div className="user-panel-buttons">
 				{user.guest ? (
 					<>

@@ -120,6 +120,23 @@ namespace AnnotationStore.Migrations
                     b.ToTable("AnnotationGroups");
                 });
 
+            modelBuilder.Entity("AnnotationStore.Auth.KnownName", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("Seen")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("KnownNames");
+                });
+
             modelBuilder.Entity("AnnotationStore.CellCounts.CellCount", b =>
                 {
                     b.Property<Guid>("Id")

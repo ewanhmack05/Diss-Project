@@ -52,6 +52,22 @@
 	gap: 0.4em;
 }
 
+.user-panel-edit {
+	padding: 0.3em 0.5em;
+	font-family: var(--sans);
+	font-size: 0.8em;
+	color: var(--chrome-text);
+	background: var(--white-06);
+	border: none;
+	border-radius: 0.3125rem;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.user-panel-edit:hover {
+	color: var(--accent);
+}
+
 .user-panel-heading {
 	margin: 0;
 	font-size: 0.72em;
@@ -61,7 +77,11 @@
 	color: var(--chrome-text-secondary);
 }
 
+/* "You" on the left, Edit Details on the right. */
 .user-panel-name {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
 	margin: 0;
 	font-size: 1.05em;
 	font-weight: 600;
@@ -76,6 +96,46 @@
 
 .user-panel-detail:empty {
 	display: none;
+}
+
+.user-panel-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25em;
+	font-size: 0.72em;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--chrome-text-secondary);
+}
+
+.user-panel-field input {
+	padding: 0.45em 0.55em;
+	font-family: var(--sans);
+	font-size: 1.25em;
+	font-weight: 400;
+	letter-spacing: normal;
+	text-transform: none;
+	color: var(--chrome-text);
+	background: var(--white-06);
+	border: 1px solid var(--white-10);
+	border-radius: 0.3125rem;
+}
+
+.user-panel-field input:focus {
+	outline: none;
+	border-color: var(--accent);
+}
+
+.user-panel-error {
+	margin: 0;
+	font-size: 0.85em;
+	color: var(--danger);
+}
+
+.user-panel-button:disabled {
+	color: var(--disabled);
+	cursor: default;
 }
 
 .user-panel-buttons {

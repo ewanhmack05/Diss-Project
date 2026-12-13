@@ -337,9 +337,9 @@ public static class CollectionRollback
         var connection = (NpgsqlConnection)db.Database.GetDbConnection();
         await using var command = connection.CreateCommand();
         command.Transaction = (NpgsqlTransaction)db.Database.CurrentTransaction!.GetDbTransaction();
-        command.CommandText = """
+        command.CommandText = $$"""
             INSERT INTO "Annotations"
-            SELECT (jsonb_populate_record(NULL::"Annotations", e."Before" || t.columns::jsonb)).*
+            SELECT (jsonb_populate_record(NULL::"Annotations", e."Before" || t.columns::jsonb || {{NameCatchUp.KnownNameSql}})).*
             FROM unnest(@ids, @columns) AS t(id, columns)
             CROSS JOIN LATERAL (
                 SELECT "Before" FROM history."Entries"

@@ -78,6 +78,8 @@ builder.Services.AddOpenTelemetry()
     })
     .WithLogging(logging => logging.AddOtlpExporter());
 
+builder.Services.AddSingleton<NameCatchUp>();
+
 // The tests take snapshots when they want them.
 if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<SnapshotService>();
 
@@ -85,6 +87,7 @@ var app = builder.Build();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseNameCatchUp();
 
 // The API reference stays open - it's only the data that needs signing in.
 if (app.Environment.IsDevelopment())

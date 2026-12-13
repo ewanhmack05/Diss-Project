@@ -28,7 +28,7 @@
 		"columns": {
 			"Added": ["server", ""],
 			"CollectionId": ["server", "Half of the key"],
-			"DisplayName": ["server", "Their name then, from their token, so the panel can list people without asking Keycloak"],
+			"DisplayName": ["server", "Their name, from their token, so the panel can list people without asking Keycloak. Kept up to date - see `KnownNames`"],
 			"Role": ["server, host can change", "`Viewer`, `Editor` or `Owner`"],
 			"UserId": ["server", "Their Keycloak id. The other half of the key"]
 		}
@@ -65,7 +65,7 @@
 			"Colour": ["client", "Hex. Can change"],
 			"Created": ["server", ""],
 			"CreatedById": ["server", "Who drew it, from their token"],
-			"CreatedByName": ["server", "Their name then"],
+			"CreatedByName": ["server", "Their name, from their token. Kept up to date - see `KnownNames`"],
 			"GeoJson": ["client", "The drawn feature, in slide pixels, coordinates rounded to a tenth on save. Fixed once saved"],
 			"GroupId": ["client", "The group it's in, if any. Can change. Goes to null if the group's deleted"],
 			"Id": ["client or server", "Made by the store if it's left out"],
@@ -106,7 +106,7 @@
 			"Count": ["client", "The tally. Can be more than the dots, since a click with `WithAnnotation` off counts without placing one"],
 			"Created": ["server", ""],
 			"CreatedById": ["server", "Who saved it, the host for a shared count"],
-			"CreatedByName": ["server", "Their name then"],
+			"CreatedByName": ["server", "Their name, from their token. Kept up to date - see `KnownNames`"],
 			"DotSize": ["client", "Marker size on the map"],
 			"Dots": ["client", "JSON array of `{x, y, colour}`, in slide pixels, with `placedBy` on a shared count. Fixed once saved"],
 			"Id": ["client or server", "Made by the store if it's left out"],
@@ -144,6 +144,15 @@
 			"UserId": ["server", "Who saved it, from their token"]
 		}
 	},
+	"KnownNames": {
+		"summary": "The name each person was last seen under, from their token. When someone turns up under a new one - they changed it in Keycloak - every `CreatedByName`, `DisplayName` and `UserName` with their id is changed to it, straight in the database so it isn't a change in the history, and a shape put back from the history gets it too. See `Auth/NameCatchUp.cs`.",
+		"make": "Any request, the first time someone's seen or the first time under a new name.",
+		"columns": {
+			"UserId": ["server", "Their Keycloak id, from their token"],
+			"Name": ["server", "The name they were last seen under"],
+			"Seen": ["server", "When that name was first seen"]
+		}
+	},
 	"UserPreferences": {
 		"summary": "One of a person's own viewer settings, like the shortcut wheel's slots, so it follows them to any browser. Not in any collection, so it has no history, and only its owner can read it. Guests don't have any.",
 		"make": "`PUT /preferences/{key}` with `{ value }`, for yourself. `DELETE /preferences/{key}` takes it away, back to the viewer's defaults.",
@@ -162,7 +171,7 @@
 			"Created": ["server", ""],
 			"Id": ["client or server", "From the `Change-Set-Id` header, or made by the store"],
 			"UserId": ["server", "Who made it, from their token"],
-			"UserName": ["server", "Their name then"],
+			"UserName": ["server", "Their name, from their token. Kept up to date - see `KnownNames`"],
 			"What": ["server", "What the first request in it did, such as `delete annotations` or `restore collection`"],
 			"Source": [
 				"client",

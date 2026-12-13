@@ -451,9 +451,9 @@ public static class ChangeSetEndpoints
             // once, so there's one entry for each. Two people putting the same
             // change back at once both get past NOT EXISTS - ON CONFLICT lets
             // the second find nothing left to add.
-            command.CommandText = """
+            command.CommandText = $$"""
                 INSERT INTO "Annotations"
-                SELECT (jsonb_populate_record(NULL::"Annotations", e."Before" || jsonb_build_object('GroupId', g.now))).*
+                SELECT (jsonb_populate_record(NULL::"Annotations", e."Before" || jsonb_build_object('GroupId', g.now) || {{NameCatchUp.KnownNameSql}})).*
                 FROM history."Entries" e
                 LEFT JOIN unnest(@was, @now) AS g(was, now) ON g.was = (e."Before" ->> 'GroupId')::uuid
                 WHERE e."ChangeSetId" = @changeSet AND e."Entity" = 'annotation' AND e."Op" = 'Delete'

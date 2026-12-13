@@ -10,6 +10,7 @@ public class MessagingDbContext(DbContextOptions<MessagingDbContext> options) : 
     public DbSet<Message> Messages => Set<Message>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<AttachmentAdd> AttachmentAdds => Set<AttachmentAdd>();
+    public DbSet<Auth.KnownName> KnownNames => Set<Auth.KnownName>();
 
     // The tests run on SQLite, which can't sort DateTimeOffset. Stored there as
     // UTC ticks instead. Postgres keeps its own timestamptz.
@@ -26,6 +27,8 @@ public class MessagingDbContext(DbContextOptions<MessagingDbContext> options) : 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<Auth.KnownName>().HasKey(k => k.UserId);
+
         modelBuilder.Entity<Conversation>().Property(c => c.Kind).HasConversion<string>();
         // Nulls don't clash in a unique index, so a session's conversation can
         // leave the users empty, and the other way round.
