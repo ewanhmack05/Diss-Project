@@ -69,6 +69,8 @@ import ToastStack from "./components/toast/ToastStack";
 import DialogHost from "./components/dialog/DialogHost";
 import PresenceList from "./components/presence/PresenceList";
 import GuestEditPrompt from "./components/guest/GuestEditPrompt";
+import ShortcutWheel from "./components/shortcut-wheel/ShortcutWheel";
+import { ShortcutWheelContextProvider } from "./components/shortcut-wheel/ShortcutWheelContext";
 import type { EditPolicy } from "./components/realtime/editPolicy";
 import "./App.css";
 
@@ -160,7 +162,9 @@ function App({ source, tilerServiceUrl, annotationStoreUrl, realtimeHubUrl, mess
 																										<SharedCountContextProvider>
 																											<MessagingContextProvider baseUrl={messagingUrl}>
 																												<LayersContextProvider>
-																													<ViewerShell fontSize={options?.fontSize} tools={options?.tools} storeUrl={annotationStoreUrl} />
+																													<ShortcutWheelContextProvider baseUrl={annotationStoreUrl}>
+																														<ViewerShell fontSize={options?.fontSize} tools={options?.tools} storeUrl={annotationStoreUrl} />
+																													</ShortcutWheelContextProvider>
 																												</LayersContextProvider>
 																											</MessagingContextProvider>
 																										</SharedCountContextProvider>
@@ -504,6 +508,7 @@ function ViewerShell({ fontSize, tools, storeUrl }: ViewerShellProps) {
 		<div ref={appRef} className="app" style={shellStyle}>
 			<MapNode />
 			<MoveGuard />
+			<ShortcutWheel tools={tools} />
 
 			<DndContext
 				onDragStart={handleDragStart}

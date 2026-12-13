@@ -37,6 +37,7 @@ const TOAST_MESSAGES: Record<string, { message: string; variant: "success" | "er
 	"cellcount:off-slice": { message: "This count is on another slice - go back to it to add to it", variant: "error" },
 	"slide:load-error": { message: "Couldn't reach the tile server", variant: "error" },
 	"collection:load-error": { message: "Couldn't reach the annotation store", variant: "error" },
+	"preferences:save-error": { message: "Couldn't save your settings - they're kept in this browser and go next time", variant: "error" },
 	"imageadjustment:created": { message: "Preset saved", variant: "success" },
 	"imageadjustment:created:error": { message: "Couldn't save preset - it's been taken off", variant: "error" },
 	"imageadjustment:updated": { message: "Preset updated", variant: "success" },

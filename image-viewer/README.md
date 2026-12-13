@@ -72,7 +72,8 @@ any edge of the screen - two panels on the same edge split it evenly.
   microns-per-pixel, or in pixels
 - **Image Adjustments** - brightness, contrast and gamma, applied in the
   WebGL tile layer's shader. Settings can be saved as named presets
-- **RealTime** - **Session** and **Users** tabs
+- **RealTime** - **Session**, **Users** and **Wheel** tabs (and **Active**
+  and **Settings** while in or hosting a session)
   - **Session** - start, host, join or leave a session. Rejoining one you're
     already in, or looking back at an ended one, is in **Collections**. The host gets an
     invite link and the same code on its own. Working alone, **Join with a
@@ -86,6 +87,8 @@ any edge of the screen - two panels on the same edge split it evenly.
     (can edit, 24 hours). Kept up to date over realtime-hub's presence hub
     (`src/context/PresenceContext.tsx`, `src/components/users/presence.ts`).
     If Keycloak's list can't be had, it shows just who's online
+  - **Wheel** - pick what each of the shortcut wheel's 8 slots does (see
+    below). It's here until there's a tab for your own settings
 - **Messages** - an inbox of one to one conversations with anyone with an account, and a chat for
   the session you're in, with a badge for how many are unread. The list folds down to a rail of
   initials. **Send** on a saved row, a group or a collection asks who to. **Attach** sends what's selected,
@@ -106,6 +109,15 @@ any edge of the screen - two panels on the same edge split it evenly.
     found and what it can't use, then saves it all in one go
     (`src/components/collections/`)
 - **Fullscreen** - uses the Fullscreen API (`requestFullscreen`)
+- **Shortcut wheel** - right-click the slide for a ring of 8 shortcuts
+  round the pointer: a shape tool, or a panel to open. Hold and let go on
+  one, or click and then click one; Escape or a click off it closes it.
+  Each person picks their own in Collaboration's **Wheel** tab, kept in
+  annotation-store as one of their preferences so it follows them to any
+  browser (`src/preferences.ts`), with a copy in the browser for when the
+  store can't be reached. Shift+right-click still gets the
+  browser's menu. See [docs/shortcut-wheel.md](../docs/shortcut-wheel.md)
+  (`src/components/shortcut-wheel/`)
 - **Depth** - moving through a volume's slices: serial sections lined up on
   one canvas (see [docs/zstack.md](../docs/zstack.md)). The button's only
   there when the slide has more than one slice, and the panel closes itself
@@ -131,7 +143,9 @@ any edge of the screen - two panels on the same edge split it evenly.
     block ([three.js](https://threejs.org/), loaded the first time it's
     opened). Drag to turn it, scroll to zoom, right-drag to move it. Cut it on
     X, Y or a diagonal to see inside, draw fewer slices to make it
-    thinner, lower the opacity, stretch the depth, space the slices out, turn
+    thinner (**Slices drawn** is one bar with a handle at each end - drag
+    either, press the bar to bring the nearer one there, or tab to a handle
+    and use the arrow keys; `SliceRangeBar.tsx`, `sliceRange.ts`), lower the opacity, stretch the depth, space the slices out, turn
     the outline and grid off. A frame on the block shows the slice the 2D
     view's on, and a gap is an empty layer. **Gap between slices** (none up to
     8 times a slice's thickness) pulls the block apart into separate slices

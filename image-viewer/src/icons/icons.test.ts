@@ -6,8 +6,9 @@ const components: Record<string, string> = import.meta.glob("../components/**/*.
 
 // Drawn from live values, so they can't be a fixed file: the line preview
 // is the annotation's own thickness, colour and dashes, and the rotation
-// dial's needle and handle move with the angle.
-const DRAWN_INLINE = ["../components/annotation/ShapeGlyph.tsx", "../components/rotation/RotationPanel.tsx"];
+// dial's needle and handle move with the angle, and the shortcut wheel's
+// wedges light up with the pointer.
+const DRAWN_INLINE = ["../components/annotation/ShapeGlyph.tsx", "../components/rotation/RotationPanel.tsx", "../components/shortcut-wheel/WheelFace.tsx"];
 
 // Its colour means something - the dashed cyan box is what an ROI looks
 // like on the map.

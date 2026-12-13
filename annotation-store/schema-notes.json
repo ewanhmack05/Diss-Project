@@ -144,6 +144,16 @@
 			"UserId": ["server", "Who saved it, from their token"]
 		}
 	},
+	"UserPreferences": {
+		"summary": "One of a person's own viewer settings, like the shortcut wheel's slots, so it follows them to any browser. Not in any collection, so it has no history, and only its owner can read it. Guests don't have any.",
+		"make": "`PUT /preferences/{key}` with `{ value }`, for yourself. `DELETE /preferences/{key}` takes it away, back to the viewer's defaults.",
+		"columns": {
+			"UserId": ["server", "Whose it is, from their token - never sent by the client"],
+			"Key": ["client", "Which setting, from the URL. Only ones the store knows - `shortcut-wheel` for now"],
+			"Value": ["client", "The setting as JSON, up to 4096 characters. What's in it is the viewer's business"],
+			"Updated": ["server", "When it was last saved"]
+		}
+	},
 	"history.ChangeSets": {
 		"summary": "One change someone made, like a commit - a single save, or a 21,000 row delete sent in batches under one id. Nothing can change a versioned row outside one.",
 		"make": "Made by any write. Send a `Change-Set-Id` header to choose the id, so several requests count as one change. Left out, the write gets its own. An id already used by someone else or in another collection is a 400.",

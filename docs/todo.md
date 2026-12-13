@@ -7,6 +7,16 @@ afternoon, medium a few days, large a week or more.
 
 ## Done
 
+- **Shortcut wheel** - right-click the slide for a ring of 8 shortcuts,
+  like a game's emote wheel: a shape tool or a panel in each slot, empty
+  allowed. Hold and let go, or click then click. Keyboard and screen
+  reader reachable (menu key or Shift+F10, arrows, 1 to 8). Set in
+  Collaboration's **Wheel** tab, per person, and kept in annotation-store
+  (`/preferences/{key}`) so it follows them to any browser. Right presses no longer reach
+  OpenLayers, so they stop adding points to a polygon or lasso. See
+  [shortcut-wheel.md](shortcut-wheel.md)
+- **Slices drawn is one bar** - a handle at each end instead of two
+  sliders, still keyboard reachable per handle
 - **Our own WebGL layer** for saved annotations, now the default -
   arrowheads and circles as one instance each, buffers built once so the
   view moving never rebuilds them, two detail levels kept per chunk.

@@ -3,6 +3,7 @@ using AnnotationStore.Collections;
 using AnnotationStore.Conflicts;
 using AnnotationStore.History;
 using AnnotationStore.ImageAdjustments;
+using AnnotationStore.Preferences;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -22,6 +23,7 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
     public DbSet<ChangeSet> ChangeSets => Set<ChangeSet>();
     public DbSet<HistoryEntry> HistoryEntries => Set<HistoryEntry>();
     public DbSet<CollectionSnapshot> Snapshots => Set<CollectionSnapshot>();
+    public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
 
     // The change set this request's writes go in - set by ChangeSetAsync.
     // Every save writes what it did to versioned rows under it (HistoryLog).
@@ -168,6 +170,9 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
         // Class name is plural ("ImageAdjustments"), so EF's Id-by-convention
         // key discovery (Id or <TypeName>Id) doesn't match ImageAdjustmentId -
         // needs the key spelled out explicitly.
+        // One row per person per setting.
+        modelBuilder.Entity<UserPreference>().HasKey(p => new { p.UserId, p.Key });
+
         modelBuilder.Entity<ImageAdjustments.ImageAdjustments>().HasKey(a => a.ImageAdjustmentId);
         modelBuilder.Entity<ImageAdjustments.ImageAdjustments>().HasIndex(a => a.SlideId);
         modelBuilder.Entity<ImageAdjustments.ImageAdjustments>().HasIndex(a => a.CollectionId);

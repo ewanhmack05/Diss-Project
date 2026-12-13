@@ -9,6 +9,7 @@ using AnnotationStore.Conflicts;
 using AnnotationStore.History;
 using AnnotationStore.ImageAdjustments;
 using AnnotationStore.Paging;
+using AnnotationStore.Preferences;
 using DotNetEnv;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -116,6 +117,7 @@ app.MapSlideSummaryEndpoints();
 app.MapAnnotationGroupEndpoints();
 app.MapCellCountGroupEndpoints();
 app.MapChangeSetEndpoints();
+app.MapPreferenceEndpoints();
 
 // Annotation endpoints
 

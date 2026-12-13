@@ -21,6 +21,7 @@ import { defaultSessionName } from "../collections/shared-collection/sessions";
 import { activeUsers, splitActive, type ActiveKind, type ActiveUser } from "./activeUsers";
 import { useSliceContext } from "../../context/SliceContext";
 import InfoNote from "../info/InfoNote";
+import WheelSettings from "../shortcut-wheel/WheelSettings";
 import "./RealTimePanel.css";
 import Icon from "../../icons/Icon";
 import pencilSvg from "../../icons/pencil.svg?raw";
@@ -790,13 +791,14 @@ function SignedIn() {
 	);
 }
 
-type RealTimeTab = "session" | "active" | "users" | "settings";
+type RealTimeTab = "session" | "active" | "users" | "settings" | "wheel";
 
 // Session: working alone, hosting a session, in someone else's, or looking
 // back at one that's ended. Active: who's in the session right now, guests
 // included - only while you're in one. Users: everyone with an account,
 // online first. Settings: the host's link and the session's rules, only
-// while it's live. All say who you're signed in as. The tab is kept here rather
+// while it's live. Wheel: your own right-click shortcuts, for now, until
+// there's a tab for your own settings. All say who you're signed in as. The tab is kept here rather
 // than in the toolbar's context - it's your own, so Present doesn't follow
 // the host's.
 function RealTimePanel() {
@@ -814,6 +816,7 @@ function RealTimePanel() {
 		...(inSession ? (["active"] as const) : []),
 		...(user.guest ? [] : (["users"] as const)),
 		...(hosting ? (["settings"] as const) : []),
+		"wheel",
 	];
 	// Out of the session with Active picked - back to Session, and Active
 	// again if they go back in.
@@ -826,12 +829,15 @@ function RealTimePanel() {
 				? `Active${activeCount > 0 ? ` (${activeCount})` : ""}`
 				: option === "settings"
 					? "Settings"
-					: `Users${onlineCount > 0 ? ` (${onlineCount} online)` : ""}`;
+					: option === "wheel"
+						? "Wheel"
+						: `Users${onlineCount > 0 ? ` (${onlineCount} online)` : ""}`;
 
 	let body;
 	if (tab === "users") body = <UsersList />;
 	else if (tab === "active") body = <ActiveTab session={session} />;
 	else if (tab === "settings" && session) body = <SessionSettings session={session} />;
+	else if (tab === "wheel") body = <WheelSettings />;
 	else if (status !== "ready") body = <p className="realtime-note">Loading…</p>;
 	else if (!session && user.guest) body = <GuestSessionGone />;
 	else if (!session) body = <WorkingAlone />;

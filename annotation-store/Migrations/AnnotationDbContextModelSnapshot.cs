@@ -498,6 +498,26 @@ namespace AnnotationStore.Migrations
                     b.ToTable("ImageAdjustments");
                 });
 
+            modelBuilder.Entity("AnnotationStore.Preferences.UserPreference", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Key")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("Updated")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("UserId", "Key");
+
+                    b.ToTable("UserPreferences");
+                });
+
             modelBuilder.Entity("AnnotationStore.Annotations.Annotation", b =>
                 {
                     b.HasOne("AnnotationStore.Collections.Collections", null)

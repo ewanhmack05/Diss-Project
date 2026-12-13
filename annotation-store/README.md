@@ -169,7 +169,7 @@ by default for Postgres' `postgres` superuser) as well as the schema.
 ## API
 
 Everything is per collection - reading needs you in it, writing needs
-editor or owner.
+editor or owner - apart from [preferences](#preferences), which are per person.
 
 Every write to annotations, groups, cell counts, image adjustments, an
 import, a collection delete or a change to its settings (name, sharing, ending,
@@ -397,6 +397,27 @@ isn't one and adding the file's notes for it.
 Bad `skip`/`take` is a 400. Paging is newest first with the id breaking
 ties, so no row turns up on two pages.
 
+### Preferences
+
+A person's own viewer settings, so they follow them to any browser. Not
+per collection, and not in any change set - nothing to put back.
+Signed-in people only: a guest gets a 401, and the viewer keeps a guest's
+in the tab instead.
+
+- `GET /preferences/{key}` - `{ key, value, updated }`, yours. `value` is
+  null when you've never set it, so the viewer uses its defaults
+- `PUT /preferences/{key}` - body `{ value }`, any JSON up to 4096
+  characters. Replaces what's there. A missing or null `value` is a 400 -
+  use DELETE
+- `DELETE /preferences/{key}` - back to the defaults. 204 whether or not
+  there was one
+
+Only keys the store knows (`Keys` in `Preferences/UserPreferences.cs`) -
+anything else is a 404, so it can't be used to keep anything at all. Just
+`shortcut-wheel` for now, the viewer's 8 wheel slots as ids
+(`["shape:polygon", "panel:gallery", null, ...]`). Whose it is always
+comes from the token, never the request.
+
 ## Where a change came from
 
 Adding something sent in a [message](../messaging/README.md) is an import with a `source`:
@@ -594,6 +615,13 @@ erDiagram
         CellCountId uuid FK "not null"
         GeoJson text "not null"
         Created timestamp_with_time_zone "not null"
+    }
+
+    UserPreferences {
+        UserId text PK "not null"
+        Key text PK "not null"
+        Value text "not null"
+        Updated timestamp_with_time_zone "not null"
     }
 
     AnnotationGroups |o--o{ Annotations : "Annotations(GroupId) -> AnnotationGroups(Id)"
@@ -834,6 +862,19 @@ A saved preset of brightness, contrast, gamma and colour. Personal, so the viewe
 - Index on `CollectionId`
 - Index on `SlideId`
 - `CollectionId` points at `Collections.CollectionId`. Deleted with it
+
+### UserPreferences
+
+One of a person's own viewer settings, like the shortcut wheel's slots, so it follows them to any browser. Not in any collection, so it has no history, and only its owner can read it. Guests don't have any.
+
+**To make one:** `PUT /preferences/{key}` with `{ value }`, for yourself. `DELETE /preferences/{key}` takes it away, back to the viewer's defaults.
+
+| Column | Type | Key | Set by | Notes |
+|---|---|---|---|---|
+| `UserId` | text | PK | server | Whose it is, from their token - never sent by the client |
+| `Key` | text | PK | client | Which setting, from the URL. Only ones the store knows - `shortcut-wheel` for now |
+| `Value` | text |  | client | The setting as JSON, up to 4096 characters. What's in it is the viewer's business |
+| `Updated` | timestamp with time zone |  | server | When it was last saved |
 
 ### history.ChangeSets
 

@@ -216,4 +216,5 @@ function Toolbar({ tools: wanted = DEFAULT_TOOLS }: ToolbarProps) {
 }
 
 export default Toolbar;
+export { DEFAULT_TOOLS };
 export type { ToolName };
