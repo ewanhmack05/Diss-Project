@@ -21,9 +21,10 @@ interface WheelActions {
 	leaveSaved: () => void;
 }
 
-// Same rules as the toolbar: a guest has no collections, messages or gallery,
-// and Depth is only for a volume.
+// Same rules as the toolbar: User is always there, a guest has no
+// collections, messages or gallery, and Depth is only for a volume.
 function panelAvailable(tool: ToolId, state: WheelState): boolean {
+	if (tool === "user") return true;
 	if (!state.tools.includes(tool)) return false;
 	if (state.guest && (tool === "collections" || tool === "messages" || tool === "gallery")) return false;
 	return tool !== "depth" || state.volume;

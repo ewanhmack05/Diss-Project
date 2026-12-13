@@ -115,6 +115,7 @@ describe("wheel config", () => {
 	it("labels shortcuts the way the viewer names them", () => {
 		expect(shortcutLabel({ kind: "shape", shape: "polygon" })).toBe("Polygon");
 		expect(shortcutLabel({ kind: "panel", tool: "realtime" })).toBe("Collaboration");
+		expect(shortcutLabel({ kind: "panel", tool: "user" })).toBe("User");
 	});
 
 	it("reads back what it saves, empty slots included", () => {
@@ -285,6 +286,8 @@ describe("runShortcut", () => {
 		expect(panelAvailable("depth", state)).toBe(false);
 		expect(panelAvailable("depth", { ...state, volume: true })).toBe(true);
 		expect(panelAvailable("ruler", { ...state, tools: ["annotations"] })).toBe(false);
+		expect(panelAvailable("user", { ...state, tools: [] })).toBe(true);
+		expect(panelAvailable("user", { ...state, guest: true })).toBe(true);
 		expect(blockedReason({ kind: "panel", tool: "depth" }, state)).toBe("Depth is only for a z-stack.");
 		expect(blockedReason({ kind: "panel", tool: "messages" }, { ...state, guest: true })).toBe("Messages isn't available here.");
 		expect(blockedReason({ kind: "shape", shape: "line" }, { ...state, tools: ["ruler"] })).toBe("Line isn't available here.");

@@ -56,7 +56,7 @@ Keycloak is in, locally, and everything needs signing in.
   is `https://<that address>:5173/auth/realms/diss` - the services accept
   any address as long as it's the `diss` realm and the signature checks out.
 - **Viewer** - `oidc-client-ts`, sign-in with PKCE, tokens per tab so two
-  tabs can be two people ("Switch user" in the Collaboration panel).
+  tabs can be two people ("Switch user" in the User panel).
 - **annotation-store** checks the token on every request (`AddJwtBearer`),
   with the audience `diss-api`.
 - **Real-time hub** checks the same token, sent in the query string.

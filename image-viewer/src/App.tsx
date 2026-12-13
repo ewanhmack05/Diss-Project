@@ -35,6 +35,7 @@ import RealTimePanel from "./components/realtime/RealTimePanel";
 import CollectionsPanel from "./components/collections/CollectionsPanel";
 import MessagesPanel from "./components/messages/MessagesPanel";
 import GalleryPanel from "./components/gallery/GalleryPanel";
+import UserPanel from "./components/user-panel/UserPanel";
 import MoveGuard from "./components/gallery/MoveGuard";
 import { MessagingContextProvider } from "./context/MessagingContext";
 import { AnnotationGroupContextProvider } from "./context/AnnotationGroupContext";
@@ -244,6 +245,7 @@ function ViewerShell({ fontSize, tools, storeUrl }: ViewerShellProps) {
 		collections: createRef<HTMLDivElement>(),
 		messages: createRef<HTMLDivElement>(),
 		"gallery-panel": createRef<HTMLDivElement>(),
+		"user-panel": createRef<HTMLDivElement>(),
 	}).current;
 	// One hidden, always-mounted probe per edge, sized/positioned exactly
 	// like a real DockEdge (see .dock-edge--probe in DockEdge.css) purely so
@@ -271,6 +273,7 @@ function ViewerShell({ fontSize, tools, storeUrl }: ViewerShellProps) {
 			tool: "gallery",
 			content: <GalleryPanel storeUrl={storeUrl} dockedSide={sideOfPanel(dockAssignments, "gallery-panel")} />,
 		},
+		{ id: "user-panel", title: "User", tool: "user", content: <UserPanel /> },
 	];
 
 	// Docked, it's the whole edge that comes forward.

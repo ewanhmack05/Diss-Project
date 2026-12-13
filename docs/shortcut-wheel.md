@@ -46,13 +46,14 @@ Annotations, Gallery, Rotate, Adjustments.
 
 ## Settings
 
-Collaboration's **Wheel** tab has a picture of the wheel and a list of the 8
-slots, each a dropdown. Pointing at a row lights its wedge. **Back to the
-defaults** puts the defaults back.
+The **User** panel (the person at the right end of the toolbar) has a
+picture of the wheel and a list of the 8 slots, each a dropdown, under who
+you're signed in as. Pointing at a row lights its wedge. **Back to the
+defaults** puts the defaults back. A slot can also open the User panel
+itself.
 
-It's in Collaboration for now. `WheelSettings` and everything it uses stand
-alone (their own context, styles and classes), so moving it to a Users tab
-later is moving one `<WheelSettings />`.
+`WheelSettings` and everything it uses stand alone (their own context,
+styles and classes), so it can sit in any panel.
 
 ### Where it's kept
 

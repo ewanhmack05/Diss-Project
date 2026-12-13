@@ -11,6 +11,7 @@ import messagesIconSvg from "../../icons/messages.svg?raw";
 import realtimeIconSvg from "../../icons/realtime.svg?raw";
 import rotateIconSvg from "../../icons/rotate.svg?raw";
 import rulerIconSvg from "../../icons/ruler.svg?raw";
+import userIconSvg from "../../icons/user.svg?raw";
 import { shortcutLabel, type WheelSlots } from "./wheelConfig";
 import { slotPoint, wedgePath } from "./wheelGeometry";
 import "./ShortcutWheel.css";
@@ -30,6 +31,7 @@ const PANEL_ICONS: Record<ToolId, string> = {
 	collections: collectionsIconSvg,
 	messages: messagesIconSvg,
 	gallery: galleryIconSvg,
+	user: userIconSvg,
 };
 
 interface WheelFaceProps {

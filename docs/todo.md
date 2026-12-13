@@ -7,11 +7,14 @@ afternoon, medium a few days, large a week or more.
 
 ## Done
 
+- **User panel** - its own button at the right end of the toolbar, always
+  there. Who you are, Switch user and Sign out (out of Collaboration),
+  and the shortcut wheel's settings (out of Collaboration's Wheel tab)
 - **Shortcut wheel** - right-click the slide for a ring of 8 shortcuts,
   like a game's emote wheel: a shape tool or a panel in each slot, empty
   allowed. Hold and let go, or click then click. Keyboard and screen
-  reader reachable (menu key or Shift+F10, arrows, 1 to 8). Set in
-  Collaboration's **Wheel** tab, per person, and kept in annotation-store
+  reader reachable (menu key or Shift+F10, arrows, 1 to 8). Set in the
+  **User** panel, per person, and kept in annotation-store
   (`/preferences/{key}`) so it follows them to any browser. Right presses no longer reach
   OpenLayers, so they stop adding points to a polygon or lasso. See
   [shortcut-wheel.md](shortcut-wheel.md)
