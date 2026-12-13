@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { UserManager, WebStorageStateStore, type User } from "oidc-client-ts";
 import GuestJoin from "../components/guest/GuestJoin";
+import { passwordOutcome } from "../components/user-panel/account";
+import { useToastContext } from "./ToastContext";
 import { forgetGuestPass, readGuestPass, storeGuestPass, type GuestPass } from "../components/guest/guestPass";
 import "../components/auth/SignIn.css";
 
@@ -43,6 +45,8 @@ interface AuthContextValue {
 	accountUrl: string;
 	// Fetches a fresh token, so a change to your account (like your name) shows straight away.
 	refreshUser: () => Promise<void>;
+	// Off to Keycloak's own password page, then back here signed in.
+	changePassword: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -109,10 +113,12 @@ function AuthContextProvider({ auth, storeUrl, hubUrl, children }: AuthContextPr
 	const [status, setStatus] = useState<Status>({ kind: "signing-in" });
 	const userRef = useRef<User | null>(null);
 	const guestRef = useRef<GuestPass | null>(null);
+	const { addToast } = useToastContext();
 
 	useEffect(() => {
 		let cancelled = false;
 		const params = new URLSearchParams(window.location.search);
+		const password = passwordOutcome(params);
 
 		const start = async (): Promise<Status | null> => {
 			if (params.has("code") && params.has("state")) {
@@ -142,6 +148,7 @@ function AuthContextProvider({ auth, storeUrl, hubUrl, children }: AuthContextPr
 				if (next.kind === "signed-in") userRef.current = next.user;
 				if (next.kind === "guest") guestRef.current = next.pass;
 				setStatus(next);
+				if (next.kind === "signed-in" && password) addToast(password.message, password.variant);
 			})
 			.catch((error: unknown) => {
 				if (!cancelled) setStatus({ kind: "error", message: error instanceof Error ? error.message : String(error) });
@@ -164,7 +171,7 @@ function AuthContextProvider({ auth, storeUrl, hubUrl, children }: AuthContextPr
 			manager.events.removeAccessTokenExpired(onExpired);
 			manager.events.removeUserSignedOut(onExpired);
 		};
-	}, [manager]);
+	}, [manager, addToast]);
 
 	// The guest pass runs out at a set time - there's no renewing it.
 	useEffect(() => {
@@ -243,6 +250,12 @@ function AuthContextProvider({ auth, storeUrl, hubUrl, children }: AuthContextPr
 		await manager.signinSilent();
 	}, [manager]);
 
+	// kc_action is Keycloak's way in to one of its own pages for an account
+	// action. It asks for the current password first if signing in was a while ago.
+	const changePassword = useCallback(() => {
+		manager.signinRedirect({ extraQueryParams: { kc_action: "UPDATE_PASSWORD" }, state: window.location.search }).catch(() => { });
+	}, [manager]);
+
 	const user = useMemo(
 		() => (status.kind === "signed-in" ? userFrom(status.user) : status.kind === "guest" ? guestUserFrom(status.pass) : null),
 		[status],
@@ -291,7 +304,7 @@ function AuthContextProvider({ auth, storeUrl, hubUrl, children }: AuthContextPr
 		);
 	}
 
-	return <AuthContext.Provider value={{ user, getAccessToken, authFetch, signOut, switchUser, signIn, accountUrl: `${auth.authority}/account`, refreshUser }}>{children}</AuthContext.Provider>;
+	return <AuthContext.Provider value={{ user, getAccessToken, authFetch, signOut, switchUser, signIn, accountUrl: `${auth.authority}/account`, refreshUser, changePassword }}>{children}</AuthContext.Provider>;
 }
 
 function useAuthContext(): AuthContextValue {

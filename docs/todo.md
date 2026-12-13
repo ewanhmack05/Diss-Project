@@ -540,6 +540,31 @@ are.
   number wouldn't be, so a manifest from real clinical data needs the same
   thought as [section 11](#11-what-id-do-in-the-future)
 
+**Wanted - groups people make, sent and shared.** Option 3 above is wanted,
+and what it leads to:
+
+- _Grouping slides by hand_, the same way annotations are grouped: pick slides
+  in the gallery, put them in a named group, rename it, take slides out, merge
+  two. One slide can be in several groups. Kept in annotation-store next to
+  annotation groups, with the history log so a change can be put back
+- _Sending a group to someone_ in Messages, like sending annotations or an
+  annotation group now. Probably a new attachment kind that names the slides
+  rather than copying them - slides are files, so there's nothing to copy -
+  with an "Open" that opens the group in the gallery. Decide whether what
+  they open is the group as it was sent or as it is now, and what they see
+  of a slide they can't open
+- _A session over a whole group_ instead of one slide: everyone in it can move
+  between the group's slides, with annotations, counts, presence and the
+  viewport boxes per slide. This is the "sessions across slides" work in
+  [gallery.md](gallery.md#whats-next---sessions-across-slides) - a collection
+  is keyed on one `SlideId` today, so it's a contract change in annotation-store,
+  realtime-hub and the viewer. Follow the host's slide or move freely, and who
+  can add or take slides out of the session's group, both need deciding
+
+Size: grouping by hand with history, large. Sending a group, medium once groups
+exist. Sessions over a group, large - the biggest of the three, and the one the
+other two lead up to.
+
 **Games parallel for the write up.** Engine asset browsers deal with the same
 thing: thousands of assets, many ways to slice them. Unreal has folders plus
 Collections (hand-made and dynamic, saved searches) and Unity has labels.

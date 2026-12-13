@@ -41,7 +41,7 @@ function UserPanel() {
 }
 
 function Account() {
-	const { user, signOut, switchUser, signIn } = useAuthContext();
+	const { user, signOut, switchUser, signIn, changePassword } = useAuthContext();
 	const [editing, setEditing] = useState(false);
 	if (editing) return <EditDetails onDone={() => setEditing(false)} />;
 	return (
@@ -77,6 +77,9 @@ function Account() {
 					</>
 				) : (
 					<>
+						<button type="button" className="user-panel-button" onClick={changePassword} title="Opens Keycloak's password page, then brings you back here">
+							Change password
+						</button>
 						<button type="button" className="user-panel-button" onClick={switchUser}>
 							Switch user
 						</button>

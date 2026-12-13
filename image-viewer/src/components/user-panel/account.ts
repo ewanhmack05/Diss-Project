@@ -41,4 +41,14 @@ async function saveName(accountUrl: string, token: string, firstName: string, la
 	}
 }
 
-export { saveName };
+// Coming back from Keycloak's password page, it says how it went in the
+// address. Cancelled says nothing - they chose not to.
+function passwordOutcome(params: URLSearchParams): { message: string; variant: "success" | "error" } | null {
+	if (params.get("kc_action") !== "UPDATE_PASSWORD") return null;
+	const status = params.get("kc_action_status");
+	if (status === "success") return { message: "Password changed.", variant: "success" };
+	if (status === "error") return { message: "Couldn't change your password - try again.", variant: "error" };
+	return null;
+}
+
+export { saveName, passwordOutcome };

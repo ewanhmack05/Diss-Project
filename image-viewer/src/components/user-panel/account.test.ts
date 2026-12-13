@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { saveName } from "./account";
+import { passwordOutcome, saveName } from "./account";
 
 const URL = "/auth/realms/diss/account";
 const PROFILE = { id: "u1", username: "alice", firstName: "Alice", lastName: "Moore", email: "alice@example.test", emailVerified: true };
@@ -58,5 +58,20 @@ describe("saveName", () => {
 			throw new TypeError("Failed to fetch");
 		}) as typeof fetch;
 		expect(await saveName(URL, "tok", "A", "B", down)).toMatch(/Couldn't reach Keycloak/);
+	});
+});
+
+describe("passwordOutcome", () => {
+	const back = (query: string) => passwordOutcome(new URLSearchParams(query));
+
+	it("says it worked, or that it didn't", () => {
+		expect(back("kc_action=UPDATE_PASSWORD&kc_action_status=success&code=c&state=s")).toEqual({ message: "Password changed.", variant: "success" });
+		expect(back("kc_action=UPDATE_PASSWORD&kc_action_status=error")?.variant).toBe("error");
+	});
+
+	it("says nothing when they cancelled, for other actions, or an ordinary sign-in", () => {
+		expect(back("kc_action=UPDATE_PASSWORD&kc_action_status=cancelled")).toBeNull();
+		expect(back("kc_action=UPDATE_PROFILE&kc_action_status=success")).toBeNull();
+		expect(back("code=c&state=s")).toBeNull();
 	});
 });
