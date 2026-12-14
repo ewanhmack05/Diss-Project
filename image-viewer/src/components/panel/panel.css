@@ -179,6 +179,11 @@
 	min-height: 0;
 }
 
+/* Stacked, the columns keep their height and the panel scrolls instead. */
+[data-layout^="tall"] .pn-col {
+	flex: none;
+}
+
 [data-layout^="wide"] .pn-col {
 	flex: 1 1 0;
 	overflow-y: auto;
@@ -260,4 +265,89 @@
 .pn-sl .pn-field {
 	width: 100%;
 	min-width: 0;
+}
+
+/* Label and value on one line, the control full width under them. */
+.pn-sl.stack {
+	grid-template-columns: minmax(0, 1fr) auto;
+	row-gap: 0.25em;
+}
+
+.pn-sl.stack > :nth-child(3) {
+	grid-column: 1 / -1;
+}
+
+/* A pick-one switch - a panel's modes, or a setting's few options. */
+.pn-seg {
+	display: flex;
+	gap: 2px;
+	padding: 2px;
+	background: var(--panel-raised);
+	border: 1px solid var(--panel-line);
+	border-radius: 0.6em;
+}
+
+.pn-seg button {
+	flex: 1;
+	min-height: 2.2em;
+	padding: 0 0.6em;
+	font: inherit;
+	font-weight: 500;
+	white-space: nowrap;
+	color: var(--panel-text-2);
+	background: none;
+	border: 0;
+	border-radius: 0.45em;
+	cursor: pointer;
+}
+
+.pn-seg button[aria-pressed="true"] {
+	color: var(--panel-text);
+	background: var(--panel-bg);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.pn-seg button:disabled {
+	cursor: default;
+	opacity: 0.5;
+}
+
+/* An on/off setting. */
+.pn-chip {
+	display: inline-flex;
+	align-items: center;
+	height: 2em;
+	padding: 0 0.75em;
+	font: inherit;
+	font-size: 0.9em;
+	color: var(--panel-text-2);
+	background: var(--panel-raised);
+	border: 1px solid var(--panel-line);
+	border-radius: 999px;
+	cursor: pointer;
+}
+
+.pn-chip[aria-pressed="true"] {
+	color: var(--panel-accent);
+	background: var(--panel-accent-soft);
+	border-color: var(--panel-accent);
+}
+
+/* A section header that folds its section away. */
+.pn-fold {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	padding: 0;
+	font: inherit;
+	letter-spacing: inherit;
+	text-transform: inherit;
+	color: inherit;
+	background: none;
+	border: 0;
+	cursor: pointer;
+}
+
+.pn-note.warn {
+	color: var(--panel-warn);
 }

@@ -1,325 +1,270 @@
 .depth-panel {
-	display: flex;
-	flex-direction: column;
-	gap: 0.75em;
-	padding: 1em;
-	font-family: var(--sans);
-	color: var(--chrome-text);
+	overflow-y: auto;
 }
 
-.draggable-panel--docked-top .depth-panel,
-.draggable-panel--docked-bottom .depth-panel {
-	flex-direction: row;
-	align-items: center;
-	padding: 0.5em 1em;
-	gap: 1em;
-}
-
-.depth-panel-slider {
-	display: flex;
-	flex-direction: column;
-	gap: 0.3em;
-	min-width: 12em;
-	font-size: 0.9em;
-}
-
-.depth-panel-slider-header {
-	display: flex;
-	justify-content: space-between;
-	font-variant-numeric: tabular-nums;
-}
-
-.depth-panel-slider input[type="range"] {
-	-webkit-appearance: none;
-	appearance: none;
-	width: 100%;
-	height: 1.2em;
+.depth-lock {
+	flex: none;
 	margin: 0;
-	background: transparent;
-	cursor: pointer;
+	padding: 0.6em 0.9em;
+	border-bottom: 1px solid var(--panel-line);
 }
 
-.depth-panel-slider input[type="range"]:disabled {
-	cursor: default;
-	opacity: 0.5;
+.depth-slice {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5em;
 }
 
-.depth-panel-slider input[type="range"]::-webkit-slider-runnable-track {
-	height: 0.3em;
-	background: var(--white-08);
-	border-radius: 0.15em;
+.depth-slice-row {
+	display: flex;
+	align-items: center;
+	gap: 0.1em;
+	margin-top: 0.25em;
 }
 
-.depth-panel-slider input[type="range"]::-moz-range-track {
-	height: 0.3em;
-	background: var(--white-08);
-	border-radius: 0.15em;
+.depth-slice-label {
+	flex: 1;
+	font-size: 1.15em;
+	font-weight: 600;
 }
 
-.depth-panel-slider input[type="range"]::-webkit-slider-thumb {
-	-webkit-appearance: none;
-	appearance: none;
-	width: 0.9em;
-	height: 0.9em;
-	margin-top: -0.3em;
-	background: var(--accent);
-	border-radius: 50%;
-	border: none;
+.depth-slider {
+	width: 100%;
+	margin: 0;
+	accent-color: var(--panel-accent);
 }
 
-.depth-panel-slider input[type="range"]::-moz-range-thumb {
-	width: 0.9em;
-	height: 0.9em;
-	background: var(--accent);
-	border-radius: 50%;
-	border: none;
+.depth-gap,
+.depth-hint {
+	margin: 0;
 }
 
-/* Slices drawn: two range inputs stacked on one bar. The bar is drawn here,
-   inset by half a handle so it lines up with where the handles can go. */
-.depth-panel-range {
-	position: relative;
-	height: 1.2em;
-	cursor: pointer;
+.depth-gap {
+	color: var(--panel-warn);
 }
 
-.depth-panel-range::before {
-	content: "";
-	position: absolute;
-	inset: 0.45em 0.45em;
-	border-radius: 0.15em;
-	background: linear-gradient(
-		to right,
-		var(--white-08) var(--range-from),
-		var(--accent) var(--range-from),
-		var(--accent) var(--range-to),
-		var(--white-08) var(--range-to)
-	);
-	pointer-events: none;
+.depth-value {
+	color: var(--panel-text-2);
 }
 
-.depth-panel-slider .depth-panel-range input[type="range"] {
-	position: absolute;
-	inset: 0;
-	pointer-events: none;
+.depth-sec-reset {
+	margin: -0.6em -0.5em -0.6em auto;
 }
 
-.depth-panel-slider .depth-panel-range input[type="range"].depth-panel-range-top {
-	z-index: 1;
+/* Groups the block's settings so Present can turn them all off at once. */
+.depth-settings {
+	display: flex;
+	flex-direction: column;
+	gap: 0.6em;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
 }
 
-.depth-panel-slider .depth-panel-range input[type="range"]::-webkit-slider-runnable-track {
-	background: transparent;
+.depth-settings input[type="range"] {
+	width: 100%;
+	margin: 0;
+	accent-color: var(--panel-accent);
 }
 
-.depth-panel-slider .depth-panel-range input[type="range"]::-moz-range-track {
-	background: transparent;
+.depth-settings:disabled {
+	opacity: 0.55;
 }
 
-.depth-panel-slider .depth-panel-range input[type="range"]::-webkit-slider-thumb {
-	pointer-events: auto;
-	cursor: grab;
-}
-
-.depth-panel-slider .depth-panel-range input[type="range"]::-moz-range-thumb {
-	pointer-events: auto;
-	cursor: grab;
-}
-
-.depth-panel-range input[type="range"]:focus-visible {
-	outline: none;
-}
-
-.depth-panel-range input[type="range"]:focus-visible::-webkit-slider-thumb {
-	outline: 2px solid var(--white);
-	outline-offset: 2px;
-}
-
-.depth-panel-range input[type="range"]:focus-visible::-moz-range-thumb {
-	outline: 2px solid var(--white);
-	outline-offset: 2px;
+.depth-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4em;
 }
 
 /* One mark per slice, spread across the same width as the slider. */
-.depth-panel-marks {
+.depth-marks {
 	display: flex;
 	gap: 2px;
 	height: 0.4em;
 	padding: 0 0.45em;
 }
 
-.depth-panel-mark {
+.depth-mark {
 	flex: 1;
-	background: var(--white-08);
+	background: var(--panel-line);
 	border-radius: 1px;
 }
 
-.depth-panel-mark--default {
-	background: var(--chrome-text-secondary);
+.depth-mark.default {
+	background: var(--panel-text-3);
 }
 
-.depth-panel-mark--current {
-	background: var(--accent);
+.depth-mark.current {
+	background: var(--panel-accent);
 }
 
 /* A gap is a break in the row before the slice. */
-.depth-panel-mark--gap {
+.depth-mark.gap {
 	margin-left: 0.6em;
 }
 
-.depth-panel-buttons {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.4em;
-}
-
-.depth-panel-buttons button {
-	padding: 0.4em 0.6em;
-	font-family: var(--sans);
-	font-size: 0.85em;
-	color: var(--chrome-text);
-	background: var(--white-08);
-	border: 1px solid transparent;
-	border-radius: 0.25em;
-	cursor: pointer;
-}
-
-.depth-panel-buttons button:hover:not(:disabled) {
-	border-color: var(--accent);
-}
-
-.depth-panel-buttons button:disabled {
-	opacity: 0.4;
-	cursor: default;
-}
-
-.depth-panel-note,
-.depth-panel-hint {
-	margin: 0;
-	font-size: 0.8em;
-	line-height: 1.4;
-}
-
-.depth-panel-note {
-	color: var(--chrome-text);
-}
-
-.depth-panel-hint {
-	color: var(--chrome-text-secondary);
-}
-
-/* 2D / 3D, and the cut axes - one of a set is on. */
-.depth-panel-views,
-.depth-panel-cuts {
-	display: flex;
-	gap: 0;
-	border-radius: 0.25em;
-	overflow: hidden;
-	align-self: flex-start;
-}
-
-.depth-panel-views button,
-.depth-panel-cuts button {
-	padding: 0.35em 0.8em;
-	font-family: var(--sans);
-	font-size: 0.85em;
-	color: var(--chrome-text);
-	background: var(--white-08);
-	border: none;
-	cursor: pointer;
-}
-
-.depth-panel-views button + button,
-.depth-panel-cuts button + button {
-	border-left: 1px solid var(--chrome-bg);
-}
-
-.depth-panel-views button.depth-panel-view--on,
-.depth-panel-cuts button.depth-panel-view--on {
-	color: var(--black);
-	background: var(--accent);
-}
-
-.depth-panel-block {
-	display: flex;
-	flex-direction: column;
-	gap: 0.75em;
-	padding-top: 0.25em;
-	border-top: 1px solid var(--white-08);
-}
-
-.depth-panel-value {
-	font-variant-numeric: tabular-nums;
-	color: var(--chrome-text);
-}
-
-.depth-panel-block .depth-panel-slider-header span:first-child {
-	color: var(--chrome-text-secondary);
-}
-
-.depth-panel-check {
-	display: flex;
-	align-items: center;
-	gap: 0.5em;
-	font-size: 0.9em;
-	cursor: pointer;
-}
-
 /* Many slices: no space between marks, and a gap shown as a dark line instead. */
-.depth-panel-marks--dense {
+.depth-marks.dense {
 	gap: 0;
 }
 
-.depth-panel-marks--dense .depth-panel-mark {
+.depth-marks.dense .depth-mark {
 	border-radius: 0;
 	min-width: 0;
 }
 
-.depth-panel-marks--dense .depth-panel-mark--gap {
+.depth-marks.dense .depth-mark.gap {
 	margin-left: 0;
-	box-shadow: inset 2px 0 0 var(--chrome-bg);
+	box-shadow: inset 2px 0 0 var(--panel-bg);
 }
 
-/* Groups the block's settings so Present can turn them all off at once. Lays
-   out as if it weren't there. */
-.depth-panel-settings {
-	display: contents;
+/* Slices drawn: two range inputs stacked on one bar. The bar is drawn here,
+   inset by half a handle so it lines up with where the handles can go. */
+.depth-range {
+	position: relative;
+	height: 1.2em;
+	cursor: pointer;
+}
+
+.depth-range::before {
+	content: "";
+	position: absolute;
+	inset: 0.45em 0.45em;
+	border-radius: 0.15em;
+	background: linear-gradient(
+		to right,
+		var(--panel-line) var(--range-from),
+		var(--panel-accent) var(--range-from),
+		var(--panel-accent) var(--range-to),
+		var(--panel-line) var(--range-to)
+	);
+	pointer-events: none;
+}
+
+.depth-range input[type="range"] {
+	-webkit-appearance: none;
+	appearance: none;
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 1.2em;
 	margin: 0;
-	padding: 0;
-	border: 0;
-	min-width: 0;
+	background: transparent;
+	pointer-events: none;
+}
+
+.depth-range input[type="range"].depth-range-top {
+	z-index: 1;
+}
+
+.depth-range input[type="range"]::-webkit-slider-runnable-track {
+	background: transparent;
+}
+
+.depth-range input[type="range"]::-moz-range-track {
+	background: transparent;
+}
+
+.depth-range input[type="range"]::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	appearance: none;
+	width: 0.9em;
+	height: 0.9em;
+	margin-top: 0.15em;
+	background: var(--panel-accent);
+	border: none;
+	border-radius: 50%;
+	pointer-events: auto;
+	cursor: grab;
+}
+
+.depth-range input[type="range"]::-moz-range-thumb {
+	width: 0.9em;
+	height: 0.9em;
+	background: var(--panel-accent);
+	border: none;
+	border-radius: 50%;
+	pointer-events: auto;
+	cursor: grab;
+}
+
+.depth-range input[type="range"]:focus-visible {
+	outline: none;
+}
+
+.depth-range input[type="range"]:focus-visible::-webkit-slider-thumb {
+	outline: 2px solid var(--panel-text);
+	outline-offset: 2px;
+}
+
+.depth-range input[type="range"]:focus-visible::-moz-range-thumb {
+	outline: 2px solid var(--panel-text);
+	outline-offset: 2px;
 }
 
 /* Placing a 3D marker - see MarkerSection. */
-.depth-panel-marker-form {
-	display: flex;
-	flex-direction: column;
-	gap: 0.5em;
+.depth-wide-btn {
+	width: 100%;
 }
 
-.depth-panel-field {
-	display: flex;
-	flex-direction: column;
-	gap: 0.2em;
-	font-size: 0.9em;
-	color: var(--chrome-text-secondary);
+.depth-step {
+	margin-bottom: 0.6em;
 }
 
-.depth-panel-field input {
-	font: inherit;
-	color: var(--chrome-text);
-	background: var(--white-08);
-	border: 1px solid var(--white-22);
-	border-radius: 0.25em;
-	padding: 0.3em 0.45em;
+.depth-marker-form {
+	display: flex;
+	flex-direction: column;
+	gap: 0.6em;
+}
+
+.depth-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25em;
 	min-width: 0;
+	font-size: 0.9em;
+	color: var(--panel-text-2);
 }
 
-.depth-panel-field-row {
+.depth-field-row {
 	display: flex;
 	gap: 0.5em;
 }
 
-.depth-panel-field-row .depth-panel-field {
+.depth-field-row .depth-field {
 	flex: 1;
+}
+
+.depth-form-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.5em;
+}
+
+/* Docked along the top or bottom: slice, block and mark side by side. */
+[data-layout^="wide"] .depth-panel > .pn-sec {
+	border-bottom: 0;
+}
+
+/* Sharing the bottom edge: slice on the left, block with mark under it on the right. */
+[data-layout="wide-compact"] .depth-panel {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-auto-rows: min-content;
+	overflow-y: auto;
+}
+
+[data-layout="wide-compact"] .depth-panel > .pn-col {
+	overflow: visible;
+}
+
+[data-layout="wide-compact"] .depth-slice {
+	grid-row: span 2;
+	border-right: 1px solid var(--panel-line);
+}
+
+[data-layout="wide-compact"] .depth-block {
+	border-right: 0;
 }

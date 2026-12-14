@@ -32,7 +32,7 @@ function SliceRangeBar({ range, count, onChange }: SliceRangeBarProps) {
 	} as CSSProperties;
 
 	return (
-		<div className="depth-panel-range" style={style} onPointerDown={onBarDown}>
+		<div className="depth-range" style={style} onPointerDown={onBarDown}>
 			{(["first", "last"] as const).map((handle) => (
 				<input
 					key={handle}
@@ -42,7 +42,7 @@ function SliceRangeBar({ range, count, onChange }: SliceRangeBarProps) {
 					value={handle === "first" ? range.firstSlice : range.lastSlice}
 					aria-label={handle === "first" ? "First slice drawn" : "Last slice drawn"}
 					aria-valuetext={`Slice ${(handle === "first" ? range.firstSlice : range.lastSlice) + 1} of ${count}`}
-					className={onTop === handle ? "depth-panel-range-top" : undefined}
+					className={onTop === handle ? "depth-range-top" : undefined}
 					onChange={(event) => {
 						const value = Number(event.target.value);
 						if (Number.isFinite(value)) move(handle, value);

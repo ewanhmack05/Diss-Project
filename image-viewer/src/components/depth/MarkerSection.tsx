@@ -8,9 +8,9 @@ import { isUsable, markerGeoJson, type MarkerBox } from "./markers";
 
 // What to do next, step by step. Each says which of the three clicks it is.
 const HINTS = {
-	first: "1 of 3: click one corner on the tissue.",
-	second: "2 of 3: click the opposite corner. It stays on the same slice.",
-	depth: "3 of 3: move through the slices and click to set how deep. Turn the block side on to see it best.",
+	first: "1 of 3: click one corner",
+	second: "2 of 3: click the opposite corner",
+	depth: "3 of 3: click a slice to set the depth",
 } as const;
 
 // The Depth tab's Mark section, in 3D: placing a box round a feature that
@@ -23,29 +23,23 @@ function MarkerSection({ count, locked }: { count: number; locked: boolean }) {
 	if (!canEdit || locked) return null;
 
 	return (
-		<div className="depth-panel-slider depth-panel-marker">
-			<div className="depth-panel-slider-header">
-				<span>Mark</span>
-			</div>
+		<section className="pn-col pn-sec depth-marker">
+			<h3 className="pn-sec-h">Mark</h3>
 			{marking === null && (
-				<div className="depth-panel-buttons">
-					<button type="button" onClick={() => setMarking({ stage: "first" })}>
-						Mark a box
-					</button>
-				</div>
+				<button type="button" className="pn-btn pn-btn-primary depth-wide-btn" onClick={() => setMarking({ stage: "first" })}>
+					Mark a box
+				</button>
 			)}
 			{marking && marking.stage !== "form" && (
 				<>
-					<p className="depth-panel-hint">{HINTS[marking.stage]}</p>
-					<div className="depth-panel-buttons">
-						<button type="button" onClick={() => setMarking(null)}>
-							Cancel
-						</button>
-					</div>
+					<p className="pn-note depth-step">{HINTS[marking.stage]}</p>
+					<button type="button" className="pn-btn depth-wide-btn" onClick={() => setMarking(null)}>
+						Cancel
+					</button>
 				</>
 			)}
 			{marking?.stage === "form" && <MarkerForm key={JSON.stringify(marking.box)} box={marking.box} count={count} />}
-		</div>
+		</section>
 	);
 }
 
@@ -83,34 +77,34 @@ function MarkerForm({ box, count }: { box: MarkerBox; count: number }) {
 
 	return (
 		<form
-			className="depth-panel-marker-form"
+			className="depth-marker-form"
 			onSubmit={(event) => {
 				event.preventDefault();
 				save();
 			}}
 		>
-			<label className="depth-panel-field">
+			<label className="depth-field">
 				<span>Label</span>
-				<input type="text" value={label} maxLength={200} onChange={(event) => setLabel(event.target.value)} autoFocus />
+				<input className="pn-field" type="text" value={label} maxLength={200} onChange={(event) => setLabel(event.target.value)} autoFocus />
 			</label>
-			<div className="depth-panel-field-row">
-				<label className="depth-panel-field">
+			<div className="depth-field-row">
+				<label className="depth-field">
 					<span>Slices from</span>
-					<input type="number" min={1} max={count} value={from} onChange={(event) => setFrom(Number(event.target.value))} />
+					<input className="pn-field pn-num" type="number" min={1} max={count} value={from} onChange={(event) => setFrom(Number(event.target.value))} />
 				</label>
-				<label className="depth-panel-field">
+				<label className="depth-field">
 					<span>to</span>
-					<input type="number" min={1} max={count} value={to} onChange={(event) => setTo(Number(event.target.value))} />
+					<input className="pn-field pn-num" type="number" min={1} max={count} value={to} onChange={(event) => setTo(Number(event.target.value))} />
 				</label>
 			</div>
-			{!isUsable(ranged) && <p className="depth-panel-note">Too small - click two corners further apart.</p>}
-			{!inVolume && <p className="depth-panel-note">Slices go from 1 to {count}.</p>}
-			<div className="depth-panel-buttons">
-				<button type="submit" disabled={!ok}>
-					Save
-				</button>
-				<button type="button" onClick={() => setMarking(null)}>
+			{!isUsable(ranged) && <p className="pn-note warn">Too small - click corners further apart</p>}
+			{!inVolume && <p className="pn-note warn">Slices go from 1 to {count}</p>}
+			<div className="depth-form-buttons">
+				<button type="button" className="pn-btn" onClick={() => setMarking(null)}>
 					Cancel
+				</button>
+				<button type="submit" className="pn-btn pn-btn-primary" disabled={!ok}>
+					Save
 				</button>
 			</div>
 		</form>

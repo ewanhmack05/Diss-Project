@@ -111,7 +111,7 @@ function AdjustmentsPanel() {
 				</section>
 				<section className="pn-col adjustments-presets">
 					<h3 className="pn-sec-h adjustments-presets-h">
-						<button type="button" className="adjustments-fold" aria-expanded={showPresets} onClick={() => setPresetsOpen(!showPresets)}>
+						<button type="button" className="pn-fold" aria-expanded={showPresets} onClick={() => setPresetsOpen(!showPresets)}>
 							<Icon svg={showPresets ? chevronDownSvg : chevronRightSvg} size={10} />
 							Presets
 						</button>
