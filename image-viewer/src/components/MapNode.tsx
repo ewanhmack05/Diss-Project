@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Feature, type Map, type MapBrowserEvent } from "ol";
 import type Geometry from "ol/geom/Geometry";
-import type LineString from "ol/geom/LineString";
+import LineString from "ol/geom/LineString";
 import Point from "ol/geom/Point";
 import Polygon, { fromExtent } from "ol/geom/Polygon";
 import { containsCoordinate, type Extent } from "ol/extent";
@@ -48,7 +48,7 @@ import { annotationRenderer, hasWebGL2 } from "./open-layers/renderer";
 import { useMapSelection } from "./annotation/Select/useMapSelection";
 import { useOnTheMap } from "./collections/map/useOnTheMap";
 import { degreesToRadians, radiansToDegrees } from "./rotation/rotation";
-import { pixelDistance, physicalDistanceMicrons, formatDistanceMicrons, formatDistancePixels } from "./ruler/ruler";
+import { pixelDistance, physicalDistanceMicrons, measurementLabel } from "./ruler/ruler";
 import { parseCellCountDots, dotsFromHistory } from "./cell-count/CellCountDots";
 import { computeViewedCellCountExtent } from "./cell-count/CellCountView";
 import { compareCounts } from "./cell-count/comparison/compare";
@@ -184,7 +184,7 @@ function MapNode() {
 	} = useSliceContext();
 	// The slide's size, for the 3D view - set with each slide.
 	const [slideSize, setSlideSize] = useState<{ width: number; height: number; mppX: number | null; tileSize: number } | null>(null);
-	const { setLastMeasurement, clearSignal: rulerClearSignal } = useRulerContext();
+	const { shown: shownMeasurement, addMeasurement, showMeasurement, clearHistory: clearRulerHistory } = useRulerContext();
 	const { values: adjustmentValues, resetValues: resetAdjustments } = useAdjustmentsContext();
 	const {
 		counting,
@@ -325,7 +325,8 @@ function MapNode() {
 	const cellCountRedoRef = useRef<(Feature<Point> | null)[]>([]);
 	const lastUndoSignalRef = useRef(undoSignal);
 	const lastRedoSignalRef = useRef(redoSignal);
-	const lastRulerClearSignalRef = useRef(rulerClearSignal);
+	// The shown measurement, for putting it back when a new line is let go of.
+	const shownMeasurementRef = useRef(shownMeasurement);
 	const rotationDegreesRef = useRef(rotationDegrees);
 	const [error, setError] = useState<string | null>(null);
 	// Bumped right after mapRef.current is (re)built - the map is constructed
@@ -340,7 +341,7 @@ function MapNode() {
 	useEffect(() => {
 		setError(null);
 		resetRotation();
-		setLastMeasurement(null);
+		clearRulerHistory();
 		resetAdjustments();
 		if (!mapElement.current) return;
 
@@ -880,35 +881,38 @@ function MapNode() {
 		if (!cellCountVisible) setViewedCellCountId(null);
 	}, [cellCountVisible, setViewedCellCountId]);
 
-	// Same idea again, for the ruler - and since a measurement is a one-off
-	// scratch reading rather than something saved, closing the tool clears it
-	// outright rather than just hiding it, so reopening the panel doesn't
-	// resurrect a stale distance from a previous session.
+	// Same idea again, for the ruler. Closing the tool takes the line off the
+	// map - the panel's Recent list keeps the measurement.
 	useEffect(() => {
 		rulerLayerRef.current?.setVisible(rulerVisible);
-		if (!rulerVisible) {
-			rulerSourceRef.current.clear();
-			setLastMeasurement(null);
-			if (rulerSentRef.current) {
-				rulerSentRef.current = false;
-				clearSketch("ruler");
-			}
-		}
-	}, [rulerVisible, setLastMeasurement, sendSketch]);
+		if (!rulerVisible) showMeasurement(null);
+	}, [rulerVisible, showMeasurement]);
 
-	// Explicit "Clear" button in the ruler panel - same signal-counter idiom
-	// as undoSignal/redoSignal above, since the panel has no direct handle on
-	// the map's vector source to clear it itself.
+	// Puts the shown measurement on the map, for us and everyone else. A new
+	// one is already there from the Draw; one picked from Recent is drawn here.
 	useEffect(() => {
-		if (rulerClearSignal !== lastRulerClearSignalRef.current) {
-			lastRulerClearSignalRef.current = rulerClearSignal;
-			rulerSourceRef.current.clear();
+		shownMeasurementRef.current = shownMeasurement;
+		const rulerSource = rulerSourceRef.current;
+		if (!shownMeasurement) {
+			rulerSource.clear();
 			if (rulerSentRef.current) {
 				rulerSentRef.current = false;
 				clearSketch("ruler");
 			}
+			return;
 		}
-	}, [rulerClearSignal, sendSketch]);
+		if (rulerSource.getFeatureById(shownMeasurement.id)) return;
+		rulerSource.clear();
+		const feature = new Feature(new LineString(shownMeasurement.coordinates));
+		feature.setId(shownMeasurement.id);
+		feature.set("label", measurementLabel(shownMeasurement));
+		rulerSource.addFeature(feature);
+		const sketch = rulerSketch(shownMeasurement.coordinates, true);
+		if (sketch) {
+			rulerSentRef.current = true;
+			sendSketch(sketch);
+		}
+	}, [shownMeasurement, sendSketch, clearSketch]);
 
 	// Measuring tool: a plain two-point LineString Draw, active only while the
 	// ruler panel is open. drawstart clears any previous line first, so only
@@ -952,14 +956,17 @@ function MapNode() {
 		};
 
 		draw.on("drawstart", (event: DrawEvent) => {
-			rulerSourceRef.current.clear();
 			dragging = (event.feature as Feature<LineString>).getGeometry()!;
 			dragging.on("change", sendDragging);
 		});
 
+		// Let go of without a second point: everyone goes back to seeing the
+		// shown line, or none.
 		draw.on("drawabort", () => {
 			stopDragging();
-			if (rulerSentRef.current) {
+			const shown = shownMeasurementRef.current;
+			if (shown) send(shown.coordinates, true);
+			else if (rulerSentRef.current) {
 				rulerSentRef.current = false;
 				clearSketch("ruler");
 			}
@@ -976,8 +983,19 @@ function MapNode() {
 			const pixelLength = pixelDistance(dx, dy);
 			const realDistanceMicrons = mppX !== null && mppY !== null ? physicalDistanceMicrons(dx, dy, mppX, mppY) : null;
 
-			feature.set("label", realDistanceMicrons !== null ? formatDistanceMicrons(realDistanceMicrons) : formatDistancePixels(pixelLength));
-			setLastMeasurement({ pixelDistance: pixelLength, realDistanceMicrons });
+			const measurement = {
+				id: newId(),
+				coordinates: [coords[0], coords[coords.length - 1]],
+				pixelDistance: pixelLength,
+				realDistanceMicrons,
+				at: Date.now(),
+				slice: volume ? currentSlice : null,
+			};
+			// Only one line at a time - the Draw adds this one after drawend.
+			rulerSourceRef.current.clear();
+			feature.setId(measurement.id);
+			feature.set("label", measurementLabel(measurement));
+			addMeasurement(measurement);
 			stopDragging();
 			send(coords, true);
 		});
@@ -989,7 +1007,7 @@ function MapNode() {
 			map.removeInteraction(draw);
 		};
 		// mapVersion so the line's label is in the slide's own microns after a move.
-	}, [rulerVisible, activeTool, counting, setLastMeasurement, sendSketch, mapVersion]);
+	}, [rulerVisible, activeTool, counting, addMeasurement, sendSketch, mapVersion, volume, currentSlice]);
 
 	useEffect(() => {
 		rotationDegreesRef.current = rotationDegrees;

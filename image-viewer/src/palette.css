@@ -30,4 +30,38 @@
 	--white-22: rgba(255, 255, 255, 0.22);
 	--white-30: rgba(255, 255, 255, 0.3);
 	--black-35: rgba(0, 0, 0, 0.35);
+
+	/* Panels (see components/panel/panel.css). Dark is the default; light
+	   swaps these under [data-theme="light"] on the root. */
+	--panel-bg: #1f2222;
+	--panel-raised: #272b2b;
+	--panel-hover: #2e3333;
+	--panel-line: #353b3b;
+	--panel-text: #eef1f1;
+	--panel-text-2: #a9b2b2;
+	--panel-text-3: #8a9494;
+	--panel-accent: #76aeae;
+	--panel-accent-ink: #0f1a1a;
+	--panel-accent-soft: rgba(118, 174, 174, 0.16);
+	--panel-danger: #e66b6b;
+	--panel-warn: #e0b25a;
+	--panel-scroll: #4a5353;
+	--panel-shadow: 0 0.75em 2em rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="light"] {
+	--panel-bg: #ffffff;
+	--panel-raised: #f3f6f6;
+	--panel-hover: #e8eeee;
+	--panel-line: #d9e0e0;
+	--panel-text: #152020;
+	--panel-text-2: #4b5959;
+	--panel-text-3: #5f6d6d;
+	--panel-accent: #2f6f6f;
+	--panel-accent-ink: #ffffff;
+	--panel-accent-soft: rgba(47, 111, 111, 0.12);
+	--panel-danger: #b83a3a;
+	--panel-warn: #9a6a10;
+	--panel-scroll: #b3bfbf;
+	--panel-shadow: 0 0.75em 2em rgba(20, 40, 40, 0.16);
 }

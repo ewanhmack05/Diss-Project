@@ -90,6 +90,7 @@ src/
     presence/        who's here, top left
     rotation/ ruler/ adjustments/   one panel each, plus their maths
     toolbar/         toolbar, draggable panels, docking
+    panel/           the parts every panel is built from - layout by dock state, header buttons, more menu, panel.css
     colour-picker/   wrapper round the vendored react-colour-palette
     toast/ dialog/   notifications and popups
   icons/             every fixed icon as an .svg file, and Icon.tsx to draw one
@@ -153,9 +154,10 @@ flowchart TD
 | `Toast`, `Dialog`, `Event`         | Notifications, popups, and the public `on` callback                                                                                                                                                     |
 
 `MapNode` is the one place that holds the OpenLayers map, so tools that
-need it (cell count undo, ruler clear) ring a counter in their context and
+need it (cell count undo) ring a counter in their context and
 `MapNode` notices it went up - a "request bell" rather than calling the map
-directly.
+directly. The ruler doesn't need one: `MapNode` draws whichever measurement
+the context says is shown.
 
 ## 4. Signing in
 
@@ -667,7 +669,7 @@ happen in the viewer.
 | Tool                  | How it works                                                                                                                                                                                                                |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Rotate**            | A dial and buttons in the panel, plus OpenLayers' own Alt+Shift+drag and pinch. Map and panel stay in sync both ways, compared with a small tolerance so they don't fight over rounding.                                    |
-| **Ruler**             | A two-point line `Draw`. Distance in µm using the slide's microns per pixel, or pixels without. One measurement at a time; closing the panel clears it.                                                                     |
+| **Ruler**             | A two-point line `Draw`. Distance in µm using the slide's microns per pixel, or pixels without. One line on the map at a time; the panel keeps the last 10 on this slide under Recent, and any of them can be put back on the map. Closing the panel takes the line off; moving slide clears the list. |
 | **Image adjustments** | Brightness, contrast, gamma and red/green/blue gain. Sliders update WebGL style variables on the tile layer - no shader rebuild, so dragging is smooth. Settings can be saved as named presets in your personal collection. |
 | **Fullscreen**        | The browser's Fullscreen API.                                                                                                                                                                                               |
 | **RealTime**          | Session and Users tabs - see [section 12](#12-working-together).                                                                                                                                                            |

@@ -1,0 +1,228 @@
+/* Shared parts every panel is built from. Colours are the --panel-* tokens
+   in palette.css, so each part works in both themes. */
+
+.pn-sec {
+	padding: 0.9em;
+	border-bottom: 1px solid var(--panel-line);
+}
+
+.pn-sec:last-child {
+	border-bottom: 0;
+}
+
+.pn-sec-h {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	margin: 0 0 0.6em;
+	font-size: 0.85em;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--panel-text-3);
+}
+
+.pn-ib {
+	width: 2.5em;
+	height: 2.5em;
+	flex: none;
+	display: grid;
+	place-items: center;
+	padding: 0;
+	color: var(--panel-text-2);
+	background: none;
+	border: 0;
+	border-radius: 0.5em;
+	cursor: pointer;
+}
+
+.pn-ib:hover:not(:disabled) {
+	color: var(--panel-text);
+	background: var(--panel-hover);
+}
+
+.pn-ib.on {
+	color: var(--panel-accent);
+	background: var(--panel-accent-soft);
+}
+
+.pn-ib:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+.pn-btn {
+	height: 2.6em;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4em;
+	padding: 0 0.9em;
+	font: inherit;
+	font-weight: 500;
+	color: var(--panel-text);
+	background: var(--panel-raised);
+	border: 1px solid var(--panel-line);
+	border-radius: 0.5em;
+	cursor: pointer;
+}
+
+.pn-btn:hover:not(:disabled) {
+	border-color: var(--panel-accent);
+}
+
+.pn-btn-primary {
+	color: var(--panel-accent-ink);
+	background: var(--panel-accent);
+	border-color: var(--panel-accent);
+}
+
+.pn-btn:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+.pn-row {
+	display: flex;
+	align-items: center;
+	min-height: 2.6em;
+	padding-right: 0.4em;
+}
+
+.pn-row:hover {
+	background: var(--panel-hover);
+}
+
+.pn-row.sel {
+	background: var(--panel-accent-soft);
+}
+
+/* The row's main click target - the rest of the row is its icon buttons. */
+.pn-row-main {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 0.6em;
+	align-self: stretch;
+	padding: 0 0.6em 0 0.9em;
+	font: inherit;
+	color: inherit;
+	text-align: left;
+	background: none;
+	border: 0;
+	cursor: pointer;
+}
+
+.pn-meta {
+	font-size: 0.85em;
+	color: var(--panel-text-3);
+	white-space: nowrap;
+}
+
+.pn-num {
+	font-variant-numeric: tabular-nums;
+}
+
+.pn-count {
+	padding: 0.15em 0.5em;
+	font-size: 0.85em;
+	font-weight: 500;
+	letter-spacing: 0;
+	text-transform: none;
+	color: var(--panel-text-2);
+	background: var(--panel-raised);
+	border: 1px solid var(--panel-line);
+	border-radius: 999px;
+}
+
+.pn-empty {
+	margin: 0;
+	padding: 1.2em 0.9em;
+	text-align: center;
+	color: var(--panel-text-3);
+}
+
+.pn-note {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	margin: 0;
+	font-size: 0.9em;
+	color: var(--panel-text-2);
+}
+
+.pn-foot {
+	flex: none;
+	display: flex;
+	gap: 0.6em;
+	padding: 0.75em 0.9em;
+	border-top: 1px solid var(--panel-line);
+}
+
+/* Side by side when docked along the top or bottom. */
+.pn-cols {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+}
+
+[data-layout^="wide"] .pn-cols {
+	flex-direction: row;
+}
+
+.pn-col {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+
+[data-layout^="wide"] .pn-col {
+	flex: 1 1 0;
+	overflow-y: auto;
+	border-right: 1px solid var(--panel-line);
+}
+
+[data-layout^="wide"] .pn-col:last-child {
+	border-right: 0;
+}
+
+.pn-menu {
+	position: fixed;
+	z-index: 40;
+	min-width: 11em;
+	padding: 0.3em;
+	margin: 0;
+	list-style: none;
+	background: var(--panel-bg);
+	border: 1px solid var(--panel-line);
+	border-radius: 0.6em;
+	box-shadow: var(--panel-shadow);
+}
+
+.pn-menu button {
+	width: 100%;
+	padding: 0.55em 0.7em;
+	font: inherit;
+	color: var(--panel-text);
+	text-align: left;
+	background: none;
+	border: 0;
+	border-radius: 0.4em;
+	cursor: pointer;
+}
+
+.pn-menu button:hover:not(:disabled) {
+	background: var(--panel-hover);
+}
+
+.pn-menu button.danger {
+	color: var(--panel-danger);
+}
+
+.pn-menu button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}

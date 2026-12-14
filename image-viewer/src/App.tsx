@@ -558,6 +558,7 @@ function ViewerShell({ fontSize, tools, storeUrl }: ViewerShellProps) {
 								x={positions[panel.id]?.x ?? PANEL_ORIGIN.x}
 								y={positions[panel.id]?.y ?? PANEL_ORIGIN.y}
 								dockedSide={side}
+								panelsOnEdge={panels.length}
 								panelRef={panelRefs[panel.id]}
 								onClose={() => toggleTool(panel.tool)}
 							>

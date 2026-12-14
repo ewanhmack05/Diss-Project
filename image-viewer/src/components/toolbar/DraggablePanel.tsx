@@ -1,7 +1,12 @@
 import { useDraggable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
-import type { CSSProperties, ReactNode, RefObject } from "react";
+import { useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import type { DockSide } from "./dock";
+import { PanelContext } from "../panel/PanelContext";
+import Icon from "../../icons/Icon";
+import closeSvg from "../../icons/close.svg?raw";
+import { panelLayout } from "../panel/panelLayout";
+import "../panel/panel.css";
 import "./DraggablePanel.css";
 
 interface DraggablePanelProps {
@@ -10,6 +15,9 @@ interface DraggablePanelProps {
 	x: number;
 	y: number;
 	dockedSide?: DockSide | null;
+	// How many open panels share its edge, itself included - two or more and
+	// it lays itself out compact (see panelLayout.ts).
+	panelsOnEdge?: number;
 	// Only meaningful while floating (see App.tsx) - a docked panel is a
 	// plain flex child of its DockEdge, which is the thing that actually
 	// competes for stacking order against other fixed-position elements.
@@ -38,6 +46,7 @@ function DraggablePanel({
 	x,
 	y,
 	dockedSide = null,
+	panelsOnEdge = 1,
 	zIndex,
 	panelRef,
 	onActivate,
@@ -46,6 +55,8 @@ function DraggablePanel({
 	children,
 }: DraggablePanelProps) {
 	const { attributes, listeners, setNodeRef, transform } = useDraggable({ id });
+	const [actions, setActions] = useState<HTMLDivElement | null>(null);
+	const layout = panelLayout(dockedSide, panelsOnEdge);
 
 	const setRefs = (node: HTMLDivElement | null) => {
 		setNodeRef(node);
@@ -67,16 +78,19 @@ function DraggablePanel({
 	const dockedClasses = dockedSide ? ` draggable-panel--docked draggable-panel--docked-${dockedSide}` : "";
 
 	return (
-		<div ref={setRefs} className={`draggable-panel${dockedClasses}`} style={style} onPointerDown={onActivate}>
+		<div ref={setRefs} className={`draggable-panel${dockedClasses}`} style={style} onPointerDown={onActivate} data-layout={layout}>
 			<div className="draggable-panel-header">
 				<div className="draggable-panel-handle" {...listeners} {...attributes}>
 					<span className="draggable-panel-title">{title}</span>
 				</div>
+				<div ref={setActions} className="draggable-panel-actions" />
 				<button type="button" className="draggable-panel-close" onClick={onClose} aria-label={`Close ${title}`}>
-					×
+					<Icon svg={closeSvg} size={16} />
 				</button>
 			</div>
-			<div className="draggable-panel-body themed-scroll">{children}</div>
+			<div className="draggable-panel-body themed-scroll">
+				<PanelContext.Provider value={{ layout, actions }}>{children}</PanelContext.Provider>
+			</div>
 		</div>
 	);
 }

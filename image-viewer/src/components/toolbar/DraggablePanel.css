@@ -1,9 +1,10 @@
 .draggable-panel {
 	position: fixed;
 	width: 20em;
-	background: var(--chrome-bg);
-	border-radius: 0.5em;
-	box-shadow: 0 0.5em 1.5em var(--black-35);
+	color: var(--panel-text);
+	background: var(--panel-bg);
+	border-radius: 0.75em;
+	box-shadow: var(--panel-shadow);
 	z-index: 15;
 	overflow: hidden;
 }
@@ -39,13 +40,19 @@
 .draggable-panel-header {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	padding: 0.5em 0.75em;
-	background: var(--white-05);
+	gap: 0.125em;
+	height: 3.4em;
+	flex: none;
+	padding: 0 0.4em 0 0.9em;
+	border-bottom: 1px solid var(--panel-line);
 }
 
 .draggable-panel-handle {
 	flex: 1;
+	min-width: 0;
+	align-self: stretch;
+	display: flex;
+	align-items: center;
 	cursor: grab;
 	touch-action: none;
 }
@@ -55,23 +62,34 @@
 }
 
 .draggable-panel-title {
-	font-size: 1.1em;
+	font-size: 1em;
 	font-weight: 600;
-	color: var(--chrome-text);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.draggable-panel-actions {
+	display: flex;
+	align-items: center;
+	gap: 0.125em;
 }
 
 .draggable-panel-close {
-	padding: 0 0.25em;
-	font-size: 1.2em;
-	line-height: 1;
-	color: var(--chrome-text-secondary);
+	width: 2.5em;
+	height: 2.5em;
+	display: grid;
+	place-items: center;
+	color: var(--panel-text-2);
 	background: none;
 	border: none;
+	border-radius: 0.5em;
 	cursor: pointer;
 }
 
 .draggable-panel-close:hover {
-	color: var(--accent);
+	color: var(--panel-text);
+	background: var(--panel-hover);
 }
 
 .draggable-panel-body {

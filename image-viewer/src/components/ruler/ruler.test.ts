@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pixelDistance, physicalDistanceMicrons, formatDistanceMicrons, formatDistancePixels } from "./ruler";
+import { pixelDistance, physicalDistanceMicrons, formatDistanceMicrons, formatDistancePixels, addToHistory, measurementLabel, HISTORY_LIMIT, type Measurement } from "./ruler";
 
 describe("pixelDistance", () => {
 	it("computes a 3-4-5 triangle", () => {
@@ -63,5 +63,34 @@ describe("formatDistancePixels", () => {
 
 	it("formats zero", () => {
 		expect(formatDistancePixels(0)).toBe("0 px");
+	});
+});
+
+function measured(id: string, realDistanceMicrons: number | null = 100): Measurement {
+	return { id, coordinates: [[0, 0], [10, 0]], pixelDistance: 10, realDistanceMicrons, at: 0, slice: null };
+}
+
+describe("addToHistory", () => {
+	it("puts the newest first", () => {
+		const history = addToHistory([measured("a")], measured("b"));
+		expect(history.map((m) => m.id)).toEqual(["b", "a"]);
+	});
+
+	it("drops the oldest past the limit", () => {
+		let history: Measurement[] = [];
+		for (let i = 0; i <= HISTORY_LIMIT; i++) history = addToHistory(history, measured(String(i)));
+		expect(history).toHaveLength(HISTORY_LIMIT);
+		expect(history[0].id).toBe(String(HISTORY_LIMIT));
+		expect(history.some((m) => m.id === "0")).toBe(false);
+	});
+});
+
+describe("measurementLabel", () => {
+	it("uses microns when the slide has a pixel size", () => {
+		expect(measurementLabel(measured("a", 412))).toBe("412 µm");
+	});
+
+	it("falls back to pixels when it doesn't", () => {
+		expect(measurementLabel(measured("a", null))).toBe("10 px");
 	});
 });

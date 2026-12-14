@@ -1,34 +1,53 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
-
-interface Measurement {
-	pixelDistance: number;
-	// null when the slide has no openslide.mpp-x/-y (a format that doesn't
-	// report it) - the panel falls back to showing pixelDistance instead.
-	realDistanceMicrons: number | null;
-}
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { addToHistory, type Measurement } from "../components/ruler/ruler";
 
 interface RulerContextValue {
-	lastMeasurement: Measurement | null;
-	setLastMeasurement: (measurement: Measurement | null) => void;
-	// Bumped by clearMeasurement - MapNode watches this to remove the drawn
-	// line from the map, the same way CellCountDrawContext's undoSignal/
-	// redoSignal tell it to act without owning the map itself.
-	clearSignal: number;
-	clearMeasurement: () => void;
+	// Newest first, this slide only.
+	history: Measurement[];
+	// The one drawn on the map, if any.
+	shown: Measurement | null;
+	// A new measurement - goes to the top and is the one shown.
+	addMeasurement: (measurement: Measurement) => void;
+	// Draws that one on the map again, or takes the line off with null.
+	showMeasurement: (id: string | null) => void;
+	removeMeasurement: (id: string) => void;
+	clearHistory: () => void;
 }
 
 const RulerContext = createContext<RulerContextValue | null>(null);
 
 function RulerContextProvider({ children }: { children: ReactNode }) {
-	const [lastMeasurement, setLastMeasurement] = useState<Measurement | null>(null);
-	const [clearSignal, setClearSignal] = useState(0);
+	const [history, setHistory] = useState<Measurement[]>([]);
+	const [shownId, setShownId] = useState<string | null>(null);
 
-	const clearMeasurement = () => {
-		setLastMeasurement(null);
-		setClearSignal((signal) => signal + 1);
-	};
+	const addMeasurement = useCallback((measurement: Measurement) => {
+		setHistory((list) => addToHistory(list, measurement));
+		setShownId(measurement.id);
+	}, []);
 
-	return <RulerContext.Provider value={{ lastMeasurement, setLastMeasurement, clearSignal, clearMeasurement }}>{children}</RulerContext.Provider>;
+	const removeMeasurement = useCallback((id: string) => {
+		setHistory((list) => list.filter((measurement) => measurement.id !== id));
+		setShownId((current) => (current === id ? null : current));
+	}, []);
+
+	const clearHistory = useCallback(() => {
+		setHistory([]);
+		setShownId(null);
+	}, []);
+
+	const value = useMemo(
+		() => ({
+			history,
+			shown: history.find((measurement) => measurement.id === shownId) ?? null,
+			addMeasurement,
+			showMeasurement: setShownId,
+			removeMeasurement,
+			clearHistory,
+		}),
+		[history, shownId, addMeasurement, removeMeasurement, clearHistory],
+	);
+
+	return <RulerContext.Provider value={value}>{children}</RulerContext.Provider>;
 }
 
 function useRulerContext(): RulerContextValue {
@@ -40,4 +59,3 @@ function useRulerContext(): RulerContextValue {
 }
 
 export { RulerContextProvider, useRulerContext };
-export type { Measurement };

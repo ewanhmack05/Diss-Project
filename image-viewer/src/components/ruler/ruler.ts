@@ -28,4 +28,27 @@ function formatDistancePixels(pixels: number): string {
 	return `${Math.round(pixels)} px`;
 }
 
-export { pixelDistance, physicalDistanceMicrons, formatDistanceMicrons, formatDistancePixels };
+interface Measurement {
+	id: string;
+	// Slide pixels, start and end.
+	coordinates: number[][];
+	pixelDistance: number;
+	// null when the slide doesn't report its pixel size - shown in px instead.
+	realDistanceMicrons: number | null;
+	at: number;
+	// The slice it was measured on - null on a flat slide.
+	slice: number | null;
+}
+
+const HISTORY_LIMIT = 10;
+
+function addToHistory(history: Measurement[], measurement: Measurement): Measurement[] {
+	return [measurement, ...history].slice(0, HISTORY_LIMIT);
+}
+
+function measurementLabel(measurement: Measurement): string {
+	return measurement.realDistanceMicrons !== null ? formatDistanceMicrons(measurement.realDistanceMicrons) : formatDistancePixels(measurement.pixelDistance);
+}
+
+export { pixelDistance, physicalDistanceMicrons, formatDistanceMicrons, formatDistancePixels, addToHistory, measurementLabel, HISTORY_LIMIT };
+export type { Measurement };
