@@ -51,6 +51,20 @@
 			"directAccessGrantsEnabled": false,
 			"implicitFlowEnabled": false,
 			"serviceAccountsEnabled": true
+		},
+		{
+			"clientId": "account-deactivation",
+			"name": "Account deactivation",
+			"description": "Lets realtime-hub turn off the account of whoever asks, from the User panel. Its service account can manage users, so nothing else uses it.",
+			"enabled": true,
+			"publicClient": false,
+			"clientAuthenticatorType": "client-secret",
+			"secret": "account-deactivation-dev-secret",
+			"protocol": "openid-connect",
+			"standardFlowEnabled": false,
+			"directAccessGrantsEnabled": false,
+			"implicitFlowEnabled": false,
+			"serviceAccountsEnabled": true
 		}
 	],
 	"users": [
@@ -89,6 +103,12 @@
 			"enabled": true,
 			"serviceAccountClientId": "realtime-hub",
 			"clientRoles": { "realm-management": ["view-users"] }
+		},
+		{
+			"username": "service-account-account-deactivation",
+			"enabled": true,
+			"serviceAccountClientId": "account-deactivation",
+			"clientRoles": { "realm-management": ["manage-users"] }
 		}
 	]
 }

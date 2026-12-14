@@ -51,7 +51,7 @@
 		"columns": {
 			"MessageId": ["client", "The message it came with"],
 			"Bytes": ["server", "The size of `Payload`"],
-			"Kind": ["client", "`Annotations`, `Group`, `CellCount`, `Collection`, `Invite` or `Area`"],
+			"Kind": ["client", "`Annotations`, `Group`, `CellCount`, `Collection`, `Invite`, `Area` or `SlideTag`"],
 			"Name": ["client", "What to call it on the card. Up to 200 characters"],
 			"InviteCode": ["client", "Invites only. Opened with annotation-store's invite preview, as a link would be"],
 			"Payload": [

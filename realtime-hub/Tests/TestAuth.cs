@@ -50,6 +50,8 @@ public class HubFactory : WebApplicationFactory<Program>
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.Scheme, _ => { });
             services.AddSingleton<ISessionAccess, TestSessionAccess>();
             services.AddSingleton<IUserDirectory, TestUserDirectory>();
+            services.AddSingleton<TestAccountDeactivation>();
+            services.AddSingleton<IAccountDeactivation>(provider => provider.GetRequiredService<TestAccountDeactivation>());
             services.AddSingleton<IGuestInvites, TestGuestInvites>();
             services.AddSingleton<IStartupFilter, TestRemoteAddress>();
         });
@@ -160,6 +162,23 @@ public class TestSessionAccess : ISessionAccess
             : SessionRole.Editor);
 }
 
+// Stands in for turning accounts off in Keycloak: remembers who it was asked
+// to turn off. Down is Keycloak not answering, and "missing-..." ids aren't
+// accounts.
+public class TestAccountDeactivation : IAccountDeactivation
+{
+    public System.Collections.Concurrent.ConcurrentQueue<string> TurnedOff { get; } = new();
+    public volatile bool Down;
+
+    public Task<bool> DeactivateAsync(string userId, CancellationToken cancellationToken)
+    {
+        if (Down) throw new HttpRequestException("Keycloak is down");
+        if (userId.StartsWith("missing-", StringComparison.Ordinal)) return Task.FromResult(false);
+        TurnedOff.Enqueue(userId);
+        return Task.FromResult(true);
+    }
+}
+
 // Stands in for Keycloak's user list. Fails once Fail is set, like Keycloak
 // being down with nothing fetched yet.
 public class TestUserDirectory : IUserDirectory
@@ -171,8 +190,13 @@ public class TestUserDirectory : IUserDirectory
         new("carol", "carol", "User carol"),
     ];
 
+    public static readonly IReadOnlyList<DirectoryUser> Off = [new("dave", "dave", "User dave")];
+
     public static volatile bool Fail;
 
     public Task<IReadOnlyList<DirectoryUser>> AllAsync(CancellationToken cancellationToken) =>
         Fail ? throw new HttpRequestException("Keycloak is down") : Task.FromResult(Everyone);
+
+    public Task<IReadOnlyList<DirectoryUser>> DeactivatedAsync(CancellationToken cancellationToken) =>
+        Fail ? throw new HttpRequestException("Keycloak is down") : Task.FromResult(Off);
 }

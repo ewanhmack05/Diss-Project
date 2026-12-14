@@ -109,6 +109,25 @@ public class UserDirectoryTests
     }
 
     [Fact]
+    public async Task Deactivated_IsTheDisabledAccounts_FromTheSameFetch()
+    {
+        var keycloak = new FakeKeycloak
+        {
+            Users = [KcUser("u1", "dave"), KcUser("u3", "frank", "Frank", "Lee", enabled: false), KcUser("u4", "gail", enabled: false)],
+        };
+        var directory = Directory(keycloak, new Clock());
+
+        var on = await directory.AllAsync(CancellationToken.None);
+        var off = await directory.DeactivatedAsync(CancellationToken.None);
+
+        Assert.Equal(["dave"], on.Select(u => u.DisplayName));
+        Assert.Equal(["Frank Lee", "gail"], off.Select(u => u.DisplayName));
+        Assert.Equal(["u3", "u4"], off.Select(u => u.UserId));
+        // One trip to Keycloak for both lists.
+        Assert.Equal(1, keycloak.UserCalls);
+    }
+
+    [Fact]
     public async Task ReadsEveryPage()
     {
         var keycloak = new FakeKeycloak

@@ -126,9 +126,12 @@ isn't either, as their names aren't saved anywhere.
 
 ## Retention
 
-The log keeps user ids and names indefinitely, and so do the rows themselves. Removing
-someone from Keycloak doesn't change any of it: their rows and messages stay, under the
-name they had then.
+The log keeps user ids and names indefinitely, and so do the rows themselves. Turning
+someone's account off - which is what the app does, from the User panel or
+`scripts/teardown_users.py` - doesn't change any of it: their rows, history and messages
+stay under the last name they used, and they're shown as deactivated. Deleting the
+account from Keycloak instead leaves the same rows behind, with nobody to mark them, so
+accounts are turned off rather than deleted.
 
 Messages have no time limit either:
 

@@ -521,9 +521,56 @@
 	display: flex;
 	flex-direction: column;
 	gap: 0.3em;
+	max-height: 18em;
+	overflow-y: auto;
 	padding: 0.45em;
 	background: var(--white-06);
 	border-radius: 0.3125rem;
+}
+
+/* A list in the menu: back, and what it's a list of. */
+.messages-send-head {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+}
+
+.messages-send-back {
+	flex-shrink: 0;
+	padding: 0.2em 0.45em;
+	font-family: var(--sans);
+	font-size: 0.82em;
+	color: var(--chrome-text);
+	background: none;
+	border: none;
+	border-radius: 0.3125rem;
+	cursor: pointer;
+}
+
+.messages-send-back:hover {
+	color: var(--accent);
+}
+
+.messages-send-title {
+	font-size: 0.85em;
+	font-weight: 600;
+}
+
+.messages-send-search {
+	box-sizing: border-box;
+	width: 100%;
+	padding: 0.35em 0.5em;
+	font-family: var(--sans);
+	font-size: 0.85em;
+	color: var(--chrome-text);
+	background: var(--white-08);
+	border: 1px solid transparent;
+	border-radius: 0.3125rem;
+}
+
+.messages-send-search:focus {
+	outline: none;
+	border-color: var(--accent);
 }
 
 .messages-send-from {
@@ -533,6 +580,10 @@
 }
 
 .messages-send-item {
+	flex-shrink: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	padding: 0.35em 0.5em;
 	font-family: var(--sans);
 	font-size: 0.9em;

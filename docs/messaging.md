@@ -120,6 +120,7 @@ A chat per session, with everyone in it, as well as one to one.
 | A session              | The invite code, from its working link. The preview shows what it's for before they join | Host only, the same as today. Anyone else gets told to ask the host                                              |
 | A whole collection     | A copy, up to the size limit                                                             | A personal collection can't be joined, so it's the only way to give someone one                                  |
 | An area of the slide   | Where you're looking. They press **View** and their map goes there, with a dashed box    | Pointing someone at something shouldn't mean copying anything, and it works with nothing in common but the slide |
+| A tag on slides        | The tag and its slides. They press **Open in gallery** - see [slide-tags.md](slide-tags.md#sending-a-tag) | Slides are files, so there's nothing to copy. It opens as it is now, or as sent if no slide has it any more     |
 | Too big to copy        | Turned down, saying how big and what the limit is                                        | 27,000 annotations is 25MB, and a count can be 80MB. A message isn't the place. A session is                     |
 
 **The limit** is 5MB a message to start with, about 5,000 annotations, and worth
@@ -248,8 +249,14 @@ part in them.
   counts, what's picked on the Select tab, and a collection. It asks who to, opens that conversation
   with it attached, and you can add words before it goes. The rows are read when it goes, and
   something over the limit is turned down before uploading.
-- **Attach** by the box is only for what has no Saved tab: the area you're looking at, which is
-  where you are when you pick it, and if you're hosting an invite to your session.
+- **Attach** by the box has everything that can be sent, for when you're already writing:
+  the area you're looking at (where you are when you pick it), an annotation, a group of
+  annotations, a cell count, a group of cell counts, everything in the collection you're in,
+  slides with a tag, and if you're hosting an invite to your session. Annotations and counts
+  are a searchable list, 8 at a time, read from the store's Saved pages, since a collection
+  can have thousands. Groups and tags are searched by name. Something that can't be picked
+  says why - no collection open yet, or no groups. What's picked is read when it goes, the
+  same as Send. See `messages/attachable.ts` and `SendMenu.tsx`.
 - **View** on a card takes the map to it and draws it in its own colours, without adding it to anything,
   so someone can see what they've been sent before deciding. **Stop showing** or shutting the
   panel takes it off. Not offered for something from another slide.
@@ -309,9 +316,6 @@ Still open:
 - **Viewers in session chat.** Drafted as able to write. Worth a second look if view only is
   meant to mean silent.
 - **The 5MB limit**, which is a starting guess.
-
-Left out for now: **Send to...** on a Saved row, the Select tab, a group or a collection, since
-**Attach...** reaches all of them from the conversation.
 
 Left out on purpose: group chats beyond sessions, attachments other than these, read receipts
 shown to the sender, blocking people, and guests using any of it.

@@ -117,6 +117,19 @@ describe("filtering slides", () => {
 		expect(filterSlides([slide("s"), slide("p"), slide("q")], "", filters({ working: "yes" }), live).map((s) => s.id)).toEqual(["s", "p"]);
 	});
 
+	it("keeps slides with any of the tags picked", () => {
+		const tagged = { ...none, tags: new Map([["a", ["H&E", "Patient 12"]], ["b", ["Adenoma"]]]) };
+		const slides = [slide("a"), slide("b"), slide("c")];
+		expect(filterSlides(slides, "", filters({ tags: ["Patient 12"] }), tagged).map((s) => s.id)).toEqual(["a"]);
+		expect(filterSlides(slides, "", filters({ tags: ["Patient 12", "Adenoma"] }), tagged).map((s) => s.id)).toEqual(["a", "b"]);
+		expect(filterSlides(slides, "", filters({ tags: ["Nobody"] }), tagged)).toEqual([]);
+	});
+
+	it("has no slide with a tag when it doesn't know the tags", () => {
+		expect(passesGalleryFilters(slide("a"), filters({ tags: ["H&E"] }), none)).toBe(false);
+		expect(passesGalleryFilters(slide("a"), filters({ tags: [] }), none)).toBe(true);
+	});
+
 	it("needs every filter and the search, and keeps the order", () => {
 		const slides = [slide("hcrc-002"), volume("liver"), slide("hcrc-001", { objectivePower: 20 }), slide("hcrc-003")];
 		const shown = filterSlides(slides, "hcrc", filters({ stacks: "no", objectives: [40] }), none);
@@ -129,10 +142,24 @@ describe("filtering slides", () => {
 		expect(isGalleryFiltered("", NO_GALLERY_FILTERS)).toBe(false);
 		expect(isGalleryFiltered(" x ", NO_GALLERY_FILTERS)).toBe(true);
 		expect(isGalleryFiltered("", filters({ collections: "no" }))).toBe(true);
+		expect(activeGalleryFilterCount(filters({ tags: ["a", "b"] }))).toBe(1);
 	});
 });
 
 describe("the Filter sheet's chips", () => {
+	it("counts each tag over the slides here, by name whatever the case", () => {
+		const tags = new Map([
+			["a", ["beta", "Alpha"]],
+			["b", ["Alpha"]],
+			["not here", ["Gamma"]],
+		]);
+		expect(galleryFacets([slide("a"), slide("b"), slide("c")], tags).tags).toEqual([
+			{ value: "Alpha", count: 2 },
+			{ value: "beta", count: 1 },
+		]);
+		expect(galleryFacets([slide("a")]).tags).toEqual([]);
+	});
+
 	it("counts every slide, kinds in a set order and objectives low to high", () => {
 		const facets = galleryFacets([
 			slide("a", { kind: "fluorescence", channels: ["FITC", "DAPI"], objectivePower: 40 }),

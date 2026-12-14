@@ -15,7 +15,7 @@
 				"`LastWriteWins` or `FirstComeWins` - what happens when two people change the same thing. A personal one stays `LastWriteWins`"
 			],
 			"Ended": ["host", "Sessions only. Once set it's read only for everyone and its links stop working"],
-			"Kind": ["server", "`Personal` or `Session`"],
+			"Kind": ["server", "`Personal`, `Session`, or `Library` for the one hidden collection slide tags' history hangs off"],
 			"MaxEditors": ["host", "Sessions only. How many editors an edit link lets in before anyone else joins view only"],
 			"Shared": ["owner", "Personal only. On, anyone signed in can look at it, read only"],
 			"SlideId": ["client", "The tiler's id for the slide. Not a foreign key - slides are files, not rows"],
@@ -91,6 +91,18 @@
 			"Id": ["server", ""],
 			"Name": ["client", "Up to 64 characters"],
 			"Notes": ["client", "Up to 10,000 characters"]
+		}
+	},
+	"SlideTags": {
+		"summary": "A tag on a slide, for the gallery's Filter sheet - one row per tag per slide. Not in any collection: everyone signed in sees and changes all of them. Their history hangs off the one `Library` collection, since change sets need a collection. See docs/slide-tags.md.",
+		"make": "`POST /slidetags/add` with `slideIds` and `tags`. Renaming changes `Tag` on each row, and taking a tag off or deleting it removes rows.",
+		"columns": {
+			"Id": ["server", ""],
+			"SlideId": ["client", "The tiler's id for the slide, up to 200 characters. Not checked against the tiler"],
+			"Tag": ["client", "Up to 64 characters, spaces squashed. Spelt the way it was first typed, whatever case it's added in"],
+			"AddedById": ["server", "Keycloak `sub` of who added it"],
+			"AddedByName": ["server", "Their name then"],
+			"Added": ["server", ""]
 		}
 	},
 	"CellCounts": {

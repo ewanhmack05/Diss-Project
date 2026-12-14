@@ -487,7 +487,18 @@ written up in [background.md](background.md#read-and-noted). None built yet.
   collections import and export GeoJSON in slide pixels
   ([collectionGeoJson.ts](../image-viewer/src/components/collections/collectionGeoJson.ts))
 
-## 13. Grouping slides in the gallery - thoughts, not built
+## 13. Grouping slides in the gallery - tags built
+
+**Built:** tags on slides that anyone signed in adds by hand, in the Filter
+sheet, with the history log and put back - see [slide-tags.md](slide-tags.md).
+Tried as named groups first and swapped for tags: a slide is in several
+sets at once (patient _and_ stain _and_ diagnosis), which tags give for free,
+and a group is just the slides with a tag. Anyone signed in can change any
+tag, so the question below about permissions was settled that way. Sending
+a tag in Messages is built too - it opens as the tag is now, or as it was
+sent if no slide has it any more. Still open: live updates to an open
+gallery, `?tags=` in the address, tags with a key, and sessions over a tag.
+The manifest tags (option 2) haven't been started, and would land as tags.
 
 The gallery is one flat list. With the TCIA set that's 200 slides, one per
 patient, and a real study has several per patient - serial sections,
@@ -543,11 +554,11 @@ are.
 **Wanted - groups people make, sent and shared.** Option 3 above is wanted,
 and what it leads to:
 
-- _Grouping slides by hand_, the same way annotations are grouped: pick slides
+- ~~_Grouping slides by hand_~~ (built as tags - [slide-tags.md](slide-tags.md)), the same way annotations are grouped: pick slides
   in the gallery, put them in a named group, rename it, take slides out, merge
   two. One slide can be in several groups. Kept in annotation-store next to
   annotation groups, with the history log so a change can be put back
-- _Sending a group to someone_ in Messages, like sending annotations or an
+- ~~_Sending a group to someone_~~ (built as sending a tag - [slide-tags.md](slide-tags.md#sending-a-tag)) in Messages, like sending annotations or an
   annotation group now. Probably a new attachment kind that names the slides
   rather than copying them - slides are files, so there's nothing to copy -
   with an "Open" that opens the group in the gallery. Decide whether what

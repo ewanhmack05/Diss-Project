@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { UserManager, WebStorageStateStore, type User } from "oidc-client-ts";
 import GuestJoin from "../components/guest/GuestJoin";
-import { passwordOutcome } from "../components/user-panel/account";
+import { deactivateAccount as deactivateThrough, passwordOutcome } from "../components/user-panel/account";
 import { useToastContext } from "./ToastContext";
 import { forgetGuestPass, readGuestPass, storeGuestPass, type GuestPass } from "../components/guest/guestPass";
 import "../components/auth/SignIn.css";
@@ -47,6 +47,10 @@ interface AuthContextValue {
 	refreshUser: () => Promise<void>;
 	// Off to Keycloak's own password page, then back here signed in.
 	changePassword: () => void;
+	// Turns your own account off. Null when it's done - you're signed out and
+	// shown that it's been deactivated - otherwise what went wrong. Missing
+	// when there's no real-time hub to do it through.
+	deactivateAccount?: () => Promise<string | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -80,6 +84,8 @@ type Status =
 	| { kind: "guest"; pass: GuestPass }
 	// left - they chose to. expired - their guest pass ran out.
 	| { kind: "guest-gone"; reason: "left" | "expired"; code: string }
+	// They turned their own account off.
+	| { kind: "deactivated" }
 	| { kind: "error"; message: string };
 
 interface AuthContextProviderProps {
@@ -256,6 +262,18 @@ function AuthContextProvider({ auth, storeUrl, hubUrl, children }: AuthContextPr
 		manager.signinRedirect({ extraQueryParams: { kc_action: "UPDATE_PASSWORD" }, state: window.location.search }).catch(() => { });
 	}, [manager]);
 
+	const deactivateAccount = useCallback(async () => {
+		if (!hubUrl) return "There's no real-time hub to do it through.";
+		const problem = await deactivateThrough(hubUrl, getAccessToken());
+		if (problem) return problem;
+		// Keycloak's ended the session already. Forgetting the tokens here too
+		// means a reload can't pick the old one up while it's still in date.
+		userRef.current = null;
+		await manager.removeUser().catch(() => { });
+		setStatus({ kind: "deactivated" });
+		return null;
+	}, [hubUrl, getAccessToken, manager]);
+
 	const user = useMemo(
 		() => (status.kind === "signed-in" ? userFrom(status.user) : status.kind === "guest" ? guestUserFrom(status.pass) : null),
 		[status],
@@ -275,6 +293,20 @@ function AuthContextProvider({ auth, storeUrl, hubUrl, children }: AuthContextPr
 
 	if (status.kind === "choosing") {
 		return <GuestJoin storeUrl={storeUrl} hubUrl={hubUrl} code={status.code} onJoined={joinAsGuest} onSignIn={signIn} />;
+	}
+
+	if (status.kind === "deactivated") {
+		return (
+			<div className="sign-in">
+				<p className="sign-in-title">Your account's been deactivated</p>
+				<p className="sign-in-detail">
+					You can't sign in with it now. What you made and sent is all still there under your name. Ask an admin if you want it back.
+				</p>
+				<button type="button" className="sign-in-button" onClick={() => signIn(false)}>
+					Sign in as someone else
+				</button>
+			</div>
+		);
 	}
 
 	if (status.kind === "guest-gone") {
@@ -304,7 +336,7 @@ function AuthContextProvider({ auth, storeUrl, hubUrl, children }: AuthContextPr
 		);
 	}
 
-	return <AuthContext.Provider value={{ user, getAccessToken, authFetch, signOut, switchUser, signIn, accountUrl: `${auth.authority}/account`, refreshUser, changePassword }}>{children}</AuthContext.Provider>;
+	return <AuthContext.Provider value={{ user, getAccessToken, authFetch, signOut, switchUser, signIn, accountUrl: `${auth.authority}/account`, refreshUser, changePassword, deactivateAccount: hubUrl ? deactivateAccount : undefined }}>{children}</AuthContext.Provider>;
 }
 
 function useAuthContext(): AuthContextValue {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { passwordOutcome, saveName } from "./account";
+import { deactivateAccount, passwordOutcome, saveName } from "./account";
 
 const URL = "/auth/realms/diss/account";
 const PROFILE = { id: "u1", username: "alice", firstName: "Alice", lastName: "Moore", email: "alice@example.test", emailVerified: true };
@@ -73,5 +73,31 @@ describe("passwordOutcome", () => {
 		expect(back("kc_action=UPDATE_PASSWORD&kc_action_status=cancelled")).toBeNull();
 		expect(back("kc_action=UPDATE_PROFILE&kc_action_status=success")).toBeNull();
 		expect(back("code=c&state=s")).toBeNull();
+	});
+});
+
+describe("deactivateAccount", () => {
+	function hub(status: number | "down") {
+		const calls: { url: string; method?: string; auth: string | null; body: unknown }[] = [];
+		const fetchFn = (async (url: string, init?: RequestInit) => {
+			calls.push({ url, method: init?.method, auth: new Headers(init?.headers).get("Authorization"), body: init?.body ?? null });
+			if (status === "down") throw new TypeError("Failed to fetch");
+			return new Response(null, { status });
+		}) as typeof fetch;
+		return { fetchFn, calls };
+	}
+
+	it("posts to the hub with your token and nothing else", async () => {
+		const { fetchFn, calls } = hub(204);
+		expect(await deactivateAccount("/hub", "tok", fetchFn)).toBeNull();
+		// Which account is the hub's to work out from the token - nothing here names one.
+		expect(calls).toEqual([{ url: "/hub/me/deactivate", method: "POST", auth: "Bearer tok", body: null }]);
+	});
+
+	it("says what went wrong, and that nothing's changed", async () => {
+		expect(await deactivateAccount("/hub", "tok", hub(401).fetchFn)).toMatch(/sign in again/);
+		expect(await deactivateAccount("/hub", "tok", hub(503).fetchFn)).toMatch(/Keycloak.*nothing's changed/);
+		expect(await deactivateAccount("/hub", "tok", hub(500).fetchFn)).toMatch(/500.*Nothing's changed/);
+		expect(await deactivateAccount("/hub", "tok", hub("down").fetchFn)).toMatch(/real-time hub.*nothing's changed/);
 	});
 });

@@ -99,7 +99,28 @@ function SavedCountRow({ cellCount, open, onToggle, onHistory }: SavedCountRowPr
 		]);
 	}
 	if (countSliceText(cellCount)) details.push(["Counted on", countSliceText(cellCount)]);
-	if (groupName) details.push(["Group", groupName]);
+	// Picked on its own line - in the action row it pushed the buttons off the panel.
+	if (canEdit && groups.length > 0) {
+		details.push([
+			"Group",
+			<select
+				key="group"
+				className="saved-row-group"
+				aria-label="Move to a group"
+				value={cellCount.groupId ?? ""}
+				onChange={(e) => moveToGroup([cellCount.id], e.target.value || null).catch(() => {})}
+			>
+				<option value="">No group</option>
+				{groups.map((group) => (
+					<option key={group.id} value={group.id}>
+						{group.name}
+					</option>
+				))}
+			</select>,
+		]);
+	} else if (groupName) {
+		details.push(["Group", groupName]);
+	}
 	if (cellCount.notes) details.push(["Notes", cellCount.notes]);
 	if (by) details.push(["Saved by", by]);
 	details.push(["Saved", formatLongDate(cellCount.created)]);
@@ -127,7 +148,11 @@ function SavedCountRow({ cellCount, open, onToggle, onHistory }: SavedCountRowPr
 						</span>
 					)}
 					{countSliceText(cellCount) && <span className="saved-row-tag">{countSliceText(cellCount)}</span>}
-					{groupName && <span className="saved-row-tag">{groupName}</span>}
+					{groupName && (
+						<span className="saved-row-tag saved-row-tag--group" title={`In ${groupName}`}>
+							{groupName}
+						</span>
+					)}
 					{isViewing && <span className="saved-row-tag saved-row-tag--active">On map</span>}
 					<span className="saved-row-spacer" />
 					{by && <span className="saved-row-by">{by}</span>}
@@ -160,21 +185,6 @@ function SavedCountRow({ cellCount, open, onToggle, onHistory }: SavedCountRowPr
 							>
 								Send
 							</button>
-						)}
-						{canEdit && groups.length > 0 && (
-							<select
-								className="saved-row-group"
-								aria-label="Move to a group"
-								value={cellCount.groupId ?? ""}
-								onChange={(e) => moveToGroup([cellCount.id], e.target.value || null).catch(() => {})}
-							>
-								<option value="">No group</option>
-								{groups.map((group) => (
-									<option key={group.id} value={group.id}>
-										{group.name}
-									</option>
-								))}
-							</select>
 						)}
 						<button
 							type="button"

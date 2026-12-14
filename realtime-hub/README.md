@@ -328,12 +328,13 @@ come through here - they're messages, so they reach people who are offline.
 
 ### Client → hub
 
-| Method       | Args                                    | Returns           | Notes                                                                                                                                               |
-| ------------ | --------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Online`     | -                                       | `OnlineSnapshot`  | Everyone online, you included                                                                                                                       |
-| `Users`      | -                                       | `DirectoryUser[]` | Everyone with an account in Keycloak, online or not, you included. Fails if Keycloak can't be reached and there's no earlier list                   |
-| `SetWhere`   | `PresenceWhere`                         | -                 | Where this tab is. Call on connect and whenever it changes. Ids up to 128 characters                                                                |
-| `NotifyUser` | `userId`, `conversationId`, `messageId` | -                 | Says something's waiting in [messaging](../messaging/README.md#live-updates), to their tabs and your other ones. Nothing happens if they're offline |
+| Method        | Args                                    | Returns           | Notes                                                                                                                                               |
+| ------------- | --------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Online`      | -                                       | `OnlineSnapshot`  | Everyone online, you included                                                                                                                       |
+| `Users`       | -                                       | `DirectoryUser[]` | Everyone with an account in Keycloak, online or not, you included. Fails if Keycloak can't be reached and there's no earlier list                   |
+| `Deactivated` | -                                       | `DirectoryUser[]` | Accounts turned off in Keycloak, so the viewer can mark them. From the same fetch as `Users`, same failing                                          |
+| `SetWhere`    | `PresenceWhere`                         | -                 | Where this tab is. Call on connect and whenever it changes. Ids up to 128 characters                                                                |
+| `NotifyUser`  | `userId`, `conversationId`, `messageId` | -                 | Says something's waiting in [messaging](../messaging/README.md#live-updates), to their tabs and your other ones. Nothing happens if they're offline |
 
 ### Hub → client
 
@@ -380,26 +381,40 @@ type MessageWaiting = { conversationId: string; messageId: string };
   `Auth:AdminClientSecret` (a dev one in `appsettings.json`; set
   `Auth__AdminClientSecret` anywhere real). Keycloak's address comes from
   `Auth:MetadataAddress`. The list is kept for a minute, and if Keycloak
-  goes away the last one is used until it's back. Disabled accounts and
-  service accounts aren't in it. `displayName` is first and last name, or
+  goes away the last one is used until it's back. Disabled accounts aren't
+  in it - `Deactivated` lists those - and nor are service accounts. `displayName` is first and last name, or
   the username - the same as the token's `name`.
 - **`sessionId` is shown to everyone** - it's only a collection id;
   getting into the room still needs annotation-store to say yes.
 
 ## HTTP
 
-| Endpoint                          | Returns                                                                                    |
-| --------------------------------- | ------------------------------------------------------------------------------------------ |
-| `POST /guests`                    | a guest token for an invite code - see [Guests](#guests). The only one outside Development |
-| `GET /rooms`                      | slide id → number of people connected                                                      |
-| `GET /rooms/{roomId}`             | participants in that room                                                                  |
-| `GET /rooms/{roomId}/docs`        | open docs: `docId`, `instanceId`, `editors`, `updates`, `bytes`                            |
-| `GET /rooms/{roomId}/comparison`  | the running comparison (no dots until revealed), 204 if none                               |
-| `GET /rooms/{roomId}/sharedcount` | the running shared count, dots included, 204 if none                                       |
-| `GET /online`                     | who's online (`OnlineSnapshot`)                                                            |
-| `GET /users`                      | everyone with an account, from Keycloak (`DirectoryUser[]`)                                |
+| Endpoint                          | Returns                                                                            |
+| --------------------------------- | ---------------------------------------------------------------------------------- |
+| `POST /guests`                    | a guest token for an invite code - see [Guests](#guests). Open                     |
+| `POST /me/deactivate`             | turns off your own account - see below. Needs your Keycloak token, not a guest one |
+| `GET /rooms`                      | slide id → number of people connected                                              |
+| `GET /rooms/{roomId}`             | participants in that room                                                          |
+| `GET /rooms/{roomId}/docs`        | open docs: `docId`, `instanceId`, `editors`, `updates`, `bytes`                    |
+| `GET /rooms/{roomId}/comparison`  | the running comparison (no dots until revealed), 204 if none                       |
+| `GET /rooms/{roomId}/sharedcount` | the running shared count, dots included, 204 if none                               |
+| `GET /online`                     | who's online (`OnlineSnapshot`)                                                    |
+| `GET /users`                      | everyone with an account, from Keycloak (`DirectoryUser[]`)                        |
 
-The rest are Development only, and open.
+These two are there outside Development too. The rest are Development only,
+and open.
+
+**Deactivating your own account.** `POST /me/deactivate` takes no body. The
+account it turns off is always the one in your token (`sub`) - nothing in
+the request can name another, and guests are turned away. It signs in as the
+`account-deactivation` client, whose service account has `manage-users`,
+sets `enabled` to false and ends that account's Keycloak sessions. Nothing
+it made is touched. 204 when done, 404 if there's no such account, 503 if
+Keycloak can't be reached or says no. The secret is
+`Auth:DeactivationClientSecret` (a dev one in `appsettings.json`; set
+`Auth__DeactivationClientSecret` anywhere real). It's a separate client
+from `realtime-hub` so the token the Users tab uses can only ever view users.
+An older Keycloak needs it added - see [auth/README.md](../auth/README.md).
 
 ## Notes
 

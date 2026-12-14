@@ -15,6 +15,7 @@ import {
 	BODY_COUNT_FROM,
 	MAX_BODY,
 	mergeMessages,
+	slideTagAttachment,
 	startsRun,
 	type Attachment,
 	type ChatTarget,
@@ -130,7 +131,9 @@ function ConversationView({ target, conversation, title, readOnlyNote, canDelete
 					? await inviteFor()
 					: "area" in staged
 						? areaFor(staged.area)
-						: await rowsFor(staged.pick);
+						: "slideTag" in staged
+							? slideTagAttachment(staged.slideTag)
+							: await rowsFor(staged.pick);
 			const saved = await send(target, { id: draftId.current, body: body.trim(), attachment });
 			stickToBottom.current = true;
 			setMessages((current) => mergeMessages(current, [saved]));

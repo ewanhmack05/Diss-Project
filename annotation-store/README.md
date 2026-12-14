@@ -376,6 +376,13 @@ go out in a GeoJSON export by name, with their notes, and an import puts
 annotations into the collection's group of that name, making it if there
 isn't one and adding the file's notes for it.
 
+**Slide tags** (`SlideTags/`) are tags on slides for the gallery's Filter
+sheet, not in any collection. Anyone signed in can see and change all of
+them, and every change is in the history and can be put back with
+`POST /slidetags/history/{id}/restore`. Their change sets hang off one
+hidden collection (`Kind = Library`) that nobody can reach as a collection.
+Endpoints and rules are in [docs/slide-tags.md](../docs/slide-tags.md).
+
 - `GET /cellcounts?collectionId=&skip=&take=&search=` plus filters - same
   as annotations, but `withRoi` (`true`/`false`) instead of `shape` and
   `colour`; `search` matches label or notes. Without the dots (`dots` is null) - each
@@ -624,6 +631,15 @@ erDiagram
         Created timestamp_with_time_zone "not null"
     }
 
+    SlideTags {
+        Id uuid PK "not null"
+        AddedById text "not null"
+        AddedByName text "not null"
+        SlideId text "not null"
+        Tag text "not null"
+        Added timestamp_with_time_zone "not null"
+    }
+
     UserPreferences {
         UserId text PK "not null"
         Key text PK "not null"
@@ -690,7 +706,7 @@ A workspace for one slide, and what everything else hangs off. `Kind` says which
 | `MaxEditors` | integer |  | host | Sessions only. How many editors an edit link lets in before anyone else joins view only |
 | `CollectionName` | text |  | client or server | What it's called in the Collections panel. Sent when a session starts, otherwise made from your name. Can be renamed |
 | `EditPolicy` | text |  | host | `LastWriteWins` or `FirstComeWins` - what happens when two people change the same thing. A personal one stays `LastWriteWins` |
-| `Kind` | text |  | server | `Personal` or `Session` |
+| `Kind` | text |  | server | `Personal`, `Session`, or `Library` for the one hidden collection slide tags' history hangs off |
 | `SlideId` | text |  | client | The tiler's id for the slide. Not a foreign key - slides are files, not rows |
 | `UserId` | text |  | server | The owner's Keycloak id, from their token. For a session, the host. They're in `CollectionMembers` as well |
 | `Created` | timestamp with time zone |  | server |  |
@@ -799,6 +815,24 @@ A named set of cell counts in one collection, the same as `AnnotationGroups` is 
 
 - Index on `CollectionId`
 - `CollectionId` points at `Collections.CollectionId`. Deleted with it
+
+### SlideTags
+
+A tag on a slide, for the gallery's Filter sheet - one row per tag per slide. Not in any collection: everyone signed in sees and changes all of them. Their history hangs off the one `Library` collection, since change sets need a collection. See docs/slide-tags.md.
+
+**To make one:** `POST /slidetags/add` with `slideIds` and `tags`. Renaming changes `Tag` on each row, and taking a tag off or deleting it removes rows.
+
+| Column | Type | Key | Set by | Notes |
+|---|---|---|---|---|
+| `Id` | uuid | PK | server |  |
+| `AddedById` | text |  | server | Keycloak `sub` of who added it |
+| `AddedByName` | text |  | server | Their name then |
+| `SlideId` | text |  | client | The tiler's id for the slide, up to 200 characters. Not checked against the tiler |
+| `Tag` | text |  | client | Up to 64 characters, spaces squashed. Spelt the way it was first typed, whatever case it's added in |
+| `Added` | timestamp with time zone |  | server |  |
+
+- Index on `Tag`
+- Unique index on `SlideId, Tag`
 
 ### CellCounts
 

@@ -1,22 +1,35 @@
-"""Removes test users from Keycloak - the sim users simulate_session.py
-makes, or anyone else added while testing - and takes them out of the
-sessions they joined first, so they don't stay behind in People lists.
+"""Turns test users off in Keycloak - the sim users simulate_session.py makes,
+or anyone else added while testing. A disabled account can't sign in, but
+everything it made stays as it was: annotations, counts, history, messages
+and its place in sessions. --enable turns them back on.
 
-alice, bob and carol (the realm's own test users) are never removed, and
-nor are Keycloak's service accounts - realtime-hub signs in with one.
+--delete removes them for good instead, taking them out of the sessions they
+joined first so they don't stay behind in People lists. What they made still
+stays, under the last name they used.
 
-Without --yes it only lists who would go. Needs Keycloak (auth/), and
-annotation-store and tiler for leaving sessions. Standard library only.
+alice, bob and carol (the realm's own test users) are never touched, and nor
+are Keycloak's service accounts - realtime-hub signs in with one.
 
-    python scripts/teardown_users.py                 # who would go
-    python scripts/teardown_users.py --yes           # remove them
+Without --yes it only lists who it would change. Needs Keycloak (auth/), and
+for --delete annotation-store and tiler too. Standard library only.
+
+    python scripts/teardown_users.py                    # who would be disabled
+    python scripts/teardown_users.py --yes              # disable them
+    python scripts/teardown_users.py --enable --yes     # turn them back on
+    python scripts/teardown_users.py --delete --yes     # remove them for good
     python scripts/teardown_users.py --sim-only --yes
 """
 import argparse
 import re
 import urllib.error
 
-from keycloak_admin import add_admin_args, admin_token, delete_user, list_users
+from keycloak_admin import (
+    add_admin_args,
+    admin_token,
+    delete_user,
+    list_users,
+    set_enabled,
+)
 from keycloak_login import access_token
 from simulate_session import PASSWORD, call, token_subject
 
@@ -35,6 +48,17 @@ def to_remove(users, keep=(), sim_only=False):
     """The users teardown would remove, by username."""
     chosen = [u for u in users if not is_protected(u, keep) and (not sim_only or SIM_USER.match(u["username"]))]
     return sorted(chosen, key=lambda u: (not SIM_USER.match(u["username"]), _number(u["username"]), u["username"]))
+
+
+def to_change(users, mode, keep=(), sim_only=False):
+    """Who a run would change. Disabling skips anyone already off, enabling
+    only picks those who are off, and deleting takes either."""
+    chosen = to_remove(users, keep, sim_only)
+    if mode == "disable":
+        return [u for u in chosen if u.get("enabled", True)]
+    if mode == "enable":
+        return [u for u in chosen if not u.get("enabled", True)]
+    return chosen
 
 
 def _number(username):
@@ -77,12 +101,15 @@ def leave_everything(store, tiler, token, delete_owned):
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--yes", action="store_true", help="actually remove them - without it, only lists who would go")
+    parser.add_argument("--yes", action="store_true", help="actually change them - without it, only lists who it would change")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--enable", action="store_true", help="turn disabled users back on, instead of disabling")
+    mode.add_argument("--delete", action="store_true", help="remove them for good, instead of disabling")
     parser.add_argument("--sim-only", action="store_true", help="only the sim users (sim1, sim2, ...) simulate_session.py makes")
     parser.add_argument("--keep", nargs="*", default=[], help="more usernames to leave alone, on top of alice, bob and carol")
     parser.add_argument("--delete-owned", action="store_true",
-                        help="also delete collections and sessions they own - other people's work in them goes too")
-    parser.add_argument("--keycloak-only", action="store_true", help="just remove them from Keycloak - don't leave sessions first")
+                        help="with --delete, also delete collections and sessions they own - other people's work in them goes too")
+    parser.add_argument("--keycloak-only", action="store_true", help="with --delete, just remove them from Keycloak - don't leave sessions first")
     parser.add_argument("--password", default=PASSWORD, help="their password, to sign in as them and leave sessions (default: the test users' one)")
     parser.add_argument("--store", default="http://localhost:5252", help="annotation-store URL (default: %(default)s)")
     parser.add_argument("--tiler", default="http://localhost:5095", help="tiler URL, for the list of slides (default: %(default)s)")
@@ -92,24 +119,37 @@ def parse_args():
     return parser.parse_args()
 
 
+VERBS = {"disable": ("Disabling", "Would disable", "disabled"),
+         "enable": ("Enabling", "Would enable", "enabled"),
+         "delete": ("Removing", "Would remove", "removed")}
+
+
 def main():
     args = parse_args()
+    mode = "enable" if args.enable else "delete" if args.delete else "disable"
+    if (args.delete_owned or args.keycloak_only) and mode != "delete":
+        raise SystemExit("--delete-owned and --keycloak-only only go with --delete")
     keycloak = args.keycloak.rstrip("/")
     admin = admin_token(keycloak, args.admin_user, args.admin_password)
     users = list_users(keycloak, args.realm, admin)
-    going = to_remove(users, args.keep, args.sim_only)
+    going = to_change(users, mode, args.keep, args.sim_only)
     kept = sorted(u["username"] for u in users if u not in going)
+    doing, would, done = VERBS[mode]
 
-    print(f"Keeping {len(kept)}: {', '.join(kept) or 'nobody'}")
+    print(f"Leaving {len(kept)}: {', '.join(kept) or 'nobody'}")
     if not going:
-        print("Nobody to remove")
+        print("Nobody to change")
         return
-    print(f"{'Removing' if args.yes else 'Would remove'} {len(going)}: {', '.join(u['username'] for u in going)}")
+    print(f"{doing if args.yes else would} {len(going)}: {', '.join(u['username'] for u in going)}")
     if not args.yes:
-        print("Nothing changed - run again with --yes to remove them")
+        print("Nothing changed - run again with --yes to do it")
         return
 
     for user in going:
+        if mode != "delete":
+            changed = set_enabled(keycloak, args.realm, admin, user["id"], mode == "enable")
+            print(f"  {user['username']:<10} {done if changed else 'gone already'}")
+            continue
         note = ""
         if not args.keycloak_only:
             try:

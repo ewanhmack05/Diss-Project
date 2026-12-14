@@ -95,7 +95,7 @@ layers for annotations and cell-count dots.
 | `eval_latency.py`         | How long an op takes to reach everyone, at several room sizes, using `eval_latency.mjs`                                                                                           |
 | `time_rollback.py`        | Times putting a whole collection back, with a snapshot and without - see [below](#timing-rollback)                                                                                |
 | `seed_history.py`         | A session with a few days of made-up changes, for the History tab - see [below](#history-test-data)                                                                               |
-| `teardown_users.py`       | Removes test users from Keycloak, and from the sessions they joined - see [below](#removing-test-users)                                                                           |
+| `teardown_users.py`       | Disables test users in Keycloak, or removes them for good - see [below](#removing-test-users)                                                                                     |
 | `keycloak_login.py`       | Signs the Python scripts in - not run on its own                                                                                                                                  |
 | `keycloak_admin.py`       | Keycloak's admin API for `simulate_session.py` and `teardown_users.py` - not run on its own                                                                                       |
 
@@ -432,29 +432,38 @@ pick another `--host`. Needs annotation-store, tiler, Keycloak and `psql`
 
 ## Removing test users
 
-`teardown_users.py` removes users from Keycloak - the sim users, or anyone
-else added while testing. Before removing each one it signs in as them and
-takes them out of every session they joined, on every slide, so they don't
-stay behind in People lists.
+`teardown_users.py` turns test users off in Keycloak - the sim users, or
+anyone else added while testing. A disabled account can't sign in, and any
+session it had is ended, but nothing it made is touched: annotations, counts,
+history, messages and its place in sessions all stay as they were. `--enable`
+turns them back on.
 
-**alice, bob and carol are never removed**, and nor are Keycloak's service
-accounts (realtime-hub signs in with one). `--keep` protects more.
+**alice, bob and carol are never touched**, and nor are Keycloak's service
+accounts (realtime-hub signs in with one). `--keep` protects more - keep your
+own account, or it goes with the rest.
 
 ```bash
-python scripts/teardown_users.py                     # who would go - changes nothing
-python scripts/teardown_users.py --yes               # remove everyone but the protected ones
-python scripts/teardown_users.py --sim-only --yes    # just sim1, sim2, ...
-python scripts/teardown_users.py --keep dave --yes   # everyone but the protected ones and dave
+python scripts/teardown_users.py                       # who would be disabled - changes nothing
+python scripts/teardown_users.py --yes                 # disable everyone but the protected ones
+python scripts/teardown_users.py --enable --yes        # turn them back on
+python scripts/teardown_users.py --sim-only --yes      # just sim1, sim2, ...
+python scripts/teardown_users.py --keep dave --yes     # everyone but the protected ones and dave
+python scripts/teardown_users.py --delete --yes        # remove them for good
 ```
 
-Without `--yes` it only lists who would go. Signing in as them uses
+Without `--yes` it only lists who it would change. Disabling skips anyone
+already off, and enabling only picks those who are off.
+
+`--delete` removes the accounts instead, which can't be undone. Before
+removing each one it signs in as them and takes them out of every session
+they joined, on every slide, so they don't stay behind in People lists. What
+they made still stays, under the last name they used. Signing in as them uses
 `--password` (the test users' `password` by default) - anyone it can't sign
-in as is still removed from Keycloak, and the output says they're still
-listed in their sessions. Collections and sessions they own are left alone
-and listed, since other people's work can be in them; `--delete-owned`
-deletes those too. `--keycloak-only` skips the sessions and just removes
-the accounts. Needs Keycloak, and annotation-store and tiler for leaving
-sessions.
+in as is still removed, and the output says they're still listed in their
+sessions. Collections and sessions they own are left alone and listed, since
+other people's work can be in them; `--delete-owned` deletes those too.
+`--keycloak-only` skips the sessions and just removes the accounts. Deleting
+needs annotation-store and tiler as well as Keycloak.
 
 ## SQL
 

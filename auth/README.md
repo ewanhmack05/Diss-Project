@@ -55,6 +55,14 @@ start it again.
   `realtime-hub-dev-secret`, also in realtime-hub's `appsettings.json`.
   An older Keycloak won't have it - see
   [Adding the realtime-hub client](#adding-the-realtime-hub-client).
+- **Client:** `account-deactivation` - confidential, no sign-in of its own.
+  Its service account has `manage-users`, which realtime-hub uses for one
+  thing only: turning off the account of whoever asks, from the User
+  panel (`POST /me/deactivate`). It's kept apart from `realtime-hub` so the
+  token the Users tab uses can only ever view users. The secret is a dev
+  one, `account-deactivation-dev-secret`, also in realtime-hub's
+  `appsettings.json`. An older Keycloak won't have it - see
+  [Adding the account-deactivation client](#adding-the-account-deactivation-client).
 - **Test users** (password `password` for all three):
 
 | Username | Name        |
@@ -92,6 +100,21 @@ it already has does nothing. Both `docker compose` setups (this folder's
 and the root one) name the container `diss-keycloak`, but they keep their
 data in separate volumes, so each needs it once. For any other container
 name, pass it: `./auth/add-realtime-hub-client.sh <container>`.
+
+## Adding the account-deactivation client
+
+`add-account-deactivation-client.sh` does the same for the
+`account-deactivation` client: it adds the client (confidential, service
+account on, no sign-in flows, secret `account-deactivation-dev-secret`) if
+it isn't there, and gives its service account `manage-users` from
+`realm-management`. Without it, Deactivate account on the User panel says
+it couldn't reach Keycloak and nothing changes.
+
+```bash
+./auth/add-account-deactivation-client.sh
+```
+
+Safe to run again, and it takes a container name the same way.
 
 To check it worked, the hub's dev endpoint should list everyone:
 

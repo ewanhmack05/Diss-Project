@@ -18,6 +18,8 @@ builder.Services.AddSingleton<OnlineUsers>();
 builder.Services.AddHttpClient(KeycloakUserDirectory.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IUserDirectory, KeycloakUserDirectory>();
+// Turning your own account off - see Auth/AccountDeactivation.cs.
+builder.Services.AddSingleton<IAccountDeactivation, KeycloakAccountDeactivation>();
 // Who's in which session lives in annotation-store - see Slides/SessionAccess.cs.
 // So do invites, which guests are let in by - see Auth/GuestInvites.cs.
 var annotationStore = new Uri(builder.Configuration["AnnotationStore:BaseUrl"] ?? "http://localhost:5252/");
@@ -96,6 +98,7 @@ if (app.Environment.IsDevelopment())
 app.MapHub<SlideHub>("/hubs/slides").RequireAuthorization(GuestTokens.SlideHubPolicy);
 app.MapGuests();
 app.MapHub<PresenceHub>("/hubs/presence");
+app.MapAccountEndpoints();
 
 // Read-only look at who's connected - handy from Scalar/curl while testing.
 // Development only, and open, since they're just for poking at.

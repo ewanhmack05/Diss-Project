@@ -66,7 +66,12 @@ Keycloak is in, locally, and everything needs signing in.
   asks for the current one first if you signed in a while ago. Names are
   copied onto what people save, and annotation-store and messaging bring
   those up to date the next time someone turns up under a new name (see
-  `KnownNames` in their READMEs).
+  `KnownNames` in their READMEs). Deactivate account turns your own account
+  off through realtime-hub (`POST /me/deactivate`) - Keycloak won't let you
+  do it yourself, so the hub does it with the `account-deactivation`
+  client, and only ever to the account in your token. Nothing you made goes:
+  it stays under your name, and the viewer marks you as deactivated in
+  session member lists and Messages. An admin can turn it back on.
 - **annotation-store** checks the token on every request (`AddJwtBearer`),
   with the audience `diss-api`.
 - **Real-time hub** checks the same token, sent in the query string.

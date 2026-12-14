@@ -6,7 +6,7 @@ import { formatShortDate } from "../saved/savedDates";
 import AreaPreview from "./AreaPreview";
 import type { ShownArea } from "./sentArea";
 import { useInviteGate } from "../realtime/InviteGate";
-import { attachmentNoun, formatBytes, type Attachment, type Message } from "./messages";
+import { attachmentNoun, formatBytes, readSentSlideTag, type Attachment, type Message } from "./messages";
 import { useSentThings } from "./useSentThings";
 
 // Over this it takes asking, rather than downloading megabytes for a thumbnail
@@ -25,10 +25,11 @@ interface AttachmentCardProps {
 
 // Something sent in a message: what it is, and adding it to your own collection
 // as a copy. An invite opens the same preview as a link, which already says if
-// it's stopped, run out or for another slide.
+// it's stopped, run out or for another slide. A tag opens in the gallery,
+// narrowed to it.
 function AttachmentCard({ message, attachment, mine, onChanged, onGrew }: AttachmentCardProps) {
 	const { addToMine, shownFor, viewOnMap } = useSentThings();
-	const { shownArea, showArea } = useMessagingContext();
+	const { shownArea, showArea, loadAttachment, openSlideTag } = useMessagingContext();
 	const { openInvite } = useInviteGate();
 	const { source, moveToSlide } = useImageViewerContext();
 	const { addToast } = useToastContext();
@@ -38,7 +39,8 @@ function AttachmentCard({ message, attachment, mine, onChanged, onGrew }: Attach
 	const [previewAsked, setPreviewAsked] = useState(false);
 	const cardRef = useRef<HTMLDivElement>(null);
 
-	const previewable = attachment.kind !== "invite";
+	const [opening, setOpening] = useState(false);
+	const previewable = attachment.kind !== "invite" && attachment.kind !== "slideTag";
 	const big = attachment.bytes > PREVIEW_WITHOUT_ASKING_BYTES;
 	const wanted = previewable && (!big || previewAsked);
 
@@ -91,6 +93,19 @@ function AttachmentCard({ message, attachment, mine, onChanged, onGrew }: Attach
 			.finally(() => setViewing(false));
 	};
 
+	// The slides go with it, so the gallery can show them if the tag's gone.
+	const openInGallery = () => {
+		setOpening(true);
+		loadAttachment(message.id)
+			.then((full) => {
+				const sent = readSentSlideTag(full.payload);
+				if (!sent) throw new Error("That tag couldn't be read");
+				openSlideTag(sent);
+			})
+			.catch((error: Error) => addToast(error.message || "Couldn't open that", "error"))
+			.finally(() => setOpening(false));
+	};
+
 	return (
 		<div ref={cardRef} className="messages-card">
 			{preview && (
@@ -106,7 +121,13 @@ function AttachmentCard({ message, attachment, mine, onChanged, onGrew }: Attach
 				<span className="messages-card-name" title={attachment.name}>
 					{attachment.name}
 				</span>
-				{attachment.kind === "invite" ? (
+				{attachment.kind === "slideTag" ? (
+					<span className="messages-card-actions">
+						<button type="button" className="messages-button messages-button--accent" disabled={opening} onClick={openInGallery}>
+							{opening ? "Opening…" : "Open in gallery"}
+						</button>
+					</span>
+				) : attachment.kind === "invite" ? (
 					attachment.inviteCode &&
 					!mine && (
 						<button type="button" className="messages-button messages-button--accent" onClick={() => openInvite(attachment.inviteCode!)}>

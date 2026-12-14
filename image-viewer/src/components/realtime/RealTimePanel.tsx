@@ -55,6 +55,7 @@ function PeopleList({ session, controls }: { session: Collection; controls: bool
 	const { setMemberRole, removeMember } = useCollectionContext();
 	const { user } = useAuthContext();
 	const { pointedAt, pointAt } = useViewportsContext();
+	const { deactivated } = usePresenceContext();
 	const emit = useEmitEvent();
 	const tellEveryone = useTellEveryone();
 	const online = new Set([me?.userId, ...others.map((p) => p.userId)]);
@@ -87,7 +88,11 @@ function PeopleList({ session, controls }: { session: Collection; controls: bool
 							<span className={`realtime-person-name${here ? "" : " realtime-person-name--away"}`}>
 								{member.displayName || member.userId}
 								{member.userId === user.id && " (you)"}
-								{!here && <span className="realtime-person-away"> · away</span>}
+								{deactivated.has(member.userId) ? (
+									<span className="realtime-person-away"> · deactivated</span>
+								) : (
+									!here && <span className="realtime-person-away"> · away</span>
+								)}
 							</span>
 							{controls && member.role !== "owner" ? (
 								<>

@@ -365,6 +365,38 @@ public class MessagingTests(MessagingApiFactory factory) : IClassFixture<Messagi
     }
 
     [Fact]
+    public async Task ASlideTag_IsSentAndReadBack_ButCantBeAdded()
+    {
+        var bobId = NewUser("bob");
+        var sent = await SendToAsync(factory.As(NewUser("alice")), bobId, "These ones", new
+        {
+            kind = "slideTag",
+            name = "Patient 12",
+            payload = new { tag = "Patient 12", slideIds = new[] { "001", "003" } },
+        });
+
+        Assert.Equal((AttachmentKind.SlideTag, "Patient 12", (string?)null), (sent.Attachment!.Kind, sent.Attachment.Name, sent.Attachment.SlideId));
+        var seen = await factory.As(bobId).GetFromJsonAsync<AttachmentWithPayload>($"/messages/{sent.Id}/attachment", Json);
+        Assert.Equal("Patient 12", seen!.Payload!.Value.GetProperty("tag").GetString());
+        Assert.Equal(["001", "003"], seen.Payload!.Value.GetProperty("slideIds").EnumerateArray().Select(s => s.GetString()));
+        Assert.Equal(HttpStatusCode.BadRequest, (await factory.As(bobId).PostAsync($"/messages/{sent.Id}/added", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ASlideTag_NeedsItsSlides()
+    {
+        var response = await factory.As(NewUser("alice")).PostAsJsonAsync("/messages", new
+        {
+            id = Guid.NewGuid(),
+            toUserId = NewUser("bob"),
+            body = "",
+            attachment = new { kind = "slideTag", name = "Empty-handed" },
+        }, Json);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task AnInvite_CantBeAdded()
     {
         var bobId = NewUser("bob");

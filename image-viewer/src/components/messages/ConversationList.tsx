@@ -50,7 +50,7 @@ function ConversationList({
 }: ConversationListProps) {
 	const { user } = useAuthContext();
 	const { conversations, messageUser } = useMessagingContext();
-	const { users } = usePresenceContext();
+	const { users, deactivated } = usePresenceContext();
 
 	return (
 		<nav className="messages-side" aria-label="Conversations">
@@ -84,7 +84,7 @@ function ConversationList({
 					<li className="messages-note messages-side-note">Nothing yet. Start one with the pencil, or Message on the Users tab.</li>
 				)}
 				{conversations.map((conversation) => {
-					const name = censorText(conversationName(conversation, users));
+					const name = censorText(conversationName(conversation, users, deactivated));
 					return (
 						<li key={conversation.id}>
 							<button

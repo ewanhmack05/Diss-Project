@@ -1,11 +1,17 @@
-"""Tests for teardown_users.py's choices - who's removed, who never is, and
-which sessions they're taken out of.
+"""Tests for teardown_users.py's choices - who's disabled, enabled or
+removed, who never is, and which sessions they're taken out of.
 
     python -m unittest discover -s scripts
 """
 import unittest
 
-from teardown_users import PROTECTED, is_protected, their_collections, to_remove
+from teardown_users import (
+    PROTECTED,
+    is_protected,
+    their_collections,
+    to_change,
+    to_remove,
+)
 
 
 def user(username, **extra):
@@ -55,6 +61,35 @@ class ToRemove(unittest.TestCase):
 
     def test_nothing_to_remove_from_just_the_protected_ones(self):
         self.assertEqual(to_remove(REALM[:4]), [])
+
+
+class ToChange(unittest.TestCase):
+    # sim2 is off already, the rest are on.
+    MIXED = (user("alice", enabled=False), user("sim1", enabled=True), user("sim2", enabled=False), user("dave"))
+
+    def names(self, mode, **kw):
+        return [u["username"] for u in to_change(self.MIXED, mode, **kw)]
+
+    def test_disabling_skips_anyone_already_off(self):
+        self.assertEqual(self.names("disable"), ["sim1", "dave"])
+
+    def test_no_enabled_field_counts_as_on(self):
+        self.assertIn("dave", self.names("disable"))
+
+    def test_enabling_only_picks_those_who_are_off(self):
+        self.assertEqual(self.names("enable"), ["sim2"])
+
+    def test_deleting_takes_either(self):
+        self.assertEqual(self.names("delete"), ["sim1", "sim2", "dave"])
+
+    def test_the_protected_ones_are_never_changed_whatever_the_mode(self):
+        # alice is off here, but still never picked to turn back on.
+        for mode in ("disable", "enable", "delete"):
+            self.assertNotIn("alice", self.names(mode))
+
+    def test_keep_and_sim_only_apply_to_every_mode(self):
+        self.assertEqual(self.names("disable", keep=["dave"]), ["sim1"])
+        self.assertEqual(self.names("delete", sim_only=True), ["sim1", "sim2"])
 
 
 class TheirCollections(unittest.TestCase):

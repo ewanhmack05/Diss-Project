@@ -41,8 +41,8 @@ public class HistoryEntry
     public Guid ChangeSetId { get; set; }
     public Guid CollectionId { get; set; }
     // See HistoryLog - "annotation", "group", "cellCountGroup", "cellCount",
-    // "regionOfInterest", "imageAdjustment", "collection", "member" or
-    // "invite".
+    // "regionOfInterest", "imageAdjustment", "collection", "member",
+    // "invite" or "slideTag".
     public string Entity { get; set; } = "";
     public Guid EntityId { get; set; }
     public HistoryOp Op { get; set; }

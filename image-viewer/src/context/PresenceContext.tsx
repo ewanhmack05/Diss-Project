@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { HubConnectionBuilder, LogLevel, type HubConnection } from "@microsoft/signalr";
 import {
 	applyOffline,
@@ -29,6 +29,10 @@ interface PresenceContextValue {
 	onlineCount: number;
 	// False if Keycloak's list couldn't be had, so users is only who's online.
 	everyoneLoaded: boolean;
+	// Accounts turned off in Keycloak, id to name. What they made and sent is
+	// still there, so they're marked wherever their name shows. Empty until
+	// the hub says, or if it can't.
+	deactivated: ReadonlyMap<string, string>;
 	// Sessions someone else is in right now, by id - null while that isn't
 	// known (not connected), so nothing's taken to be empty when it isn't.
 	busySessions: Set<string> | null;
@@ -55,6 +59,8 @@ function PresenceContextProvider({ hubUrl, children }: { hubUrl?: string; childr
 	const [status, setStatus] = useState<Exclude<PresenceStatus, "off">>("connecting");
 	const [state, setState] = useState<PresenceState>({});
 	const [directory, setDirectory] = useState<DirectoryUser[] | null>(null);
+	const [deactivatedUsers, setDeactivatedUsers] = useState<DirectoryUser[]>([]);
+	const deactivated = useMemo(() => new Map(deactivatedUsers.map((u) => [u.userId, u.displayName])), [deactivatedUsers]);
 	const connectionRef = useRef<HubConnection | null>(null);
 	const connectedRef = useRef(false);
 	const messageHandlersRef = useRef(new Set<(waiting: MessageWaitingNote) => void>());
@@ -102,6 +108,12 @@ function PresenceContextProvider({ hubUrl, children }: { hubUrl?: string; childr
 				.invoke<DirectoryUser[]>("Users")
 				.then((everyone) => {
 					if (!stopped) setDirectory(everyone);
+				})
+				.catch(() => {});
+			connection
+				.invoke<DirectoryUser[]>("Deactivated")
+				.then((off) => {
+					if (!stopped) setDeactivatedUsers(off);
 				})
 				.catch(() => {});
 		};
@@ -177,6 +189,7 @@ function PresenceContextProvider({ hubUrl, children }: { hubUrl?: string; childr
 				users: listUsers(directory, state, user.id),
 				onlineCount: onlineUsers(state, user.id).length,
 				everyoneLoaded: directory !== null,
+				deactivated,
 				busySessions:
 					hubUrl && status === "connected" ? new Set(onlineUsers(state, user.id).flatMap((u) => (u.sessionId ? [u.sessionId] : []))) : null,
 				notifyUser,
