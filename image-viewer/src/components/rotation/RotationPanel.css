@@ -1,95 +1,122 @@
 .rotation-panel {
-	display: flex;
-	flex-direction: column;
+	overflow-y: auto;
+}
+
+.rotation-dial-col {
 	align-items: center;
-	gap: 0.75em;
-	padding: 1em;
-	font-family: var(--sans);
+	justify-content: center;
+	padding: 1em 0.9em 0.25em;
 }
 
-.draggable-panel--docked-top .rotation-panel,
-.draggable-panel--docked-bottom .rotation-panel {
-	padding: 0.5em 1em;
-	gap: 0.5em;
-}
-
-.rotation-panel-dial {
-	width: 7em;
-	height: 7em;
+.rotation-dial {
+	width: 9em;
+	height: 9em;
 	touch-action: none;
 	cursor: grab;
 }
 
-.rotation-panel-dial-track {
+.rotation-dial-track {
 	fill: none;
-	stroke: var(--chrome-text-secondary);
+	stroke: var(--panel-line);
 	stroke-width: 2;
 }
 
-.rotation-panel-dial-tick {
-	stroke: var(--chrome-text-secondary);
-	stroke-width: 2;
-	stroke-linecap: round;
-}
-
-.rotation-panel-dial-needle {
-	stroke: var(--accent);
+.rotation-dial-tick {
+	stroke: var(--panel-text-3);
 	stroke-width: 2;
 	stroke-linecap: round;
 }
 
-.rotation-panel-dial-handle {
-	fill: var(--accent);
+.rotation-dial-needle {
+	stroke: var(--panel-accent);
+	stroke-width: 2;
+	stroke-linecap: round;
 }
 
-.rotation-panel-readout {
-	display: flex;
-	align-items: center;
-	gap: 0.5em;
-	color: var(--chrome-text-secondary);
-	font-size: 0.9em;
+.rotation-dial-handle {
+	fill: var(--panel-accent);
 }
 
-.rotation-panel-readout input {
-	width: 4em;
-	padding: 0.3em 0.4em;
-	font-family: var(--sans);
-	color: var(--chrome-text);
-	background: var(--white-08);
-	border: 1px solid var(--chrome-text-secondary);
-	border-radius: 0.25em;
+.rotation-sec-reset {
+	margin: -0.6em -0.5em -0.6em auto;
 }
 
-.rotation-panel-readout input:focus {
-	outline: none;
-	border-color: var(--accent);
-}
-
-.rotation-panel-quick-adjust {
-	display: flex;
+.rotation-quick {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
 	gap: 0.4em;
 }
 
-.rotation-panel-quick-adjust button,
-.rotation-panel-reset {
-	padding: 0.4em 0.6em;
-	font-family: var(--sans);
-	font-size: 0.85em;
-	color: var(--chrome-text);
-	background: var(--white-08);
-	border: 1px solid transparent;
-	border-radius: 0.25em;
-	cursor: pointer;
+.rotation-quick .pn-btn {
+	padding: 0;
 }
 
-.rotation-panel-quick-adjust button:hover,
-.rotation-panel-reset:hover {
-	border-color: var(--accent);
-	color: var(--accent);
+/* Docked along the top or bottom: dial, angle and quick turn side by side. */
+[data-layout="wide-full"] .rotation-controls {
+	display: contents;
 }
 
-.rotation-panel-quick-adjust button:active,
-.rotation-panel-reset:active {
-	border-color: var(--accent-active);
-	color: var(--accent-active);
+[data-layout^="wide"] .pn-col.rotation-dial-col {
+	flex: 0 0 auto;
+	padding: 0.9em 1.5em;
+}
+
+[data-layout="wide-full"] .rotation-controls > .pn-sec {
+	flex: 1 1 0;
+	border-bottom: 0;
+	border-right: 1px solid var(--panel-line);
+}
+
+[data-layout="wide-full"] .rotation-controls > .pn-sec:last-child {
+	border-right: 0;
+}
+
+[data-layout^="wide"] .rotation-dial {
+	width: 11em;
+	height: 11em;
+}
+
+/* Sharing an edge: smaller dial, quick turns two by two. */
+[data-layout="wide-compact"] .rotation-controls {
+	flex: 1;
+	min-width: 0;
+	overflow-y: auto;
+}
+
+[data-layout$="compact"] .rotation-quick {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+[data-layout="wide-compact"] .rotation-dial {
+	width: 7.5em;
+	height: 7.5em;
+}
+
+[data-layout="tall-compact"] .rotation-panel {
+	flex-direction: row;
+	align-items: flex-start;
+}
+
+[data-layout="tall-compact"] .rotation-dial-col {
+	padding: 0.9em 0 0.9em 0.9em;
+}
+
+[data-layout="tall-compact"] .rotation-dial {
+	width: 6.5em;
+	height: 6.5em;
+}
+
+[data-layout="tall-compact"] .rotation-controls {
+	flex: 1;
+	min-width: 0;
+}
+
+[data-layout="tall-compact"] .rotation-panel .pn-sec-h,
+[data-layout="tall-compact"] .rotation-panel .pn-sl input[type="range"],
+[data-layout="tall-compact"] .rotation-panel .pn-sl label {
+	display: none;
+}
+
+[data-layout="tall-compact"] .rotation-panel .pn-sl {
+	grid-template-columns: 1fr;
 }
