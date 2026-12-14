@@ -43,6 +43,21 @@ public class PresenceHub(OnlineUsers online, IUserDirectory directory, ILogger<P
         }
     }
 
+    // Accounts turned off in Keycloak, so the viewer can mark them wherever
+    // their name still shows - in a session, in Messages.
+    public async Task<IReadOnlyList<DirectoryUser>> Deactivated()
+    {
+        try
+        {
+            return await directory.DeactivatedAsync(Context.ConnectionAborted);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            logger.LogWarning(e, "Couldn't get the deactivated accounts");
+            throw new HubException("Couldn't get the deactivated accounts from Keycloak");
+        }
+    }
+
     public async Task SetWhere(PresenceWhere where)
     {
         if (where is null) throw new HubException("where is required");

@@ -61,6 +61,18 @@ def delete_user(keycloak, realm, token, user_id):
     return status == 204
 
 
+def set_enabled(keycloak, realm, token, user_id, enabled):
+    """Turns their account off or back on. Off, they can't sign in, and
+    ending their sessions means a token they already hold can't be renewed.
+    Nothing of theirs is touched. True if it was done, False if they've gone."""
+    status, _ = _admin(keycloak, realm, token, f"/users/{user_id}", "PUT", {"enabled": enabled})
+    if status != 204:
+        return False
+    if not enabled:
+        _admin(keycloak, realm, token, f"/users/{user_id}/logout", "POST")
+    return True
+
+
 def add_admin_args(parser):
     parser.add_argument("--admin-user", default="admin", help="Keycloak admin (default: auth/docker-compose.yml's)")
     parser.add_argument("--admin-password", default="admin", help="their password (default: auth/docker-compose.yml's)")

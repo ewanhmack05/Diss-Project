@@ -6,7 +6,7 @@ import type { FullCollection } from "../collections/collectionGeoJson";
 
 // As messaging gives them - see messaging/README.md.
 type ConversationKind = "direct" | "session";
-type AttachmentKind = "annotations" | "group" | "cellCount" | "collection" | "invite" | "area";
+type AttachmentKind = "annotations" | "group" | "cellCount" | "collection" | "invite" | "area" | "slideTag";
 
 interface Attachment {
 	kind: AttachmentKind;
@@ -53,8 +53,8 @@ interface NewAttachment {
 	slideId?: string;
 	sourceCollectionId?: string;
 	inviteCode?: string;
-	// The rows, or for an area where it is.
-	payload?: SentRows | Viewport;
+	// The rows, for an area where it is, or for a tag which slides had it.
+	payload?: SentRows | Viewport | SentSlideTag;
 }
 
 interface SendMessage {
@@ -72,8 +72,19 @@ type SendPick =
 	| { kind: "cellCountGroup"; id: string }
 	| { kind: "collection"; collectionId?: string };
 
+// A gallery tag, as it's sent: the tag, and the slides that had it then -
+// for when it's been deleted or renamed by the time it's opened.
+interface SentSlideTag {
+	tag: string;
+	slideIds: string[];
+}
+
 // What's going with a message, before it's sent.
-type Staged = { label: string; pick: SendPick } | { label: string; invite: true } | { label: string; area: Viewport };
+type Staged =
+	| { label: string; pick: SendPick }
+	| { label: string; invite: true }
+	| { label: string; area: Viewport }
+	| { label: string; slideTag: SentSlideTag };
 
 // Who a conversation's with, before there's necessarily a conversation.
 type ChatTarget = { kind: "direct"; userId: string } | { kind: "session"; sessionId: string };
@@ -92,6 +103,7 @@ const NOUNS: Record<AttachmentKind, string> = {
 	collection: "Collection",
 	invite: "Invite",
 	area: "Area",
+	slideTag: "Tag",
 };
 
 function attachmentNoun(kind: AttachmentKind): string {
@@ -100,11 +112,23 @@ function attachmentNoun(kind: AttachmentKind): string {
 
 // Direct conversations don't say who it's with by name, so it's from the Users
 // tab's list - or their last message, for anyone it doesn't have.
-function conversationName(conversation: Conversation, users: { userId: string; displayName: string }[]): string {
+// A deactivated account is off the Users list, so its name comes from the
+// hub's list of those instead, marked so nobody waits for a reply.
+function conversationName(
+	conversation: Conversation,
+	users: { userId: string; displayName: string }[],
+	deactivated: ReadonlyMap<string, string> = new Map(),
+): string {
+	const off = conversation.withUserId ? deactivated.get(conversation.withUserId) : undefined;
+	if (off !== undefined) return deactivatedName(off);
 	const known = users.find((u) => u.userId === conversation.withUserId)?.displayName;
 	if (known) return known;
 	const last = conversation.lastMessage;
 	return last && last.fromUserId === conversation.withUserId ? last.fromName : "Someone";
+}
+
+function deactivatedName(name: string): string {
+	return `${name} (deactivated)`;
 }
 
 function totalUnread(direct: Conversation[], sessionChat: Conversation | null): number {
@@ -250,6 +274,26 @@ function addRequest(
 	return { annotations, cellCounts, groups, cellCountGroups, skipped: [], source };
 }
 
+function slideTagAttachment(sent: SentSlideTag): NewAttachment {
+	return { kind: "slideTag", name: sent.tag.slice(0, MAX_NAME), payload: { tag: sent.tag, slideIds: sent.slideIds } };
+}
+
+// What a sent tag says, checked - it's whatever the sender's viewer put
+// there. Each slide once, blank and odd ones left out. Null if there's no
+// tag.
+const MAX_SENT_SLIDE_ID = 200;
+const MAX_SENT_TAG = 64;
+
+function readSentSlideTag(payload: unknown): SentSlideTag | null {
+	if (!payload || typeof payload !== "object") return null;
+	const { tag, slideIds } = payload as Partial<Record<keyof SentSlideTag, unknown>>;
+	if (typeof tag !== "string" || tag.trim() === "" || tag.length > MAX_SENT_TAG) return null;
+	const slides = Array.isArray(slideIds)
+		? slideIds.filter((id): id is string => typeof id === "string" && id.trim() !== "" && id.length <= MAX_SENT_SLIDE_ID)
+		: [];
+	return { tag, slideIds: [...new Set(slides)] };
+}
+
 // Whether this message gets a name and time, or carries on from the last one:
 // the same person, the same day, and within a few minutes.
 const RUN_WITHIN_MS = 5 * 60 * 1000;
@@ -288,13 +332,16 @@ export {
 	attachmentNoun,
 	buildPayload,
 	conversationName,
+	deactivatedName,
 	formatBytes,
 	isCramped,
 	mergeMessages,
 	overLimit,
 	previewOf,
 	problemText,
+	readSentSlideTag,
+	slideTagAttachment,
 	startsRun,
 	totalUnread,
 };
-export type { Attachment, AttachmentKind, ChatTarget, Conversation, ImportSource, Message, NewAttachment, SendMessage, SendPick, SentRows, Staged };
+export type { Attachment, AttachmentKind, ChatTarget, Conversation, ImportSource, Message, NewAttachment, SendMessage, SendPick, SentRows, SentSlideTag, Staged };

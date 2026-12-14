@@ -87,10 +87,11 @@ is `diss`.
 
 A **client** is an app Keycloak knows about.
 
-| Client         | Type               | Used by                       | Notes                                                                                                                                           |
-| -------------- | ------------------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `image-viewer` | Public (no secret) | The viewer, to sign people in | PKCE (S256). Redirect `/*` and web origin `+`, so it works from any address the viewer is opened on. Adds the `diss-api` audience to its tokens |
-| `realtime-hub` | Confidential       | realtime-hub, to list users   | No sign-in flows. Service account with `view-users` only. Dev secret `realtime-hub-dev-secret`                                                  |
+| Client                 | Type               | Used by                                               | Notes                                                                                                                                           |
+| ---------------------- | ------------------ | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `image-viewer`         | Public (no secret) | The viewer, to sign people in                         | PKCE (S256). Redirect `/*` and web origin `+`, so it works from any address the viewer is opened on. Adds the `diss-api` audience to its tokens |
+| `realtime-hub`         | Confidential       | realtime-hub, to list users                           | No sign-in flows. Service account with `view-users` only. Dev secret `realtime-hub-dev-secret`                                                  |
+| `account-deactivation` | Confidential       | realtime-hub, to turn off the account of whoever asks | No sign-in flows. Service account with `manage-users`, so nothing else uses it. Dev secret `account-deactivation-dev-secret`                    |
 
 A browser app can't keep a secret, so `image-viewer` is public and uses
 PKCE instead: the viewer makes a random value, sends a hash of it when

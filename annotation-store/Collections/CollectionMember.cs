@@ -5,7 +5,9 @@ public enum CollectionRole { Viewer, Editor, Owner }
 
 // Personal: made automatically, one per person per slide, only ever theirs.
 // Session: started by someone to work with others, joined through invite links.
-public enum CollectionKind { Personal, Session }
+// Library: the one row slide tags' history hangs off (SlideTagEndpoints.Library).
+// Nobody's in it and it isn't shared, so no list or access check ever finds it.
+public enum CollectionKind { Personal, Session, Library }
 
 // Who can see or change a collection. The person a collection was made for
 // is its Owner (and its Collections.UserId); anyone else is added by them.

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuthContext } from "../../context/AuthContext";
+import { useDialogContext } from "../../context/DialogContext";
 import WheelSettings from "../shortcut-wheel/WheelSettings";
 import EditDetails from "./EditDetails";
 import "./UserPanel.css";
@@ -41,9 +42,35 @@ function UserPanel() {
 }
 
 function Account() {
-	const { user, signOut, switchUser, signIn, changePassword } = useAuthContext();
+	const { user, signOut, switchUser, signIn, changePassword, deactivateAccount } = useAuthContext();
+	const { showDialog } = useDialogContext();
 	const [editing, setEditing] = useState(false);
+	const [deactivating, setDeactivating] = useState(false);
+	const [problem, setProblem] = useState<string | null>(null);
 	if (editing) return <EditDetails onDone={() => setEditing(false)} />;
+
+	const deactivate = () => {
+		if (!deactivateAccount) return;
+		setDeactivating(true);
+		setProblem(null);
+		// On success the whole viewer goes to the deactivated screen, so only a
+		// problem comes back here.
+		deactivateAccount().then((message) => {
+			setDeactivating(false);
+			setProblem(message);
+		});
+	};
+
+	const confirmDeactivate = () =>
+		showDialog({
+			title: "Deactivate your account?",
+			message:
+				"You'll be signed out and won't be able to sign in again. What you've made and sent stays, under your name, and people see you as deactivated. Only an admin can turn it back on.",
+			actions: [
+				{ label: "Deactivate account", variant: "danger", onClick: deactivate },
+				{ label: "Cancel" },
+			],
+		});
 	return (
 		<section className="user-panel-section" aria-labelledby="user-panel-you">
 
@@ -89,6 +116,18 @@ function Account() {
 					</>
 				)}
 			</div>
+			{!user.guest && deactivateAccount && (
+				<>
+					<button type="button" className="user-panel-button user-panel-button--danger" onClick={confirmDeactivate} disabled={deactivating}>
+						{deactivating ? "Deactivating…" : "Deactivate account"}
+					</button>
+					{problem && (
+						<p className="user-panel-error" role="alert">
+							{problem}
+						</p>
+					)}
+				</>
+			)}
 		</section>
 	);
 }

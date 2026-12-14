@@ -16,15 +16,33 @@ interface GalleryFilterMenuProps {
 	facets: GalleryFacets;
 	// Couldn't reach annotation-store - collections can't be filtered on.
 	collectionsUnknown: boolean;
+	// Why there are no tag chips, when there aren't - loading, couldn't load,
+	// none yet, or a guest (who doesn't get tags).
+	tagsNote: string | null;
 }
 
 // The gallery's Filter button and sheet, laid out like the Saved lists' -
-// kind, z-stack or not, objective, channels, collections and whether anyone's
-// on it now. Counts are over every slide.
-function GalleryFilterMenu({ filters, onChange, facets, collectionsUnknown }: GalleryFilterMenuProps) {
+// tags, kind, z-stack or not, objective, channels, collections and whether
+// anyone's on it now. Counts are over every slide.
+function GalleryFilterMenu({ filters, onChange, facets, collectionsUnknown, tagsNote }: GalleryFilterMenuProps) {
 	const set = (patch: Partial<GalleryFilters>) => onChange({ ...filters, ...patch });
 	return (
 		<FilterSheet active={activeGalleryFilterCount(filters)} onClear={() => onChange(NO_GALLERY_FILTERS)}>
+			<FilterSection title="Tags">
+				{facets.tags.length === 0 ? (
+					<p className="saved-filter-empty">{tagsNote ?? "No slide here has a tag yet. Select slides to tag them."}</p>
+				) : (
+					<div className="saved-filter-chips">
+						{facets.tags.map(({ value, count }) => (
+							<Chip key={value} on={filters.tags.includes(value)} onClick={() => set({ tags: toggled(filters.tags, value) })}>
+								{value}
+								<span className="saved-filter-count">{count.toLocaleString()}</span>
+							</Chip>
+						))}
+					</div>
+				)}
+			</FilterSection>
+
 			<FilterSection title="Kind">
 				<div className="saved-filter-chips">
 					{facets.kinds.map(({ value, count }) => (

@@ -161,3 +161,14 @@
 .user-panel-button:hover {
 	color: var(--accent);
 }
+
+/* On its own line under the others, so it isn't hit by mistake. */
+.user-panel-button--danger {
+	flex: none;
+	width: 100%;
+	margin-top: 0.6em;
+}
+
+.user-panel-button--danger:hover {
+	color: var(--danger);
+}

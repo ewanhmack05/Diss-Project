@@ -29,7 +29,7 @@ function MessagesPanel() {
 		takePendingSend,
 	} = useMessagingContext();
 	const { session } = useCollectionContext();
-	const { users } = usePresenceContext();
+	const { users, deactivated } = usePresenceContext();
 	const [wantsSession, setWantsSession] = useState(false);
 	const [picking, setPicking] = useState(false);
 	const [cramped, setCramped] = useState(false);
@@ -83,8 +83,9 @@ function MessagesPanel() {
 
 	const openConversation = openUserId ? (conversations.find((c) => c.withUserId === openUserId) ?? null) : null;
 	const openName = openUserId
-		? censorText(openConversation ? conversationName(openConversation, users) : users.find((u) => u.userId === openUserId)?.displayName || "Someone")
+		? censorText(openConversation ? conversationName(openConversation, users, deactivated) : users.find((u) => u.userId === openUserId)?.displayName || "Someone")
 		: "";
+	const openDeactivated = !!openUserId && deactivated.has(openUserId);
 
 	let thread;
 	if (askingWho) {
@@ -124,6 +125,9 @@ function MessagesPanel() {
 				target={{ kind: "direct", userId: openUserId }}
 				conversation={openConversation}
 				title={openName}
+				// shortcut: only the viewer stops it - messaging would still take one sent
+				// some other way. Check in messaging too if accounts get turned off for real.
+				readOnlyNote={openDeactivated ? "Their account's been deactivated, so they can't read or reply." : undefined}
 				canDelete
 				deleteLabel={`Delete your conversation with ${openName}`}
 				onDeleted={closeConversation}

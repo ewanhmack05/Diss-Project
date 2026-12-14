@@ -376,6 +376,13 @@ go out in a GeoJSON export by name, with their notes, and an import puts
 annotations into the collection's group of that name, making it if there
 isn't one and adding the file's notes for it.
 
+**Slide tags** (`SlideTags/`) are tags on slides for the gallery's Filter
+sheet, not in any collection. Anyone signed in can see and change all of
+them, and every change is in the history and can be put back with
+`POST /slidetags/history/{id}/restore`. Their change sets hang off one
+hidden collection (`Kind = Library`) that nobody can reach as a collection.
+Endpoints and rules are in [docs/slide-tags.md](../docs/slide-tags.md).
+
 - `GET /cellcounts?collectionId=&skip=&take=&search=` plus filters - same
   as annotations, but `withRoi` (`true`/`false`) instead of `shape` and
   `colour`; `search` matches label or notes. Without the dots (`dots` is null) - each

@@ -28,6 +28,7 @@ public static class HistoryLog
     public const string Collection = "collection";
     public const string Member = "member";
     public const string Invite = "invite";
+    public const string SlideTag = "slideTag";
 
     // The rows that are versioned. Collections aren't on the list - deleting
     // one hides it (Collections.Deleted) and is logged by hand, see
@@ -40,6 +41,7 @@ public static class HistoryLog
         [typeof(CellCount)] = CellCount,
         [typeof(RegionOfInterest)] = RegionOfInterest,
         [typeof(ImageAdjustments.ImageAdjustments)] = ImageAdjustment,
+        [typeof(SlideTags.SlideTag)] = SlideTag,
     };
 
     // What a collection's called and who can see or change it, and which of

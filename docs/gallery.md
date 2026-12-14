@@ -46,6 +46,9 @@ until the page was reloaded. Checked by stopping the tiler while a page of
 cards loaded and starting it again: every first try and `try=1` got a 502,
 every `try=2` loaded, none fell back.
 
+Slides can be tagged, and the Filter sheet narrows by tags - see
+[slide-tags.md](slide-tags.md).
+
 ## Finding a slide
 
 With a set like the 200 TCIA slides, scrolling isn't enough. Above the slides,
@@ -251,12 +254,13 @@ the hub, and the viewer's move becoming two-way.
   first start and a restart
 - annotation-store: `SlideSummaryTests` (what's counted, sharing, sessions
   ending, deleted and restored, guests refused, two queries however many
-  slides)
+  slides), `SlideTagsTests` (see [slide-tags.md](slide-tags.md#tests))
 - image-viewer: `gallery/slideUrl.test.ts` (reading and writing `?slide=`,
   unsafe ids), `gallery/slides.test.ts` (every line on a card, layout by
   dock side, moving along, thumbnail retries), `gallery/galleryFilters.test.ts`
   (search, every filter, chip counts, arrows over what's showing, pages),
-  `gallery/stripLayout.test.ts` (the CSS that keeps the bottom strip's
+  `gallery/slideTags.test.ts` (tags on slides, picking, a sent tag, history
+  lines, the calls), `gallery/stripLayout.test.ts` (the CSS that keeps the bottom strip's
   scrollbar in reach), `saved/sheetPlacement.test.ts` (the sheet coming up
   from the bottom dock), `gallery/moving.test.ts` (what the popup says),
   `open-layers/OpenLayers.test.ts` (each slide's own extent and ladder)

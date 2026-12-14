@@ -371,6 +371,20 @@ namespace AnnotationStore.Migrations
                         .HasFilter("\"Kind\" = 'Personal' AND \"Deleted\" IS NULL");
 
                     b.ToTable("Collections");
+
+                    b.HasData(
+                        new
+                        {
+                            CollectionId = new Guid("00000000-0000-0000-0000-000000000001"),
+                            CollectionName = "Slide tags",
+                            Created = new DateTimeOffset(new DateTime(2026, 12, 13, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            EditPolicy = "LastWriteWins",
+                            Kind = "Library",
+                            MaxEditors = 6,
+                            Shared = false,
+                            SlideId = "",
+                            UserId = ""
+                        });
                 });
 
             modelBuilder.Entity("AnnotationStore.History.ChangeSet", b =>
@@ -533,6 +547,41 @@ namespace AnnotationStore.Migrations
                     b.HasKey("UserId", "Key");
 
                     b.ToTable("UserPreferences");
+                });
+
+            modelBuilder.Entity("AnnotationStore.SlideTags.SlideTag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("Added")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AddedById")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("AddedByName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SlideId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Tag")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Tag");
+
+                    b.HasIndex("SlideId", "Tag")
+                        .IsUnique();
+
+                    b.ToTable("SlideTags");
                 });
 
             modelBuilder.Entity("AnnotationStore.Annotations.Annotation", b =>

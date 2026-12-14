@@ -7,6 +7,7 @@ import {
 	type Conversation,
 	type Message,
 	type SendMessage,
+	type SentSlideTag,
 	type Staged,
 } from "../components/messages/messages";
 import type { ShownArea } from "../components/messages/sentArea";
@@ -21,6 +22,10 @@ import { useToolbarContext } from "./ToolbarContext";
 
 // off - a guest, who can't use any of it.
 type MessagingStatus = "off" | "loading" | "ready" | "error";
+
+// A tag someone opened from a message, for the gallery to show. request
+// goes up each time, so opening the same one again still counts.
+type OpenedSlideTag = SentSlideTag & { request: number };
 
 interface MessageWaitingNote {
 	conversationId: string;
@@ -58,6 +63,11 @@ interface MessagingContextValue {
 	sendToSomeone: (staged: Staged) => void;
 	// Clears it, answering what it was.
 	takePendingSend: () => Staged | null;
+	// The last tag opened from a message - the gallery shows it.
+	openedSlideTag: OpenedSlideTag | null;
+	openSlideTag: (sent: SentSlideTag) => void;
+	// Once the gallery's shown it, so opening the gallery again later doesn't.
+	clearOpenedSlideTag: (request: number) => void;
 	setSideCollapsed: (collapsed: boolean) => void;
 	refresh: () => Promise<void>;
 	loadMessages: (conversationId: string, skip: number, take: number) => Promise<{ messages: Message[]; total: number }>;
@@ -110,6 +120,9 @@ function MessagingContextProvider({ baseUrl, children }: { baseUrl?: string; chi
 	const [shownArea, showArea] = useState<ShownArea | null>(null);
 	const [sideCollapsed, setSideCollapsed] = useState(false);
 	const [pendingSend, setPendingSend] = useState<Staged | null>(null);
+	const [openedSlideTag, setOpenedSlideTag] = useState<OpenedSlideTag | null>(null);
+	// Never back to 0 when it's cleared, so the gallery can tell a new one.
+	const openRequestsMade = useRef(0);
 
 	const call = useCallback(
 		async (path: string, init?: RequestInit) => {
@@ -210,6 +223,20 @@ function MessagingContextProvider({ baseUrl, children }: { baseUrl?: string; chi
 		return taken;
 	}, [pendingSend]);
 
+	const openSlideTag = useCallback(
+		(sent: SentSlideTag) => {
+			openRequestsMade.current += 1;
+			setOpenedSlideTag({ ...sent, request: openRequestsMade.current });
+			raiseTool("gallery");
+		},
+		[raiseTool],
+	);
+
+	const clearOpenedSlideTag = useCallback(
+		(request: number) => setOpenedSlideTag((last) => (last?.request === request ? null : last)),
+		[],
+	);
+
 	const closeConversation = useCallback(() => setOpenUserId(null), []);
 
 	const loadMessages = useCallback(
@@ -303,6 +330,9 @@ function MessagingContextProvider({ baseUrl, children }: { baseUrl?: string; chi
 			pendingSend,
 			sendToSomeone,
 			takePendingSend,
+			openedSlideTag,
+			openSlideTag,
+			clearOpenedSlideTag,
 			refresh,
 			loadMessages,
 			send,
@@ -328,6 +358,9 @@ function MessagingContextProvider({ baseUrl, children }: { baseUrl?: string; chi
 			pendingSend,
 			sendToSomeone,
 			takePendingSend,
+			openedSlideTag,
+			openSlideTag,
+			clearOpenedSlideTag,
 			refresh,
 			loadMessages,
 			send,
@@ -351,4 +384,4 @@ function useMessagingContext(): MessagingContextValue {
 }
 
 export { MessagingContextProvider, useMessagingContext };
-export type { MessageWaitingNote };
+export type { MessageWaitingNote, OpenedSlideTag };

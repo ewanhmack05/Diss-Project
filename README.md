@@ -167,6 +167,7 @@ Todos and notes, split by area, in [docs/](docs):
 | [Ethics](docs/ethics.md)                   | what's needed before real data or real people - approval, retention, what's personal                                                                     |
 | [Rendering](docs/rendering.md)             | WebGPU question, what's on WebGL now, what the panning delay turned out to be                                                                            |
 | [Timing](docs/timing.md)                   | what annotation-store's reads take, the 40ms the dev proxy adds, what would help                                                                         |
+| [Comparison](docs/comparison.md)           | against QuPath and HALO - what they have that this doesn't, and what this has that they don't                                                           |
 | [Breakdowns](docs/breakdown)               | how each service works, plus [version control](docs/breakdown/version-control.md) across all of them - change sets, putting things back, the History tab |
 
 ### Data

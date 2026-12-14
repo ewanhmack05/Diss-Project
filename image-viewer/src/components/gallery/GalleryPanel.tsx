@@ -40,6 +40,11 @@ import {
 	type GalleryFilters,
 } from "./galleryFilters";
 import GalleryFilterMenu from "./GalleryFilterMenu";
+import { useSlideTags } from "./useSlideTags";
+import { filterTagsAfter, showingAsSent, slidesIn, toggledId } from "./slideTags";
+import { PickedBar, SentTagNote, TagList } from "./SlideTagControls";
+import { useMessagingContext } from "../../context/MessagingContext";
+import type { OpenedSlideTag } from "../../context/MessagingContext";
 import SavedPager from "../saved/SavedPager";
 import { clampPage } from "../saved/paging";
 import "./GalleryPanel.css";
@@ -86,9 +91,12 @@ interface ItemProps {
 	current: boolean;
 	gallery: Gallery;
 	onOpen: (slide: GallerySlide) => void;
+	// In select mode a click picks it rather than opening it - null otherwise.
+	picked: boolean | null;
+	tags: string[];
 }
 
-function Card({ slide, current, gallery, onOpen }: ItemProps) {
+function Card({ slide, current, gallery, onOpen, picked, tags }: ItemProps) {
 	const { source } = useImageViewerContext();
 	const summary = gallery.summaries.get(slide.id);
 	const lines = [pixelsText(slide), zoomText(slide), physicalText(slide), kindText(slide), fileText(slide)].filter(Boolean);
@@ -98,8 +106,9 @@ function Card({ slide, current, gallery, onOpen }: ItemProps) {
 		<li>
 			<button
 				type="button"
-				className={`gallery-card${current ? " gallery-card--current" : ""}`}
+				className={`gallery-card${current ? " gallery-card--current" : ""}${picked ? " gallery-card--picked" : ""}`}
 				aria-current={current ? "true" : undefined}
+				aria-pressed={picked ?? undefined}
 				title={scannerText(slide) ?? undefined}
 				onClick={() => onOpen(slide)}
 			>
@@ -117,6 +126,15 @@ function Card({ slide, current, gallery, onOpen }: ItemProps) {
 					</span>
 					{live && <span className="gallery-card-line gallery-card-line--live">{live}</span>}
 					{people && <span className="gallery-card-line gallery-card-line--live">{people}</span>}
+					{tags.length > 0 && (
+						<span className="gallery-card-tags" aria-label={`Tags: ${tags.join(", ")}`}>
+							{tags.map((tag) => (
+								<span key={tag} className="gallery-card-tag">
+									{tag}
+								</span>
+							))}
+						</span>
+					)}
 					{current && <span className="gallery-card-line gallery-card-line--current">Open now</span>}
 				</span>
 			</button>
@@ -124,7 +142,7 @@ function Card({ slide, current, gallery, onOpen }: ItemProps) {
 	);
 }
 
-function Tile({ slide, current, gallery, onOpen }: ItemProps) {
+function Tile({ slide, current, gallery, onOpen, picked, tags }: ItemProps) {
 	const { source } = useImageViewerContext();
 	const live = (gallery.summaries.get(slide.id)?.liveSessions ?? 0) > 0 || (gallery.people.get(slide.id) ?? 0) > 0;
 	const name = slideName(slide);
@@ -132,10 +150,11 @@ function Tile({ slide, current, gallery, onOpen }: ItemProps) {
 		<li>
 			<button
 				type="button"
-				className={`gallery-tile${current ? " gallery-tile--current" : ""}${live ? " gallery-tile--live" : ""}`}
+				className={`gallery-tile${current ? " gallery-tile--current" : ""}${live ? " gallery-tile--live" : ""}${picked ? " gallery-tile--picked" : ""}`}
 				aria-current={current ? "true" : undefined}
-				aria-label={current ? `${name}, open now` : `Open ${name}`}
-				title={[name, pixelsText(slide), zoomText(slide)].filter(Boolean).join("\n")}
+				aria-pressed={picked ?? undefined}
+				aria-label={picked !== null ? `Pick ${name}` : current ? `${name}, open now` : `Open ${name}`}
+				title={[name, pixelsText(slide), zoomText(slide), tags.join(", ")].filter(Boolean).join("\n")}
 				onClick={() => onOpen(slide)}
 			>
 				<Thumbnail tilerUrl={source.tilerUrl} slide={slide} />
@@ -150,23 +169,62 @@ function Tile({ slide, current, gallery, onOpen }: ItemProps) {
 // button at the top switches. Docked it's always a strip, running the way the
 // edge does, with the arrows on a ribbon over the bottom of it. The search
 // box and Filter sheet narrow all of them, and the arrows step through what's
-// showing.
+// showing. Tags are in the Filter sheet, and each card shows its own. Select
+// picks slides to tag or untag, and Tags lists every tag to show, rename,
+// merge, send or delete, with the tag history - both floating, not docked. A
+// tag opened from a message shows here too: as it is now, or the slides that
+// had it when it was sent if no slide has it any more.
 function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 	const { source, moveToSlide } = useImageViewerContext();
 	const gallery = useGallery(storeUrl);
+	const slideTags = useSlideTags(storeUrl);
+	const [picking, setPicking] = useState(false);
+	const [picked, setPicked] = useState<string[]>([]);
+	const [showTags, setShowTags] = useState(false);
 	const [expanded, setExpanded] = useState(true);
 	const [search, setSearch] = useState("");
 	const [filters, setFilters] = useState<GalleryFilters>(NO_GALLERY_FILTERS);
 	const [page, setPage] = useState(0);
+	const { openedSlideTag, clearOpenedSlideTag } = useMessagingContext();
+	const [sent, setSent] = useState<OpenedSlideTag | null>(null);
+
+	// Opened from a message: just that tag, from a clean slate. Done while
+	// rendering rather than in an effect, so there's no frame of the old view.
+	if (openedSlideTag && openedSlideTag.request !== sent?.request) {
+		setSent(openedSlideTag);
+		setSearch("");
+		setFilters({ ...NO_GALLERY_FILTERS, tags: [openedSlideTag.tag] });
+		setPage(0);
+		setShowTags(false);
+		setPicking(false);
+		setPicked([]);
+	}
+	useEffect(() => {
+		if (sent) clearOpenedSlideTag(sent.request);
+	}, [sent, clearOpenedSlideTag]);
+
 	const layout = galleryLayout(dockedSide, expanded);
 	const listRef = useRef<HTMLUListElement>(null);
 	const current = source.slideId;
+	const canTag = !dockedSide && slideTags.status === "ready";
+	// A sent tag no slide has now: its slides as sent, narrowed by the rest.
+	const asSent = showingAsSent(sent, filters.tags, slideTags.tags);
+	const sayAsSent = asSent && slideTags.status !== "loading";
 
-	const shown = useMemo(
-		() => filterSlides(gallery.slides, search, filters, { summaries: gallery.summaries, people: gallery.people }),
-		[gallery.slides, gallery.summaries, gallery.people, search, filters],
-	);
-	const facets = useMemo(() => galleryFacets(gallery.slides), [gallery.slides]);
+	const shown = useMemo(() => {
+		const activity = { summaries: gallery.summaries, people: gallery.people, tags: slideTags.bySlide };
+		if (asSent && sent) return filterSlides(slidesIn(gallery.slides, sent.slideIds), search, { ...filters, tags: [] }, activity);
+		return filterSlides(gallery.slides, search, filters, activity);
+	}, [gallery.slides, gallery.summaries, gallery.people, slideTags.bySlide, search, filters, asSent, sent]);
+	const facets = useMemo(() => galleryFacets(gallery.slides, slideTags.bySlide), [gallery.slides, slideTags.bySlide]);
+	const tagsNote =
+		slideTags.status === "loading"
+			? "Loading tags…"
+			: slideTags.status === "error"
+				? "Couldn't load the tags."
+				: slideTags.status === "guest"
+					? "Tags are for people signed in."
+					: null;
 	const filtered = isGalleryFiltered(search, filters);
 	const cards = layout === "cards";
 	const onPage = cards ? pageOf(shown, clampPage(page, shown.length, GALLERY_PAGE_SIZE), GALLERY_PAGE_SIZE) : shown;
@@ -191,7 +249,13 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 	}, [current, layout, gallery.slides, page]);
 
 	const open = (slide: GallerySlide) => {
-		if (slide.id !== current) void moveToSlide(slide.id);
+		if (picking) setPicked((now) => toggledId(now, slide.id));
+		else if (slide.id !== current) void moveToSlide(slide.id);
+	};
+	const pickedOf = (slide: GallerySlide) => (picking ? picked.includes(slide.id) : null);
+	const stopPicking = () => {
+		setPicking(false);
+		setPicked([]);
 	};
 	const narrow = (next: { search?: string; filters?: GalleryFilters }) => {
 		if (next.search !== undefined) setSearch(next.search);
@@ -209,9 +273,26 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 	const ready = gallery.status === "ready" && gallery.slides.length > 0;
 
 	const body = () => {
+		if (showTags && canTag) {
+			return (
+				<TagList
+					slideTags={slideTags}
+					slides={gallery.slides}
+					onBack={() => setShowTags(false)}
+					onShow={(tag) => {
+						setShowTags(false);
+						narrow({ filters: { ...NO_GALLERY_FILTERS, tags: [tag] } });
+					}}
+					onRenamed={(from, to) => setFilters((now) => ({ ...now, tags: filterTagsAfter(now.tags, from, to) }))}
+				/>
+			);
+		}
 		if (gallery.status === "loading") return <p className="gallery-note">Loading slides…</p>;
 		if (gallery.status === "error") return <p className="gallery-note">Couldn't reach the tile server for the list of slides.</p>;
 		if (gallery.slides.length === 0) return <p className="gallery-note">The tile server has no slides.</p>;
+		if (shown.length === 0 && sayAsSent && sent && slidesIn(gallery.slides, sent.slideIds).length === 0) {
+			return <p className="gallery-note">None of the slides tagged {sent.tag} when it was sent are on this tile server.</p>;
+		}
 		if (shown.length === 0) {
 			return (
 				<div className="gallery-note gallery-none">
@@ -227,7 +308,7 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 				<>
 					<ul ref={listRef} className="gallery-cards themed-scroll">
 						{onPage.map((slide) => (
-							<Card key={slide.id} slide={slide} current={slide.id === current} gallery={gallery} onOpen={open} />
+							<Card key={slide.id} slide={slide} current={slide.id === current} gallery={gallery} onOpen={open} picked={pickedOf(slide)} tags={slideTags.bySlide.get(slide.id) ?? []} />
 						))}
 					</ul>
 					<div className="gallery-pager">
@@ -240,7 +321,7 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 			<div className={`gallery-strip gallery-strip--${vertical ? "vertical" : "horizontal"}`}>
 				<ul ref={listRef} className="gallery-strip-list">
 					{onPage.map((slide) => (
-						<Tile key={slide.id} slide={slide} current={slide.id === current} gallery={gallery} onOpen={open} />
+						<Tile key={slide.id} slide={slide} current={slide.id === current} gallery={gallery} onOpen={open} picked={pickedOf(slide)} tags={slideTags.bySlide.get(slide.id) ?? []} />
 					))}
 				</ul>
 				<div className="gallery-ribbon">
@@ -275,10 +356,22 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 					<span className="gallery-bar-text">
 						{gallery.status !== "ready" ? "" : filtered ? shownText(shown, gallery.slides.length, current) : positionText(gallery.slides, current)}
 					</span>
-					<button type="button" className="gallery-bar-button" aria-pressed={!expanded} onClick={() => setExpanded((now) => !now)}>
-						<Icon svg={expanded ? stripSvg : gallerySvg} size={14} />
-						{expanded ? "Filmstrip" : "Cards"}
-					</button>
+					<span className="gallery-bar-buttons">
+						{canTag && (
+							<>
+								<button type="button" className="gallery-bar-button" aria-pressed={picking} onClick={() => (picking ? stopPicking() : setPicking(true))}>
+									Select
+								</button>
+								<button type="button" className="gallery-bar-button" aria-pressed={showTags} onClick={() => setShowTags((now) => !now)}>
+									Tags
+								</button>
+							</>
+						)}
+						<button type="button" className="gallery-bar-button" aria-pressed={!expanded} onClick={() => setExpanded((now) => !now)}>
+							<Icon svg={expanded ? stripSvg : gallerySvg} size={14} />
+							{expanded ? "Filmstrip" : "Cards"}
+						</button>
+					</span>
 				</div>
 			)}
 			{ready && (
@@ -291,8 +384,24 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 						aria-label="Search slides by name"
 						onChange={(e) => narrow({ search: e.target.value })}
 					/>
-					<GalleryFilterMenu filters={filters} onChange={(next) => narrow({ filters: next })} facets={facets} collectionsUnknown={gallery.summaryFailed} />
+					<GalleryFilterMenu
+						filters={filters}
+						onChange={(next) => narrow({ filters: next })}
+						facets={facets}
+						collectionsUnknown={gallery.summaryFailed}
+						tagsNote={tagsNote}
+					/>
 				</div>
+			)}
+			{ready && !showTags && canTag && picking && <PickedBar slideTags={slideTags} picked={picked} onDone={stopPicking} />}
+			{ready && !showTags && sayAsSent && sent && (
+				<SentTagNote
+					sent={sent}
+					slides={gallery.slides}
+					status={slideTags.status}
+					onTag={canTag ? () => slideTags.add(sent.slideIds, sent.tag) : null}
+					onClear={() => narrow({ filters: NO_GALLERY_FILTERS })}
+				/>
 			)}
 			{body()}
 		</div>

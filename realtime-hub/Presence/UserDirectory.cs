@@ -10,6 +10,11 @@ public interface IUserDirectory
     // Throws if there's no list to give - nothing fetched yet and Keycloak
     // can't be reached.
     Task<IReadOnlyList<DirectoryUser>> AllAsync(CancellationToken cancellationToken);
+
+    // Accounts turned off in Keycloak. They can't sign in, but what they made
+    // and sent is all still there under their id, so the viewer marks them as
+    // deactivated wherever they turn up. Same rules for failing as AllAsync.
+    Task<IReadOnlyList<DirectoryUser>> DeactivatedAsync(CancellationToken cancellationToken);
 }
 
 // Reads the realm's users from Keycloak's admin API, signed in as the
@@ -25,12 +30,18 @@ public class KeycloakUserDirectory(IHttpClientFactory httpClients, IConfiguratio
     public const int PageSize = 500;
 
     private readonly SemaphoreSlim _refreshing = new(1, 1);
-    private IReadOnlyList<DirectoryUser>? _users;
+    private Lists? _users;
     private DateTimeOffset _usersExpire;
     private string? _token;
     private DateTimeOffset _tokenExpires;
 
-    public async Task<IReadOnlyList<DirectoryUser>> AllAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<DirectoryUser>> AllAsync(CancellationToken cancellationToken) =>
+        (await ListsAsync(cancellationToken)).Enabled;
+
+    public async Task<IReadOnlyList<DirectoryUser>> DeactivatedAsync(CancellationToken cancellationToken) =>
+        (await ListsAsync(cancellationToken)).Disabled;
+
+    private async Task<Lists> ListsAsync(CancellationToken cancellationToken)
     {
         if (_users is not null && clock.GetUtcNow() < _usersExpire) return _users;
 
@@ -56,13 +67,13 @@ public class KeycloakUserDirectory(IHttpClientFactory httpClients, IConfiguratio
         }
     }
 
-    private async Task<IReadOnlyList<DirectoryUser>> FetchAsync(CancellationToken cancellationToken)
+    private async Task<Lists> FetchAsync(CancellationToken cancellationToken)
     {
         var (baseUrl, realm) = KeycloakAddress(config);
         var http = httpClients.CreateClient(HttpClientName);
         var token = await TokenAsync(http, baseUrl, realm, cancellationToken);
 
-        var users = new List<DirectoryUser>();
+        var users = new List<KeycloakUser>();
         for (var first = 0; ; first += PageSize)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get,
@@ -72,13 +83,18 @@ public class KeycloakUserDirectory(IHttpClientFactory httpClients, IConfiguratio
             if (!response.IsSuccessStatusCode)
                 throw new HttpRequestException($"Keycloak said {(int)response.StatusCode} to the user list - does the realtime-hub client have view-users?");
             var page = await response.Content.ReadFromJsonAsync<List<KeycloakUser>>(cancellationToken) ?? [];
-            users.AddRange(page.Where(u => u.Enabled && !string.IsNullOrEmpty(u.Id)).Select(ToDirectoryUser));
+            users.AddRange(page.Where(u => !string.IsNullOrEmpty(u.Id)));
             if (page.Count < PageSize) break;
         }
 
-        logger.LogInformation("Loaded {Count} users from Keycloak", users.Count);
-        return [.. users.OrderBy(u => u.DisplayName, StringComparer.OrdinalIgnoreCase)];
+        IReadOnlyList<DirectoryUser> Sorted(bool enabled) =>
+            [.. users.Where(u => u.Enabled == enabled).Select(ToDirectoryUser).OrderBy(u => u.DisplayName, StringComparer.OrdinalIgnoreCase)];
+        var lists = new Lists(Sorted(true), Sorted(false));
+        logger.LogInformation("Loaded {Count} users from Keycloak, {Disabled} of them deactivated", users.Count, lists.Disabled.Count);
+        return lists;
     }
+
+    private record Lists(IReadOnlyList<DirectoryUser> Enabled, IReadOnlyList<DirectoryUser> Disabled);
 
     private async Task<string> TokenAsync(HttpClient http, string baseUrl, string realm, CancellationToken cancellationToken)
     {

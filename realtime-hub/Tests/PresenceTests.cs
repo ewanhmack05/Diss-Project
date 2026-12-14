@@ -279,4 +279,31 @@ public class PresenceHubTests : IClassFixture<HubFactory>
             TestUserDirectory.Fail = false;
         }
     }
+
+    [Fact]
+    public async Task Deactivated_ListsTheAccountsThatAreOff()
+    {
+        await using var alice = await ConnectAsync(NewUser("alice"));
+
+        var off = await alice.InvokeAsync<List<DirectoryUser>>("Deactivated");
+
+        Assert.Equal(["dave"], off.Select(u => u.UserId));
+        Assert.Equal("User dave", off[0].DisplayName);
+    }
+
+    [Fact]
+    public async Task Deactivated_SaysSo_WhenKeycloakCantBeReached()
+    {
+        await using var alice = await ConnectAsync(NewUser("alice"));
+        TestUserDirectory.Fail = true;
+        try
+        {
+            var ex = await Assert.ThrowsAsync<HubException>(() => alice.InvokeAsync<List<DirectoryUser>>("Deactivated"));
+            Assert.Contains("deactivated", ex.Message);
+        }
+        finally
+        {
+            TestUserDirectory.Fail = false;
+        }
+    }
 }

@@ -4,6 +4,7 @@ using AnnotationStore.Conflicts;
 using AnnotationStore.History;
 using AnnotationStore.ImageAdjustments;
 using AnnotationStore.Preferences;
+using AnnotationStore.SlideTags;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -25,6 +26,7 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
     public DbSet<CollectionSnapshot> Snapshots => Set<CollectionSnapshot>();
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
     public DbSet<Auth.KnownName> KnownNames => Set<Auth.KnownName>();
+    public DbSet<SlideTag> SlideTags => Set<SlideTag>();
 
     // The change set this request's writes go in - set by ChangeSetAsync.
     // Every save writes what it did to versioned rows under it (HistoryLog).
@@ -194,6 +196,19 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
         // key discovery (Id or <TypeName>Id) doesn't match ImageAdjustmentId -
         // needs the key spelled out explicitly.
         modelBuilder.Entity<Auth.KnownName>().HasKey(k => k.UserId);
+
+        // A slide has a tag once.
+        modelBuilder.Entity<SlideTag>().HasIndex(t => new { t.SlideId, t.Tag }).IsUnique();
+        modelBuilder.Entity<SlideTag>().HasIndex(t => t.Tag);
+        // Change sets are keyed on a collection, so slide tags' go under
+        // this one. See SlideTagEndpoints.Library.
+        modelBuilder.Entity<Collections.Collections>().HasData(new Collections.Collections
+        {
+            CollectionId = SlideTagEndpoints.Library,
+            CollectionName = "Slide tags",
+            Created = new DateTimeOffset(2026, 12, 13, 0, 0, 0, TimeSpan.Zero),
+            Kind = CollectionKind.Library,
+        });
 
         // One row per person per setting.
         modelBuilder.Entity<UserPreference>().HasKey(p => new { p.UserId, p.Key });

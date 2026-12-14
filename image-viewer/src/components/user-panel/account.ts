@@ -51,4 +51,19 @@ function passwordOutcome(params: URLSearchParams): { message: string; variant: "
 	return null;
 }
 
-export { saveName, passwordOutcome };
+// Turns your own account off, through realtime-hub (Keycloak won't let you do
+// it yourself). Which account comes from your token, never from here. Null
+// when it's done, otherwise what to tell the person.
+async function deactivateAccount(hubUrl: string, token: string, fetchFn: Fetch = fetch): Promise<string | null> {
+	try {
+		const response = await fetchFn(`${hubUrl}/me/deactivate`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+		if (response.ok) return null;
+		if (response.status === 401) return "Your sign-in has run out - sign in again and try once more.";
+		if (response.status === 503) return "Couldn't reach Keycloak - nothing's changed. Try again in a moment.";
+		return `Couldn't deactivate your account - the hub said ${response.status}. Nothing's changed.`;
+	} catch {
+		return "Couldn't reach the real-time hub - nothing's changed. Try again in a moment.";
+	}
+}
+
+export { saveName, passwordOutcome, deactivateAccount };

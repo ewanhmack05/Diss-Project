@@ -1,6 +1,20 @@
+import { useEffect, useMemo, useState } from "react";
+import { useAnnotationGroupContext } from "../../context/AnnotationGroupContext";
+import { useAnnotationStoreContext } from "../../context/AnnotationStoreContext";
+import { useAuthContext } from "../../context/AuthContext";
+import { useCellCountGroupContext } from "../../context/CellCountGroupContext";
+import { useCellCountStoreContext } from "../../context/CellCountStoreContext";
 import { useCollectionContext } from "../../context/CollectionContext";
 import { useRealtimeContext } from "../../context/RealtimeContext";
+import type { Annotation } from "../../interfaces/Annotation";
+import type { CellCount } from "../../interfaces/CellCount";
+import useSavedPage from "../saved/useSavedPage";
+import { slideTagApi, slidesText, type TagView } from "../gallery/slideTags";
 import type { Staged } from "./messages";
+import { LIST_TITLES, annotationText, cellCountText, matching, sendMenuItems, staged, type SendList } from "./attachable";
+
+// How many of a list show at once - searching narrows the rest.
+const SHOWN = 8;
 
 interface SendMenuProps {
 	// Sending this session's invite in its own chat would be asking people who
@@ -10,44 +24,195 @@ interface SendMenuProps {
 	onClose: () => void;
 }
 
-// Only what has no Saved tab of its own to be sent from - annotations, cell
-// counts, their groups and collections have a Send button where they live.
+interface Row {
+	key: string;
+	text: string;
+	pick: Staged;
+}
+
+// Everything that can be sent: where you're looking, anything in the
+// collection you're in - one annotation or count, a group of either, or all
+// of it - slides with a tag, and an invite to a session you're hosting. The
+// same things have Send where they're saved; this is for when you're already
+// writing the message. What's in the collection is read when the message
+// goes, not when it's picked.
 function SendMenu({ offerInvite, onPick, onClose }: SendMenuProps) {
-	const { session } = useCollectionContext();
+	const { session, collectionId, active } = useCollectionContext();
 	const { currentViewport } = useRealtimeContext();
+	const { groups: annotationGroups } = useAnnotationGroupContext();
+	const { groups: cellCountGroups } = useCellCountGroupContext();
+	const [list, setList] = useState<SendList | null>(null);
 	const hosting = !!session && !session.ended && session.myRole === "owner";
-	const chosen = (staged: Staged) => {
-		onPick(staged);
+	const chosen = (pick: Staged) => {
+		onPick(pick);
 		onClose();
 	};
 
+	const items = sendMenuItems({
+		hasCollection: !!collectionId,
+		canInvite: offerInvite && hosting,
+		annotationGroups: annotationGroups.length,
+		cellCountGroups: cellCountGroups.length,
+	});
+
+	if (list) return <PickList list={list} onPick={chosen} onBack={() => setList(null)} />;
+
 	return (
 		<div className="messages-send-menu" role="menu" aria-label="Attach">
-			{/* Where you are now, not when it goes - you may move to write the message. */}
-			<button
-				type="button"
-				role="menuitem"
-				className="messages-send-item"
-				onClick={() => {
-					const area = currentViewport();
-					if (area) chosen({ label: "The area you're looking at", area });
-				}}
-			>
-				The area you're looking at
-			</button>
-			{offerInvite && hosting && (
+			{items.map((item) => (
 				<button
+					key={item.id}
 					type="button"
 					role="menuitem"
 					className="messages-send-item"
-					onClick={() => chosen({ label: `Invite to ${session.collectionName}`, invite: true })}
+					disabled={!!item.off}
+					title={item.off ?? undefined}
+					onClick={() => {
+						if (item.id === "area") {
+							// Where you are now, not when it goes - you may move to write the message.
+							const area = currentViewport();
+							if (area) chosen({ label: "The area you're looking at", area });
+						} else if (item.id === "invite" && session) {
+							chosen({ label: `Invite to ${session.collectionName}`, invite: true });
+						} else if (item.id === "collection") {
+							chosen(staged.collection(active?.collectionName ?? null));
+						} else if (item.id !== "invite") {
+							setList(item.id);
+						}
+					}}
 				>
-					An invite to your session
+					{item.label}
 				</button>
-			)}
-			<p className="messages-send-from">Anything else is sent with Send, where it's saved.</p>
+			))}
 		</div>
 	);
+}
+
+interface PickListProps {
+	list: SendList;
+	onPick: (pick: Staged) => void;
+	onBack: () => void;
+}
+
+// One of the lists, searchable, a few at a time.
+function PickList({ list, onPick, onBack }: PickListProps) {
+	const [search, setSearch] = useState("");
+	const { rows, total, status } = useRows(list, search);
+	return (
+		<div className="messages-send-menu" role="menu" aria-label={LIST_TITLES[list]}>
+			<div className="messages-send-head">
+				<button type="button" className="messages-send-back" onClick={onBack} aria-label="Back to everything you can send">
+					‹ Back
+				</button>
+				<span className="messages-send-title">{LIST_TITLES[list]}</span>
+			</div>
+			<input
+				type="search"
+				className="messages-send-search"
+				placeholder="Search"
+				aria-label={`Search ${LIST_TITLES[list].toLowerCase()}`}
+				value={search}
+				autoFocus
+				onChange={(e) => setSearch(e.target.value)}
+			/>
+			{status === "loading" && <p className="messages-send-from">Loading…</p>}
+			{status === "error" && <p className="messages-send-from">Couldn't load these - try again.</p>}
+			{status === "ready" && rows.length === 0 && <p className="messages-send-from">{search.trim() ? "Nothing matches." : "There's nothing here yet."}</p>}
+			{rows.map((row) => (
+				<button key={row.key} type="button" role="menuitem" className="messages-send-item" title={row.text} onClick={() => onPick(row.pick)}>
+					{row.text}
+				</button>
+			))}
+			{total > rows.length && (
+				<p className="messages-send-from">
+					{(total - rows.length).toLocaleString("en-GB")} more - search to find one.
+				</p>
+			)}
+		</div>
+	);
+}
+
+// The rows for a list. Annotations and counts are a page from the store,
+// searched there, since a collection can have thousands. Groups are what's
+// loaded already, and tags are read when the list opens.
+function useRows(list: SendList, search: string): { rows: Row[]; total: number; status: "loading" | "ready" | "error" } {
+	const { collectionId } = useCollectionContext();
+	const { baseUrl, revision: annotationRevision } = useAnnotationStoreContext();
+	const { revision: cellCountRevision } = useCellCountStoreContext();
+	const { groups: annotationGroups } = useAnnotationGroupContext();
+	const { groups: cellCountGroups } = useCellCountGroupContext();
+	const { authFetch } = useAuthContext();
+
+	const annotations = useSavedPage<Annotation>({
+		baseUrl,
+		path: "annotations",
+		collectionId: list === "annotations" ? collectionId : null,
+		page: 0,
+		pageSize: SHOWN,
+		search,
+		revision: annotationRevision,
+	});
+	const cellCounts = useSavedPage<CellCount>({
+		baseUrl,
+		path: "cellcounts",
+		collectionId: list === "cellCounts" ? collectionId : null,
+		page: 0,
+		pageSize: SHOWN,
+		search,
+		revision: cellCountRevision,
+	});
+
+	const [tags, setTags] = useState<TagView[] | "error" | null>(null);
+	useEffect(() => {
+		if (list !== "tags") return;
+		let cancelled = false;
+		slideTagApi(authFetch, baseUrl)
+			.list()
+			.then((found) => !cancelled && setTags(found))
+			.catch(() => !cancelled && setTags("error"));
+		return () => {
+			cancelled = true;
+		};
+	}, [list, authFetch, baseUrl]);
+
+	return useMemo(() => {
+		const fromGroups = (groups: { id: string; name: string }[], pick: (group: { id: string; name: string }) => Staged) => {
+			const found = matching(groups, search, (group) => group.name);
+			return {
+				rows: found.slice(0, SHOWN).map((group) => ({ key: group.id, text: group.name, pick: pick(group) })),
+				total: found.length,
+				status: "ready" as const,
+			};
+		};
+		switch (list) {
+			case "annotations":
+				return {
+					rows: annotations.fetched.map((a) => ({ key: a.id, text: annotationText(a), pick: staged.annotation(a) })),
+					total: annotations.total,
+					status: annotations.status,
+				};
+			case "cellCounts":
+				return {
+					rows: cellCounts.fetched.map((c) => ({ key: c.id, text: cellCountText(c), pick: staged.cellCount(c) })),
+					total: cellCounts.total,
+					status: cellCounts.status,
+				};
+			case "annotationGroups":
+				return fromGroups(annotationGroups, staged.annotationGroup);
+			case "cellCountGroups":
+				return fromGroups(cellCountGroups, staged.cellCountGroup);
+			case "tags": {
+				if (tags === null) return { rows: [], total: 0, status: "loading" as const };
+				if (tags === "error") return { rows: [], total: 0, status: "error" as const };
+				const found = matching(tags, search, (tag) => tag.tag);
+				return {
+					rows: found.slice(0, SHOWN).map((tag) => ({ key: tag.tag, text: `${tag.tag} (${slidesText(tag.slideIds.length)})`, pick: staged.tag(tag) })),
+					total: found.length,
+					status: "ready" as const,
+				};
+			}
+		}
+	}, [list, search, annotations, cellCounts, annotationGroups, cellCountGroups, tags]);
 }
 
 export default SendMenu;

@@ -422,3 +422,162 @@
 	white-space: nowrap;
 	color: var(--chrome-text-secondary);
 }
+
+/* Slide tags - select mode's bar, tags on a card, the tag list and history,
+   and a sent tag that's gone. See SlideTagControls.tsx. */
+.gallery-bar-buttons {
+	display: inline-flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 0.4em;
+}
+
+.gallery-bar-button[aria-pressed="true"] {
+	color: var(--accent);
+}
+
+.gallery-bar-button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.gallery-bar-button--plain {
+	background: none;
+}
+
+.gallery-bar-button--danger:hover {
+	color: var(--danger);
+}
+
+.gallery-select {
+	box-sizing: border-box;
+	max-width: 100%;
+	padding: 0.4em 0.5em;
+	font-family: var(--sans);
+	font-size: 0.85em;
+	color: var(--chrome-text);
+	background: var(--white-06);
+	border: 1px solid transparent;
+	border-radius: 0.3125rem;
+}
+
+.gallery-select:focus {
+	outline: none;
+	border-color: var(--accent);
+}
+
+.gallery-select option {
+	color: initial;
+}
+
+.gallery-picked,
+.gallery-sent-actions {
+	display: flex;
+	flex-shrink: 0;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.4em;
+	padding: 0.5em 0.8em 0;
+}
+
+.gallery-sent {
+	flex-shrink: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.4em;
+	margin: 0.5em 0.8em 0;
+	padding: 0.5em 0 0.5em;
+	border-top: 1px solid var(--white-10);
+	border-bottom: 1px solid var(--white-10);
+}
+
+.gallery-sent .gallery-sent-actions {
+	padding: 0;
+}
+
+.gallery-tag-name {
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.gallery-sent-text {
+	margin: 0;
+	font-size: 0.8em;
+	color: var(--chrome-text-secondary);
+}
+
+.gallery-card--picked,
+.gallery-card--picked:hover,
+.gallery-tile--picked,
+.gallery-tile--picked:hover {
+	border-color: var(--accent);
+	box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.gallery-history {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+}
+
+.gallery-history-list {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	margin: 0;
+	padding: 0.5em 0.8em;
+	list-style: none;
+}
+
+.gallery-history-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.6em;
+	padding: 0.45em 0;
+	border-bottom: 1px solid var(--white-10);
+	font-size: 0.85em;
+}
+
+.gallery-history-line {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15em;
+	overflow-wrap: anywhere;
+}
+
+.gallery-tag-form {
+	display: flex;
+	flex: 1;
+	gap: 0.4em;
+	min-width: 10em;
+}
+
+.gallery-tag-form .gallery-search-input {
+	flex: 1;
+	min-width: 0;
+}
+
+.gallery-tag-actions {
+	display: inline-flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 0.3em;
+}
+
+.gallery-card-tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25em;
+	margin-top: 0.15em;
+}
+
+.gallery-card-tag {
+	padding: 0.05em 0.45em;
+	font-size: 0.75em;
+	color: var(--chrome-text);
+	background: var(--white-08);
+	border-radius: 999px;
+	overflow-wrap: anywhere;
+}

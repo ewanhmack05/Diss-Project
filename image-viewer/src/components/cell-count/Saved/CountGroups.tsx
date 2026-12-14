@@ -205,7 +205,7 @@ function CountGroups({ onOpen }: CountGroupsProps) {
 							<button type="button" className="select-group-name" title={`Open ${group.name}`} onClick={() => onOpen(group.id)}>
 								{group.name}
 							</button>
-							<span className="select-group-count">{group.count}</span>
+							<span className="select-group-count">{plural(group.count)}</span>
 							<SendGroup group={group} />
 							{canEdit && (
 								<button
@@ -223,7 +223,7 @@ function CountGroups({ onOpen }: CountGroupsProps) {
 			)}
 			{canEdit && (
 				<form
-					className="select-row"
+					className="select-row saved-count-groups-new"
 					onSubmit={(e) => {
 						e.preventDefault();
 						make();

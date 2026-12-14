@@ -7,12 +7,15 @@ import {
 	addRequest,
 	buildPayload,
 	conversationName,
+	deactivatedName,
 	formatBytes,
 	isCramped,
 	mergeMessages,
 	overLimit,
 	previewOf,
 	problemText,
+	readSentSlideTag,
+	slideTagAttachment,
 	startsRun,
 	totalUnread,
 	type Conversation,
@@ -101,6 +104,28 @@ describe("conversationName", () => {
 	it("doesn't call them by your name when the last message was yours", () => {
 		expect(conversationName(conversation({ lastMessage: message("m", "1", { fromUserId: "me", fromName: "Me" }) }), [])).toBe("Someone");
 	});
+
+	it("names someone deactivated from the hub's list, marked, even when the last message was yours", () => {
+		const off = new Map([["alice", "Alice Moore"]]);
+		const mine = conversation({ lastMessage: message("m", "1", { fromUserId: "me", fromName: "Me" }) });
+		expect(conversationName(mine, [], off)).toBe("Alice Moore (deactivated)");
+	});
+
+	it("marks them deactivated even if an old Users list still has them", () => {
+		const off = new Map([["alice", "Alice Moore"]]);
+		expect(conversationName(conversation(), [{ userId: "alice", displayName: "Alice Moore" }], off)).toBe("Alice Moore (deactivated)");
+	});
+
+	it("leaves everyone else alone", () => {
+		const off = new Map([["bob", "Bob Hughes"]]);
+		expect(conversationName(conversation(), [{ userId: "alice", displayName: "Alice Moore" }], off)).toBe("Alice Moore");
+	});
+});
+
+describe("deactivatedName", () => {
+	it("says so after the name", () => {
+		expect(deactivatedName("Sam Reid")).toBe("Sam Reid (deactivated)");
+	});
 });
 
 describe("totalUnread", () => {
@@ -153,6 +178,48 @@ describe("previewOf", () => {
 		expect(previewOf(message("m", "1", { body: "", attachment: { ...attachment, kind: "area", name: "Area of slide 003" } }), "me")).toBe(
 			"Area - Area of slide 003",
 		);
+		expect(previewOf(message("m", "1", { body: "", attachment: { ...attachment, kind: "slideTag", name: "Patient 12" } }), "me")).toBe(
+			"Tag - Patient 12",
+		);
+	});
+});
+
+describe("slideTagAttachment", () => {
+	it("sends the tag and the slides that have it now, named for the tag", () => {
+		expect(slideTagAttachment({ tag: "Patient 12", slideIds: ["001", "003"] })).toEqual({
+			kind: "slideTag",
+			name: "Patient 12",
+			payload: { tag: "Patient 12", slideIds: ["001", "003"] },
+		});
+	});
+});
+
+describe("readSentSlideTag", () => {
+	it("reads what was sent", () => {
+		expect(readSentSlideTag({ tag: "H&E", slideIds: ["001", "003"] })).toEqual({ tag: "H&E", slideIds: ["001", "003"] });
+	});
+
+	it("leaves out blank, odd and repeated slides", () => {
+		expect(readSentSlideTag({ tag: "t", slideIds: ["001", "", " ", 7, null, "x".repeat(201), "001", "002"] })).toEqual({
+			tag: "t",
+			slideIds: ["001", "002"],
+		});
+	});
+
+	it("is no slides when there's no list", () => {
+		expect(readSentSlideTag({ tag: "t" })).toEqual({ tag: "t", slideIds: [] });
+		expect(readSentSlideTag({ tag: "t", slideIds: "001" })).toEqual({ tag: "t", slideIds: [] });
+	});
+
+	it.each([
+		["nothing", null],
+		["text", "t"],
+		["no tag", { slideIds: ["001"] }],
+		["a blank tag", { tag: " ", slideIds: [] }],
+		["a tag that isn't text", { tag: 5, slideIds: [] }],
+		["a tag longer than a tag can be", { tag: "t".repeat(65), slideIds: [] }],
+	])("is nothing for %s", (_, payload) => {
+		expect(readSentSlideTag(payload)).toBeNull();
 	});
 });
 

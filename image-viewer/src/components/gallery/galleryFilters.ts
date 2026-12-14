@@ -22,6 +22,8 @@ interface GalleryFilters {
 	collections: Either;
 	// Someone working on it now - a live session on it, or someone with it open.
 	working: Either;
+	// Slide tags - slides with any of these. See slideTags.ts.
+	tags: string[];
 }
 
 const NO_GALLERY_FILTERS: GalleryFilters = {
@@ -31,6 +33,7 @@ const NO_GALLERY_FILTERS: GalleryFilters = {
 	stacks: "any",
 	collections: "any",
 	working: "any",
+	tags: [],
 };
 
 // What a slide's checked against besides the tiler's info.
@@ -38,6 +41,8 @@ interface SlideActivity {
 	summaries: Map<string, SlideSummary>;
 	// Other people with each slide open now, by id.
 	people: Map<string, number>;
+	// Each slide's tags, by id. Left out, no slide has any.
+	tags?: Map<string, string[]>;
 }
 
 function kindOf(slide: Pick<GallerySlide, "kind">): string {
@@ -74,6 +79,7 @@ function passesGalleryFilters(slide: GallerySlide, filters: GalleryFilters, acti
 	if (filters.kinds.length > 0 && !filters.kinds.includes(kindOf(slide))) return false;
 	if (filters.objectives.length > 0 && (slide.objectivePower == null || !filters.objectives.includes(slide.objectivePower))) return false;
 	if (filters.channels.length > 0 && !(slide.channels ?? []).some((channel) => filters.channels.includes(channel))) return false;
+	if (filters.tags.length > 0 && !(activity.tags?.get(slide.id) ?? []).some((tag) => filters.tags.includes(tag))) return false;
 	return (
 		either(filters.stacks, isZStack(slide)) &&
 		either(filters.collections, hasCollections(slide, activity)) &&
@@ -92,7 +98,8 @@ function activeGalleryFilterCount(filters: GalleryFilters): number {
 		(filters.channels.length > 0 ? 1 : 0) +
 		(filters.stacks !== "any" ? 1 : 0) +
 		(filters.collections !== "any" ? 1 : 0) +
-		(filters.working !== "any" ? 1 : 0)
+		(filters.working !== "any" ? 1 : 0) +
+		(filters.tags.length > 0 ? 1 : 0)
 	);
 }
 
@@ -113,6 +120,9 @@ interface GalleryFacets {
 	objectives: Facet<number>[];
 	channels: Facet<string>[];
 	zStacks: number;
+	// Only the tags a slide here has - one only on slides this tile server
+	// hasn't got isn't offered.
+	tags: Facet<string>[];
 }
 
 function counted<T>(values: T[], order: (a: T, b: T) => number): Facet<T>[] {
@@ -123,7 +133,7 @@ function counted<T>(values: T[], order: (a: T, b: T) => number): Facet<T>[] {
 
 const KIND_ORDER = ["brightfield", "fluorescence", UNKNOWN_KIND];
 
-function galleryFacets(slides: GallerySlide[]): GalleryFacets {
+function galleryFacets(slides: GallerySlide[], tags: Map<string, string[]> = new Map()): GalleryFacets {
 	return {
 		kinds: counted(slides.map(kindOf), (a, b) => KIND_ORDER.indexOf(a) - KIND_ORDER.indexOf(b)),
 		objectives: counted(
@@ -135,6 +145,10 @@ function galleryFacets(slides: GallerySlide[]): GalleryFacets {
 			(a, b) => a.localeCompare(b),
 		),
 		zStacks: slides.filter(isZStack).length,
+		tags: counted(
+			slides.flatMap((slide) => tags.get(slide.id) ?? []),
+			(a, b) => a.localeCompare(b, "en-GB", { sensitivity: "base" }),
+		),
 	};
 }
 
