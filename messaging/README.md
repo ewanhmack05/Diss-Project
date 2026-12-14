@@ -300,7 +300,7 @@ What was sent with a message, as it was when it was sent. It's a copy, so it sta
 | `Bytes` | integer |  | server | The size of `Payload` |
 | `Kind` | text |  | client | `Annotations`, `Group`, `CellCount`, `Collection`, `Invite`, `Area` or `SlideTag` |
 | `Name` | text |  | client | What to call it on the card. Up to 200 characters |
-| `Payload` | jsonb, null |  | client | Everything but invites: the rows, for an area where it is, or for a slide tag the tag and its slides, as a JSON object. Only sent by `GET /messages/{id}/attachment`, since it can be megabytes |
+| `Payload` | jsonb, null |  | client | Everything but invites: the rows, or for an area where it is, as a JSON object. Only sent by `GET /messages/{id}/attachment`, since it can be megabytes |
 | `InviteCode` | text, null |  | client | Invites only. Opened with annotation-store's invite preview, as a link would be |
 | `SlideId` | text, null |  | client | Which slide it's from. Not a foreign key |
 | `SourceCollectionId` | uuid, null |  | client | Which collection it was copied from, for where it came from. Not a foreign key |
