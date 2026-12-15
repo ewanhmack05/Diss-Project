@@ -63,7 +63,7 @@
 }
 
 .dialog-button--danger {
-	color: #e87c7c;
+	color: var(--panel-danger);
 }
 
 @keyframes dialog-fade {

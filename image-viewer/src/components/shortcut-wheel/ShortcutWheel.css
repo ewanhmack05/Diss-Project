@@ -147,34 +147,23 @@
 	font-size: 1.4em;
 }
 
+/* On the accent, which is dark in light mode. */
+[data-theme="light"] .wheel-face-label--active {
+	color: var(--white);
+}
+
 /* Settings. Its own classes, so it looks the same in whichever tab it's in. */
-.wheel-settings {
-	display: flex;
-	flex-direction: column;
-	gap: 0.6em;
-}
-
-.wheel-settings-heading {
-	margin: 0;
-	font-size: 0.72em;
-	font-weight: 700;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-	color: var(--chrome-text-secondary);
-}
-
 .wheel-settings-note {
-	margin: 0;
-	font-size: 0.82em;
-	line-height: 1.45;
-	color: var(--chrome-text-secondary);
+	margin: 0.9em 0 0;
+	font-size: 0.9em;
+	color: var(--panel-text-2);
 }
 
 .wheel-settings-preview {
-	align-self: center;
 	width: 15em;
 	height: 15em;
-	font-size: 0.75em;
+	margin: 0 auto;
+	font-size: 0.85em;
 }
 
 .wheel-settings-preview .wheel-face-label {
@@ -185,56 +174,52 @@
 	filter: none;
 }
 
+.wheel-settings-slots-heading {
+	justify-content: space-between;
+}
+
 .wheel-settings-slots {
-	display: flex;
-	flex-direction: column;
-	gap: 0.35em;
+	display: grid;
+	gap: 0.35em 1.2em;
 }
 
 .wheel-settings-slot {
-	display: flex;
+	display: grid;
+	grid-template-columns: 7em minmax(0, 1fr);
 	align-items: center;
-	justify-content: space-between;
-	gap: 0.5em;
-	font-size: 0.85em;
+	gap: 0.6em;
 }
 
 .wheel-settings-slot-where {
-	color: var(--chrome-text-secondary);
+	color: var(--panel-text-3);
 }
 
 .wheel-settings-slot select {
-	flex: 0 1 10em;
+	width: 100%;
 	min-width: 0;
-	padding: 0.3em;
-	font-family: var(--sans);
-	font-size: 1em;
-	color: var(--chrome-text);
-	background: var(--white-06);
-	border: 1px solid transparent;
-	border-radius: 0.3125rem;
 }
 
 .wheel-settings-slot select option,
 .wheel-settings-slot select optgroup {
-	color: var(--chrome-bg-solid);
-	background: var(--white);
+	color: var(--panel-text);
+	background: var(--panel-bg);
 }
 
-.wheel-settings-reset {
-	align-self: flex-start;
-	padding: 0.4em 0.7em;
-	font-family: var(--sans);
-	font-size: 0.85em;
-	font-weight: 600;
-	color: var(--chrome-text);
-	background: var(--white-08);
-	border: none;
-	border-radius: 0.3125rem;
-	cursor: pointer;
-	transition: color 200ms cubic-bezier(0.4, 0, 0.2, 1);
+/* Along the top or bottom the picture sits beside the slots. */
+[data-layout^="wide"] .wheel-settings {
+	display: grid;
+	grid-template-columns: 17em minmax(0, 1fr);
 }
 
-.wheel-settings-reset:hover {
-	color: var(--accent);
+[data-layout^="wide"] .wheel-settings .pn-sec {
+	border-bottom: 0;
+}
+
+[data-layout^="wide"] .wheel-settings-slots {
+	grid-template-columns: repeat(auto-fill, minmax(17em, 1fr));
+}
+
+/* Sharing a side, the slots get the room. */
+[data-layout="tall-compact"] .wheel-settings-preview {
+	display: none;
 }

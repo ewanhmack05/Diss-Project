@@ -111,7 +111,9 @@ any edge of the screen - two panels on the same edge split it evenly.
   `tools` the viewer is given, since signing out is in it. **Account** and
   **Wheel** tabs
   - **Account** - who you're signed in as, **Switch user** and **Sign out**
-    (**Sign in** and **Leave** for a guest)
+    (**Sign in** and **Leave** for a guest). **Preferences** has the theme
+    (dark, light or the computer's), and how the gallery and Messages are
+    laid out, saved like the wheel's slots (`src/context/ChoicePreference.tsx`)
   - **Wheel** - what each of the shortcut wheel's 8 slots does
     (`src/components/user-panel/`)
 - **Shortcut wheel** - right-click the slide for a ring of 8 shortcuts

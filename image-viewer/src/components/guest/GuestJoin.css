@@ -23,5 +23,5 @@
 }
 
 .guest-join-input[aria-invalid="true"] {
-	border-color: #e8a87c;
+	border-color: var(--panel-warn);
 }

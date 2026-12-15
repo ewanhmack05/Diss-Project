@@ -423,8 +423,9 @@ Only keys the store knows (`Keys` in `Preferences/UserPreferences.cs`) -
 anything else is a 404, so it can't be used to keep anything at all.
 `shortcut-wheel` is the viewer's 8 wheel slots as ids
 (`["shape:polygon", "panel:gallery", null, ...]`), `galleryView` is
-`"cards"` or `"filmstrip"`, and `messagesView` is `"compact"` or `"expanded"`. Whose it is always
-comes from the token, never the request.
+`"cards"` or `"filmstrip"`, `messagesView` is `"compact"` or `"expanded"`,
+and `theme` is `"dark"`, `"light"` or `"system"`. Whose it is always comes
+from the token, never the request.
 
 ## Where a change came from
 
@@ -926,7 +927,7 @@ One of a person's own viewer settings, like the shortcut wheel's slots, so it fo
 | Column | Type | Key | Set by | Notes |
 |---|---|---|---|---|
 | `UserId` | text | PK | server | Whose it is, from their token - never sent by the client |
-| `Key` | text | PK | client | Which setting, from the URL. Only ones the store knows - `shortcut-wheel`, `galleryView`, `messagesView` |
+| `Key` | text | PK | client | Which setting, from the URL. Only ones the store knows - `shortcut-wheel`, `galleryView`, `messagesView`, `theme` |
 | `Value` | text |  | client | The setting as JSON, up to 4096 characters. What's in it is the viewer's business |
 | `Updated` | timestamp with time zone |  | server | When it was last saved |
 

@@ -72,7 +72,8 @@ import PresenceList from "./components/presence/PresenceList";
 import GuestEditPrompt from "./components/guest/GuestEditPrompt";
 import ShortcutWheel from "./components/shortcut-wheel/ShortcutWheel";
 import { ShortcutWheelContextProvider } from "./components/shortcut-wheel/ShortcutWheelContext";
-import { GalleryViewContextProvider, MessagesViewContextProvider, useGalleryViewContext } from "./context/ChoicePreference";
+import { GalleryViewContextProvider, MessagesViewContextProvider, ThemeContextProvider, useGalleryViewContext } from "./context/ChoicePreference";
+import ApplyTheme from "./components/theme/ApplyTheme";
 import type { EditPolicy } from "./components/realtime/editPolicy";
 import "./App.css";
 
@@ -137,67 +138,70 @@ function App({ source, tilerServiceUrl, annotationStoreUrl, realtimeHubUrl, mess
 			<DialogContextProvider>
 				<EventContextProvider on={on}>
 					<AuthContextProvider auth={auth} storeUrl={annotationStoreUrl} hubUrl={realtimeHubUrl}>
-						<ImageViewerContextProvider tilerUrl={tilerServiceUrl} startSlideId={source}>
-							{/* Collections decide which session you're in, and so which
+						<ThemeContextProvider baseUrl={annotationStoreUrl}>
+							<ApplyTheme />
+							<ImageViewerContextProvider tilerUrl={tilerServiceUrl} startSlideId={source}>
+								{/* Collections decide which session you're in, and so which
               realtime room - working alone there's no room at all. An
               invite link is dealt with before the viewer opens. Presence
               (who's online) is connected the whole time, room or not. */}
-							<CollectionContextProvider baseUrl={annotationStoreUrl} maxEditors={options?.maxEditors} editPolicy={options?.editPolicy}>
-								<InviteGate>
-									<PresenceContextProvider hubUrl={realtimeHubUrl}>
-										<RealtimeContextProvider hubUrl={realtimeHubUrl}>
-											<ViewportsContextProvider>
-												<AnnotationStoreContextProvider baseUrl={annotationStoreUrl}>
-													<AnnotationGroupContextProvider baseUrl={annotationStoreUrl}>
-														<AnnotationSelectContextProvider>
-															<CellCountStoreContextProvider baseUrl={annotationStoreUrl}>
-																<CellCountGroupContextProvider baseUrl={annotationStoreUrl}>
-																	<CellCountDrawContextProvider>
-																		<DrawContextProvider>
-																			<RotationContextProvider>
-																				<RulerContextProvider>
-																					<AdjustmentsContextProvider baseUrl={annotationStoreUrl}>
-																						<ToolbarContextProvider>
-																							<SliceContextProvider>
-																								<NavigationContextProvider>
-																									<ComparisonContextProvider>
-																										<SharedCountContextProvider>
-																											<MessagingContextProvider baseUrl={messagingUrl}>
-																												<LayersContextProvider>
-																													<ShortcutWheelContextProvider baseUrl={annotationStoreUrl}>
-																														<GalleryViewContextProvider baseUrl={annotationStoreUrl}>
-																															<MessagesViewContextProvider baseUrl={annotationStoreUrl}>
-																																<ViewerShell
-																																	fontSize={options?.fontSize}
-																																	tools={options?.tools}
-																																	storeUrl={annotationStoreUrl}
-																																/>
-																															</MessagesViewContextProvider>
-																														</GalleryViewContextProvider>
-																													</ShortcutWheelContextProvider>
-																												</LayersContextProvider>
-																											</MessagingContextProvider>
-																										</SharedCountContextProvider>
-																									</ComparisonContextProvider>
-																								</NavigationContextProvider>
-																							</SliceContextProvider>
-																						</ToolbarContextProvider>
-																					</AdjustmentsContextProvider>
-																				</RulerContextProvider>
-																			</RotationContextProvider>
-																		</DrawContextProvider>
-																	</CellCountDrawContextProvider>
-																</CellCountGroupContextProvider>
-															</CellCountStoreContextProvider>
-														</AnnotationSelectContextProvider>
-													</AnnotationGroupContextProvider>
-												</AnnotationStoreContextProvider>
-											</ViewportsContextProvider>
-										</RealtimeContextProvider>
-									</PresenceContextProvider>
-								</InviteGate>
-							</CollectionContextProvider>
-						</ImageViewerContextProvider>
+								<CollectionContextProvider baseUrl={annotationStoreUrl} maxEditors={options?.maxEditors} editPolicy={options?.editPolicy}>
+									<InviteGate>
+										<PresenceContextProvider hubUrl={realtimeHubUrl}>
+											<RealtimeContextProvider hubUrl={realtimeHubUrl}>
+												<ViewportsContextProvider>
+													<AnnotationStoreContextProvider baseUrl={annotationStoreUrl}>
+														<AnnotationGroupContextProvider baseUrl={annotationStoreUrl}>
+															<AnnotationSelectContextProvider>
+																<CellCountStoreContextProvider baseUrl={annotationStoreUrl}>
+																	<CellCountGroupContextProvider baseUrl={annotationStoreUrl}>
+																		<CellCountDrawContextProvider>
+																			<DrawContextProvider>
+																				<RotationContextProvider>
+																					<RulerContextProvider>
+																						<AdjustmentsContextProvider baseUrl={annotationStoreUrl}>
+																							<ToolbarContextProvider>
+																								<SliceContextProvider>
+																									<NavigationContextProvider>
+																										<ComparisonContextProvider>
+																											<SharedCountContextProvider>
+																												<MessagingContextProvider baseUrl={messagingUrl}>
+																													<LayersContextProvider>
+																														<ShortcutWheelContextProvider baseUrl={annotationStoreUrl}>
+																															<GalleryViewContextProvider baseUrl={annotationStoreUrl}>
+																																<MessagesViewContextProvider baseUrl={annotationStoreUrl}>
+																																	<ViewerShell
+																																		fontSize={options?.fontSize}
+																																		tools={options?.tools}
+																																		storeUrl={annotationStoreUrl}
+																																	/>
+																																</MessagesViewContextProvider>
+																															</GalleryViewContextProvider>
+																														</ShortcutWheelContextProvider>
+																													</LayersContextProvider>
+																												</MessagingContextProvider>
+																											</SharedCountContextProvider>
+																										</ComparisonContextProvider>
+																									</NavigationContextProvider>
+																								</SliceContextProvider>
+																							</ToolbarContextProvider>
+																						</AdjustmentsContextProvider>
+																					</RulerContextProvider>
+																				</RotationContextProvider>
+																			</DrawContextProvider>
+																		</CellCountDrawContextProvider>
+																	</CellCountGroupContextProvider>
+																</CellCountStoreContextProvider>
+															</AnnotationSelectContextProvider>
+														</AnnotationGroupContextProvider>
+													</AnnotationStoreContextProvider>
+												</ViewportsContextProvider>
+											</RealtimeContextProvider>
+										</PresenceContextProvider>
+									</InviteGate>
+								</CollectionContextProvider>
+							</ImageViewerContextProvider>
+						</ThemeContextProvider>
 					</AuthContextProvider>
 				</EventContextProvider>
 			</DialogContextProvider>

@@ -1,184 +1,155 @@
-.user-panel-wrap {
-	display: flex;
-	flex-direction: column;
-	flex: 1;
-	min-height: 0;
-}
-
-.user-panel-tabs {
-	display: flex;
-	flex-shrink: 0;
-	border-bottom: 1px solid var(--white-10);
-	background: var(--chrome-bg);
-}
-
-.user-panel-tab {
-	flex: 1 1 auto;
-	white-space: nowrap;
-	padding: 0.6em 0.5em;
-	font-family: var(--sans);
-	font-size: 0.9em;
-	font-weight: 600;
-	color: var(--chrome-text-secondary);
-	background: none;
-	border: none;
-	border-bottom: 2px solid transparent;
-	cursor: pointer;
-}
-
-.user-panel-tab:hover {
-	color: var(--chrome-text);
-}
-
-.user-panel-tab--active {
-	color: var(--chrome-text);
-	border-bottom-color: var(--accent);
-}
-
-/* The panel body clips (see DraggablePanel.css), so this scrolls itself. */
+/* Fills the panel's body, so each view scrolls and its foot stays put. */
 .user-panel {
 	display: flex;
 	flex-direction: column;
 	flex: 1;
 	min-height: 0;
-	overflow-y: auto;
-	padding: 0.8em;
-	gap: 1.1em;
 }
 
-.user-panel-section {
+/* Only under the header - in it, the header spaces it. */
+.user-panel > .user-panel-tabs {
+	flex: none;
+	margin: 0.75em 0.9em 0;
+}
+
+.user-panel-views {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+
+.user-panel-view {
 	display: flex;
 	flex-direction: column;
-	gap: 0.4em;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
 }
 
-.user-panel-edit {
-	padding: 0.3em 0.5em;
-	font-family: var(--sans);
-	font-size: 0.8em;
-	color: var(--chrome-text);
-	background: var(--white-06);
-	border: none;
-	border-radius: 0.3125rem;
-	cursor: pointer;
+.user-panel-body {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+}
+
+/* Both at once along the top or bottom - the wheel gets the rest. */
+[data-layout="wide-full"] .user-panel-view--account {
+	flex: 0 0 26em;
+	border-right: 1px solid var(--panel-line);
+}
+
+/* Wide but shared: short, so the settings go beside the rest. */
+[data-layout="wide-compact"] .user-panel-view--account .user-panel-body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(19em, 1fr);
+	align-content: start;
+}
+
+[data-layout="wide-compact"] .user-panel-preferences {
+	grid-row: 1 / span 2;
+	grid-column: 2;
+}
+
+.user-panel-me {
+	display: flex;
+	align-items: center;
+	gap: 0.6em;
+	min-height: 2.5em;
+}
+
+.user-panel-avatar {
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	width: 2.2em;
+	height: 2.2em;
+	font-size: 0.9em;
+	font-weight: 600;
+	color: var(--panel-accent);
+	background: var(--panel-accent-soft);
+	border-radius: 50%;
+}
+
+.user-panel-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	font-weight: 600;
+	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.user-panel-edit:hover {
-	color: var(--accent);
+.user-panel-details {
+	display: grid;
+	grid-template-columns: 6em minmax(0, 1fr);
+	gap: 0.35em 0.6em;
+	margin: 0.6em 0 0;
 }
 
-.user-panel-heading {
+.user-panel-details dt {
+	color: var(--panel-text-3);
+}
+
+.user-panel-details dd {
 	margin: 0;
-	font-size: 0.72em;
-	font-weight: 700;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-	color: var(--chrome-text-secondary);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-/* "You" on the left, Edit Details on the right. */
-.user-panel-name {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	margin: 0;
-	font-size: 1.05em;
-	font-weight: 600;
-	color: var(--chrome-text);
-}
-
-.user-panel-detail {
-	margin: 0;
-	font-size: 0.85em;
-	color: var(--chrome-text-secondary);
-}
-
-.user-panel-detail:empty {
-	display: none;
-}
-
-.user-panel-field {
-	display: flex;
-	flex-direction: column;
-	gap: 0.25em;
-	font-size: 0.72em;
-	font-weight: 700;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-	color: var(--chrome-text-secondary);
-}
-
-.user-panel-field input {
-	padding: 0.45em 0.55em;
-	font-family: var(--sans);
-	font-size: 1.25em;
-	font-weight: 400;
-	letter-spacing: normal;
-	text-transform: none;
-	color: var(--chrome-text);
-	background: var(--white-06);
-	border: 1px solid var(--white-10);
-	border-radius: 0.3125rem;
-}
-
-.user-panel-field input:focus {
-	outline: none;
-	border-color: var(--accent);
+.user-panel-after {
+	margin-top: 0.75em;
 }
 
 .user-panel-error {
-	margin: 0;
-	font-size: 0.85em;
-	color: var(--danger);
+	color: var(--panel-danger);
 }
 
-.user-panel-button:disabled {
-	color: var(--disabled);
-	cursor: default;
-}
-
-.user-panel-buttons {
+.user-panel-action {
 	display: flex;
-	gap: 0.5em;
-	margin-top: 0.3em;
-}
-
-.user-panel-button {
-	flex: 1;
-	padding: 0.4em 0.7em;
-	font-family: var(--sans);
-	font-size: 0.85em;
-	font-weight: 600;
-	color: var(--chrome-text);
-	background: var(--white-08);
-	border: none;
-	border-radius: 0.3125rem;
-	cursor: pointer;
-	transition: color 200ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.user-panel-button:hover {
-	color: var(--accent);
-}
-
-/* On its own line under the others, so it isn't hit by mistake. */
-.user-panel-button--danger {
-	flex: none;
+	align-items: center;
+	gap: 0.75em;
 	width: 100%;
-	margin-top: 0.6em;
+	min-height: 2.8em;
+	padding: 0 0.6em;
+	font: inherit;
+	color: var(--panel-text);
+	text-align: left;
+	background: none;
+	border: 0;
+	border-radius: 0.5em;
+	cursor: pointer;
 }
 
-.user-panel-button--danger:hover {
-	color: var(--danger);
+.user-panel-action:hover {
+	background: var(--panel-hover);
+}
+
+.user-panel-grow {
+	flex: 1;
 }
 
 /* Label, then its switch. */
 .user-panel-pref {
 	display: grid;
-	grid-template-columns: 7em minmax(0, 1fr);
+	grid-template-columns: 5em minmax(0, 1fr);
 	align-items: center;
 	gap: 0.6em;
-	font-size: 0.9em;
+	color: var(--panel-text-2);
+}
+
+.user-panel-pref + .user-panel-pref {
+	margin-top: 0.5em;
+}
+
+.user-panel-pref .pn-seg button {
+	padding: 0 0.3em;
+}
+
+.user-panel-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3em;
+	margin-bottom: 0.75em;
 	color: var(--panel-text-2);
 }

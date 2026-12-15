@@ -9,6 +9,7 @@
 	gap: 0.25em;
 	padding: 0 0.5em;
 	background: var(--chrome-bg);
+	box-shadow: 0 0 0 1px var(--chrome-edge);
 	/* Above any panel/edge regardless of click-to-front order (see
      App.tsx's PANEL_Z_BASE + stackIndex, capped well below this) - the
      toolbar stays reachable even if a floating panel rests near it. */

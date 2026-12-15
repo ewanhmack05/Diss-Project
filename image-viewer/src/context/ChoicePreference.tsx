@@ -5,6 +5,7 @@ import { createSaver, loadPreference, savePreference } from "../preferences";
 import { afterLoad, readSavedChoice, writeSavedChoice, type ChoiceSpec } from "../choicePreference";
 import { GALLERY_VIEW, type GalleryView } from "../components/gallery/galleryView";
 import { MESSAGES_VIEW, type MessagesView } from "../components/messages/messagesView";
+import { THEME, type ThemeChoice } from "../components/theme/theme";
 
 interface ChoiceContextValue<T extends string> {
 	view: T;
@@ -121,10 +122,20 @@ function createChoicePreference<T extends string>(spec: ChoiceSpec<T>) {
 
 const galleryView = createChoicePreference<GalleryView>(GALLERY_VIEW);
 const messagesView = createChoicePreference<MessagesView>(MESSAGES_VIEW);
+const theme = createChoicePreference<ThemeChoice>(THEME);
 
 const GalleryViewContextProvider = galleryView.Provider;
 const useGalleryViewContext = galleryView.useChoice;
 const MessagesViewContextProvider = messagesView.Provider;
 const useMessagesViewContext = messagesView.useChoice;
+const ThemeContextProvider = theme.Provider;
+const useThemeContext = theme.useChoice;
 
-export { GalleryViewContextProvider, MessagesViewContextProvider, useGalleryViewContext, useMessagesViewContext };
+export {
+	GalleryViewContextProvider,
+	MessagesViewContextProvider,
+	ThemeContextProvider,
+	useGalleryViewContext,
+	useMessagesViewContext,
+	useThemeContext,
+};

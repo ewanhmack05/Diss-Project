@@ -7,6 +7,8 @@
 	--chrome-text: #fff;
 	--chrome-text-secondary: #c7c4c4;
 	--border: rgb(199, 196, 196);
+	/* Around what floats on the slide - white on a white slide needs an edge. */
+	--chrome-edge: transparent;
 	--disabled: rgba(152, 155, 154, 0.9);
 
 	/* Accent (teal) */
@@ -31,8 +33,7 @@
 	--white-30: rgba(255, 255, 255, 0.3);
 	--black-35: rgba(0, 0, 0, 0.35);
 
-	/* Panels (see components/panel/panel.css). Dark is the default; light
-	   swaps these under [data-theme="light"] on the root. */
+	/* Panels (see components/panel/panel.css). */
 	--panel-bg: #1f2222;
 	--panel-raised: #272b2b;
 	--panel-hover: #2e3333;
@@ -49,7 +50,30 @@
 	--panel-shadow: 0 0.75em 2em rgba(0, 0, 0, 0.45);
 }
 
+/* Dark is the default, light swaps these - set on the root by ApplyTheme. The
+   --white-* tints are laid over the chrome, so here they darken it. */
 [data-theme="light"] {
+	--chrome-bg-rgb: 255, 255, 255;
+	--chrome-bg: rgba(var(--chrome-bg-rgb), 0.94);
+	--chrome-bg-solid: #ffffff;
+	--chrome-text: #152020;
+	--chrome-text-secondary: #4b5959;
+	--border: #d9e0e0;
+	--chrome-edge: #d0d8d8;
+
+	--accent-rgb: 47, 111, 111;
+	--accent: rgb(var(--accent-rgb));
+	--accent-active: #2f6f6f;
+	--danger: #b83a3a;
+
+	--white-03: rgba(20, 40, 40, 0.03);
+	--white-05: rgba(20, 40, 40, 0.05);
+	--white-06: rgba(20, 40, 40, 0.06);
+	--white-08: rgba(20, 40, 40, 0.08);
+	--white-10: rgba(20, 40, 40, 0.14);
+	--white-22: rgba(20, 40, 40, 0.22);
+	--white-30: rgba(20, 40, 40, 0.3);
+
 	--panel-bg: #ffffff;
 	--panel-raised: #f3f6f6;
 	--panel-hover: #e8eeee;

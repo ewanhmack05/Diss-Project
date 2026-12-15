@@ -76,6 +76,14 @@ public class PreferencesTests : IClassFixture<CellCountApiFactory>
     }
 
     [Fact]
+    public async Task Theme_is_kept()
+    {
+        var ann = As(NewUser("ann"));
+        (await PutAsync(ann, "light", "/preferences/theme")).EnsureSuccessStatusCode();
+        Assert.Equal("light", (await GetAsync(ann, "/preferences/theme")).Value!.Value.GetString());
+    }
+
+    [Fact]
     public async Task Saving_again_replaces_it()
     {
         var ann = As(NewUser("ann"));

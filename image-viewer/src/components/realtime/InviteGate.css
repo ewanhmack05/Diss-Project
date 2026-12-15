@@ -76,7 +76,7 @@
 }
 
 .invite-note--warning {
-	color: #e8a87c;
+	color: var(--panel-warn);
 }
 
 .invite-actions {

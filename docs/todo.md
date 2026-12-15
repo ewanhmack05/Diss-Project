@@ -409,8 +409,6 @@ it close to the merge in
 
 ## 8. Design
 
-- Dark and light mode, following the system setting. The CSS already uses
-  variables, so it's mostly a second set of values
 - Top and bottom dock layout - docking there works, and most panels lay
   themselves out for it. Collections, Collaboration and Messages have no styles
   for it

@@ -27,7 +27,7 @@ public record PreferenceView(string Key, JsonElement? Value, DateTimeOffset? Upd
 public static class PreferenceEndpoints
 {
     // Only these, so it can't be used as somewhere to keep anything at all.
-    public static readonly HashSet<string> Keys = ["shortcut-wheel", "galleryView", "messagesView"];
+    public static readonly HashSet<string> Keys = ["shortcut-wheel", "galleryView", "messagesView", "theme"];
 
     // Characters of JSON. The wheel's 8 slots are about 150.
     public const int MaxValueLength = 4096;
