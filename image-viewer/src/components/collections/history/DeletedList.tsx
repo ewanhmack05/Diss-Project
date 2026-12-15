@@ -73,17 +73,17 @@ function DeletedList({
 		<div className="history-deleted-all-list">
 			<input
 				type="search"
-				className="history-deleted-search"
-				placeholder="Search what was deleted"
+				className="pn-field history-deleted-search"
+				placeholder="Search"
 				aria-label="Search what was deleted"
 				value={search}
 				onChange={(event) => onView({ page: 0, search: event.target.value })}
 			/>
-			{failed && <p className="collections-note">Couldn't load what was deleted.</p>}
-			{!failed && !loaded && <p className="collections-note">Loading…</p>}
+			{failed && <p className="pn-meta">Couldn't load what was deleted.</p>}
+			{!failed && !loaded && <p className="pn-meta">Loading…</p>}
 			{!failed && loaded && (
 				<>
-					<p className="history-deleted-count" aria-live="polite">
+					<p className="pn-meta history-deleted-count" aria-live="polite">
 						{deletedCount(total, loaded.result.total, loaded.search)}
 					</p>
 					<div className="history-deleted-rows">
@@ -100,7 +100,7 @@ function DeletedList({
 					/>
 				</>
 			)}
-			<button type="button" className="history-deleted-all" onClick={() => onView(null)}>
+			<button type="button" className="co-link history-deleted-all" onClick={() => onView(null)}>
 				Show fewer
 			</button>
 		</div>

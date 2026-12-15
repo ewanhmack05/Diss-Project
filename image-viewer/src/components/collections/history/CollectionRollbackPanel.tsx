@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import Icon from "../../../icons/Icon";
+import chevronLeftSvg from "../../../icons/chevron-left.svg?raw";
 import { useAuthContext } from "../../../context/AuthContext";
 import { useAnnotationStoreContext } from "../../../context/AnnotationStoreContext";
 import { useAnnotationGroupContext } from "../../../context/AnnotationGroupContext";
@@ -10,13 +12,13 @@ import { rollbackOp } from "../../realtime/realtime";
 import type { ChangeSet } from "./history";
 import { nothingToDo, previewPath, ROLLBACK_NOTE, rollbackLines, rollbackPath, type RollbackView } from "./rollback";
 
-type Step =
-	{ step: "idle" } | { step: "loading" } | { step: "error" } | { step: "ready"; view: RollbackView } | { step: "going"; view: RollbackView };
+type Step = { step: "loading" } | { step: "error" } | { step: "ready"; view: RollbackView } | { step: "going"; view: RollbackView };
 
-// On a change opened in the History tab, for editors: asks what putting the
-// whole collection back to here would do, and that's the confirm. There can be
-// too many rows to send to everyone, so everyone's told once and loads again.
-function CollectionRollbackPanel({ changeSet, onDone }: { changeSet: ChangeSet; onDone: () => void }) {
+// Picked from a change opened in the History tab, for editors: what putting
+// the whole collection back to here would do, and that's the confirm. There
+// can be too many rows to send to everyone, so everyone's told once and loads
+// again.
+function CollectionRollbackPanel({ changeSet, onCancel, onDone }: { changeSet: ChangeSet; onCancel: () => void; onDone: () => void }) {
 	const { authFetch } = useAuthContext();
 	const annotationStore = useAnnotationStoreContext();
 	const cellCountStore = useCellCountStoreContext();
@@ -24,11 +26,10 @@ function CollectionRollbackPanel({ changeSet, onDone }: { changeSet: ChangeSet; 
 	const countGroups = useCellCountGroupContext();
 	const { sendOp } = useRealtimeContext();
 	const { addToast } = useToastContext();
-	const [step, setStep] = useState<Step>({ step: "idle" });
+	const [step, setStep] = useState<Step>({ step: "loading" });
 	const { baseUrl } = annotationStore;
 
-	const load = () => {
-		setStep({ step: "loading" });
+	const fetchPreview = useCallback(() => {
 		authFetch(`${baseUrl}${previewPath(changeSet.id)}`)
 			.then((response) => {
 				if (!response.ok) throw new Error(String(response.status));
@@ -36,6 +37,13 @@ function CollectionRollbackPanel({ changeSet, onDone }: { changeSet: ChangeSet; 
 			})
 			.then((view) => setStep({ step: "ready", view }))
 			.catch(() => setStep({ step: "error" }));
+	}, [authFetch, baseUrl, changeSet.id]);
+
+	useEffect(fetchPreview, [fetchPreview]);
+
+	const load = () => {
+		setStep({ step: "loading" });
+		fetchPreview();
 	};
 
 	const go = (view: RollbackView) => {
@@ -62,40 +70,43 @@ function CollectionRollbackPanel({ changeSet, onDone }: { changeSet: ChangeSet; 
 			});
 	};
 
-	if (step.step === "idle") {
-		return (
-			<div className="collections-button-row">
-				<button type="button" className="collections-button" onClick={load}>
-					Put whole collection back to here…
-				</button>
-			</div>
-		);
-	}
-	if (step.step === "loading") return <p className="collections-note">Working out what would change…</p>;
-	if (step.step === "error") return <p className="collections-note">Couldn't work out what would change.</p>;
-
-	const { view } = step;
-	if (nothingToDo(view)) return <p className="collections-note">The collection is already how it was then.</p>;
+	const view = step.step === "ready" || step.step === "going" ? step.view : null;
 	const going = step.step === "going";
+	const todo = view && !nothingToDo(view);
 
 	return (
-		<section className="history-changes">
-			<h4 className="history-changes-heading">Putting the whole collection back to here</h4>
-			<ul className="history-rollback-lines">
-				{rollbackLines(view).map((line) => (
-					<li key={line}>{line}</li>
-				))}
-			</ul>
-			<p className="collections-note">{ROLLBACK_NOTE}</p>
-			<div className="collections-button-row">
-				<button type="button" className="collections-button collections-button--accent" disabled={going} onClick={() => go(view)}>
-					{going ? "Putting back…" : "Put it all back"}
+		<div className="co-view">
+			<section className="co-body pn-sec">
+				<button type="button" className="co-back" onClick={onCancel}>
+					<Icon svg={chevronLeftSvg} size={12} />
+					Change
 				</button>
-				<button type="button" className="collections-button" disabled={going} onClick={() => setStep({ step: "idle" })}>
-					Cancel
-				</button>
-			</div>
-		</section>
+				<h3 className="co-h-heading">Put the whole collection back to here</h3>
+				{step.step === "loading" && <p className="pn-meta">Working out what would change…</p>}
+				{step.step === "error" && <p className="pn-meta">Couldn't work out what would change.</p>}
+				{view && !todo && <p className="pn-meta">It's already how it was then.</p>}
+				{todo && (
+					<>
+						<ul className="co-h-lines">
+							{rollbackLines(view).map((line) => (
+								<li key={line}>{line}</li>
+							))}
+						</ul>
+						<p className="pn-meta co-h-note">{ROLLBACK_NOTE}</p>
+					</>
+				)}
+			</section>
+			{todo && (
+				<div className="pn-foot co-foot">
+					<button type="button" className="pn-btn" disabled={going} onClick={onCancel}>
+						Cancel
+					</button>
+					<button type="button" className="pn-btn pn-btn-primary" disabled={going} onClick={() => go(view)}>
+						{going ? "Putting back…" : "Put it all back"}
+					</button>
+				</div>
+			)}
+		</div>
 	);
 }
 

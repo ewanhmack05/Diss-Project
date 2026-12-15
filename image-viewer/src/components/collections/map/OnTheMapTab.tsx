@@ -41,7 +41,7 @@ function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
 		if (!menu) return;
 		const close = (event: Event) => {
 			if (event instanceof KeyboardEvent && event.key !== "Escape") return;
-			if (event instanceof PointerEvent && (event.target as HTMLElement).closest(".map-chip-menu")) return;
+			if (event instanceof PointerEvent && (event.target as HTMLElement).closest(".co-chip-menu")) return;
 			setMenu(null);
 		};
 		window.addEventListener("pointerdown", close);
@@ -58,7 +58,13 @@ function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
 
 	// Gone if someone else deletes or merges it - back to the chips then.
 	const openGroup = groups.find((g) => g.id === openGroupId);
-	if (openGroup) return <GroupPage key={openGroup.id} group={openGroup} editable={canEdit} onBack={() => setOpenGroupId(null)} />;
+	if (openGroup) {
+		return (
+			<div className="co-body">
+				<GroupPage key={openGroup.id} group={openGroup} editable={canEdit} onBack={() => setOpenGroupId(null)} />
+			</div>
+		);
+	}
 
 	const rows: Record<Row, Chip[]> = { people: peopleIn(annotations, user.id), groups: groupsIn(annotations, groups) };
 	const why = reasons(counts);
@@ -72,8 +78,7 @@ function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
 	// From the row as it is when it's applied - two clicks then a double-click
 	// arrive faster than renders. What's hidden comes out of what's picked on
 	// the Groups tab, which watches for it.
-	const only = (row: Row, key: string) =>
-		setRow(row, (current) => (isOnlyShown(rows[row], current, key) ? new Set() : onlyShowing(rows[row], key)));
+	const only = (row: Row, key: string) => setRow(row, (current) => (isOnlyShown(rows[row], current, key) ? new Set() : onlyShowing(rows[row], key)));
 
 	const title =
 		active.collectionId === personalCollectionId
@@ -86,20 +91,22 @@ function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
 		const chips = rows[row];
 		const shown = expanded[row] ? chips : chips.slice(0, ROW_LIMIT);
 		return (
-			<section className="map-row" aria-label={heading}>
-				<h3 className="collections-heading">{heading}</h3>
-				{hint && chips.length > 0 && <p className="collections-note">{hint}</p>}
+			<section className="pn-col pn-sec" aria-label={heading}>
+				<h3 className="pn-sec-h">
+					{heading} <span className="pn-count">{chips.length}</span>
+				</h3>
+				{hint && chips.length > 0 && <p className="pn-meta co-map-hint">{hint}</p>}
 				{chips.length === 0 ? (
-					<p className="collections-note">{empty}</p>
+					<p className="pn-meta co-map-empty">{empty}</p>
 				) : (
-					<div className="map-chips">
+					<div className="co-chips">
 						{shown.map((chip) => {
 							const on = !hidden[row].has(chip.key);
 							return (
 								<button
 									key={chip.key}
 									type="button"
-									className={`map-chip${on ? " map-chip--on" : ""}`}
+									className="pn-chip co-chip"
 									aria-pressed={on}
 									aria-label={`${chip.name}, ${plural(chip.count)}`}
 									title={`${on ? "Click to hide" : "Click to show"} · double-click for only this one`}
@@ -121,13 +128,13 @@ function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
 										setMenu({ row, key: chip.key, x: at.left, y: at.bottom + 4 });
 									}}
 								>
-									<span className="map-chip-name">{chip.name}</span>
-									<span className="map-chip-count">{chip.count}</span>
+									<span className="co-chip-name">{chip.name}</span>
+									<span className="co-chip-count pn-num">{chip.count}</span>
 								</button>
 							);
 						})}
 						{chips.length > ROW_LIMIT && (
-							<button type="button" className="map-chip map-chip--more" onClick={() => setExpanded((current) => ({ ...current, [row]: !current[row] }))}>
+							<button type="button" className="pn-chip co-chip-more" onClick={() => setExpanded((current) => ({ ...current, [row]: !current[row] }))}>
 								{expanded[row] ? "Fewer" : `+${chips.length - ROW_LIMIT} more`}
 							</button>
 						)}
@@ -140,98 +147,93 @@ function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
 	const menuChip = menu ? rows[menu.row].find((chip) => chip.key === menu.key) : undefined;
 
 	return (
-		<div className="map-tab">
-			<section className="map-header">
-				<div className="map-header-top">
-					<span className="map-title" title={title}>
-						{title}
-					</span>
-					<button type="button" className="collections-button" onClick={onSwitch}>
-						Switch
-					</button>
-				</div>
-				<p className="collections-note">{canEdit ? "New annotations save here" : "View only - you can't add here"}</p>
-				<div
-					className="map-bar"
-					role="meter"
-					aria-label="On the map"
-					aria-valuemin={0}
-					aria-valuemax={counts.total}
-					aria-valuenow={counts.shown}
-				>
-					<span className="map-bar-fill" style={{ width: counts.total === 0 ? "0%" : `${(counts.shown / counts.total) * 100}%` }} />
-				</div>
-				<div className="map-count-row">
-					<span className="map-count" title={why.length > 1 ? `Off the map: ${why.join(", ")}` : undefined} aria-live="polite">
-						{counts.total === 0
-							? "Nothing drawn here yet"
-							: counts.shown === counts.total
-								? `All ${counts.total} shown`
-								: `${counts.shown} of ${counts.total} shown · ${why[0]}`}
-					</span>
-					{anyOff && (
-						<button type="button" className="map-link" onClick={everything}>
-							Show all
+		<>
+			<div className="pn-cols co-scroll">
+				<section className="pn-col pn-sec co-map-head" aria-label="Where you are">
+					<div className="co-map-top">
+						<strong className="co-map-title" title={title}>
+							{title}
+						</strong>
+						<button type="button" className="pn-btn" onClick={onSwitch}>
+							Switch
 						</button>
-					)}
-				</div>
-				{counts.bySaved > 0 && (
-					<p className="collections-note">The Saved list's search and filters are narrowing the map while it's open. Show all clears them.</p>
-				)}
-			</section>
+					</div>
+					<p className="pn-meta">{canEdit ? "New annotations save here" : "View only"}</p>
+					<div className="co-bar" role="meter" aria-label="On the map" aria-valuemin={0} aria-valuemax={counts.total} aria-valuenow={counts.shown}>
+						<span className="co-bar-fill" style={{ width: counts.total === 0 ? "0%" : `${(counts.shown / counts.total) * 100}%` }} />
+					</div>
+					<div className="co-map-count">
+						<span className="pn-meta co-map-tally" title={why.length > 1 ? `Off the map: ${why.join(", ")}` : undefined} aria-live="polite">
+							{counts.total === 0
+								? "Nothing drawn here yet"
+								: counts.shown === counts.total
+									? `All ${counts.total} shown`
+									: `${counts.shown} of ${counts.total} shown · ${why[0]}`}
+						</span>
+						{anyOff && (
+							<button type="button" className="co-link" onClick={everything}>
+								Show all
+							</button>
+						)}
+					</div>
+					{counts.bySaved > 0 && <p className="pn-note warn">Narrowed by the Saved list's filters.</p>}
+				</section>
 
-			{chipRow("people", "People", "Nobody's drawn anything here yet.")}
-			{chipRow(
-				"groups",
-				"Groups",
-				canEdit ? "No groups yet - pick some on the Annotations panel's Groups tab and make one." : "No groups and nothing drawn yet.",
-				groups.length > 0
-					? "Right-click a group to open it."
-					: canEdit
-						? "Make a group from what you pick on the Annotations panel's Groups tab."
-						: undefined,
-			)}
+				{chipRow("people", "People", "Nobody's drawn here yet.")}
+				{chipRow(
+					"groups",
+					"Groups",
+					canEdit ? "No groups yet - make one on the Annotations panel's Groups tab." : "No groups yet.",
+					groups.length > 0 ? "Right-click to open a group." : canEdit ? "Make groups on the Annotations panel's Groups tab." : undefined,
+				)}
+			</div>
 
 			{menu &&
 				menuChip &&
 				createPortal(
-				<div className="map-chip-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
-					<button
-						type="button"
-						role="menuitem"
-						onClick={() => {
-							only(menu.row, menu.key);
-							setMenu(null);
-						}}
-					>
-						{isOnlyShown(rows[menu.row], hidden[menu.row], menu.key) ? "Show the rest again" : `Only ${menuChip.name}`}
-					</button>
-					<button
-						type="button"
-						role="menuitem"
-						onClick={() => {
-							setRow(menu.row, new Set());
-							setMenu(null);
-						}}
-					>
-						Show all {menu.row === "people" ? "people" : "groups"}
-					</button>
-					{menu.row === "groups" && menu.key !== UNGROUPED && (
-						<button
-							type="button"
-							role="menuitem"
-							onClick={() => {
-								setOpenGroupId(menu.key);
-								setMenu(null);
-							}}
-						>
-							Open group
-						</button>
-					)}
-				</div>,
-				document.body,
-			)}
-		</div>
+					<ul className="pn-menu co-chip-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
+						<li role="none">
+							<button
+								type="button"
+								role="menuitem"
+								onClick={() => {
+									only(menu.row, menu.key);
+									setMenu(null);
+								}}
+							>
+								{isOnlyShown(rows[menu.row], hidden[menu.row], menu.key) ? "Show the rest again" : `Only ${menuChip.name}`}
+							</button>
+						</li>
+						<li role="none">
+							<button
+								type="button"
+								role="menuitem"
+								onClick={() => {
+									setRow(menu.row, new Set());
+									setMenu(null);
+								}}
+							>
+								Show all {menu.row === "people" ? "people" : "groups"}
+							</button>
+						</li>
+						{menu.row === "groups" && menu.key !== UNGROUPED && (
+							<li role="none">
+								<button
+									type="button"
+									role="menuitem"
+									onClick={() => {
+										setOpenGroupId(menu.key);
+										setMenu(null);
+									}}
+								>
+									Open group
+								</button>
+							</li>
+						)}
+					</ul>,
+					document.body,
+				)}
+		</>
 	);
 }
 

@@ -202,7 +202,7 @@ function restoreStatus(changeSet: Pick<ChangeSet, "what" | "deleted">): string |
 
 // Said above Put back, so it's clear what happens before it does.
 function restoreNote({ what }: Pick<ChangeSet, "what">): string {
-	const everyone = "It comes back for everyone in this collection, as a change of its own.";
+	const everyone = "Comes back for everyone. Can be undone.";
 	// Anything moved out of it since stays where it was moved to.
 	return what === "delete group" || what === "merge groups" ? `${everyone} The group comes back with what was in it.` : everyone;
 }

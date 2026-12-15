@@ -102,10 +102,10 @@ function isNow(version: Pick<ItemVersion, "id" | "op">, latest: number | null): 
 function goBackNote(entity: ItemEntity, preview: Pick<ItemPreview, "gone" | "groupGone">): string {
 	const noun = NOUNS[entity];
 	const what = preview.gone
-		? `This ${noun} is deleted, so it comes back as this for everyone in this collection.`
-		: `This undoes every change to this ${noun} since, whoever made it, for everyone in this collection.`;
+		? `This ${noun} is deleted, so it comes back for everyone.`
+		: `Undoes every change to this ${noun} since, whoever made it, for everyone.`;
 	const group = preview.groupGone ? ` "${preview.groupGone}" has gone since, so it goes where that went, or in no group.` : "";
-	return `${what}${group} It's a change of its own, so it can be gone back on too.`;
+	return `${what}${group} Can be undone.`;
 }
 
 // What the row's called now it's gone back - or what it was, if nothing changed.

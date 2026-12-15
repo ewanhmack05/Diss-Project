@@ -4,7 +4,7 @@ import type { ChangeLine, Shown } from "./changes";
 
 function Value({ shown }: { shown: Shown }) {
 	return (
-		<span className={`history-change-value${shown.empty ? " history-change-value--empty" : ""}`} title={shown.text}>
+		<span className={`history-change-value${shown.empty ? " empty" : ""}`} title={shown.text}>
 			{shown.colour && <span className="history-swatch" style={{ background: shown.colour }} />}
 			{shown.text}
 		</span>
@@ -15,7 +15,7 @@ function Value({ shown }: { shown: Shown }) {
 // for something coming back that isn't there to change from.
 function ChangeValues({ line, toOnly = false }: { line: ChangeLine; toOnly?: boolean }) {
 	return (
-		<div className={`history-change-values history-change-values--${line.kind}`}>
+		<div className="history-change-values" data-kind={line.kind}>
 			{!toOnly && (
 				<>
 					<span className="history-change-froms">
@@ -38,7 +38,7 @@ function ChangeLineItem({ line, rows, toOnly }: { line: ChangeLine; rows?: strin
 		<li className="history-change">
 			<div className="history-change-head">
 				<span className="history-change-field">{line.field}</span>
-				{rows && <span className="history-change-rows">{rows}</span>}
+				{rows && <span className="pn-meta history-change-rows">{rows}</span>}
 			</div>
 			<ChangeValues line={line} toOnly={toOnly} />
 		</li>

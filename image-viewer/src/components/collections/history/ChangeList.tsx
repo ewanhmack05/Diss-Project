@@ -48,19 +48,15 @@ function ChangeList({
 		};
 	}, [authFetch, baseUrl, changeSetId]);
 
-	if (loaded.status === "loading") return <p className="collections-note">Loading what changed…</p>;
-	if (loaded.status === "error") return <p className="collections-note">Couldn't load what changed.</p>;
+	if (loaded.status === "loading") return <p className="pn-meta">Loading what changed…</p>;
+	if (loaded.status === "error") return <p className="pn-meta">Couldn't load what changed.</p>;
 
 	const lines = changeLines(loaded.result);
 	const deleted = deletedLine(loaded.result);
 	if (lines.length === 0 && !deleted) {
 		// An add needs nothing more than its label says.
 		if (loaded.result.created > 0) return null;
-		return (
-			<p className="collections-note">
-				Nothing was recorded for this change - it's from before changes were kept, or it saved what was already there.
-			</p>
-		);
+		return <p className="pn-meta history-wrap">Nothing recorded - it's from before changes were kept, or saved what was already there.</p>;
 	}
 
 	// Said once when every line is about the same rows - an edit to one
@@ -74,8 +70,8 @@ function ChangeList({
 
 	return (
 		<section className="history-changes">
-			<h4 className="history-changes-heading">What changed</h4>
-			{rows && <p className="history-change-on">{rows}</p>}
+			<h4 className="pn-sec-h">What changed</h4>
+			{rows && <p className="pn-meta history-change-on">{rows}</p>}
 			<ul className="history-change-list">
 				{deleted && (
 					<li className="history-change">
@@ -83,20 +79,14 @@ function ChangeList({
 							<span className="history-change-field">Deleted</span>
 						</div>
 						{onOpenItem && onAllDeleted && allDeleted ? (
-							<DeletedList
-								changeSetId={changeSetId}
-								total={loaded.result.deleted}
-								view={allDeleted}
-								onView={onAllDeleted}
-								onOpenItem={onOpenItem}
-							/>
+							<DeletedList changeSetId={changeSetId} total={loaded.result.deleted} view={allDeleted} onView={onAllDeleted} onOpenItem={onOpenItem} />
 						) : onOpenItem && (openable.length > 0 || all) ? (
 							<div className="history-deleted-rows">
 								{named.map((row) => (
 									<DeletedRowButton key={row.id} row={row} onOpenItem={onOpenItem} />
 								))}
 								{all && (
-									<button type="button" className="history-deleted-all" onClick={() => onAllDeleted?.({ page: 0, search: "" })}>
+									<button type="button" className="co-link history-deleted-all" onClick={() => onAllDeleted?.({ page: 0, search: "" })}>
 										{all}
 									</button>
 								)}

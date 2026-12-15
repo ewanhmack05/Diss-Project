@@ -4,7 +4,10 @@ import { useDialogContext } from "../../../context/DialogContext";
 import { useEmitEvent } from "../../../context/EventContext";
 import { useMessagingContext } from "../../../context/MessagingContext";
 import { usePresenceContext } from "../../../context/PresenceContext";
-import CollectionRow from "../CollectionRow";
+import CollectionRow, { type Go } from "../CollectionRow";
+import type { MenuItem } from "../../panel/MoreMenu";
+import peopleSvg from "../../../icons/people.svg?raw";
+import eyeSvg from "../../../icons/eye.svg?raw";
 import { useEndSession } from "../../realtime/useEndSession";
 import { sessionWhen } from "./sessions";
 
@@ -86,7 +89,7 @@ function SharedCollectionList({ collections, activeId, onExport, onImport }: Sha
 		});
 
 	return (
-		<ul className="collections-list">
+		<ul className="co-list">
 			{collections.map((collection) => {
 				const here = collection.collectionId === activeId;
 				const isSession = collection.kind === "session";
@@ -97,77 +100,47 @@ function SharedCollectionList({ collections, activeId, onExport, onImport }: Sha
 				// Not known (presence not connected) counts as someone in it.
 				const live = isSession && !collection.ended;
 				const empty = live && !(here && !dormant) && busySessions !== null && !busySessions.has(collection.collectionId);
+				const menu: MenuItem[] = [];
+				let go: Go | undefined = here
+					? undefined
+					: live && !empty
+						? { label: "Rejoin", onClick: () => open(collection.collectionId) }
+						: { label: "View", onClick: () => open(collection.collectionId, { viewOnly: live }) };
+				if (live && empty && isHost && collection.collectionId === current?.collectionId) {
+					// Looking without opening it up stays in the menu.
+					if (go) menu.push({ label: go.label, onSelect: go.onClick });
+					go = { label: "Reopen", accent: true, onClick: () => (here ? reopen() : open(collection.collectionId)) };
+				}
+				if (here && dormant && !empty) go = { label: "Rejoin", accent: true, onClick: reopen };
+				menu.push({ label: "Export", onSelect: () => onExport(collection) });
+				if (messaging !== "off") {
+					menu.push({
+						label: "Send",
+						onSelect: () =>
+							sendToSomeone({
+								label: `the whole of ${collection.collectionName}`,
+								pick: { kind: "collection", collectionId: collection.collectionId },
+							}),
+					});
+				}
+				if (canImport) menu.push({ label: "Import", onSelect: () => onImport(collection) });
+				if (live && isHost && !here && current && collection.collectionId !== current.collectionId) {
+					menu.push({ label: "End", danger: true, onSelect: () => confirmEnd(collection) });
+				}
+				if (isSession && !isHost) menu.push({ label: "Leave", danger: true, onSelect: () => confirmLeave(collection) });
+				// A live one is ended first, from RealTime, so nobody's left in it.
+				if (isSession && isHost && collection.ended) menu.push({ label: "Delete", danger: true, onSelect: () => confirmDelete(collection) });
 				return (
 					<CollectionRow
 						key={collection.collectionId}
 						collection={collection}
+						glyph={isSession ? peopleSvg : eyeSvg}
 						about={isSession ? sessionAbout(collection, user.id, empty) : `${ownerName(collection)} · read-only`}
 						when={isSession ? sessionWhen(collection) : undefined}
 						here={here}
-					>
-						{!here &&
-							(live && !empty ? (
-								<button type="button" className="collections-button" onClick={() => open(collection.collectionId)}>
-									Rejoin
-								</button>
-							) : (
-								<button type="button" className="collections-button" onClick={() => open(collection.collectionId, { viewOnly: live })}>
-									View
-								</button>
-							))}
-						{live && isHost && !here && current && collection.collectionId !== current.collectionId && (
-							<button type="button" className="collections-button collections-button--danger" onClick={() => confirmEnd(collection)}>
-								End
-							</button>
-						)}
-						{live && empty && isHost && collection.collectionId === current?.collectionId && (
-							<button
-								type="button"
-								className="collections-button collections-button--accent"
-								onClick={() => (here ? reopen() : open(collection.collectionId))}
-							>
-								Reopen
-							</button>
-						)}
-						{here && dormant && !empty && (
-							<button type="button" className="collections-button collections-button--accent" onClick={reopen}>
-								Rejoin
-							</button>
-						)}
-						<button type="button" className="collections-button" onClick={() => onExport(collection)}>
-							Export
-						</button>
-						{messaging !== "off" && (
-							<button
-								type="button"
-								className="collections-button"
-								onClick={() =>
-									sendToSomeone({
-										label: `the whole of ${collection.collectionName}`,
-										pick: { kind: "collection", collectionId: collection.collectionId },
-									})
-								}
-							>
-								Send
-							</button>
-						)}
-						{canImport && (
-							<button type="button" className="collections-button" onClick={() => onImport(collection)}>
-								Import
-							</button>
-						)}
-						{isSession && collection.myRole !== "owner" && (
-							<button type="button" className="collections-button collections-button--danger" onClick={() => confirmLeave(collection)}>
-								Leave
-							</button>
-						)}
-						{/* A live one is ended first, from RealTime, so nobody's left in it. */}
-						{isSession && collection.myRole === "owner" && collection.ended && (
-							<button type="button" className="collections-button collections-button--danger" onClick={() => confirmDelete(collection)}>
-								Delete
-							</button>
-						)}
-					</CollectionRow>
+						go={go}
+						menu={menu}
+					/>
 				);
 			})}
 		</ul>
