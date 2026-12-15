@@ -1,4 +1,5 @@
 import type { DockSide } from "../toolbar/dock";
+import type { GalleryView } from "./galleryView";
 
 // A slide as the tiler lists it (GET /slides - see its SlideCatalog). The
 // first block is what it's always sent; the rest came in with the gallery,
@@ -39,16 +40,18 @@ interface SlideSummary {
 	liveSessions: number;
 }
 
-// cards - a row each with everything about the slide. The strips are
-// thumbnails only, with arrows in a ribbon over them.
-type GalleryLayout = "cards" | "strip-vertical" | "strip-horizontal";
+// cards - a card each with everything about the slide, a page at a time.
+// cards-row and cards-column are the same cards in one long line along the
+// edge they're docked to. The strips are thumbnails only, with arrows.
+type GalleryLayout = "cards" | "cards-row" | "cards-column" | "strip-vertical" | "strip-horizontal";
 
-// Docked it's always a strip, running the way the edge does. Floating it's
-// whichever the toggle says.
-function galleryLayout(dockedSide: DockSide | null, expanded: boolean): GalleryLayout {
-	if (dockedSide === "left" || dockedSide === "right") return "strip-vertical";
-	if (dockedSide === "top" || dockedSide === "bottom") return "strip-horizontal";
-	return expanded ? "cards" : "strip-horizontal";
+// Cards or filmstrip is your own setting (see galleryView). Docked, either
+// runs the way the edge does.
+function galleryLayout(dockedSide: DockSide | null, view: GalleryView): GalleryLayout {
+	const cards = view === "cards";
+	if (dockedSide === "left" || dockedSide === "right") return cards ? "cards-column" : "strip-vertical";
+	if (dockedSide === "top" || dockedSide === "bottom") return cards ? "cards-row" : "strip-horizontal";
+	return cards ? "cards" : "strip-horizontal";
 }
 
 function slideName(slide: Pick<GallerySlide, "id" | "name">): string {

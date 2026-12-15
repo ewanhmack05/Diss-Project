@@ -54,6 +54,17 @@ public class PreferencesTests : IClassFixture<CellCountApiFactory>
     }
 
     [Fact]
+    public async Task Gallery_view_is_kept_apart_from_the_wheel()
+    {
+        var ann = As(NewUser("ann"));
+        (await PutAsync(ann, Slots)).EnsureSuccessStatusCode();
+        (await PutAsync(ann, "filmstrip", "/preferences/galleryView")).EnsureSuccessStatusCode();
+
+        Assert.Equal("filmstrip", (await GetAsync(ann, "/preferences/galleryView")).Value!.Value.GetString());
+        Assert.Equal(Slots, (await GetAsync(ann)).Value!.Value.Deserialize<string?[]>());
+    }
+
+    [Fact]
     public async Task Saving_again_replaces_it()
     {
         var ann = As(NewUser("ann"));

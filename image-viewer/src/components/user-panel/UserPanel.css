@@ -172,3 +172,13 @@
 .user-panel-button--danger:hover {
 	color: var(--danger);
 }
+
+/* Label, then its switch. */
+.user-panel-pref {
+	display: grid;
+	grid-template-columns: 7em minmax(0, 1fr);
+	align-items: center;
+	gap: 0.6em;
+	font-size: 0.9em;
+	color: var(--panel-text-2);
+}

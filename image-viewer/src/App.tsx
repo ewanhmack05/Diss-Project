@@ -72,6 +72,7 @@ import PresenceList from "./components/presence/PresenceList";
 import GuestEditPrompt from "./components/guest/GuestEditPrompt";
 import ShortcutWheel from "./components/shortcut-wheel/ShortcutWheel";
 import { ShortcutWheelContextProvider } from "./components/shortcut-wheel/ShortcutWheelContext";
+import { GalleryViewContextProvider, useGalleryViewContext } from "./context/GalleryViewContext";
 import type { EditPolicy } from "./components/realtime/editPolicy";
 import "./App.css";
 
@@ -164,7 +165,9 @@ function App({ source, tilerServiceUrl, annotationStoreUrl, realtimeHubUrl, mess
 																											<MessagingContextProvider baseUrl={messagingUrl}>
 																												<LayersContextProvider>
 																													<ShortcutWheelContextProvider baseUrl={annotationStoreUrl}>
-																														<ViewerShell fontSize={options?.fontSize} tools={options?.tools} storeUrl={annotationStoreUrl} />
+																														<GalleryViewContextProvider baseUrl={annotationStoreUrl}>
+																															<ViewerShell fontSize={options?.fontSize} tools={options?.tools} storeUrl={annotationStoreUrl} />
+																														</GalleryViewContextProvider>
 																													</ShortcutWheelContextProvider>
 																												</LayersContextProvider>
 																											</MessagingContextProvider>
@@ -227,6 +230,7 @@ interface ViewerShellProps {
 }
 
 function ViewerShell({ fontSize, tools, storeUrl }: ViewerShellProps) {
+	const galleryStrip = useGalleryViewContext().view === "filmstrip";
 	const { activeTools, toggleTool, raised } = useToolbarContext();
 	useClearPickedOnLeave();
 	const [positions, setPositions] = useState<Record<string, Position>>({});
@@ -374,7 +378,7 @@ function ViewerShell({ fontSize, tools, storeUrl }: ViewerShellProps) {
 		// with this panel on it, which is slim for the gallery on its own.
 		const probe = edgeProbeRefs[target.side].current;
 		const emPx = probe ? parseFloat(getComputedStyle(probe).fontSize) : 16;
-		const sized = edgeRectAtDepth(target.side, edgeRect, edgeSizeEm(target.side, [...others, id]) * emPx);
+		const sized = edgeRectAtDepth(target.side, edgeRect, edgeSizeEm(target.side, [...others, id], galleryStrip) * emPx);
 		setPreviewRect(computePreviewRect(target.side, target.activeRect, target.zoneRect, sized, others.length > 0));
 	};
 
@@ -496,7 +500,7 @@ function ViewerShell({ fontSize, tools, storeUrl }: ViewerShellProps) {
 	// (see DockZone.css and DockEdge.css) - top/bottom always own the full
 	// width, left/right just get whatever vertical space is left over. Each
 	// edge is as deep as what's on it (see dock.ts's edgeSizeEm).
-	const insetFor = (side: DockSide) => (openDocks[side].length > 0 ? `${edgeSizeEm(side, openDocks[side])}em` : "0em");
+	const insetFor = (side: DockSide) => (openDocks[side].length > 0 ? `${edgeSizeEm(side, openDocks[side], galleryStrip)}em` : "0em");
 	const shellStyle = {
 		...(fontSize ? { fontSize } : undefined),
 		"--dock-top-inset": insetFor("top"),
@@ -546,7 +550,7 @@ function ViewerShell({ fontSize, tools, storeUrl }: ViewerShellProps) {
 					<DockEdge
 						key={side}
 						side={side}
-						sizeEm={edgeSizeEm(side, openDocks[side])}
+						sizeEm={edgeSizeEm(side, openDocks[side], galleryStrip)}
 						zIndex={PANEL_Z_BASE + stackIndex(focusOrder, dockEdgeStackKey(side))}
 						onActivate={() => handleActivate(dockEdgeStackKey(side))}
 					>

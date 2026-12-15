@@ -2,6 +2,10 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { useDialogContext } from "../../context/DialogContext";
 import { useMessagingContext } from "../../context/MessagingContext";
 import SavedPager from "../saved/SavedPager";
+import { ListRow } from "../panel/GroupedList";
+import Icon from "../../icons/Icon";
+import tagSvg from "../../icons/tag.svg?raw";
+import chevronLeftSvg from "../../icons/chevron-left.svg?raw";
 import { changeLine, existingTag, missingSlides, slidesText, tagsOnSlides, tidyTag, type SlideTagChange } from "./slideTags";
 import type { SlideTags } from "./useSlideTags";
 import type { GallerySlide } from "./slides";
@@ -35,7 +39,7 @@ function TagForm({ label, start = "", submit, suggest, onSave, onCancel }: TagFo
 	return (
 		<form className="gallery-tag-form" onSubmit={save}>
 			<input
-				className="gallery-search-input"
+				className="pn-field"
 				aria-label={label}
 				placeholder={label}
 				list={listId}
@@ -50,11 +54,11 @@ function TagForm({ label, start = "", submit, suggest, onSave, onCancel }: TagFo
 					<option key={existing} value={existing} />
 				))}
 			</datalist>
-			<button type="submit" className="gallery-bar-button" disabled={!tag || saving}>
+			<button type="submit" className="pn-btn pn-btn-primary" disabled={!tag || saving}>
 				{submit}
 			</button>
 			{onCancel && (
-				<button type="button" className="gallery-bar-button gallery-bar-button--plain" onClick={onCancel}>
+				<button type="button" className="pn-btn" onClick={onCancel}>
 					Cancel
 				</button>
 			)}
@@ -77,18 +81,13 @@ function PickedBar({ slideTags, picked, onDone }: PickedBarProps) {
 		if (having.length > 0) void slideTags.remove(having, tag);
 	};
 	return (
-		<div className="gallery-picked" role="toolbar" aria-label="Picked slides">
-			<span className="gallery-bar-text">{picked.length === 0 ? "Pick slides to tag" : `${slidesText(picked.length)} picked`}</span>
+		<div className="pn-foot gallery-picked" role="toolbar" aria-label="Picked slides">
+			<span className="pn-meta">{picked.length === 0 ? "Pick slides to tag" : `${slidesText(picked.length)} picked`}</span>
 			{picked.length > 0 && slideTags.status === "ready" && (
-				<TagForm
-					label="Tag them"
-					submit="Add tag"
-					suggest={slideTags.tags.map(({ tag }) => tag)}
-					onSave={(tag) => slideTags.add(picked, tag)}
-				/>
+				<TagForm label="Tag them" submit="Add tag" suggest={slideTags.tags.map(({ tag }) => tag)} onSave={(tag) => slideTags.add(picked, tag)} />
 			)}
 			{on.length > 0 && (
-				<select className="gallery-select" aria-label="Take a tag off the picked slides" value="" onChange={(e) => takeOff(e.target.value)}>
+				<select className="pn-field" aria-label="Take a tag off the picked slides" value="" onChange={(e) => takeOff(e.target.value)}>
 					<option value="" disabled>
 						Take off…
 					</option>
@@ -99,10 +98,19 @@ function PickedBar({ slideTags, picked, onDone }: PickedBarProps) {
 					))}
 				</select>
 			)}
-			<button type="button" className="gallery-bar-button gallery-bar-button--plain" onClick={onDone}>
+			<button type="button" className="pn-btn" onClick={onDone}>
 				Done
 			</button>
 		</div>
+	);
+}
+
+function BackButton({ label, onClick }: { label: string; onClick: () => void }) {
+	return (
+		<button type="button" className="pn-btn" onClick={onClick}>
+			<Icon svg={chevronLeftSvg} size={12} />
+			{label}
+		</button>
 	);
 }
 
@@ -114,19 +122,17 @@ interface TagListProps {
 	// After a rename, merge or delete, so a filter on it follows.
 	onRenamed: (from: string, to: string | null) => void;
 	onBack: () => void;
+	onHistory: () => void;
 }
 
-// Every tag, with how many slides have it, and renaming (into another tag
-// merges them), sending and deleting it. Renaming and deleting can be put
-// back, from the toast or the history.
-function TagList({ slideTags, slides, onShow, onRenamed, onBack }: TagListProps) {
+// Every tag, with how many slides have it. Click one to show its slides; its
+// menu renames (into another tag merges them), sends or deletes it. Renaming
+// and deleting can be put back, from the toast or the history.
+function TagList({ slideTags, slides, onShow, onRenamed, onBack, onHistory }: TagListProps) {
 	const { showDialog } = useDialogContext();
 	const { status: messaging, sendToSomeone } = useMessagingContext();
 	const [renaming, setRenaming] = useState<string | null>(null);
-	const [history, setHistory] = useState(false);
 	const all = slideTags.tags.map(({ tag }) => tag);
-
-	if (history) return <TagHistory slideTags={slideTags} onBack={() => setHistory(false)} />;
 
 	const rename = async (from: string, typed: string) => {
 		const into = existingTag(slideTags.tags, typed);
@@ -159,62 +165,54 @@ function TagList({ slideTags, slides, onShow, onRenamed, onBack }: TagListProps)
 		});
 
 	return (
-		<div className="gallery-history">
-			<div className="gallery-picked">
-				<button type="button" className="gallery-bar-button" onClick={onBack}>
-					Back to slides
-				</button>
-				<button type="button" className="gallery-bar-button" onClick={() => setHistory(true)}>
+		<div className="gallery-view">
+			<div className="gallery-view-bar">
+				<BackButton label="Slides" onClick={onBack} />
+				<button type="button" className="pn-btn" onClick={onHistory}>
 					Tag history
 				</button>
 			</div>
-			{slideTags.status === "error" && <p className="gallery-note">Couldn't load the tags.</p>}
-			{slideTags.status === "ready" && slideTags.tags.length === 0 && (
-				<p className="gallery-note">No slide has a tag yet. Press Select, pick some slides and tag them.</p>
-			)}
-			<ul className="gallery-history-list themed-scroll">
-				{slideTags.tags.map(({ tag, slideIds }) => {
-					const missing = missingSlides(slides, slideIds).length;
-					return (
-						<li key={tag} className="gallery-history-row">
-							{renaming === tag ? (
-								<TagForm label="New name" start={tag} submit="Rename" suggest={all} onSave={(to) => rename(tag, to)} onCancel={() => setRenaming(null)} />
-							) : (
-								<>
-									<span className="gallery-history-line">
-										<span className="gallery-tag-name">{tag}</span>
-										<span className="gallery-bar-text">
-											{slidesText(slideIds.length)}
-											{missing > 0 ? ` · ${missing.toLocaleString("en-GB")} not on this tile server` : ""}
-										</span>
-									</span>
-									<span className="gallery-tag-actions">
-										<button type="button" className="gallery-bar-button" onClick={() => onShow(tag)}>
-											Show
-										</button>
-										<button type="button" className="gallery-bar-button" onClick={() => setRenaming(tag)}>
-											Rename
-										</button>
-										{messaging !== "off" && (
-											<button
-												type="button"
-												className="gallery-bar-button"
-												title={`Send the slides tagged ${tag} to someone`}
-												onClick={() => sendToSomeone({ label: `Tag: ${tag}`, slideTag: { tag, slideIds } })}
-											>
-												Send
-											</button>
-										)}
-										<button type="button" className="gallery-bar-button gallery-bar-button--danger" onClick={() => confirmDelete(tag, slideIds.length)}>
-											Delete
-										</button>
-									</span>
-								</>
-							)}
-						</li>
-					);
-				})}
-			</ul>
+			<div className="gallery-view-body themed-scroll">
+				{slideTags.status === "error" && <p className="pn-empty">Couldn't load the tags.</p>}
+				{slideTags.status === "ready" && slideTags.tags.length === 0 && <p className="pn-empty">No tags yet. Select slides to tag them.</p>}
+				<ul className="gallery-list" aria-label="Tags">
+					{slideTags.tags.map(({ tag, slideIds }) => {
+						const missing = missingSlides(slides, slideIds).length;
+						if (renaming === tag) {
+							return (
+								<li key={tag} className="gallery-list-form">
+									<TagForm
+										label="New name"
+										start={tag}
+										submit="Rename"
+										suggest={all}
+										onSave={(to) => rename(tag, to)}
+										onCancel={() => setRenaming(null)}
+									/>
+								</li>
+							);
+						}
+						return (
+							<ListRow
+								key={tag}
+								glyph={<Icon svg={tagSvg} size={14} />}
+								name={tag}
+								meta={`${slidesText(slideIds.length)}${missing > 0 ? ` · ${missing.toLocaleString("en-GB")} not here` : ""}`}
+								open={false}
+								onOpen={() => onShow(tag)}
+								menu={[
+									{ label: "Show slides", onSelect: () => onShow(tag) },
+									{ label: "Rename", onSelect: () => setRenaming(tag) },
+									...(messaging !== "off"
+										? [{ label: "Send", onSelect: () => sendToSomeone({ label: `Tag: ${tag}`, slideTag: { tag, slideIds } }) }]
+										: []),
+									{ label: "Delete", danger: true, onSelect: () => confirmDelete(tag, slideIds.length) },
+								]}
+							/>
+						);
+					})}
+				</ul>
+			</div>
 		</div>
 	);
 }
@@ -251,14 +249,12 @@ function TagHistory({ slideTags, onBack }: { slideTags: SlideTags; onBack: () =>
 	};
 
 	return (
-		<div className="gallery-history">
-			<div className="gallery-picked">
-				<button type="button" className="gallery-bar-button" onClick={onBack}>
-					Back to tags
-				</button>
+		<div className="gallery-view">
+			<div className="gallery-view-bar">
+				<BackButton label="Tags" onClick={onBack} />
 				<button
 					type="button"
-					className="gallery-bar-button gallery-bar-button--plain"
+					className="pn-btn"
 					onClick={() => {
 						reload();
 						setLoads((count) => count + 1);
@@ -267,29 +263,31 @@ function TagHistory({ slideTags, onBack }: { slideTags: SlideTags; onBack: () =>
 					Refresh
 				</button>
 			</div>
-			{failed && <p className="gallery-note">Couldn't load the tag history.</p>}
-			{!failed && changes === null && <p className="gallery-note">Loading…</p>}
-			{!failed && changes?.length === 0 && <p className="gallery-note">Nobody's tagged a slide yet.</p>}
-			{!failed && changes && changes.length > 0 && (
-				<ul className="gallery-history-list themed-scroll">
-					{changes.map((change) => (
-						<li key={change.id} className="gallery-history-row">
-							<span className="gallery-history-line">
-								{changeLine(change)}
-								<time className="gallery-bar-text" dateTime={change.created}>
-									{new Date(change.created).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
-								</time>
-							</span>
-							{change.canPutBack && (
-								<button type="button" className="gallery-bar-button" onClick={() => void putBack(change.id)}>
-									Put back
-								</button>
-							)}
-						</li>
-					))}
-				</ul>
-			)}
-			<div className="gallery-pager">
+			<div className="gallery-view-body themed-scroll">
+				{failed && <p className="pn-empty">Couldn't load the tag history.</p>}
+				{!failed && changes === null && <p className="pn-empty">Loading…</p>}
+				{!failed && changes?.length === 0 && <p className="pn-empty">No tag changes yet.</p>}
+				{!failed && changes && changes.length > 0 && (
+					<ul className="gallery-list" aria-label="Tag history">
+						{changes.map((change) => (
+							<li key={change.id} className="pn-row gallery-history-row">
+								<span className="gallery-history-line">
+									{changeLine(change)}
+									<time className="pn-meta" dateTime={change.created}>
+										{new Date(change.created).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
+									</time>
+								</span>
+								{change.canPutBack && (
+									<button type="button" className="pn-btn" onClick={() => void putBack(change.id)}>
+										Put back
+									</button>
+								)}
+							</li>
+						))}
+					</ul>
+				)}
+			</div>
+			<div className="pn-foot gallery-pager">
 				<SavedPager page={page} total={total} pageSize={HISTORY_PAGE} loading={changes === null} onPage={setPage} />
 			</div>
 		</div>
@@ -311,28 +309,28 @@ interface SentTagNoteProps {
 function SentTagNote({ sent, slides, status, onTag, onClear }: SentTagNoteProps) {
 	const [tagging, setTagging] = useState(false);
 	const missing = missingSlides(slides, sent.slideIds);
-	const why = status === "ready" ? `No slide is tagged ${sent.tag} any more - it's been deleted or renamed since it was sent.` : `Couldn't look up ${sent.tag}.`;
+	const why = status === "ready" ? `${sent.tag} is gone.` : `Couldn't look up ${sent.tag}.`;
 	return (
 		<div className="gallery-sent">
-			<p className="gallery-sent-text">
-				{why} These are the {slidesText(sent.slideIds.length)} that had it then
-				{missing.length > 0 ? `, ${missing.length.toLocaleString("en-GB")} of them not on this tile server` : ""}.
+			<p className="pn-note warn">
+				{why} Showing the {slidesText(sent.slideIds.length)} that had it
+				{missing.length > 0 ? ` (${missing.length.toLocaleString("en-GB")} not on this server)` : ""}.
 			</p>
 			<div className="gallery-sent-actions">
 				{onTag && sent.slideIds.length > 0 && (
 					<button
 						type="button"
-						className="gallery-bar-button"
+						className="pn-btn"
 						disabled={tagging}
 						onClick={() => {
 							setTagging(true);
 							void onTag().finally(() => setTagging(false));
 						}}
 					>
-						Tag them {sent.tag} again
+						Tag them again
 					</button>
 				)}
-				<button type="button" className="gallery-bar-button gallery-bar-button--plain" onClick={onClear}>
+				<button type="button" className="pn-btn" onClick={onClear}>
 					Show all slides
 				</button>
 			</div>
@@ -340,4 +338,4 @@ function SentTagNote({ sent, slides, status, onTag, onClear }: SentTagNoteProps)
 	);
 }
 
-export { PickedBar, SentTagNote, TagList };
+export { PickedBar, SentTagNote, TagHistory, TagList };

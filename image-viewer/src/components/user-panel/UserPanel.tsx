@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAuthContext } from "../../context/AuthContext";
 import { useDialogContext } from "../../context/DialogContext";
+import { useGalleryViewContext } from "../../context/GalleryViewContext";
 import WheelSettings from "../shortcut-wheel/WheelSettings";
 import EditDetails from "./EditDetails";
 import "./UserPanel.css";
@@ -66,68 +67,95 @@ function Account() {
 			title: "Deactivate your account?",
 			message:
 				"You'll be signed out and won't be able to sign in again. What you've made and sent stays, under your name, and people see you as deactivated. Only an admin can turn it back on.",
-			actions: [
-				{ label: "Deactivate account", variant: "danger", onClick: deactivate },
-				{ label: "Cancel" },
-			],
+			actions: [{ label: "Deactivate account", variant: "danger", onClick: deactivate }, { label: "Cancel" }],
 		});
 	return (
-		<section className="user-panel-section" aria-labelledby="user-panel-you">
-
-			<h3 id="user-panel-name" className="user-panel-name">
-				You
-				{/* A guest has no account to edit. */}
-				{!user.guest && (
-					<button type="button" className="user-panel-edit" onClick={() => setEditing(true)}>
-						Edit Details
-					</button>
-				)}
-			</h3>
-			<h3 id="user-panel-name" className="user-panel-heading">
-				Name: {user.name}
-			</h3>
-			<h3 id="user-panel-username" className="user-panel-heading">
-				{user.guest ? `Guest User` : `Username: ${user.username}`}
-			</h3>
-			<h3 id="user-panel-email" className="user-panel-heading">
-				Email: {user.email}
-			</h3>
-			<div className="user-panel-buttons">
-				{user.guest ? (
-					<>
-						<button type="button" className="user-panel-button" onClick={() => signIn(false)}>
-							Sign in
+		<>
+			<section className="user-panel-section" aria-labelledby="user-panel-you">
+				<h3 id="user-panel-name" className="user-panel-name">
+					You
+					{/* A guest has no account to edit. */}
+					{!user.guest && (
+						<button type="button" className="user-panel-edit" onClick={() => setEditing(true)}>
+							Edit Details
 						</button>
-						<button type="button" className="user-panel-button" onClick={signOut}>
-							Leave
-						</button>
-					</>
-				) : (
-					<>
-						<button type="button" className="user-panel-button" onClick={changePassword} title="Opens Keycloak's password page, then brings you back here">
-							Change password
-						</button>
-						<button type="button" className="user-panel-button" onClick={switchUser}>
-							Switch user
-						</button>
-						<button type="button" className="user-panel-button" onClick={signOut}>
-							Sign out
-						</button>
-					</>
-				)}
-			</div>
-			{!user.guest && deactivateAccount && (
-				<>
-					<button type="button" className="user-panel-button user-panel-button--danger" onClick={confirmDeactivate} disabled={deactivating}>
-						{deactivating ? "Deactivating…" : "Deactivate account"}
-					</button>
-					{problem && (
-						<p className="user-panel-error" role="alert">
-							{problem}
-						</p>
 					)}
-				</>
-			)}
+				</h3>
+				<h3 id="user-panel-name" className="user-panel-heading">
+					Name: {user.name}
+				</h3>
+				<h3 id="user-panel-username" className="user-panel-heading">
+					{user.guest ? `Guest User` : `Username: ${user.username}`}
+				</h3>
+				<h3 id="user-panel-email" className="user-panel-heading">
+					Email: {user.email}
+				</h3>
+				<div className="user-panel-buttons">
+					{user.guest ? (
+						<>
+							<button type="button" className="user-panel-button" onClick={() => signIn(false)}>
+								Sign in
+							</button>
+							<button type="button" className="user-panel-button" onClick={signOut}>
+								Leave
+							</button>
+						</>
+					) : (
+						<>
+							<button
+								type="button"
+								className="user-panel-button"
+								onClick={changePassword}
+								title="Opens Keycloak's password page, then brings you back here"
+							>
+								Change password
+							</button>
+							<button type="button" className="user-panel-button" onClick={switchUser}>
+								Switch user
+							</button>
+							<button type="button" className="user-panel-button" onClick={signOut}>
+								Sign out
+							</button>
+						</>
+					)}
+				</div>
+				{!user.guest && deactivateAccount && (
+					<>
+						<button type="button" className="user-panel-button user-panel-button--danger" onClick={confirmDeactivate} disabled={deactivating}>
+							{deactivating ? "Deactivating…" : "Deactivate account"}
+						</button>
+						{problem && (
+							<p className="user-panel-error" role="alert">
+								{problem}
+							</p>
+						)}
+					</>
+				)}
+			</section>
+			<Preferences />
+		</>
+	);
+}
+
+// Your own settings that aren't the wheel. Saved for you (see GalleryViewContext).
+function Preferences() {
+	const { view, setView } = useGalleryViewContext();
+	return (
+		<section className="user-panel-section" aria-labelledby="user-panel-preferences">
+			<h3 id="user-panel-preferences" className="pn-sec-h">
+				Preferences
+			</h3>
+			<div className="user-panel-pref">
+				<span id="user-panel-gallery-view">Gallery view</span>
+				<div className="pn-seg" role="group" aria-labelledby="user-panel-gallery-view">
+					<button type="button" aria-pressed={view === "cards"} onClick={() => setView("cards")}>
+						Cards
+					</button>
+					<button type="button" aria-pressed={view === "filmstrip"} onClick={() => setView("filmstrip")}>
+						Filmstrip
+					</button>
+				</div>
+			</div>
 		</section>
 	);
 }

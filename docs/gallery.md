@@ -11,9 +11,17 @@ A toolbar button, second after fullscreen, opens a panel like any other.
 | Where the panel is      | What it shows                                                                                                           |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Floating, cards         | A card per slide - picture, name, size in pixels, max zoom and µm per pixel, real size, kind and channels, file size, collections, live sessions, who's on it now. 24 to a page |
-| Floating, filmstrip     | Pictures only in a row, with the name in a bar under each. The button at the top switches between the two              |
-| Docked left or right    | Always a filmstrip, running down the edge                                                                                |
-| Docked top or bottom    | Always a filmstrip, running along the edge, with the search box and Filter button down its left                         |
+| Floating, filmstrip     | Pictures only in a long row (the panel is 44em, or the window less 2em), with the name in a bar under each             |
+| Docked left or right    | Cards in one column, picture on top, or a filmstrip, running down the edge                                               |
+| Docked top or bottom    | Cards in one row (21em each, scrolling sideways), or a filmstrip, running along the edge, with search and Filter down its left |
+
+Cards or filmstrip is your own setting - **Gallery view** under Preferences
+in the user panel's Account tab, cards to start with. It's the
+`galleryView` preference in annotation-store (`GalleryViewContext.tsx`,
+saved the same way as the shortcut wheel): signed in it follows you to any
+browser, with a copy in this browser that shows straight away; a change the
+store didn't get is marked unsynced and sent again next time, and a failed
+save shows the usual settings toast. A guest's is kept for the tab only.
 
 Down the side the pictures are smaller and a fixed size (8em). Along the top
 or bottom they're as big as fits over the scrollbar - the list is a size
@@ -27,9 +35,10 @@ shrinks to fit - 11em at the sides, 14em along the top or bottom, against
 with another panel and it goes back to the usual size, since that panel needs
 the room.
 
-A filmstrip has the arrows on a ribbon floating over the bottom of it, with
-"3 of 4" between them. Along the top or bottom it sits just above the
-scrollbar, so all of the scrollbar can be dragged. The open slide has an outline, and a dot by a
+A filmstrip has the arrows on a ribbon under it, with "3 of 4" between
+them - beside it along the top or bottom, so it takes no height from the
+pictures. It's in the flow, so it never covers the last picture or the
+scrollbar. The open slide has an outline, and a dot by a
 name means someone's working on it now - a live session you're in, or
 someone online with it open.
 

@@ -65,7 +65,7 @@ any edge of the screen - two panels on the same edge split it evenly.
   the colour and placed-by summary annotation-store sends instead
 - **Gallery** - every slide the tiler has, as cards (size, zoom, real size,
   channels, collections, who's on it) or a filmstrip, and going to another
-  without a reload. Docked it's always a filmstrip. Asks first if you'd lose
+  without a reload. Which one is your own setting, in the user panel. Asks first if you'd lose
   something - see [docs/gallery.md](../docs/gallery.md)
 - **Rotate** - rotate the slide view
 - **Ruler** - measure a straight-line distance, shown in µm using the slide's

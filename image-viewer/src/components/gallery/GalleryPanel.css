@@ -5,136 +5,83 @@
 	flex-direction: column;
 	flex: 1;
 	min-height: 0;
-	font-family: var(--sans);
-	color: var(--chrome-text);
 }
 
-.gallery-bar {
+.gallery-main {
 	display: flex;
-	flex-shrink: 0;
-	align-items: center;
-	justify-content: space-between;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+}
+
+/* Along the top or bottom the search and filter sit in a column on the left,
+   so they don't take height from the pictures. */
+.gallery--wide .gallery-main {
+	flex-direction: row;
+}
+
+.gallery-top {
+	flex: none;
+	display: flex;
+	flex-direction: column;
 	gap: 0.5em;
-	padding: 0.5em 0.8em;
-	border-bottom: 1px solid var(--white-10);
+	padding: 0.75em 0.9em 0.25em;
 }
 
-.gallery-bar-text {
-	font-size: 0.82em;
-	color: var(--chrome-text-secondary);
+.gallery--docked .gallery-top {
+	padding: 0.5em 0.5em 0.25em;
 }
 
-.gallery-bar-button,
-.gallery-ribbon-button {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.4em;
-	font-family: var(--sans);
-	font-weight: 600;
-	color: var(--chrome-text);
-	background: var(--white-08);
-	border: none;
-	border-radius: 0.3125rem;
-	cursor: pointer;
-	transition: color 200ms cubic-bezier(0.4, 0, 0.2, 1);
+.gallery--wide .gallery-top {
+	flex: 0 0 13em;
+	padding: 0.6em;
+	overflow-y: auto;
+	border-right: 1px solid var(--panel-line);
 }
 
-.gallery-bar-button {
-	padding: 0.4em 0.7em;
-	font-size: 0.85em;
-}
-
-.gallery-bar-button:hover,
-.gallery-ribbon-button:hover:not(:disabled) {
-	color: var(--accent);
-}
-
-.gallery-note {
+.gallery-status {
 	margin: 0;
-	padding: 0.8em;
-	font-size: 0.82em;
-	line-height: 1.45;
-	color: var(--chrome-text-secondary);
+}
+
+.gallery-search {
+	margin-bottom: 0;
+}
+
+.gallery-search .pn-field {
+	flex: 1;
+	min-width: 0;
+}
+
+/* Down the side there's only room for the filter icon - its name is its label. */
+.gallery--docked:not(.gallery--wide) .saved-filter-toggle-text {
+	display: none;
+}
+
+.gallery--wide .gallery-search {
+	flex-direction: column;
+}
+
+.gallery--wide .gallery-search .pn-field {
+	flex: none;
+}
+
+.gallery--wide .gallery-search .saved-filter-toggle {
+	justify-content: center;
+	min-height: 2.6em;
 }
 
 /* Nothing matches the search and filters - with a way back. */
 .gallery-none {
 	display: flex;
 	flex-direction: column;
-	align-items: flex-start;
+	align-items: center;
 	gap: 0.6em;
-}
-
-.gallery-none .gallery-bar-button {
-	padding: 0.4em 0.7em;
-	font-size: 1em;
-}
-
-/* The search box and Filter button (a .saved-search-row) - under the bar
-   floating, at the top of a strip down the side, and down the left of a strip
-   along the top or bottom, so they don't take height from the pictures. */
-.gallery-search {
-	padding: 0.5em 0.8em 0;
-	margin-bottom: 0;
-}
-
-.gallery-search-input {
-	box-sizing: border-box;
-	width: 100%;
-	padding: 0.45em 0.5em;
-	font-family: var(--sans);
-	font-size: 0.9em;
-	color: var(--chrome-text);
-	background: var(--white-06);
-	border: 1px solid transparent;
-	border-radius: 0.3125rem;
-}
-
-.gallery-search-input:focus {
-	outline: none;
-	border-color: var(--accent);
-}
-
-.gallery--docked.gallery--strip-vertical .gallery-search {
-	padding: 0.5em 0.5em 0;
-}
-
-/* Down the side there's only room for the filter icon - its name is its label. */
-.gallery--strip-vertical .saved-filter-toggle-text {
-	display: none;
-}
-
-.gallery--strip-vertical .saved-filter-toggle {
-	padding: 0 0.5em;
-}
-
-.gallery--docked.gallery--strip-horizontal {
-	flex-direction: row;
-}
-
-.gallery--docked.gallery--strip-horizontal .gallery-search {
-	flex: 0 0 11em;
-	flex-direction: column;
-	padding: 0.5em 0 0.5em 0.5em;
-}
-
-/* The row's flex: 1 would stretch the box down the column. */
-.gallery--docked.gallery--strip-horizontal .gallery-search input[type="search"] {
-	flex: 0 0 auto;
-}
-
-.gallery--docked.gallery--strip-horizontal .gallery-search .saved-filter-toggle {
-	justify-content: center;
-	padding: 0.4em 0.7em;
 }
 
 /* Under the cards - SavedPager, which shows nothing on one page. */
 .gallery-pager {
-	flex-shrink: 0;
-	display: flex;
 	justify-content: center;
-	padding: 0.4em 0.8em 0.6em;
-	border-top: 1px solid var(--white-10);
 }
 
 .gallery-pager:empty {
@@ -149,8 +96,8 @@
 	flex-shrink: 0;
 	aspect-ratio: 1;
 	overflow: hidden;
-	background: var(--white-05);
-	border-radius: 0.25em;
+	background: var(--panel-raised);
+	border-radius: 0.4em;
 }
 
 .gallery-thumb img {
@@ -164,80 +111,140 @@
 .gallery-cards {
 	display: flex;
 	flex-direction: column;
+	flex: 1;
+	min-height: 0;
 	gap: 0.5em;
 	margin: 0;
-	padding: 0.8em;
+	padding: 0.5em 0.9em 0.9em;
 	list-style: none;
 	overflow-y: auto;
-	scrollbar-width: thin;
-	scrollbar-color: var(--white-22) transparent;
+}
+
+.gallery--docked .gallery-cards {
+	padding: 0.5em;
 }
 
 .gallery-card {
 	display: flex;
-	gap: 0.7em;
+	gap: 0.75em;
 	width: 100%;
-	padding: 0.5em;
+	padding: 0.6em;
 	text-align: left;
 	font: inherit;
 	color: inherit;
-	background: var(--white-03);
-	border: 1px solid var(--white-10);
-	border-radius: 0.4em;
+	background: var(--panel-raised);
+	border: 1px solid var(--panel-line);
+	border-radius: 0.6em;
 	cursor: pointer;
 }
 
 .gallery-card:hover {
-	border-color: var(--white-30);
+	border-color: var(--panel-text-3);
 }
 
-.gallery-card--current {
-	border-color: var(--accent);
+.gallery-card--current,
+.gallery-card--current:hover {
+	outline: 2px solid var(--panel-accent);
+	outline-offset: -1px;
 	cursor: default;
 }
 
 .gallery-card .gallery-thumb {
-	width: 6.5em;
+	width: 5em;
 	align-self: flex-start;
 }
 
 .gallery-card-about {
 	display: flex;
 	flex-direction: column;
-	gap: 0.15em;
+	gap: 0.1em;
 	min-width: 0;
 }
 
 /* Wraps rather than cut off - scanner names are long and full of underscores. */
 .gallery-card-name {
-	font-size: 1em;
 	font-weight: 600;
 	overflow-wrap: anywhere;
 }
 
 .gallery-card-id,
 .gallery-card-line {
-	font-size: 0.8em;
+	font-size: 0.85em;
 	line-height: 1.4;
-	color: var(--chrome-text-secondary);
+	color: var(--panel-text-2);
+}
+
+.gallery-card-id {
+	color: var(--panel-text-3);
+	overflow-wrap: anywhere;
 }
 
 .gallery-card-line--work {
-	margin-top: 0.3em;
-	color: var(--chrome-text);
+	margin-top: 0.2em;
+	color: var(--panel-text);
 }
 
 .gallery-card-line--live,
 .gallery-card-line--current {
-	color: var(--accent);
+	color: var(--panel-accent);
 }
 
-/* Strips - pictures only, with the arrows on a ribbon floating over the
-   bottom. The list leaves room under the last one so the ribbon never hides
-   it. */
-.gallery-strip {
-	position: relative;
+.gallery-card-line--current {
+	font-weight: 600;
+}
+
+.gallery-card-tags {
 	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25em;
+	margin-top: 0.2em;
+}
+
+.gallery-card-tag {
+	padding: 0.05em 0.5em;
+	font-size: 0.8em;
+	color: var(--panel-accent);
+	background: var(--panel-accent-soft);
+	border-radius: 999px;
+	overflow-wrap: anywhere;
+}
+
+/* Docked along the top or bottom: one row of cards, scrolling sideways. A
+   card is cut off at the edge's height - its tooltip has the scanner. */
+.gallery--cards-row .gallery-cards {
+	flex-direction: row;
+	overflow-x: auto;
+	overflow-y: hidden;
+}
+
+.gallery--cards-row .gallery-cards > li {
+	flex: none;
+	width: 21em;
+}
+
+.gallery--cards-row .gallery-card {
+	height: 100%;
+	overflow: hidden;
+}
+
+/* Docked down the side there's no room beside the picture, so it goes on
+   top as a band across the middle of the slide. */
+.gallery--cards-column .gallery-card {
+	flex-direction: column;
+	gap: 0.5em;
+	padding: 0.4em;
+}
+
+.gallery--cards-column .gallery-card .gallery-thumb {
+	width: 100%;
+	aspect-ratio: 2;
+}
+
+/* Strips - pictures only, with the arrows on a ribbon under them (beside
+   them along the top or bottom). */
+.gallery-strip {
+	display: flex;
+	flex-direction: column;
 	flex: 1;
 	min-width: 0;
 	min-height: 0;
@@ -246,31 +253,27 @@
 .gallery-strip-list {
 	display: flex;
 	flex: 1;
+	min-width: 0;
+	min-height: 0;
 	gap: 0.5em;
 	margin: 0;
 	padding: 0.5em;
 	list-style: none;
-	scrollbar-width: thin;
-	scrollbar-color: var(--white-22) transparent;
 }
 
 .gallery-strip--vertical .gallery-strip-list {
 	flex-direction: column;
-	padding-bottom: 3.2em;
 	overflow-y: auto;
 }
 
-/* The scrollbar along the bottom is how you get along a long row, so the
-   ribbon sits above it rather than on it (see .gallery-ribbon), and the list
-   leaves room under the pictures for both. A thin scrollbar is at most about
-   11px in any browser, and none where they float over. */
+/* The scrollbar along the bottom is how you get along a long row. A thin
+   one is at most about 11px in any browser, and none where they float over. */
 .gallery-strip--horizontal {
 	--strip-scrollbar: 12px;
 }
 
 .gallery-strip--horizontal .gallery-strip-list {
 	flex-direction: row;
-	padding-bottom: 3.6em;
 	overflow-x: auto;
 	overflow-y: hidden;
 }
@@ -287,17 +290,17 @@
 	color: inherit;
 	background: none;
 	border: 2px solid transparent;
-	border-radius: 0.4em;
+	border-radius: 0.6em;
 	cursor: pointer;
 }
 
 .gallery-tile:hover {
-	border-color: var(--white-30);
+	border-color: var(--panel-line);
 }
 
 .gallery-tile--current,
 .gallery-tile--current:hover {
-	border-color: var(--accent);
+	border-color: var(--panel-accent);
 	cursor: default;
 }
 
@@ -310,9 +313,20 @@
 	width: 100%;
 }
 
-/* 7em squares floating. */
-.gallery-strip--horizontal .gallery-thumb {
-	height: 7em;
+/* Floating, the strip is long and the pictures small, so more fit at once. */
+.gallery--strip-horizontal:not(.gallery--docked) .gallery-strip-list {
+	gap: 0.3em;
+	padding: 0.4em 0.4em 0.3em;
+}
+
+.gallery--strip-horizontal:not(.gallery--docked) .gallery-thumb {
+	height: 5.5em;
+}
+
+/* The floating panel is 20em (DraggablePanel.css) - the filmstrip gets a
+   longer one, as long as the window allows. */
+.draggable-panel:not(.draggable-panel--docked):has(.gallery--strip-horizontal) {
+	width: min(44em, calc(100vw - 2em));
 }
 
 /* Down the side they're smaller and fixed, so the strip doesn't take a big
@@ -322,13 +336,16 @@
 	height: 8em;
 }
 
-/* Along the top or bottom the arrows don't get a row of their own - the
-   ribbon floats over the bottom of the pictures. The pictures are as big as
-   fits over the scrollbar: a fixed size didn't fit, so the scrollbar went
-   past the bottom of the panel and was cut off. The list is a size container
-   so 100cqh is its height inside the padding - the scrollbar not taken off. */
+.gallery--docked .gallery-strip--vertical .gallery-tile {
+	width: auto;
+	margin: 0 auto;
+}
+
+/* Along the top or bottom the pictures are as big as fits over the
+   scrollbar: a fixed size didn't fit, so the scrollbar went past the bottom
+   of the panel and was cut off. The list is a size container so 100cqh is
+   its height inside the padding - the scrollbar not taken off. */
 .gallery--docked .gallery-strip--horizontal .gallery-strip-list {
-	padding-bottom: 0.5em;
 	container-type: size;
 }
 
@@ -346,14 +363,9 @@
 	height: 1.8em;
 }
 
-.gallery--docked .gallery-strip--vertical .gallery-tile {
-	width: auto;
-	margin: 0 auto;
-}
-
 /* The picture's corners are only rounded on top - the name sits under it. */
 .gallery-tile .gallery-thumb {
-	border-radius: 0.25em 0.25em 0 0;
+	border-radius: 0.4em 0.4em 0 0;
 }
 
 /* A bar under the picture, as wide as it. width 0 with min-width 100% so a
@@ -367,11 +379,11 @@
 	font-size: 0.75em;
 	line-height: 1.3;
 	text-align: left;
-	color: var(--chrome-text);
+	color: var(--panel-text);
 	text-overflow: ellipsis;
 	white-space: nowrap;
-	background: var(--white-08);
-	border-radius: 0 0 0.33em 0.33em;
+	background: var(--panel-raised);
+	border-radius: 0 0 0.5em 0.5em;
 }
 
 /* Someone's working on it now. */
@@ -382,169 +394,56 @@
 	height: 0.5em;
 	margin-right: 0.35em;
 	vertical-align: 0.05em;
-	background: var(--accent);
+	background: var(--panel-accent);
 	border-radius: 50%;
-}
-
-.gallery-ribbon {
-	position: absolute;
-	left: 50%;
-	bottom: 0.6em;
-	display: flex;
-	align-items: center;
-	gap: 0.4em;
-	padding: 0.25em 0.35em;
-	transform: translateX(-50%);
-	background: var(--chrome-bg-solid);
-	border: 1px solid var(--white-22);
-	border-radius: 0.4em;
-	box-shadow: 0 0.25em 0.75em var(--black-35);
-}
-
-/* Above the scrollbar, so the whole of it can be dragged. */
-.gallery-strip--horizontal .gallery-ribbon {
-	bottom: calc(0.6em + var(--strip-scrollbar));
-}
-
-.gallery-ribbon-button {
-	padding: 0.35em 0.5em;
-}
-
-.gallery-ribbon-button:disabled {
-	color: var(--disabled);
-	cursor: not-allowed;
-}
-
-.gallery-ribbon-text {
-	min-width: 3.5em;
-	font-size: 0.8em;
-	text-align: center;
-	white-space: nowrap;
-	color: var(--chrome-text-secondary);
-}
-
-/* Slide tags - select mode's bar, tags on a card, the tag list and history,
-   and a sent tag that's gone. See SlideTagControls.tsx. */
-.gallery-bar-buttons {
-	display: inline-flex;
-	flex-wrap: wrap;
-	justify-content: flex-end;
-	gap: 0.4em;
-}
-
-.gallery-bar-button[aria-pressed="true"] {
-	color: var(--accent);
-}
-
-.gallery-bar-button:disabled {
-	opacity: 0.5;
-	cursor: default;
-}
-
-.gallery-bar-button--plain {
-	background: none;
-}
-
-.gallery-bar-button--danger:hover {
-	color: var(--danger);
-}
-
-.gallery-select {
-	box-sizing: border-box;
-	max-width: 100%;
-	padding: 0.4em 0.5em;
-	font-family: var(--sans);
-	font-size: 0.85em;
-	color: var(--chrome-text);
-	background: var(--white-06);
-	border: 1px solid transparent;
-	border-radius: 0.3125rem;
-}
-
-.gallery-select:focus {
-	outline: none;
-	border-color: var(--accent);
-}
-
-.gallery-select option {
-	color: initial;
-}
-
-.gallery-picked,
-.gallery-sent-actions {
-	display: flex;
-	flex-shrink: 0;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0.4em;
-	padding: 0.5em 0.8em 0;
-}
-
-.gallery-sent {
-	flex-shrink: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 0.4em;
-	margin: 0.5em 0.8em 0;
-	padding: 0.5em 0 0.5em;
-	border-top: 1px solid var(--white-10);
-	border-bottom: 1px solid var(--white-10);
-}
-
-.gallery-sent .gallery-sent-actions {
-	padding: 0;
-}
-
-.gallery-tag-name {
-	font-weight: 600;
-	overflow-wrap: anywhere;
-}
-
-.gallery-sent-text {
-	margin: 0;
-	font-size: 0.8em;
-	color: var(--chrome-text-secondary);
 }
 
 .gallery-card--picked,
 .gallery-card--picked:hover,
 .gallery-tile--picked,
 .gallery-tile--picked:hover {
-	border-color: var(--accent);
-	box-shadow: inset 0 0 0 2px var(--accent);
+	background: var(--panel-accent-soft);
+	border-color: var(--panel-accent);
 }
 
-.gallery-history {
-	display: flex;
-	flex-direction: column;
-	flex: 1;
-	min-height: 0;
-}
-
-.gallery-history-list {
-	flex: 1;
-	min-height: 0;
-	overflow-y: auto;
-	margin: 0;
-	padding: 0.5em 0.8em;
-	list-style: none;
-}
-
-.gallery-history-row {
+/* In the flow rather than over the pictures, so it never hides the last one
+   or the scrollbar. */
+.gallery-ribbon {
+	flex: none;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 0.6em;
-	padding: 0.45em 0;
-	border-bottom: 1px solid var(--white-10);
-	font-size: 0.85em;
+	gap: 0.4em;
+	padding: 0.15em 0.4em;
+	border-top: 1px solid var(--panel-line);
 }
 
-.gallery-history-line {
-	display: flex;
+.gallery--wide .gallery-strip {
+	flex-direction: row;
+}
+
+.gallery--wide .gallery-ribbon {
 	flex-direction: column;
-	gap: 0.15em;
-	overflow-wrap: anywhere;
+	justify-content: center;
+	padding: 0.4em 0.15em;
+	border-top: 0;
+	border-left: 1px solid var(--panel-line);
+}
+
+.gallery-ribbon-text {
+	min-width: 3.5em;
+	text-align: center;
+}
+
+/* Slide tags - the picked bar, the tag list and history, and a sent tag
+   that's gone. See SlideTagControls.tsx. */
+.gallery-picked {
+	flex-wrap: wrap;
+	align-items: center;
+}
+
+.gallery-picked select.pn-field {
+	max-width: 100%;
 }
 
 .gallery-tag-form {
@@ -554,30 +453,72 @@
 	min-width: 10em;
 }
 
-.gallery-tag-form .gallery-search-input {
+.gallery-tag-form .pn-field {
 	flex: 1;
 	min-width: 0;
 }
 
-.gallery-tag-actions {
-	display: inline-flex;
-	flex-wrap: wrap;
-	justify-content: flex-end;
-	gap: 0.3em;
+.gallery-view {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
 }
 
-.gallery-card-tags {
+.gallery-view-bar {
+	flex: none;
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.25em;
-	margin-top: 0.15em;
+	gap: 0.5em;
+	padding: 0.75em 0.9em;
+	border-bottom: 1px solid var(--panel-line);
 }
 
-.gallery-card-tag {
-	padding: 0.05em 0.45em;
-	font-size: 0.75em;
-	color: var(--chrome-text);
-	background: var(--white-08);
-	border-radius: 999px;
+.gallery-view-body {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+}
+
+.gallery-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.gallery-list-form {
+	padding: 0.5em 0.9em;
+}
+
+.gallery-history-row {
+	gap: 0.6em;
+	padding: 0.5em 0.9em;
+}
+
+.gallery-history-line {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	gap: 0.15em;
+	min-width: 0;
 	overflow-wrap: anywhere;
+}
+
+.gallery-sent {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5em;
+	padding: 0.6em 0.75em;
+	border: 1px solid var(--panel-warn);
+	border-radius: 0.6em;
+}
+
+.gallery-sent .pn-note {
+	display: block;
+}
+
+.gallery-sent-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4em;
 }

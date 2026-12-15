@@ -80,23 +80,31 @@ const hps: GallerySlide = {
 };
 
 // A tiler from before the gallery only sends these.
-const bare: GallerySlide = { id: "002", fileName: "002.mrxs", width: 72448, height: 152080, tileSize: 256, objectivePower: null, mppX: null, mppY: null };
+const bare: GallerySlide = {
+	id: "002",
+	fileName: "002.mrxs",
+	width: 72448,
+	height: 152080,
+	tileSize: 256,
+	objectivePower: null,
+	mppX: null,
+	mppY: null,
+};
 
 describe("galleryLayout", () => {
-	it("is cards floating and expanded, a strip floating and collapsed", () => {
-		expect(galleryLayout(null, true)).toBe("cards");
-		expect(galleryLayout(null, false)).toBe("strip-horizontal");
-	});
-
-	// Docked it's always a strip, whatever the toggle said when it was floating.
 	it.each([
-		["left", "strip-vertical"],
-		["right", "strip-vertical"],
-		["top", "strip-horizontal"],
-		["bottom", "strip-horizontal"],
-	] as const)("docked %s is %s", (side, layout) => {
-		expect(galleryLayout(side, true)).toBe(layout);
-		expect(galleryLayout(side, false)).toBe(layout);
+		[null, "cards", "cards"],
+		[null, "filmstrip", "strip-horizontal"],
+		["top", "cards", "cards-row"],
+		["bottom", "cards", "cards-row"],
+		["top", "filmstrip", "strip-horizontal"],
+		["bottom", "filmstrip", "strip-horizontal"],
+		["left", "cards", "cards-column"],
+		["right", "cards", "cards-column"],
+		["left", "filmstrip", "strip-vertical"],
+		["right", "filmstrip", "strip-vertical"],
+	] as const)("docked %s with %s is %s", (side, view, layout) => {
+		expect(galleryLayout(side, view)).toBe(layout);
 	});
 });
 
