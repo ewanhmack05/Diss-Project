@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { useMessagingContext } from "../../context/MessagingContext";
 import { usePresenceContext } from "../../context/PresenceContext";
+import Icon from "../../icons/Icon";
+import peopleSvg from "../../icons/people.svg?raw";
+import { initials } from "../collections/history/history";
 
 interface PeoplePickerProps {
 	// What's being sent, when that's why you're here.
@@ -22,18 +25,18 @@ function PeoplePicker({ sending, sessionName, onSession, onPicked, onCancel }: P
 	const people = users.filter((person) => (person.displayName || person.userId).toLowerCase().includes(wanted));
 
 	return (
-		<div className="messages-chat">
-			<header className="messages-chat-top">
-				<h3 className="messages-chat-title" title={sending}>
+		<div className="ms-chat">
+			<header className="ms-chat-top">
+				<h3 className="ms-chat-title" title={sending}>
 					{sending ? `Send ${sending} to` : "New message"}
 				</h3>
-				<button type="button" className="messages-button" onClick={onCancel}>
+				<button type="button" className="pn-btn ms-small" onClick={onCancel}>
 					Cancel
 				</button>
 			</header>
-			<div className="messages-picker">
+			<div className="ms-picker-search">
 				<input
-					className="messages-search"
+					className="pn-field ms-search"
 					type="search"
 					placeholder="Find someone"
 					aria-label="Find someone to message"
@@ -41,35 +44,39 @@ function PeoplePicker({ sending, sessionName, onSession, onPicked, onCancel }: P
 					value={search}
 					onChange={(e) => setSearch(e.target.value)}
 				/>
-				{users.length === 0 && <p className="messages-note">Can't load everyone right now - the real-time hub may be away.</p>}
-				{users.length > 0 && people.length === 0 && <p className="messages-note">Nobody by that name.</p>}
-				<ul className="messages-list messages-picker-list">
-					{sending && sessionName && (
-						<li>
-							<button type="button" className="messages-row" onClick={onSession}>
-								<span className="messages-row-name">Session chat - {sessionName}</span>
-							</button>
-						</li>
-					)}
-					{people.map((person) => (
-						<li key={person.userId}>
-							<button
-								type="button"
-								className="messages-row"
-								onClick={() => {
-									onPicked?.();
-									messageUser(person.userId);
-								}}
-							>
-								<span
-									className={`realtime-presence${person.online ? " realtime-presence--here" : ""}`}
-									aria-label={person.online ? "Online" : "Offline"}
-								/>
-								<span className="messages-row-name">{person.displayName || person.userId}</span>
-							</button>
-						</li>
-					))}
-				</ul>
+			</div>
+			<div className="ms-picker themed-scroll">
+				{users.length === 0 && <p className="pn-empty">Can't load people right now.</p>}
+				{users.length > 0 && people.length === 0 && <p className="pn-empty">Nobody by that name.</p>}
+				{sending && sessionName && (
+					<button type="button" className="pn-row ms-row" onClick={onSession}>
+						<span className="ms-avatar ms-avatar-session">
+							<Icon svg={peopleSvg} size={14} />
+						</span>
+						<span className="ms-row-name">Session chat - {sessionName}</span>
+					</button>
+				)}
+				{people.map((person) => {
+					const name = person.displayName || person.userId;
+					return (
+						<button
+							key={person.userId}
+							type="button"
+							className="pn-row ms-row"
+							onClick={() => {
+								onPicked?.();
+								messageUser(person.userId);
+							}}
+						>
+							<span className="ms-avatar">
+								{initials(name)}
+								<span className={`ms-dot${person.online ? " ms-dot-on" : ""}`} />
+							</span>
+							<span className="ms-row-name">{name}</span>
+							<span className="pn-meta">{person.online ? "Online" : "Offline"}</span>
+						</button>
+					);
+				})}
 			</div>
 		</div>
 	);

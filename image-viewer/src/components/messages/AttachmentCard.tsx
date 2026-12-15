@@ -106,8 +106,17 @@ function AttachmentCard({ message, attachment, mine, onChanged, onGrew }: Attach
 			.finally(() => setOpening(false));
 	};
 
+	const meta =
+		attachment.kind === "slideTag" || attachment.kind === "invite"
+			? []
+			: [
+					attachment.kind !== "area" && formatBytes(attachment.bytes),
+					elsewhere && `From slide ${attachment.slideId}`,
+					attachment.lastAddedByMe && `Added ${formatShortDate(attachment.lastAddedByMe)}`,
+				].filter(Boolean);
+
 	return (
-		<div ref={cardRef} className="messages-card">
+		<div ref={cardRef} className="ms-card">
 			{preview && (
 				<AreaPreview
 					area={preview}
@@ -116,54 +125,56 @@ function AttachmentCard({ message, attachment, mine, onChanged, onGrew }: Attach
 					onOpen={elsewhere || showing ? undefined : view}
 				/>
 			)}
-			<span className="messages-card-about">
-				<span className="messages-card-kind">{attachmentNoun(attachment.kind)}</span>
-				<span className="messages-card-name" title={attachment.name}>
-					{attachment.name}
+			<span className="ms-card-kind">{attachmentNoun(attachment.kind)}</span>
+			<span className="ms-card-name" title={attachment.name}>
+				{attachment.name}
+			</span>
+			{meta.length > 0 && <span className="pn-meta ms-card-meta">{meta.join(" · ")}</span>}
+			{attachment.kind === "slideTag" ? (
+				<span className="ms-card-actions">
+					<button type="button" className="pn-btn ms-small ms-accent" disabled={opening} onClick={openInGallery}>
+						{opening ? "Opening…" : "Open in gallery"}
+					</button>
 				</span>
-				{attachment.kind === "slideTag" ? (
-					<span className="messages-card-actions">
-						<button type="button" className="messages-button messages-button--accent" disabled={opening} onClick={openInGallery}>
-							{opening ? "Opening…" : "Open in gallery"}
-						</button>
-					</span>
-				) : attachment.kind === "invite" ? (
-					attachment.inviteCode &&
-					!mine && (
-						<button type="button" className="messages-button messages-button--accent" onClick={() => openInvite(attachment.inviteCode!)}>
+			) : attachment.kind === "invite" ? (
+				attachment.inviteCode &&
+				!mine && (
+					<span className="ms-card-actions">
+						<button type="button" className="pn-btn ms-small ms-accent" onClick={() => openInvite(attachment.inviteCode!)}>
 							Have a look
 						</button>
-					)
-				) : (
-					<>
-						{attachment.kind !== "area" && <span className="messages-card-meta">{formatBytes(attachment.bytes)}</span>}
-						{elsewhere && <span className="messages-card-meta">From slide {attachment.slideId}</span>}
-						{attachment.lastAddedByMe && <span className="messages-card-meta">Added {formatShortDate(attachment.lastAddedByMe)}</span>}
-						<span className="messages-card-actions">
-							{previewable && big && !previewAsked && (
-								<button type="button" className="messages-button" onClick={() => setPreviewAsked(true)}>
-									Preview
-								</button>
-							)}
-							{elsewhere && (
-								<button type="button" className="messages-button" onClick={() => void moveToSlide(attachment.slideId!)}>
-									Open slide {attachment.slideId}
-								</button>
-							)}
-							{!elsewhere && (
-								<button type="button" className="messages-button" disabled={viewing} aria-pressed={showing} onClick={view}>
-									{viewing ? "Finding…" : showing ? "Stop showing" : "View"}
-								</button>
-							)}
-							{!mine && attachment.kind !== "area" && (
-								<button type="button" className="messages-button messages-button--accent" disabled={adding} onClick={add}>
-									{adding ? "Adding…" : attachment.lastAddedByMe ? "Add again" : "Add to my collection"}
-								</button>
-							)}
-						</span>
-					</>
-				)}
-			</span>
+					</span>
+				)
+			) : (
+				<span className="ms-card-actions">
+					{previewable && big && !previewAsked && (
+						<button type="button" className="pn-btn ms-small" onClick={() => setPreviewAsked(true)}>
+							Preview
+						</button>
+					)}
+					{elsewhere && (
+						<button type="button" className="pn-btn ms-small" onClick={() => void moveToSlide(attachment.slideId!)}>
+							Open slide {attachment.slideId}
+						</button>
+					)}
+					{!elsewhere && (
+						<button
+							type="button"
+							className={`pn-btn ms-small${showing ? " ms-accent" : ""}`}
+							disabled={viewing}
+							aria-pressed={showing}
+							onClick={view}
+						>
+							{viewing ? "Finding…" : showing ? "Stop showing" : "View"}
+						</button>
+					)}
+					{!mine && attachment.kind !== "area" && (
+						<button type="button" className="pn-btn ms-small ms-accent" disabled={adding} onClick={add}>
+							{adding ? "Adding…" : attachment.lastAddedByMe ? "Add again" : "Add to my collection"}
+						</button>
+					)}
+				</span>
+			)}
 		</div>
 	);
 }

@@ -81,10 +81,7 @@ interface SentSlideTag {
 
 // What's going with a message, before it's sent.
 type Staged =
-	| { label: string; pick: SendPick }
-	| { label: string; invite: true }
-	| { label: string; area: Viewport }
-	| { label: string; slideTag: SentSlideTag };
+	{ label: string; pick: SendPick } | { label: string; invite: true } | { label: string; area: Viewport } | { label: string; slideTag: SentSlideTag };
 
 // Who a conversation's with, before there's necessarily a conversation.
 type ChatTarget = { kind: "direct"; userId: string } | { kind: "session"; sessionId: string };
@@ -304,15 +301,6 @@ function startsRun(before: Message | undefined, message: Message): boolean {
 	return !(gap >= 0 && gap <= RUN_WITHIN_MS);
 }
 
-// Below this there's no room for the list beside a thread you can read. A side
-// dock is 20em. Only when docked: floating, the panel's own width follows the
-// list, so folding it mustn't then stop you unfolding it.
-const ROOM_FOR_THE_LIST_EM = 26;
-
-function isCramped(docked: boolean, widthPx: number, fontSizePx: number): boolean {
-	return docked && widthPx > 0 && widthPx / fontSizePx < ROOM_FOR_THE_LIST_EM;
-}
-
 // What to tell someone when a call to messaging fails.
 function problemText(status: number, detail: string): string {
 	if (status === 0) return "Can't reach messaging - try again";
@@ -334,7 +322,6 @@ export {
 	conversationName,
 	deactivatedName,
 	formatBytes,
-	isCramped,
 	mergeMessages,
 	overLimit,
 	previewOf,
@@ -344,4 +331,17 @@ export {
 	startsRun,
 	totalUnread,
 };
-export type { Attachment, AttachmentKind, ChatTarget, Conversation, ImportSource, Message, NewAttachment, SendMessage, SendPick, SentRows, SentSlideTag, Staged };
+export type {
+	Attachment,
+	AttachmentKind,
+	ChatTarget,
+	Conversation,
+	ImportSource,
+	Message,
+	NewAttachment,
+	SendMessage,
+	SendPick,
+	SentRows,
+	SentSlideTag,
+	Staged,
+};

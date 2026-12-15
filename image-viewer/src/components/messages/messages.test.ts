@@ -9,7 +9,6 @@ import {
 	conversationName,
 	deactivatedName,
 	formatBytes,
-	isCramped,
 	mergeMessages,
 	overLimit,
 	previewOf,
@@ -414,26 +413,6 @@ describe("startsRun", () => {
 	it("starts again if the times are out of order or unreadable", () => {
 		expect(startsRun(at("10:05"), at("10:00"))).toBe(true);
 		expect(startsRun(message("a", "nonsense"), message("b", "nonsense"))).toBe(true);
-	});
-});
-
-describe("isCramped", () => {
-	const font = 11;
-
-	it("is cramped in a side dock", () => {
-		expect(isCramped(true, 20 * font, font)).toBe(true);
-	});
-
-	it("has room in a top or bottom dock", () => {
-		expect(isCramped(true, 90 * font, font)).toBe(false);
-	});
-
-	it("is never cramped floating, or you could fold it and not get it back", () => {
-		expect(isCramped(false, 25 * font, font)).toBe(false);
-	});
-
-	it("waits until it has been measured", () => {
-		expect(isCramped(true, 0, font)).toBe(false);
 	});
 });
 

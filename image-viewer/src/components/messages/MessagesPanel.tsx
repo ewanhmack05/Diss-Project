@@ -1,23 +1,30 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useCollectionContext } from "../../context/CollectionContext";
 import { useMessagingContext } from "../../context/MessagingContext";
 import { usePresenceContext } from "../../context/PresenceContext";
+import Icon from "../../icons/Icon";
+import pencilSvg from "../../icons/pencil.svg?raw";
 import { censorText } from "../../textFilter";
+import MoreMenu from "../panel/MoreMenu";
+import { PanelActions, usePanelLayout } from "../panel/PanelContext";
 import ConversationList from "./ConversationList";
 import ConversationView from "./ConversationView";
 import PeoplePicker from "./PeoplePicker";
-import { conversationName, isCramped } from "./messages";
+import { conversationName } from "./messages";
 import "./MessagesPanel.css";
 
-// An inbox: your conversations down the side, with the session you're in at the
-// bottom of them, and whichever's open beside it. The side folds down to a rail
-// of initials so the panel covers less of the slide.
+// An inbox: your conversations, with the session you're in at the bottom of
+// them, and whichever's open. Floating or docked to a side on its own it's one
+// or the other, switched under the header; sharing a side the list is a rail of
+// initials; along the top or bottom they sit side by side, and the list can fold
+// to a rail.
 function MessagesPanel() {
 	const {
 		status,
 		conversations,
 		sessionChat,
 		sessionChatProblem,
+		unread,
 		openUserId,
 		openRequests,
 		closeConversation,
@@ -30,13 +37,15 @@ function MessagesPanel() {
 	} = useMessagingContext();
 	const { session } = useCollectionContext();
 	const { users, deactivated } = usePresenceContext();
+	const layout = usePanelLayout();
+	const wide = layout.startsWith("wide");
 	const [wantsSession, setWantsSession] = useState(false);
 	const [picking, setPicking] = useState(false);
-	const [cramped, setCramped] = useState(false);
+	// Only matters in tall-full, where the list and the chat take turns.
+	const [view, setView] = useState<"list" | "chat">(openUserId ? "chat" : "list");
 	// The thing being sent that's been told who to, so the thread can take it.
 	const [placed, setPlaced] = useState<typeof pendingSend>(null);
 	const askingWho = !!pendingSend && placed !== pendingSend;
-	const inboxRef = useRef<HTMLDivElement>(null);
 	const showingSession = wantsSession && !!session;
 
 	// Message on the Users tab lands on them, whatever was open.
@@ -44,6 +53,7 @@ function MessagesPanel() {
 		if (openRequests === 0) return;
 		setWantsSession(false);
 		setPicking(false);
+		setView("chat");
 	}, [openRequests]);
 
 	// Catches up on opening, in case the hub was away for anything.
@@ -55,37 +65,24 @@ function MessagesPanel() {
 	// there's no button to take off.
 	useEffect(() => () => showArea(null), [showArea]);
 
-	// A side dock is only 20em, so there it stays a rail whatever you last chose.
-	useEffect(() => {
-		const inbox = inboxRef.current;
-		if (!inbox || typeof ResizeObserver === "undefined") return;
-		const check = () => {
-			const docked = !!inbox.closest(".draggable-panel--docked");
-			setCramped(isCramped(docked, inbox.clientWidth, parseFloat(getComputedStyle(inbox).fontSize)));
-		};
-		check();
-		const observer = new ResizeObserver(check);
-		observer.observe(inbox);
-		return () => observer.disconnect();
-	}, [status]);
-
-	if (status === "off") {
-		return <p className="messages-note messages-alone">Messages are for people with an account.</p>;
-	}
-	if (status === "error") {
-		return (
-			<p className="messages-note messages-alone">Can't reach messaging. Everything else still works - trying again when you come back to this.</p>
-		);
-	}
-	if (status === "loading") {
-		return <p className="messages-note messages-alone">Loading…</p>;
-	}
+	if (status === "off") return <p className="pn-empty ms-alone">Messages need an account.</p>;
+	if (status === "error") return <p className="pn-empty ms-alone">Can't reach messaging. Everything else still works.</p>;
+	if (status === "loading") return <p className="pn-empty ms-alone">Loading…</p>;
 
 	const openConversation = openUserId ? (conversations.find((c) => c.withUserId === openUserId) ?? null) : null;
 	const openName = openUserId
-		? censorText(openConversation ? conversationName(openConversation, users, deactivated) : users.find((u) => u.userId === openUserId)?.displayName || "Someone")
+		? censorText(
+				openConversation
+					? conversationName(openConversation, users, deactivated)
+					: users.find((u) => u.userId === openUserId)?.displayName || "Someone",
+			)
 		: "";
 	const openDeactivated = !!openUserId && deactivated.has(openUserId);
+
+	const startNew = () => {
+		setPicking(true);
+		setView("chat");
+	};
 
 	let thread;
 	if (askingWho) {
@@ -97,6 +94,7 @@ function MessagesPanel() {
 					setPlaced(pendingSend);
 					setWantsSession(true);
 					setPicking(false);
+					setView("chat");
 				}}
 				onPicked={() => setPlaced(pendingSend)}
 				onCancel={() => takePendingSend()}
@@ -111,12 +109,12 @@ function MessagesPanel() {
 				target={{ kind: "session", sessionId: session.collectionId }}
 				conversation={sessionChat}
 				title={censorText(session.collectionName)}
-				readOnlyNote={session.ended ? "This session's ended, so its chat is read only." : undefined}
+				readOnlyNote={session.ended ? "Session ended - read only." : undefined}
 				canDelete={session.myRole === "owner"}
 				deleteLabel="Delete this session's chat"
 			/>
 		) : (
-			<p className="messages-note messages-alone">{sessionChatProblem ?? "Loading…"}</p>
+			<p className="pn-empty ms-alone">{sessionChatProblem ?? "Loading…"}</p>
 		);
 	} else if (openUserId) {
 		thread = (
@@ -127,34 +125,86 @@ function MessagesPanel() {
 				title={openName}
 				// shortcut: only the viewer stops it - messaging would still take one sent
 				// some other way. Check in messaging too if accounts get turned off for real.
-				readOnlyNote={openDeactivated ? "Their account's been deactivated, so they can't read or reply." : undefined}
+				readOnlyNote={openDeactivated ? "Account deactivated - they can't reply." : undefined}
 				canDelete
 				deleteLabel={`Delete your conversation with ${openName}`}
 				onDeleted={closeConversation}
 			/>
 		);
 	} else {
-		thread = <p className="messages-note messages-alone">Pick a conversation, or start a new one.</p>;
+		thread = (
+			<div className="pn-empty ms-alone">
+				Pick a conversation.
+				<button type="button" className="pn-btn ms-alone-btn" onClick={startNew}>
+					New message
+				</button>
+			</div>
+		);
 	}
 
-	const collapsed = sideCollapsed || cramped;
+	const rail = layout === "tall-compact" || (wide && sideCollapsed);
+	// Sending something from where it's saved asks who to, which is in the chat.
+	const tallView = askingWho ? "chat" : view;
+	const showList = layout !== "tall-full" || tallView === "list";
+	const showThread = layout !== "tall-full" || tallView === "chat";
+
 	return (
-		<div ref={inboxRef} className={`messages-inbox${collapsed ? " messages-inbox--collapsed" : ""}`}>
-			<ConversationList
-				collapsed={collapsed}
-				canToggle={!cramped}
-				onToggle={() => setSideCollapsed(!sideCollapsed)}
-				onNew={() => setPicking(true)}
-				selectedUserId={askingWho || picking || showingSession ? null : openUserId}
-				sessionName={session ? censorText(session.collectionName) : null}
-				sessionUnread={sessionChat?.unread ?? 0}
-				sessionSelected={showingSession && !picking && !askingWho}
-				onOpenSession={() => {
-					setWantsSession(true);
-					setPicking(false);
-				}}
-			/>
-			<div className="messages-thread">{thread}</div>
+		<div className="ms-panel">
+			<PanelActions>
+				<span className="pn-count pn-num" aria-label={`${conversations.length} conversations`}>
+					{conversations.length}
+				</span>
+				<button
+					type="button"
+					className={`pn-ib${picking && !askingWho ? " on" : ""}`}
+					title="New message"
+					aria-label="New message"
+					onClick={startNew}
+				>
+					<Icon svg={pencilSvg} size={16} />
+				</button>
+				{wide && (
+					<MoreMenu
+						label="More"
+						items={[{ label: sideCollapsed ? "Show the list" : "Fold the list away", onSelect: () => setSideCollapsed(!sideCollapsed) }]}
+					/>
+				)}
+			</PanelActions>
+			{layout === "tall-full" && (
+				<div className="ms-tabs">
+					<div className="pn-seg" role="group" aria-label="View">
+						<button type="button" aria-pressed={tallView === "list"} onClick={() => setView("list")}>
+							Conversations
+							{unread > 0 && (
+								<span className="ms-unread" aria-label={`${unread} unread`}>
+									{unread}
+								</span>
+							)}
+						</button>
+						<button type="button" aria-pressed={tallView === "chat"} onClick={() => setView("chat")}>
+							Chat
+						</button>
+					</div>
+				</div>
+			)}
+			<div className="ms-body">
+				{showList && (
+					<ConversationList
+						rail={rail}
+						onNew={startNew}
+						selectedUserId={askingWho || picking || showingSession ? null : openUserId}
+						sessionName={session ? censorText(session.collectionName) : null}
+						sessionUnread={sessionChat?.unread ?? 0}
+						sessionSelected={showingSession && !picking && !askingWho}
+						onOpenSession={() => {
+							setWantsSession(true);
+							setPicking(false);
+							setView("chat");
+						}}
+					/>
+				)}
+				{showThread && <div className="ms-thread">{thread}</div>}
+			</div>
 		</div>
 	);
 }

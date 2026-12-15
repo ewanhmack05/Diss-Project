@@ -111,8 +111,8 @@ function AreaPreview({ area, slideId, label, onOpen }: AreaPreviewProps) {
 	// Always the same element, even when it can't be pressed: swapping it would
 	// make a new canvas, and nothing would draw on that.
 	return (
-		<button type="button" className="messages-preview" title={onOpen ? "Show this on the map" : undefined} disabled={!onOpen} onClick={onOpen}>
-			<canvas ref={canvasRef} className="messages-preview-canvas" width={size.width} height={size.height} role="img" aria-label={label} />
+		<button type="button" className="ms-preview" title={onOpen ? "Show this on the map" : undefined} disabled={!onOpen} onClick={onOpen}>
+			<canvas ref={canvasRef} className="ms-preview-canvas" width={size.width} height={size.height} role="img" aria-label={label} />
 		</button>
 	);
 }
