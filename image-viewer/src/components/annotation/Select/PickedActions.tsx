@@ -1,26 +1,24 @@
 import { useState } from "react";
 import { useAnnotationGroupContext } from "../../../context/AnnotationGroupContext";
 import { useAnnotationSelectContext } from "../../../context/AnnotationSelectContext";
-import { UNDO_DELETE_MS, useAnnotationStoreContext } from "../../../context/AnnotationStoreContext";
+import { useAnnotationStoreContext } from "../../../context/AnnotationStoreContext";
 import { useDialogContext } from "../../../context/DialogContext";
 import { useMessagingContext } from "../../../context/MessagingContext";
-import { useToastContext } from "../../../context/ToastContext";
 import ColourPicker from "../../colour-picker/ColourPicker";
 import MoreMenu from "../../panel/MoreMenu";
 import { DefaultColour } from "../Tools";
+import { plural, useDeleteAnnotations } from "./useDeleteAnnotations";
 import "./Select.css";
-
-const plural = (n: number) => `${n} ${n === 1 ? "annotation" : "annotations"}`;
 
 // What can be done to the picked annotations all at once - recolour, group,
 // send or delete. The foot of the Groups tab and the Saved list.
 function PickedActions() {
 	const { selectedIds, clear } = useAnnotationSelectContext();
-	const { annotations, updateMany, deleteMany } = useAnnotationStoreContext();
+	const { annotations, updateMany } = useAnnotationStoreContext();
 	const { groups, createGroup } = useAnnotationGroupContext();
 	const { showDialog } = useDialogContext();
 	const { status: messaging, sendToSomeone } = useMessagingContext();
-	const { addToast } = useToastContext();
+	const deleteAnnotations = useDeleteAnnotations();
 	const [open, setOpen] = useState<"group" | "colour" | null>(null);
 	const [colour, setColour] = useState(DefaultColour);
 	const [newName, setNewName] = useState("");
@@ -50,14 +48,7 @@ function PickedActions() {
 				{
 					label: "Delete",
 					variant: "danger",
-					onClick: () => {
-						const undo = deleteMany(ids);
-						if (!undo) return;
-						addToast(`Deleted ${plural(ids.length)}`, "success", {
-							actions: [{ label: "Undo", primary: true, onClick: undo }],
-							duration: UNDO_DELETE_MS - 500,
-						});
-					},
+					onClick: () => deleteAnnotations(ids),
 				},
 				{ label: "Cancel" },
 			],
@@ -86,7 +77,14 @@ function PickedActions() {
 							newGroup();
 						}}
 					>
-						<input className="pn-field" aria-label="New group name" placeholder="New group" value={newName} maxLength={64} onChange={(e) => setNewName(e.target.value)} />
+						<input
+							className="pn-field"
+							aria-label="New group name"
+							placeholder="New group"
+							value={newName}
+							maxLength={64}
+							onChange={(e) => setNewName(e.target.value)}
+						/>
 						<button type="submit" className="pn-btn pn-btn-primary" disabled={busy || !newName.trim()}>
 							Group {ids.length}
 						</button>
@@ -125,8 +123,22 @@ function PickedActions() {
 				<MoreMenu
 					label="More for the picked annotations"
 					items={[
-						...(messaging !== "off" ? [{ label: `Send ${plural(ids.length)}`, onSelect: () => sendToSomeone({ label: plural(ids.length), pick: { kind: "annotations", ids } }) }] : []),
-						...(inAGroup > 0 ? [{ label: `Take ${inAGroup === ids.length ? "them" : inAGroup} out of their groups`, onSelect: () => updateMany(ids, { groupId: null }) }] : []),
+						...(messaging !== "off"
+							? [
+									{
+										label: `Send ${plural(ids.length)}`,
+										onSelect: () => sendToSomeone({ label: plural(ids.length), pick: { kind: "annotations", ids } }),
+									},
+								]
+							: []),
+						...(inAGroup > 0
+							? [
+									{
+										label: `Take ${inAGroup === ids.length ? "them" : inAGroup} out of their groups`,
+										onSelect: () => updateMany(ids, { groupId: null }),
+									},
+								]
+							: []),
 						{ label: "Clear picks", onSelect: clear },
 						{ label: `Delete ${plural(ids.length)}`, danger: true, onSelect: confirmDelete },
 					]}

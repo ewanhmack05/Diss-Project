@@ -19,6 +19,8 @@ done as tags rather than groups: a group is just the slides with a tag.
   slide instead of opening it. The bar at the bottom then says how many are picked, has a
   box to **Add tag** to all of them (it suggests existing tags as you type),
   and **Take off…**, listing the tags any of them have, with how many.
+- **Right-click a slide** to add a tag to just that one - an existing tag or
+  a new one - or take one off. Works docked and in the filmstrip.
 - **Manage tags** (in the header's menu, floating only) lists every tag with
   how many slides have it, and how many of those this tile server hasn't got.
   Click one to filter the gallery to it; its own menu has **Show slides**,

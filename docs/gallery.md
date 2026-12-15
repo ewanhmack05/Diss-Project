@@ -55,6 +55,10 @@ until the page was reloaded. Checked by stopping the tiler while a page of
 cards loaded and starting it again: every first try and `try=1` got a 502,
 every `try=2` loaded, none fell back.
 
+Right-click a slide to open it, add or take off a tag, select it, or copy a
+link to it (`?slide=`, without any invite in the address now). Selecting is
+floating only; the rest works docked too.
+
 Slides can be tagged, and the Filter sheet narrows by tags - see
 [slide-tags.md](slide-tags.md).
 
@@ -269,7 +273,8 @@ the hub, and the viewer's move becoming two-way.
   dock side, moving along, thumbnail retries), `gallery/galleryFilters.test.ts`
   (search, every filter, chip counts, arrows over what's showing, pages),
   `gallery/slideTags.test.ts` (tags on slides, picking, a sent tag, history
-  lines, the calls), `gallery/stripLayout.test.ts` (the CSS that keeps the bottom strip's
+  lines, the calls), `gallery/slideMenu.test.ts` (what's in a slide's right-click
+  menu, docked and for a guest), `gallery/stripLayout.test.ts` (the CSS that keeps the bottom strip's
   scrollbar in reach), `saved/sheetPlacement.test.ts` (the sheet coming up
   from the bottom dock), `gallery/moving.test.ts` (what the popup says),
   `open-layers/OpenLayers.test.ts` (each slide's own extent and ladder)

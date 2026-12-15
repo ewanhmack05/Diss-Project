@@ -197,17 +197,33 @@
 .pn-menu {
 	position: fixed;
 	z-index: 40;
+	box-sizing: border-box;
 	min-width: 11em;
+	max-width: 20em;
+	max-height: min(24em, calc(100vh - 16px));
 	padding: 0.3em;
 	margin: 0;
+	overflow-y: auto;
 	list-style: none;
+	color: var(--panel-text);
 	background: var(--panel-bg);
 	border: 1px solid var(--panel-line);
 	border-radius: 0.6em;
 	box-shadow: var(--panel-shadow);
 }
 
-.pn-menu button {
+.pn-menu:focus {
+	outline: none;
+}
+
+.pn-menu-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* :where, so a menu's own classes can still override it. */
+.pn-menu :where(button:not(.pn-btn)) {
 	width: 100%;
 	padding: 0.55em 0.7em;
 	font: inherit;
@@ -219,8 +235,28 @@
 	cursor: pointer;
 }
 
-.pn-menu button:hover:not(:disabled) {
+.pn-menu-list button,
+.pn-menu-back {
+	display: flex;
+	align-items: center;
+	gap: 0.6em;
+}
+
+.pn-menu-label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.pn-menu button:not(.pn-btn):hover:not(:disabled) {
 	background: var(--panel-hover);
+}
+
+.pn-menu button:focus-visible {
+	outline: 2px solid var(--panel-accent);
+	outline-offset: -2px;
 }
 
 .pn-menu button.danger {
@@ -230,6 +266,30 @@
 .pn-menu button:disabled {
 	opacity: 0.45;
 	cursor: default;
+}
+
+.pn-menu-back {
+	margin-bottom: 0.3em;
+	font-weight: 600;
+	border-bottom: 1px solid var(--panel-line);
+	border-radius: 0.4em 0.4em 0 0;
+}
+
+.pn-menu-ask {
+	display: flex;
+	gap: 0.4em;
+	padding: 0.3em;
+}
+
+.pn-menu-ask .pn-field {
+	flex: 1;
+	min-width: 0;
+	width: 12em;
+}
+
+/* The row a right-click menu is for. */
+.pn-row.menu-open {
+	background: var(--panel-hover);
 }
 
 .pn-field {

@@ -47,7 +47,9 @@ function addToHistory(history: Measurement[], measurement: Measurement): Measure
 }
 
 function measurementLabel(measurement: Measurement): string {
-	return measurement.realDistanceMicrons !== null ? formatDistanceMicrons(measurement.realDistanceMicrons) : formatDistancePixels(measurement.pixelDistance);
+	return measurement.realDistanceMicrons !== null
+		? formatDistanceMicrons(measurement.realDistanceMicrons)
+		: formatDistancePixels(measurement.pixelDistance);
 }
 
 export { pixelDistance, physicalDistanceMicrons, formatDistanceMicrons, formatDistancePixels, addToHistory, measurementLabel, HISTORY_LIMIT };

@@ -2,6 +2,7 @@ import { createContext, useContext, useId, useState, type ReactNode } from "reac
 import { createPortal } from "react-dom";
 import { usePanelLayout } from "./PanelContext";
 import MoreMenu, { type MenuItem } from "./MoreMenu";
+import { RightClickRow } from "./RightClickMenu";
 import Icon from "../../icons/Icon";
 import chevronDownSvg from "../../icons/chevron-down.svg?raw";
 import chevronRightSvg from "../../icons/chevron-right.svg?raw";
@@ -98,7 +99,7 @@ function GroupedList({ groups, label }: { groups: ListGroup[]; label: string }) 
 				const open = !folded.has(key);
 				return (
 					<li key={key} className="gl-group">
-						<div className="pn-row gl-group-h">
+						<RightClickRow label={`Options for ${group.name}`} items={group.menu} className="pn-row gl-group-h">
 							<button type="button" className="pn-row-main" aria-expanded={open} onClick={() => fold(key)}>
 								<Icon svg={open ? chevronDownSvg : chevronRightSvg} size={10} className="gl-chevron" />
 								<span className={`gl-swatch${group.id === null ? " loose" : ""}`} style={group.colour ? { background: group.colour } : undefined} />
@@ -106,7 +107,7 @@ function GroupedList({ groups, label }: { groups: ListGroup[]; label: string }) 
 								<span className="pn-count">{group.count}</span>
 							</button>
 							<Slots eye={group.eye} menu={group.menu} menuLabel={`More options for ${group.name}`} />
-						</div>
+						</RightClickRow>
 						{open && <ul className="gl-rows">{group.rows}</ul>}
 					</li>
 				);
@@ -142,7 +143,7 @@ function ListRow({ glyph, name, meta, open, onOpen, picked, onPick, eye, menu, c
 	);
 	return (
 		<li className={`gl-row${open ? " open" : ""}`}>
-			<div className={`pn-row${picked || open ? " sel" : ""}`}>
+			<RightClickRow label={`Options for ${name}`} items={menu} className={`pn-row${picked || open ? " sel" : ""}`}>
 				{onPick && <input type="checkbox" className="gl-pick" checked={!!picked} onChange={onPick} aria-label={`Pick ${name}`} />}
 				<button type="button" className={`pn-row-main${onPick ? " picks" : ""}`} aria-expanded={open} aria-controls={detailsId} onClick={onOpen}>
 					<span className="gl-glyph">{glyph}</span>
@@ -152,7 +153,7 @@ function ListRow({ glyph, name, meta, open, onOpen, picked, onPick, eye, menu, c
 					</span>
 				</button>
 				<Slots eye={eye} menu={menu} menuLabel={`More options for ${name}`} />
-			</div>
+			</RightClickRow>
 			{details && (slot ? createPortal(details, slot) : details)}
 		</li>
 	);

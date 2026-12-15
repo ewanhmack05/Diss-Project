@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import MoreMenu, { type MenuItem } from "./MoreMenu";
+import { RightClickRow } from "./RightClickMenu";
 import type { Eye } from "./GroupedList";
 import Icon from "../../icons/Icon";
 import chevronDownSvg from "../../icons/chevron-down.svg?raw";
@@ -107,7 +108,7 @@ function GroupManager({ groups, picked, onCreate, noun }: GroupManagerProps) {
 						];
 						return (
 							<li key={key} className="gl-group">
-								<div className="pn-row gl-group-h">
+								<RightClickRow label={`Options for ${group.name}`} items={menu} className="pn-row gl-group-h">
 									{renaming === key && group.onRename ? (
 										<RenameField
 											name={group.name}
@@ -143,7 +144,7 @@ function GroupManager({ groups, picked, onCreate, noun }: GroupManagerProps) {
 										<span className="gl-slot" />
 									)}
 									{menu.length > 0 ? <MoreMenu label={`More options for ${group.name}`} items={menu} /> : <span className="gl-slot" />}
-								</div>
+								</RightClickRow>
 								{isOpen && <div className="gm-body">{group.body}</div>}
 							</li>
 						);

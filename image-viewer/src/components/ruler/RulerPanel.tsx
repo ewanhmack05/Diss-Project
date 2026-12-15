@@ -1,8 +1,16 @@
+import { useRef } from "react";
 import { useRulerContext } from "../../context/RulerContext";
 import { useDrawContext } from "../../context/DrawContext";
 import { useCellCountDrawContext } from "../../context/CellCountDrawContext";
 import { PanelActions, usePanelLayout } from "../panel/PanelContext";
-import MoreMenu from "../panel/MoreMenu";
+import MoreMenu, { type MenuItem } from "../panel/MoreMenu";
+import { RightClickRow } from "../panel/RightClickMenu";
+import { useAnnotationGroupContext } from "../../context/AnnotationGroupContext";
+import { useAnnotationStoreContext } from "../../context/AnnotationStoreContext";
+import { useCollectionContext } from "../../context/CollectionContext";
+import { useToolbarContext } from "../../context/ToolbarContext";
+import { newId } from "../../newId";
+import { MEASUREMENTS, measurementAnnotation, measurementsGroup } from "./rulerAnnotation";
 import Icon from "../../icons/Icon";
 import eyeSvg from "../../icons/eye.svg?raw";
 import eyeOffSvg from "../../icons/eye-off.svg?raw";
@@ -23,7 +31,13 @@ function sliceOf(measurement: Measurement): string | null {
 
 function RulerPanel() {
 	const { history, shown, showMeasurement, removeMeasurement, clearHistory } = useRulerContext();
-	const { activeTool } = useDrawContext();
+	const { activeTool, pending, colour, lineStyle, lineThickness } = useDrawContext();
+	const { raiseTool, setPanelTab } = useToolbarContext();
+	const { addAnnotation } = useAnnotationStoreContext();
+	const { groups, createGroup } = useAnnotationGroupContext();
+	// The group being made, so converting two quickly doesn't make two.
+	const making = useRef<Promise<string | null> | null>(null);
+	const { canEdit, collectionId } = useCollectionContext();
 	const { counting } = useCellCountDrawContext();
 	const layout = usePanelLayout();
 	const wide = layout.startsWith("wide");
@@ -32,6 +46,33 @@ function RulerPanel() {
 
 	const listed = layout === "tall-compact" ? history.slice(0, COMPACT_RECENT) : history;
 	const older = history.length - listed.length;
+
+	// Null if it couldn't be made - the measurement's still worth saving.
+	const groupId = async (): Promise<string | null> => {
+		const there = measurementsGroup(groups);
+		if (there) return there.id;
+		making.current ??= createGroup(MEASUREMENTS, [])
+			.then((group) => group.id)
+			.catch(() => null)
+			.finally(() => {
+				making.current = null;
+			});
+		return making.current;
+	};
+
+	// In the colour and line new annotations get. The annotation draws the same
+	// line, so the measurement goes - and they only show with Annotations open.
+	const convert = (measurement: Measurement) => {
+		void groupId().then((id) => addAnnotation(measurementAnnotation(measurement, { colour, lineStyle, lineThickness }, newId(), id)));
+		removeMeasurement(measurement.id);
+		// A shape waiting for its name keeps the Draw tab until it has one.
+		if (!pending) setPanelTab("annotations", "saved");
+		raiseTool("annotations");
+	};
+	const menuFor = (measurement: Measurement): MenuItem[] => [
+		{ label: "Convert to annotation", disabled: !canEdit || collectionId === null, onSelect: () => convert(measurement) },
+		{ label: "Remove", danger: true, onSelect: () => removeMeasurement(measurement.id) },
+	];
 
 	const foot = (
 		<div className="pn-foot">
@@ -57,11 +98,11 @@ function RulerPanel() {
 							</p>
 						)}
 						{shown ? (
-							<>
+							<RightClickRow label={`Options for ${measurementLabel(shown)}`} items={menuFor(shown)} className="ruler-shown">
 								<output className="ruler-readout pn-num">{measurementLabel(shown)}</output>
 								<p className="pn-meta ruler-when">{[timeOf(shown), sliceOf(shown)].filter(Boolean).join(" · ")}</p>
 								{shown.realDistanceMicrons === null && <p className="pn-note">No pixel size on this slide, so it's in px</p>}
-							</>
+							</RightClickRow>
 						) : (
 							!paused && <p className="ruler-hint">Click two points to measure</p>
 						)}
@@ -80,22 +121,29 @@ function RulerPanel() {
 								const isShown = shown?.id === measurement.id;
 								const label = measurementLabel(measurement);
 								return (
-									<li key={measurement.id} className={`pn-row${isShown ? " sel" : ""}`}>
-										<button type="button" className="pn-row-main" onClick={() => showMeasurement(measurement.id)} aria-label={`Show ${label} on the map`}>
-											<span className="ruler-row-value pn-num">{label}</span>
-											<span className="pn-meta ruler-row-slice">{sliceOf(measurement)}</span>
-											<span className="pn-meta">{timeOf(measurement)}</span>
-										</button>
-										<button
-											type="button"
-											className={`pn-ib${isShown ? " on" : ""}`}
-											aria-label={isShown ? `Hide ${label}` : `Show ${label}`}
-											aria-pressed={isShown}
-											onClick={() => showMeasurement(isShown ? null : measurement.id)}
-										>
-											<Icon svg={isShown ? eyeSvg : eyeOffSvg} size={16} />
-										</button>
-										<MoreMenu label={`More options for ${label}`} items={[{ label: "Remove", danger: true, onSelect: () => removeMeasurement(measurement.id) }]} />
+									<li key={measurement.id}>
+										<RightClickRow label={`Options for ${label}`} items={menuFor(measurement)} className={`pn-row${isShown ? " sel" : ""}`}>
+											<button
+												type="button"
+												className="pn-row-main"
+												onClick={() => showMeasurement(measurement.id)}
+												aria-label={`Show ${label} on the map`}
+											>
+												<span className="ruler-row-value pn-num">{label}</span>
+												<span className="pn-meta ruler-row-slice">{sliceOf(measurement)}</span>
+												<span className="pn-meta">{timeOf(measurement)}</span>
+											</button>
+											<button
+												type="button"
+												className={`pn-ib${isShown ? " on" : ""}`}
+												aria-label={isShown ? `Hide ${label}` : `Show ${label}`}
+												aria-pressed={isShown}
+												onClick={() => showMeasurement(isShown ? null : measurement.id)}
+											>
+												<Icon svg={isShown ? eyeSvg : eyeOffSvg} size={16} />
+											</button>
+											<MoreMenu label={`More options for ${label}`} items={menuFor(measurement)} />
+										</RightClickRow>
 									</li>
 								);
 							})}

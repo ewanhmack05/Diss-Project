@@ -90,7 +90,7 @@ src/
     presence/        who's here, top left
     rotation/ ruler/ adjustments/   one panel each, plus their maths
     toolbar/         toolbar, draggable panels, docking
-    panel/           the parts every panel is built from - layout by dock state, header buttons, more menu, the grouped list, panel.css
+    panel/           the parts every panel is built from - layout by dock state, header buttons, more and right-click menus, the grouped list, panel.css
     colour-picker/   wrapper round the vendored react-colour-palette
     toast/ dialog/   notifications and popups
   icons/             every fixed icon as an .svg file, and Icon.tsx to draw one
@@ -675,7 +675,7 @@ happen in the viewer.
 | Tool                  | How it works                                                                                                                                                                                                                |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Rotate**            | A dial and buttons in the panel, plus OpenLayers' own Alt+Shift+drag and pinch. Map and panel stay in sync both ways, compared with a small tolerance so they don't fight over rounding.                                    |
-| **Ruler**             | A two-point line `Draw`. Distance in µm using the slide's microns per pixel, or pixels without. One line on the map at a time; the panel keeps the last 10 on this slide under Recent, and any of them can be put back on the map. Closing the panel takes the line off; moving slide clears the list. |
+| **Ruler**             | A two-point line `Draw`. Distance in µm using the slide's microns per pixel, or pixels without. One line on the map at a time; the panel keeps the last 10 on this slide under Recent, and any of them can be put back on the map. Right-click one to convert it to an annotation. Closing the panel takes the line off; moving slide clears the list. |
 | **Image adjustments** | Brightness, contrast, gamma and red/green/blue gain. Sliders update WebGL style variables on the tile layer - no shader rebuild, so dragging is smooth. Settings can be saved as named presets in your personal collection. |
 | **Fullscreen**        | The browser's Fullscreen API.                                                                                                                                                                                               |
 | **RealTime**          | Session and Users tabs - see [section 12](#12-working-together).                                                                                                                                                            |
@@ -762,6 +762,9 @@ rather than loading everything. The shared code is in
   annotation group's eye hides it on the map (the same as its chip on the On
   the map tab); a row's crosshair views it. A count's eye shows it on the map,
   one at a time, so count groups have none.
+- **Right-click a row** for the same menu as its more button, at the pointer:
+  Edit, Add to group (or Move to another group and Take out), History, Send
+  and Delete. See [Right-click menus](#right-click-menus).
 - **50 a page**, newest first (`SAVED_PAGE_SIZE` in `paging.ts`).
 - **Search and filters run on the server**, across every row, not just the
   page. Typing waits 250ms after the last key before asking.
@@ -976,6 +979,40 @@ The geometry is in [dock.ts](../../image-viewer/src/components/toolbar/dock.ts),
 and [focusOrder.ts](../../image-viewer/src/components/toolbar/focusOrder.ts),
 all tested without a browser.
 
+### Right-click menus
+
+Right-clicking a row in a panel (or the context menu key on it) opens its menu
+at the pointer. A row's right-click menu and its more button are always the
+same list of `MenuItem`s, so neither can fall behind the other.
+
+| Right-click | Menu |
+| --- | --- |
+| Saved annotation or cell count | Edit, Add to group, Take out of the group, History, Send, Delete. An annotation is deleted straight away with an Undo on the toast; a count asks first, and can be put back from History |
+| A group, a collection, a slide tag | What its more button has |
+| Gallery slide, card or filmstrip | Open, Add tag, Take off a tag, Select (floating only), Copy link. Tagging works docked too |
+| Ruler measurement, or the distance showing | Convert to annotation, Remove |
+| A chip on the On the map tab | Only this one, Show all, Open group |
+
+- `panel/menuItems.ts` - the item type and the group items. An item can do
+  something (`onSelect`), open more choices in the menu's place (`items`) or
+  ask for some text first (`ask`), like a new group's name.
+- `panel/Menu.tsx` - the open menu, for both. Arrow keys, Home and End move
+  through it, right and left go in and back, and Escape gives the focus back.
+  Its keys are caught before the map's, so Escape doesn't also clear what's
+  picked. It's kept on screen with `computePopupPosition`.
+- `panel/RightClickMenu.tsx` - `RightClickRow` for a row, or
+  `useRightClickMenu` for anything else.
+
+Shift+right-click still gets the browser's own menu, and so does a
+right-click in a box you type in. On the map, right-click is the
+[shortcut wheel](../shortcut-wheel.md).
+
+**Converting a measurement** saves a line between its two points, named with
+its length ("7.3 mm"), in the colour and line the Draw tab is set to and on the
+slice it was measured on (`ruler/rulerAnnotation.ts`). It goes in the
+**Measurements** group, made the first time it's needed. The measurement goes, and
+Annotations opens on Saved, since annotations only show while that panel's open.
+
 ## 14. Events, toasts and popups
 
 - **`on` callback.** `App` takes an `on(event, payload)` prop, so a page
@@ -1016,7 +1053,8 @@ a live map.
 | annotation  | selection, bulk                                                                                              | Fully inside a box or lasso, which shape a click is on; batches and one change set per bulk change                                                                                                                 |
 | collections | collectionGeoJson, history                                                                                   | Export and import, y flipping, QuPath-style files, groups, what's skipped; History labels, icons, initials, what's still deleted, day headings, who can put back, the ops sent                                     |
 | toolbar     | dock, focusOrder, panelPlacement                                                                             | Docking, splitting, stacking, placing                                                                                                                                                                              |
-| other       | adjustments, rotation, ruler, popupPosition, presence, newId, icons                                          | Clamping, angles, distances, out-of-order presence, every icon is a file with a viewBox and no fixed colour                                                                                                        |
+| panel       | menuItems, grouping, panelLayout | Group items in a menu, following a path through it, grouping rows, layout by dock state |
+| other       | adjustments, rotation, ruler, rulerAnnotation, popupPosition, presence, newId, icons                                          | Clamping, angles, distances, out-of-order presence, every icon is a file with a viewBox and no fixed colour                                                                                                        |
 
 CI (`.github/workflows/image-viewer.yml`) runs lint (oxlint), tests and a
 build on every push that touches the viewer.

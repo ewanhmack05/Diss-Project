@@ -69,7 +69,8 @@ any edge of the screen - two panels on the same edge split it evenly.
   something - see [docs/gallery.md](../docs/gallery.md)
 - **Rotate** - rotate the slide view
 - **Ruler** - measure a straight-line distance, shown in µm using the slide's
-  microns-per-pixel, or in pixels
+  microns-per-pixel, or in pixels. Right-click a measurement to convert it
+  to an annotation named with its length, in a Measurements group
 - **Image Adjustments** - brightness, contrast and gamma, applied in the
   WebGL tile layer's shader. Settings can be saved as named presets
 - **RealTime** - **Session** and **Users** tabs (and **Active** and
@@ -125,6 +126,11 @@ any edge of the screen - two panels on the same edge split it evenly.
   store can't be reached. Shift+right-click still gets the
   browser's menu. See [docs/shortcut-wheel.md](../docs/shortcut-wheel.md)
   (`src/components/shortcut-wheel/`)
+- **Right-click menus** - right-click a saved annotation, cell count, group,
+  collection, gallery slide or measurement for what you can do with it, the
+  same as its more button. See
+  [docs/breakdown/image-viewer.md](../docs/breakdown/image-viewer.md#right-click-menus)
+  (`src/components/panel/RightClickMenu.tsx`)
 - **Depth** - moving through a volume's slices: serial sections lined up on
   one canvas (see [docs/zstack.md](../docs/zstack.md)). The button's only
   there when the slide has more than one slice, and the panel closes itself

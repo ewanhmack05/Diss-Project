@@ -18,6 +18,7 @@ import SavedPager from "../../saved/SavedPager";
 import { savedBy } from "../../saved/savedBy";
 import { useAuthContext } from "../../../context/AuthContext";
 import { useCollectionContext } from "../../../context/CollectionContext";
+import { useDialogContext } from "../../../context/DialogContext";
 import { useCellCountGroupContext } from "../../../context/CellCountGroupContext";
 import { useMessagingContext } from "../../../context/MessagingContext";
 import { CountGroupPage, NewGroupForm } from "./CountGroups";
@@ -27,6 +28,7 @@ import { GroupedList, ListDetails, ListRow, SplitDetails, type ListGroup } from 
 import { mostUsedColour } from "../../panel/grouping";
 import type { MenuItem } from "../../panel/MoreMenu";
 import MoreMenu from "../../panel/MoreMenu";
+import { groupMenuItems } from "../../panel/menuItems";
 import { PanelActions } from "../../panel/PanelContext";
 import type { ListTotal } from "../../saved/useSavedTotal";
 import CountPickedActions from "./CountPickedActions";
@@ -43,10 +45,11 @@ interface SavedCountRowProps {
 }
 
 function SavedCountRow({ cellCount, open, onToggle, onHistory, picked, onPick }: SavedCountRowProps) {
-	const { viewedCellCountId, setSelectedCellCountId, setViewedCellCountId } = useCellCountStoreContext();
+	const { viewedCellCountId, setSelectedCellCountId, setViewedCellCountId, deleteCellCount } = useCellCountStoreContext();
 	const { canEdit } = useCollectionContext();
 	const { user } = useAuthContext();
-	const { groups, moveToGroup } = useCellCountGroupContext();
+	const { groups, createGroup, moveToGroup } = useCellCountGroupContext();
+	const { showDialog } = useDialogContext();
 	const { status: messaging, sendToSomeone } = useMessagingContext();
 	const groupName = groups.find((g) => g.id === cellCount.groupId)?.name;
 	const by = savedBy(cellCount, user.id);
@@ -70,6 +73,12 @@ function SavedCountRow({ cellCount, open, onToggle, onHistory, picked, onPick }:
 					});
 	const edit = () => setSelectedCellCountId(cellCount.id);
 	const slice = countSliceText(cellCount);
+	const confirmDelete = () =>
+		showDialog({
+			title: `Delete ${cellCount.label}?`,
+			message: "It'll be gone for everyone in this collection. It can be put back from the collection's history.",
+			actions: [{ label: "Delete", variant: "danger", onClick: () => deleteCellCount(cellCount.id) }, { label: "Cancel" }],
+		});
 
 	const facts: [string, ReactNode][] = [
 		["Colours", colours.length > 0 ? <ColourCounts key="colours" colours={colours} /> : "Tally only, no dots"],
@@ -104,8 +113,17 @@ function SavedCountRow({ cellCount, open, onToggle, onHistory, picked, onPick }:
 
 	const menu: MenuItem[] = [
 		{ label: "Edit", disabled: !canEdit, onSelect: edit },
+		...(canEdit
+			? groupMenuItems({
+					groups,
+					groupId: cellCount.groupId,
+					onMove: (groupId) => void moveToGroup([cellCount.id], groupId).catch(() => {}),
+					onNew: (newName) => void createGroup(newName, [cellCount.id]).catch(() => {}),
+				})
+			: []),
 		{ label: "History", onSelect: onHistory },
 		...(send ? [{ label: "Send", onSelect: send }] : []),
+		...(canEdit ? [{ label: "Delete", danger: true, onSelect: confirmDelete }] : []),
 	];
 
 	return (

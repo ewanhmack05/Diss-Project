@@ -1,11 +1,12 @@
-import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
-import { createPortal } from "react-dom";
+import { useState, type KeyboardEvent } from "react";
 import { useAnnotationGroupContext } from "../../../context/AnnotationGroupContext";
 import { useAnnotationStoreContext } from "../../../context/AnnotationStoreContext";
 import { useAuthContext } from "../../../context/AuthContext";
 import { useCollectionContext } from "../../../context/CollectionContext";
 import { useLayersContext } from "../../../context/LayersContext";
 import GroupPage from "../../annotation/Select/GroupPage";
+import { useRightClickMenu } from "../../panel/RightClickMenu";
+import type { MenuItem } from "../../panel/menuItems";
 import { UNGROUPED, groupsIn, isOnlyShown, onlyShowing, peopleIn, reasons, type Chip, type Hidden } from "./layers";
 import { useMapTally } from "./useMapTally";
 import "./OnTheMap.css";
@@ -17,11 +18,42 @@ const ROW_LIMIT = 12;
 
 const plural = (n: number) => `${n} ${n === 1 ? "annotation" : "annotations"}`;
 
-interface Menu {
-	row: Row;
-	key: string;
-	x: number;
-	y: number;
+interface ChipButtonProps {
+	chip: Chip;
+	on: boolean;
+	menu: MenuItem[];
+	onToggle: () => void;
+	onOnly: () => void;
+}
+
+function ChipButton({ chip, on, menu, onToggle, onOnly }: ChipButtonProps) {
+	const { onContextMenu, popup } = useRightClickMenu(`Options for ${chip.name}`, menu);
+	return (
+		<>
+			<button
+				type="button"
+				className="pn-chip co-chip"
+				aria-pressed={on}
+				aria-label={`${chip.name}, ${plural(chip.count)}`}
+				title={`${on ? "Click to hide" : "Click to show"} · double-click for only this one`}
+				onClick={onToggle}
+				// Two clicks have just toggled it and back, so this starts from
+				// where it was.
+				onDoubleClick={onOnly}
+				onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
+					if (event.key === "Enter" && event.shiftKey) {
+						event.preventDefault();
+						onOnly();
+					}
+				}}
+				onContextMenu={onContextMenu}
+			>
+				<span className="co-chip-name">{chip.name}</span>
+				<span className="co-chip-count pn-num">{chip.count}</span>
+			</button>
+			{popup}
+		</>
+	);
 }
 
 // What's on the map from the collection you're in, and why the rest isn't:
@@ -32,25 +64,9 @@ function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
 	const { groups } = useAnnotationGroupContext();
 	const { user } = useAuthContext();
 	const { hidden, toggle, setRow, showAll } = useLayersContext();
-	const [menu, setMenu] = useState<Menu | null>(null);
 	const [expanded, setExpanded] = useState<Record<Row, boolean>>({ people: false, groups: false });
 	// A group's own page, in place of the tab, while it's open.
 	const [openGroupId, setOpenGroupId] = useState<string | null>(null);
-
-	useEffect(() => {
-		if (!menu) return;
-		const close = (event: Event) => {
-			if (event instanceof KeyboardEvent && event.key !== "Escape") return;
-			if (event instanceof PointerEvent && (event.target as HTMLElement).closest(".co-chip-menu")) return;
-			setMenu(null);
-		};
-		window.addEventListener("pointerdown", close);
-		window.addEventListener("keydown", close);
-		return () => {
-			window.removeEventListener("pointerdown", close);
-			window.removeEventListener("keydown", close);
-		};
-	}, [menu]);
 
 	const counts = useMapTally();
 
@@ -101,36 +117,23 @@ function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
 				) : (
 					<div className="co-chips">
 						{shown.map((chip) => {
-							const on = !hidden[row].has(chip.key);
+							const items: MenuItem[] = [
+								{
+									label: isOnlyShown(chips, hidden[row], chip.key) ? "Show the rest again" : `Only ${chip.name}`,
+									onSelect: () => only(row, chip.key),
+								},
+								{ label: `Show all ${row === "people" ? "people" : "groups"}`, onSelect: () => setRow(row, new Set()) },
+								...(row === "groups" && chip.key !== UNGROUPED ? [{ label: "Open group", onSelect: () => setOpenGroupId(chip.key) }] : []),
+							];
 							return (
-								<button
+								<ChipButton
 									key={chip.key}
-									type="button"
-									className="pn-chip co-chip"
-									aria-pressed={on}
-									aria-label={`${chip.name}, ${plural(chip.count)}`}
-									title={`${on ? "Click to hide" : "Click to show"} · double-click for only this one`}
-									onClick={() => toggle(row, chip.key)}
-									// Two clicks have just toggled it and back, so this starts from
-									// where it was.
-									onDoubleClick={() => only(row, chip.key)}
-									onKeyDown={(event: ReactKeyboardEvent<HTMLButtonElement>) => {
-										if (event.key === "Enter" && event.shiftKey) {
-											event.preventDefault();
-											only(row, chip.key);
-										}
-									}}
-									onContextMenu={(event: ReactMouseEvent<HTMLButtonElement>) => {
-										event.preventDefault();
-										// Where it is on screen - the menu goes on the page, not in the
-										// panel, so the panel's edge can't cut it off.
-										const at = event.currentTarget.getBoundingClientRect();
-										setMenu({ row, key: chip.key, x: at.left, y: at.bottom + 4 });
-									}}
-								>
-									<span className="co-chip-name">{chip.name}</span>
-									<span className="co-chip-count pn-num">{chip.count}</span>
-								</button>
+									chip={chip}
+									on={!hidden[row].has(chip.key)}
+									menu={items}
+									onToggle={() => toggle(row, chip.key)}
+									onOnly={() => only(row, chip.key)}
+								/>
 							);
 						})}
 						{chips.length > ROW_LIMIT && (
@@ -143,8 +146,6 @@ function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
 			</section>
 		);
 	};
-
-	const menuChip = menu ? rows[menu.row].find((chip) => chip.key === menu.key) : undefined;
 
 	return (
 		<>
@@ -187,52 +188,6 @@ function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
 					groups.length > 0 ? "Right-click to open a group." : canEdit ? "Make groups on the Annotations panel's Groups tab." : undefined,
 				)}
 			</div>
-
-			{menu &&
-				menuChip &&
-				createPortal(
-					<ul className="pn-menu co-chip-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
-						<li role="none">
-							<button
-								type="button"
-								role="menuitem"
-								onClick={() => {
-									only(menu.row, menu.key);
-									setMenu(null);
-								}}
-							>
-								{isOnlyShown(rows[menu.row], hidden[menu.row], menu.key) ? "Show the rest again" : `Only ${menuChip.name}`}
-							</button>
-						</li>
-						<li role="none">
-							<button
-								type="button"
-								role="menuitem"
-								onClick={() => {
-									setRow(menu.row, new Set());
-									setMenu(null);
-								}}
-							>
-								Show all {menu.row === "people" ? "people" : "groups"}
-							</button>
-						</li>
-						{menu.row === "groups" && menu.key !== UNGROUPED && (
-							<li role="none">
-								<button
-									type="button"
-									role="menuitem"
-									onClick={() => {
-										setOpenGroupId(menu.key);
-										setMenu(null);
-									}}
-								>
-									Open group
-								</button>
-							</li>
-						)}
-					</ul>,
-					document.body,
-				)}
 		</>
 	);
 }

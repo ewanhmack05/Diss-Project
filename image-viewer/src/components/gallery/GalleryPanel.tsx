@@ -47,6 +47,11 @@ import SavedPager from "../saved/SavedPager";
 import { clampPage } from "../saved/paging";
 import { PanelActions, PanelLead, usePanelLayout } from "../panel/PanelContext";
 import MoreMenu from "../panel/MoreMenu";
+import { useRightClickMenu } from "../panel/RightClickMenu";
+import type { MenuItem } from "../panel/menuItems";
+import { slideMenuItems } from "./slideMenu";
+import { searchWithSlide } from "./slideUrl";
+import { useToastContext } from "../../context/ToastContext";
 import { useGalleryViewContext } from "../../context/ChoicePreference";
 import "./GalleryPanel.css";
 
@@ -95,6 +100,8 @@ interface ItemProps {
 	// In select mode a click picks it rather than opening it - null otherwise.
 	picked: boolean | null;
 	tags: string[];
+	// Its right-click menu.
+	menu: MenuItem[];
 }
 
 // Everything about a slide - on its card, and beside the filmstrip for the open one.
@@ -131,10 +138,11 @@ function SlideAbout({ slide, gallery, tags, current }: { slide: GallerySlide; ga
 	);
 }
 
-function Card({ slide, current, gallery, onOpen, picked, tags }: ItemProps) {
+function Card({ slide, current, gallery, onOpen, picked, tags, menu }: ItemProps) {
 	const { source } = useImageViewerContext();
+	const { onContextMenu, popup } = useRightClickMenu(`Options for ${slideName(slide)}`, menu);
 	return (
-		<li>
+		<li onContextMenu={onContextMenu}>
 			<button
 				type="button"
 				className={`gallery-card${current ? " gallery-card--current" : ""}${picked ? " gallery-card--picked" : ""}`}
@@ -146,16 +154,18 @@ function Card({ slide, current, gallery, onOpen, picked, tags }: ItemProps) {
 				<Thumbnail tilerUrl={source.tilerUrl} slide={slide} />
 				<SlideAbout slide={slide} gallery={gallery} tags={tags} current={current} />
 			</button>
+			{popup}
 		</li>
 	);
 }
 
-function Tile({ slide, current, gallery, onOpen, picked, tags }: ItemProps) {
+function Tile({ slide, current, gallery, onOpen, picked, tags, menu }: ItemProps) {
 	const { source } = useImageViewerContext();
+	const { onContextMenu, popup } = useRightClickMenu(`Options for ${slideName(slide)}`, menu);
 	const live = (gallery.summaries.get(slide.id)?.liveSessions ?? 0) > 0 || (gallery.people.get(slide.id) ?? 0) > 0;
 	const name = slideName(slide);
 	return (
-		<li>
+		<li onContextMenu={onContextMenu}>
 			<button
 				type="button"
 				className={`gallery-tile${current ? " gallery-tile--current" : ""}${live ? " gallery-tile--live" : ""}${picked ? " gallery-tile--picked" : ""}`}
@@ -168,6 +178,7 @@ function Tile({ slide, current, gallery, onOpen, picked, tags }: ItemProps) {
 				<Thumbnail tilerUrl={source.tilerUrl} slide={slide} />
 				<span className="gallery-tile-name">{name}</span>
 			</button>
+			{popup}
 		</li>
 	);
 }
@@ -183,7 +194,8 @@ type GalleryPage = "slides" | "tags" | "history";
 // from a message shows here too: as it is now, or the slides that had it
 // when it was sent if no slide has it any more.
 function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
-	const { source, moveToSlide } = useImageViewerContext();
+	const { source, startSlideId, moveToSlide } = useImageViewerContext();
+	const { addToast } = useToastContext();
 	const { view: galleryView } = useGalleryViewContext();
 	const wide = usePanelLayout().startsWith("wide");
 	const gallery = useGallery(storeUrl);
@@ -269,6 +281,32 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 		setPicking(false);
 		setPicked([]);
 	};
+	const copyLink = (slide: GallerySlide) => {
+		// Just the slide - not an invite or anything else in the address now.
+		const link = window.location.origin + window.location.pathname + searchWithSlide("", slide.id, startSlideId);
+		// No clipboard without https or localhost.
+		Promise.resolve(navigator.clipboard?.writeText(link).then(() => true))
+			.catch(() => false)
+			.then((copied) => addToast(copied ? `Copied the link to ${slideName(slide)}` : "Couldn't copy the link", copied ? "success" : "error"));
+	};
+	const menuFor = (slide: GallerySlide) =>
+		slideMenuItems({
+			isOpen: slide.id === current,
+			picked: pickedOf(slide),
+			tags: slideTags.bySlide.get(slide.id) ?? [],
+			// Tagging one slide needs no more room than its menu, so docked works too.
+			allTags: slideTags.status === "ready" ? slideTags.tags.map(({ tag }) => tag) : null,
+			onOpen: () => void moveToSlide(slide.id),
+			onPick: canTag
+				? () => {
+						setPicking(true);
+						setPicked((now) => toggledId(now, slide.id));
+					}
+				: null,
+			onTag: (tag) => void slideTags.add([slide.id], tag).then((added) => added && addToast(`Tagged ${slideName(slide)} ${tag}`, "success")),
+			onUntag: (tag) => void slideTags.remove([slide.id], tag),
+			onCopyLink: () => copyLink(slide),
+		});
 	const narrow = (next: { search?: string; filters?: GalleryFilters }) => {
 		if (next.search !== undefined) setSearch(next.search);
 		if (next.filters) setFilters(next.filters);
@@ -341,6 +379,7 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 							onOpen={open}
 							picked={pickedOf(slide)}
 							tags={slideTags.bySlide.get(slide.id) ?? []}
+							menu={menuFor(slide)}
 						/>
 					))}
 				</ul>
@@ -358,6 +397,7 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 							onOpen={open}
 							picked={pickedOf(slide)}
 							tags={slideTags.bySlide.get(slide.id) ?? []}
+							menu={menuFor(slide)}
 						/>
 					))}
 				</ul>

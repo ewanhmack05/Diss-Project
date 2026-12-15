@@ -12,6 +12,8 @@ import { useLayersContext } from "../../../context/LayersContext";
 import { UNGROUPED } from "../../collections/map/layers";
 import GroupPage from "../Select/GroupPage";
 import PickedActions from "../Select/PickedActions";
+import { useDeleteAnnotations } from "../Select/useDeleteAnnotations";
+import { groupMenuItems } from "../../panel/menuItems";
 import { formatLongDate, formatShortDate } from "../../saved/savedDates";
 import { sliceRangeText, sliceTagText } from "../../depth/markers";
 import { SAVED_PAGE_SIZE, clampPage, isFiltered, mergePage } from "../../saved/paging";
@@ -52,6 +54,7 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 		setViewedAnnotationId,
 		pendingRemoved,
 		setMapFilter,
+		updateMany,
 		savedClears,
 		seenTotal,
 	} = useAnnotationStoreContext();
@@ -63,7 +66,8 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 	// Same as the search - kept through an edit, and back to the first page
 	// when changed.
 	const [filters, setFilters] = useState<SavedFilters>(NO_FILTERS);
-	const { groups } = useAnnotationGroupContext();
+	const { groups, createGroup } = useAnnotationGroupContext();
+	const deleteAnnotations = useDeleteAnnotations();
 	// One open at a time. Kept through an edit too, so Back lands on it.
 	const [openId, setOpenId] = useState<string | null>(null);
 	// The group whose page is showing, in place of the list.
@@ -232,9 +236,18 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 					label: isViewing ? `Stop viewing ${name}` : `View ${name} on map`,
 				}}
 				menu={[
+					{ label: "Edit", onSelect: edit, disabled: !canEdit },
+					...(canEdit
+						? groupMenuItems({
+								groups,
+								groupId: annotation.groupId,
+								onMove: (groupId) => updateMany([annotation.id], { groupId }),
+								onNew: (newName) => void createGroup(newName, [annotation.id]).catch(() => {}),
+							})
+						: []),
 					{ label: "History", onSelect: history },
 					...(messaging !== "off" ? [{ label: "Send", onSelect: send }] : []),
-					{ label: "Edit", onSelect: edit, disabled: !canEdit },
+					...(canEdit ? [{ label: "Delete", danger: true, onSelect: () => deleteAnnotations([annotation.id]) }] : []),
 				]}
 			>
 				<ListDetails

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { pixelDistance, physicalDistanceMicrons, formatDistanceMicrons, formatDistancePixels, addToHistory, measurementLabel, HISTORY_LIMIT, type Measurement } from "./ruler";
+import {
+	pixelDistance,
+	physicalDistanceMicrons,
+	formatDistanceMicrons,
+	formatDistancePixels,
+	addToHistory,
+	measurementLabel,
+	HISTORY_LIMIT,
+	type Measurement,
+} from "./ruler";
 
 describe("pixelDistance", () => {
 	it("computes a 3-4-5 triangle", () => {
@@ -67,7 +76,17 @@ describe("formatDistancePixels", () => {
 });
 
 function measured(id: string, realDistanceMicrons: number | null = 100): Measurement {
-	return { id, coordinates: [[0, 0], [10, 0]], pixelDistance: 10, realDistanceMicrons, at: 0, slice: null };
+	return {
+		id,
+		coordinates: [
+			[0, 0],
+			[10, 0],
+		],
+		pixelDistance: 10,
+		realDistanceMicrons,
+		at: 0,
+		slice: null,
+	};
 }
 
 describe("addToHistory", () => {

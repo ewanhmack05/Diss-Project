@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Collection } from "../../context/CollectionContext";
 import { formatShortDate } from "../saved/savedDates";
 import MoreMenu, { type MenuItem } from "../panel/MoreMenu";
+import { RightClickRow } from "../panel/RightClickMenu";
 import Icon from "../../icons/Icon";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -56,7 +57,7 @@ function CollectionRow({ collection, glyph, about, when, here, go, menu, editor,
 	);
 	return (
 		<li>
-			<div className={`pn-row co-row${here ? " sel" : ""}`}>
+			<RightClickRow label={`Options for ${collection.collectionName}`} items={menu} className={`pn-row co-row${here ? " sel" : ""}`}>
 				{editor || !go ? (
 					<div className="pn-row-main co-row-still" title={more}>
 						{text}
@@ -68,7 +69,7 @@ function CollectionRow({ collection, glyph, about, when, here, go, menu, editor,
 					</button>
 				)}
 				{menu.length > 0 ? <MoreMenu label={`More for ${collection.collectionName}`} items={menu} /> : <span className="co-slot" />}
-			</div>
+			</RightClickRow>
 			{children}
 		</li>
 	);

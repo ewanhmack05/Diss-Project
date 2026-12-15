@@ -7,6 +7,11 @@ afternoon, medium a few days, large a week or more.
 
 ## Done
 
+- **Right-click menus** - on saved annotations and cell counts (Edit, Add to
+  group, History, Send, Delete), groups, collections, gallery slides (tags,
+  Select, Copy link) and ruler measurements, which can be converted to an
+  annotation named with their length. See
+  [image-viewer.md](breakdown/image-viewer.md#right-click-menus)
 - **User panel** - its own button at the right end of the toolbar, always
   there. An Account tab with who you are, Switch user and Sign out (out of
   Collaboration), and a Wheel tab with the shortcut wheel's settings (out

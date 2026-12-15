@@ -17,13 +17,12 @@ import Icon from "../../../icons/Icon";
 import selectBoxSvg from "../../../icons/select-box.svg?raw";
 import lassoSvg from "../../../icons/lasso.svg?raw";
 import PickedActions from "./PickedActions";
+import { plural } from "./useDeleteAnnotations";
 import "./Select.css";
 
 // How many of a group's annotations it lists, and how many a lookup offers.
 const MEMBERS_SHOWN = 20;
 const LOOKUP_SHOWN = 8;
-
-const plural = (n: number) => `${n} ${n === 1 ? "annotation" : "annotations"}`;
 
 const asMember = (a: Annotation): Member => ({ id: a.id, glyph: <ShapeGlyph shape={a.shape} colour={a.colour} />, name: a.label });
 
