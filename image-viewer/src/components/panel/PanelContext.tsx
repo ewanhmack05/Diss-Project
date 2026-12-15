@@ -6,9 +6,11 @@ interface PanelContextValue {
 	layout: PanelLayout;
 	// The panel header's action slot - PanelActions renders into it.
 	actions: HTMLElement | null;
+	// A slot next to the title, inside the drag handle - PanelLead renders into it.
+	lead: HTMLElement | null;
 }
 
-const PanelContext = createContext<PanelContextValue>({ layout: "tall-full", actions: null });
+const PanelContext = createContext<PanelContextValue>({ layout: "tall-full", actions: null, lead: null });
 
 function usePanelLayout(): PanelLayout {
 	return useContext(PanelContext).layout;
@@ -21,4 +23,11 @@ function PanelActions({ children }: { children: ReactNode }) {
 	return actions ? createPortal(children, actions) : null;
 }
 
-export { PanelContext, PanelActions, usePanelLayout };
+// Controls right after the title (the gallery's arrows). The header still
+// drags from around them - a press on a button doesn't start a drag.
+function PanelLead({ children }: { children: ReactNode }) {
+	const { lead } = useContext(PanelContext);
+	return lead ? createPortal(children, lead) : null;
+}
+
+export { PanelContext, PanelActions, PanelLead, usePanelLayout };

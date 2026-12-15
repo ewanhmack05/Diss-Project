@@ -45,7 +45,7 @@ import { useMessagingContext } from "../../context/MessagingContext";
 import type { OpenedSlideTag } from "../../context/MessagingContext";
 import SavedPager from "../saved/SavedPager";
 import { clampPage } from "../saved/paging";
-import { PanelActions, usePanelLayout } from "../panel/PanelContext";
+import { PanelActions, PanelLead, usePanelLayout } from "../panel/PanelContext";
 import MoreMenu from "../panel/MoreMenu";
 import { useGalleryViewContext } from "../../context/GalleryViewContext";
 import "./GalleryPanel.css";
@@ -97,12 +97,42 @@ interface ItemProps {
 	tags: string[];
 }
 
-function Card({ slide, current, gallery, onOpen, picked, tags }: ItemProps) {
-	const { source } = useImageViewerContext();
+// Everything about a slide - on its card, and beside the filmstrip for the open one.
+function SlideAbout({ slide, gallery, tags, current }: { slide: GallerySlide; gallery: Gallery; tags: string[]; current: boolean }) {
 	const summary = gallery.summaries.get(slide.id);
 	const lines = [pixelsText(slide), zoomText(slide), physicalText(slide), kindText(slide), fileText(slide)].filter(Boolean);
 	const live = liveText(summary);
 	const people = peopleText(gallery.people.get(slide.id) ?? 0);
+	return (
+		<span className="gallery-card-about">
+			<span className="gallery-card-name">{slideName(slide)}</span>
+			{slideName(slide) !== slide.id && <span className="gallery-card-id">{slide.id}</span>}
+			{lines.map((line) => (
+				<span key={line} className="gallery-card-line">
+					{line}
+				</span>
+			))}
+			<span className="gallery-card-line gallery-card-line--work">
+				{gallery.summaryFailed ? "Couldn't load collections" : collectionsText(summary)}
+			</span>
+			{live && <span className="gallery-card-line gallery-card-line--live">{live}</span>}
+			{people && <span className="gallery-card-line gallery-card-line--live">{people}</span>}
+			{tags.length > 0 && (
+				<span className="gallery-card-tags" aria-label={`Tags: ${tags.join(", ")}`}>
+					{tags.map((tag) => (
+						<span key={tag} className="gallery-card-tag">
+							{tag}
+						</span>
+					))}
+				</span>
+			)}
+			{current && <span className="gallery-card-line gallery-card-line--current">Open now</span>}
+		</span>
+	);
+}
+
+function Card({ slide, current, gallery, onOpen, picked, tags }: ItemProps) {
+	const { source } = useImageViewerContext();
 	return (
 		<li>
 			<button
@@ -114,30 +144,7 @@ function Card({ slide, current, gallery, onOpen, picked, tags }: ItemProps) {
 				onClick={() => onOpen(slide)}
 			>
 				<Thumbnail tilerUrl={source.tilerUrl} slide={slide} />
-				<span className="gallery-card-about">
-					<span className="gallery-card-name">{slideName(slide)}</span>
-					{slideName(slide) !== slide.id && <span className="gallery-card-id">{slide.id}</span>}
-					{lines.map((line) => (
-						<span key={line} className="gallery-card-line">
-							{line}
-						</span>
-					))}
-					<span className="gallery-card-line gallery-card-line--work">
-						{gallery.summaryFailed ? "Couldn't load collections" : collectionsText(summary)}
-					</span>
-					{live && <span className="gallery-card-line gallery-card-line--live">{live}</span>}
-					{people && <span className="gallery-card-line gallery-card-line--live">{people}</span>}
-					{tags.length > 0 && (
-						<span className="gallery-card-tags" aria-label={`Tags: ${tags.join(", ")}`}>
-							{tags.map((tag) => (
-								<span key={tag} className="gallery-card-tag">
-									{tag}
-								</span>
-							))}
-						</span>
-					)}
-					{current && <span className="gallery-card-line gallery-card-line--current">Open now</span>}
-				</span>
+				<SlideAbout slide={slide} gallery={gallery} tags={tags} current={current} />
 			</button>
 		</li>
 	);
@@ -275,6 +282,32 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 	const previous = neighbourShown(shown, gallery.slides, current, -1);
 	const next = neighbourShown(shown, gallery.slides, current, 1);
 	const vertical = layout === "strip-vertical";
+	// Along the top or bottom, and floating, the arrows go up in the header.
+	const ribbonUp = layout === "strip-horizontal" && shownPage === "slides";
+	const openSlide = gallery.slides.find((slide) => slide.id === current);
+	const ribbon = (
+		<div className="gallery-ribbon">
+			<button
+				type="button"
+				className="pn-ib"
+				disabled={!previous}
+				aria-label={previous ? `Previous slide, ${slideName(previous)}` : "Previous slide"}
+				onClick={() => previous && open(previous)}
+			>
+				<Icon svg={vertical ? chevronUpSvg : chevronLeftSvg} size={16} />
+			</button>
+			<span className="pn-meta pn-num gallery-ribbon-text">{positionText(shown, current)}</span>
+			<button
+				type="button"
+				className="pn-ib"
+				disabled={!next}
+				aria-label={next ? `Next slide, ${slideName(next)}` : "Next slide"}
+				onClick={() => next && open(next)}
+			>
+				<Icon svg={vertical ? chevronDownSvg : chevronRightSvg} size={16} />
+			</button>
+		</div>
+	);
 	const ready = gallery.status === "ready" && gallery.slides.length > 0;
 	const status =
 		gallery.status !== "ready" ? "" : filtered ? shownText(shown, gallery.slides.length, current) : positionText(gallery.slides, current);
@@ -328,27 +361,7 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 						/>
 					))}
 				</ul>
-				<div className="gallery-ribbon">
-					<button
-						type="button"
-						className="pn-ib"
-						disabled={!previous}
-						aria-label={previous ? `Previous slide, ${slideName(previous)}` : "Previous slide"}
-						onClick={() => previous && open(previous)}
-					>
-						<Icon svg={vertical ? chevronUpSvg : chevronLeftSvg} size={16} />
-					</button>
-					<span className="pn-meta pn-num gallery-ribbon-text">{positionText(shown, current)}</span>
-					<button
-						type="button"
-						className="pn-ib"
-						disabled={!next}
-						aria-label={next ? `Next slide, ${slideName(next)}` : "Next slide"}
-						onClick={() => next && open(next)}
-					>
-						<Icon svg={vertical ? chevronDownSvg : chevronRightSvg} size={16} />
-					</button>
-				</div>
+				{!ribbonUp && ribbon}
 			</div>
 		);
 	};
@@ -404,6 +417,7 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 	return (
 		<div className={`gallery gallery--${layout}${dockedSide ? " gallery--docked" : ""}${wide ? " gallery--wide" : ""}`}>
 			{menu}
+			{ready && ribbonUp && shown.length > 0 && <PanelLead>{ribbon}</PanelLead>}
 			<div className="gallery-main">
 				{ready && (
 					<div className="gallery-top">
@@ -437,6 +451,15 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 					</div>
 				)}
 				{list()}
+				{ready && wide && layout === "strip-horizontal" && (
+					<section className="gallery-details themed-scroll" aria-label="Open slide">
+						{openSlide ? (
+							<SlideAbout slide={openSlide} gallery={gallery} tags={slideTags.bySlide.get(openSlide.id) ?? []} current={false} />
+						) : (
+							<p className="pn-empty">The open slide isn't on this tile server.</p>
+						)}
+					</section>
+				)}
 			</div>
 			{paged && shown.length > 0 && (
 				<div className="pn-foot gallery-pager">

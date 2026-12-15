@@ -1,6 +1,6 @@
 import { useDraggable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
-import { useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import type { DockSide } from "./dock";
 import { PanelContext } from "../panel/PanelContext";
 import Icon from "../../icons/Icon";
@@ -56,6 +56,20 @@ function DraggablePanel({
 }: DraggablePanelProps) {
 	const { attributes, listeners, setNodeRef, transform } = useDraggable({ id });
 	const [actions, setActions] = useState<HTMLDivElement | null>(null);
+	const [lead, setLead] = useState<HTMLDivElement | null>(null);
+	// The handle can hold buttons (PanelLead) - pressing one mustn't pick the panel up.
+	const handleListeners = useMemo(
+		() =>
+			Object.fromEntries(
+				Object.entries(listeners ?? {}).map(([name, listener]) => [
+					name,
+					(event: SyntheticEvent) => {
+						if (!(event.target as Element).closest?.("button")) listener(event);
+					},
+				]),
+			),
+		[listeners],
+	);
 	const layout = panelLayout(dockedSide, panelsOnEdge);
 
 	const setRefs = (node: HTMLDivElement | null) => {
@@ -80,8 +94,9 @@ function DraggablePanel({
 	return (
 		<div ref={setRefs} className={`draggable-panel${dockedClasses}`} style={style} onPointerDown={onActivate} data-layout={layout}>
 			<div className="draggable-panel-header">
-				<div className="draggable-panel-handle" {...listeners} {...attributes}>
+				<div className="draggable-panel-handle" {...handleListeners} {...attributes}>
 					<span className="draggable-panel-title">{title}</span>
+					<div ref={setLead} className="draggable-panel-lead" />
 				</div>
 				<div ref={setActions} className="draggable-panel-actions" />
 				<button type="button" className="draggable-panel-close" onClick={onClose} aria-label={`Close ${title}`}>
@@ -89,7 +104,7 @@ function DraggablePanel({
 				</button>
 			</div>
 			<div className="draggable-panel-body themed-scroll">
-				<PanelContext.Provider value={{ layout, actions }}>{children}</PanelContext.Provider>
+				<PanelContext.Provider value={{ layout, actions, lead }}>{children}</PanelContext.Provider>
 			</div>
 		</div>
 	);

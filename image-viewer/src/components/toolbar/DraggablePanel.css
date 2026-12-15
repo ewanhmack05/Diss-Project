@@ -69,6 +69,17 @@
 	text-overflow: ellipsis;
 }
 
+.draggable-panel-lead {
+	display: flex;
+	align-items: center;
+	margin-left: 0.75em;
+	cursor: default;
+}
+
+.draggable-panel-lead:empty {
+	display: none;
+}
+
 .draggable-panel-actions {
 	display: flex;
 	align-items: center;

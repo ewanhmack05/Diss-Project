@@ -35,10 +35,10 @@ shrinks to fit - 11em at the sides, 14em along the top or bottom, against
 with another panel and it goes back to the usual size, since that panel needs
 the room.
 
-A filmstrip has the arrows on a ribbon under it, with "3 of 4" between
-them - beside it along the top or bottom, so it takes no height from the
-pictures. It's in the flow, so it never covers the last picture or the
-scrollbar. The open slide has an outline, and a dot by a
+A filmstrip's arrows, with "3 of 4" between them, sit in the header next
+to the title when it runs sideways (floating, or along the top or bottom),
+and on a ribbon under the strip down a side. Along the top or bottom the
+open slide's details - the same as its card - are in a column on the right. The open slide has an outline, and a dot by a
 name means someone's working on it now - a live session you're in, or
 someone online with it open.
 
