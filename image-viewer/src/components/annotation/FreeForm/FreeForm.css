@@ -1,0 +1,54 @@
+.ff-tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.15em;
+}
+
+.ff-tools .shape-glyph {
+	--shape-glyph-size: 18px;
+}
+
+.ff-hint {
+	margin-top: 0.5em;
+}
+
+.ff-summary {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4em;
+	margin-left: auto;
+	font-weight: 400;
+	letter-spacing: 0;
+	text-transform: none;
+	color: var(--panel-text-2);
+}
+
+.ff-swatch {
+	width: 0.9em;
+	height: 0.9em;
+	border: 1px solid var(--panel-line);
+	border-radius: 0.2em;
+}
+
+.ff-quick {
+	margin-top: 0.6em;
+}
+
+.ff-every {
+	margin-top: 0.75em;
+}
+
+.ff-foot {
+	justify-content: flex-end;
+}
+
+/* Sharing the bottom edge: two columns, the rest wrapping under them. */
+[data-layout="wide-compact"] .ff-cols {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+[data-layout="wide-compact"] .ff-cols > .pn-col {
+	overflow: visible;
+	border-bottom: 1px solid var(--panel-line);
+}

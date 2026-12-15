@@ -80,7 +80,7 @@ src/
   components/
     MapNode.tsx      the OpenLayers map and everything drawn on it (~1500 lines)
     open-layers/     map, view, tile layer, overview, scale bar, styles, GeoJSON
-    annotation/      Free Form tab (tool picker, name form), Select tab (picking, groups) and Saved tab
+    annotation/      Draw tab (tool picker, name form), Groups tab (picking, groups) and Saved tab
     cell-count/      counter, saved counts, comparison/, shared/
     saved/           paging, search, filters - shared by both Saved lists
     realtime/        Collaboration panel, invite gate, sketches, shared text, autosave
@@ -90,7 +90,7 @@ src/
     presence/        who's here, top left
     rotation/ ruler/ adjustments/   one panel each, plus their maths
     toolbar/         toolbar, draggable panels, docking
-    panel/           the parts every panel is built from - layout by dock state, header buttons, more menu, panel.css
+    panel/           the parts every panel is built from - layout by dock state, header buttons, more menu, the grouped list, panel.css
     colour-picker/   wrapper round the vendored react-colour-palette
     toast/ dialog/   notifications and popups
   icons/             every fixed icon as an .svg file, and Icon.tsx to draw one
@@ -142,8 +142,8 @@ flowchart TD
 | `Presence`                         | Everyone with an account, who's online and what they're doing                                                                                                                                           |
 | `Realtime`                         | The SignalR connection to the session's room - see [realtime-hub.md](realtime-hub.md#10-viewer-side)                                                                                                    |
 | `AnnotationStore`                  | Every annotation in the collection, plus the OpenLayers source they're drawn from. Bulk updates and deletes (each one change set, undone by restoring it), and the Saved list's filter the map draws by |
-| `AnnotationGroup`                  | The collection's groups, and which groups and people are hidden on the map while the Select tab's open                                                                                                  |
-| `AnnotationSelect`                 | What's picked on the Select tab, and box or lasso. Your own, not shared                                                                                                                                 |
+| `AnnotationGroup`                  | The collection's groups, and which groups and people are hidden on the map while the Groups tab's open                                                                                                  |
+| `AnnotationSelect`                 | What's picked on the Groups tab, and box or lasso. Your own, not shared                                                                                                                                 |
 | `CellCountStore`                   | Counts loaded so far (not all - see [section 11](#11-the-saved-lists))                                                                                                                                  |
 | `Draw`                             | Selected shape tool, colour, thickness, line style, the shape waiting to be named, quick draw                                                                                                           |
 | `CellCountDraw`                    | Whether you're counting, the tally, dot size, colour, ROI settings, the count waiting to be saved                                                                                                       |
@@ -417,7 +417,7 @@ again:
 The page stays open and says it's back, keeping the title it opened with.
 If you move to another collection while it's on its way, the rows aren't put
 in the new one's lists. The list reloads after a restore - the restore is a
-change of its own ("Put back a change"). What's picked on the Select tab
+change of its own ("Put back a change"). What's picked on the Groups tab
 forgets anything deleted, so putting it back later doesn't pick it again.
 
 ### The invite gate
@@ -482,7 +482,7 @@ in the table.
 | --------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Slide tiles                       | WebGL    | The image. Brightness, contrast, gamma and colour gains run in its shader                                                                                                                                                                                                                                            |
 | Saved annotations                 | WebGL    | Every annotation in the collection - minus hidden groups and people, and anything the open Saved list's search and filters leave out. Drawn with less detail zoomed out ([LessDetail.ts](../../image-viewer/src/components/open-layers/LessDetail.ts), see [rendering.md](../rendering.md#less-detail-zoomed-out---2026-10-25)) |
-| Selected annotations              | Canvas   | A teal halo round what's picked on the Select tab                                                                                                                                                                                                                                                                    |
+| Selected annotations              | Canvas   | A teal halo round what's picked on the Groups tab                                                                                                                                                                                                                                                                    |
 | Arrowheads                        | Canvas   | The heads of arrow annotations - only with `?renderer=webgl`, ours draws them otherwise                                                                                                                                                                                                                              |
 | Viewed annotation                 | Canvas   | A halo round the one picked with View on map                                                                                                                                                                                                                                                                         |
 | Draw                              | Canvas   | The shape being drawn or waiting to be named                                                                                                                                                                                                                                                                         |
@@ -560,7 +560,7 @@ sequenceDiagram
   one row for the whole edit (see
   [version-control.md](version-control.md#3-change-sets)).
 
-### The Select tab - many at once
+### The Groups tab - many at once
 
 [SelectTab.tsx](../../image-viewer/src/components/annotation/Select/SelectTab.tsx)
 picks annotations on the map to change together. The map side is
@@ -575,6 +575,12 @@ and not shared.
   the smallest one under the click winning. Esc or clicking empty space
   clears. Picked shapes get a teal halo on a canvas layer under the
   annotations. Only while the tab's open and you're not counting cells.
+  The Saved tab has a pick box on each row too, and picks carry between
+  Select and Saved; they clear on Draw, closing the panel or losing edit.
+- **The bulk bar** ([PickedActions.tsx](../../image-viewer/src/components/annotation/Select/PickedActions.tsx))
+  sits at the foot of Select and Saved once anything's picked: Group and
+  Recolour, with Send, taking them out of their groups, clearing and Delete
+  in its menu.
 - **Recolour** and **group** go to `PUT /annotations/bulk` in one request,
   with an update op per annotation for everyone else. On first change wins,
   any someone else changed first are left as they are, and a card says how
@@ -734,10 +740,10 @@ flowchart LR
   was. See
   [version-control.md](version-control.md#8-two-people-changing-the-same-thing)
   and [editPolicy.ts](../../image-viewer/src/components/realtime/editPolicy.ts).
-- **Bulk changes** from the Select tab go in one request
+- **Bulk changes** from the Groups tab go in one request
   (`PUT /annotations/bulk`), with an op per annotation for everyone else. A
   bulk delete is shown and sent straight away, and Undo restores it - see
-  [the Select tab](#the-select-tab---many-at-once).
+  [the Groups tab](#the-groups-tab---many-at-once).
 
 `newId()` uses `crypto.randomUUID()` where it exists and builds a v4 UUID
 from `getRandomValues` where it doesn't (plain http from another machine).
@@ -748,6 +754,14 @@ Both Saved tabs (annotations and cell counts) page through annotation-store
 rather than loading everything. The shared code is in
 [components/saved/](../../image-viewer/src/components/saved).
 
+- **Grouped the same way** with
+  [GroupedList.tsx](../../image-viewer/src/components/panel/GroupedList.tsx):
+  each group folds, Ungrouped comes last, and a group's swatch is the colour
+  most of its items use (`mostUsedColour` in `grouping.ts`). Every row and
+  group has the same two slots, an eye and a more menu, so they line up. An
+  annotation group's eye hides it on the map (the same as its chip on the On
+  the map tab); a row's crosshair views it. A count's eye shows it on the map,
+  one at a time, so count groups have none.
 - **50 a page**, newest first (`SAVED_PAGE_SIZE` in `paging.ts`).
 - **Search and filters run on the server**, across every row, not just the
   page. Typing waits 250ms after the last key before asking.
@@ -785,6 +799,25 @@ card) plus whatever pages you go through. List rows come **without dots**,
 with a colour and placed-by summary instead. Dots load only for the count on
 the map, fetched by id if it isn't loaded (e.g. following a host who's
 viewing one you've never paged to).
+
+Both **Groups** tabs are built the same way, on
+[GroupManager.tsx](../../image-viewer/src/components/panel/GroupManager.tsx):
+what's picked at the top, then every group (Ungrouped last) with its swatch,
+how many are in it, an eye and a menu - Add picked, Pick these, Send, Rename
+(in place), Notes and more (the group's own page) and Delete. Opening a group
+lists what's in it, each with a button to take it out, and a lookup to find
+more to add. A new group is made from what's picked, or empty.
+
+- **Annotations** are picked on the map, by box or lasso. A group's eye hides
+  it on the map, the same as its chip on the On the map tab.
+- **Cell counts** are picked with the boxes in Saved - the panel keeps the
+  picks, so they carry to the Groups tab, and New clears them. A group's eye
+  draws every count in it at once (`shownGroups` in `CellCountStoreContext`):
+  it pages the group's counts 500 at a time, then fetches their dots four at a
+  time, as the list leaves dots out. The map keeps each count's dots and only
+  redraws one whose dots change
+  ([shownCounts.ts](../../image-viewer/src/components/cell-count-map/shownCounts.ts)).
+  Yours alone, and cleared when you move collection.
 
 ## 12. Working together
 
@@ -1029,8 +1062,8 @@ build on every push that touches the viewer.
 | Optimistic write   | Showing a change before the server has confirmed it                                         |
 | Revision           | A counter the stores bump when a save settles, so the Saved list knows to refetch           |
 | Shared collection  | Someone's own collection they've let anyone signed in look at, read-only                    |
-| Group              | A named set of annotations in a collection, with notes - made and managed on the Select tab |
-| Picked             | Annotations selected on the Select tab, to change together                                  |
+| Group              | A named set of annotations in a collection, with notes - made and managed on the Groups tab |
+| Picked             | Annotations selected on the Groups tab, to change together                                  |
 | OIDC / PKCE        | The sign-in standard Keycloak speaks, and the extra check that makes it safe in a browser   |
 | Present / Follow   | Navigation modes where your view follows the host's                                         |
 | Dock               | Snapping a panel to an edge of the screen                                                   |

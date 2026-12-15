@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useCellCountStoreContext } from "../../../context/CellCountStoreContext";
 import type { CellCount } from "../../../interfaces/CellCount";
 import { useSharedText } from "../../realtime/useSharedText";
@@ -6,10 +6,13 @@ import { LABEL_MAX, NOTES_MAX } from "../../realtime/autosave";
 import { newChangeSet } from "../../annotation/bulk";
 import EditingWith from "../../realtime/EditingWith";
 import { countSummary } from "../CellCountDots";
-import CountedBy from "../CountedBy";
+import CountedBy, { ColourCounts } from "../CountedBy";
 import CellCountColourSwatch from "../CellCountColourSwatch";
-import DockedCard from "../../toolbar/DockedCard";
-import "../CellCounter/CellCountForm.css";
+import CountSection from "../CountSection";
+import { ListDetails } from "../../panel/GroupedList";
+import MoreMenu from "../../panel/MoreMenu";
+import BackBar from "./BackBar";
+import "./SavedCountList.css";
 
 interface SavedCountEditProps {
 	cellCount: CellCount;
@@ -18,10 +21,8 @@ interface SavedCountEditProps {
 
 // Same as SavedAnnotationEdit: label and notes are shared live, so several
 // people can type in them at once, and everything saves as it changes.
-// Only label/notes are editable - colour breakdown, withAnnotation/withRoi
-// and count/dot size are facts about how the session was counted. They
-// still ride along in the PUT body unchanged (the endpoint overwrites
-// whatever it's given), just not as editable fields.
+// The rest are facts about how it was counted - they still ride along in the
+// PUT body unchanged (the endpoint overwrites whatever it's given).
 function SavedCountEdit({ cellCount, onBack }: SavedCountEditProps) {
 	const { storedText, updateCellCount, deleteCellCount } = useCellCountStoreContext();
 
@@ -46,7 +47,7 @@ function SavedCountEdit({ cellCount, onBack }: SavedCountEditProps) {
 	});
 
 	// The summary, not the dots - editing a label doesn't need them loaded.
-	const { colours: colourBreakdown, people } = countSummary(cellCount);
+	const { colours, people } = countSummary(cellCount);
 
 	const handleDelete = () => {
 		cancel();
@@ -54,88 +55,56 @@ function SavedCountEdit({ cellCount, onBack }: SavedCountEditProps) {
 		onBack();
 	};
 
+	const facts: [string, ReactNode][] = [
+		[
+			"Colour",
+			colours.length > 0 ? (
+				<span key="colour" className="cc-chips">
+					<CellCountColourSwatch breakdown={colours} className="cc-swatch" />
+					<ColourCounts colours={colours} />
+				</span>
+			) : (
+				"No colour recorded"
+			),
+		],
+	];
+	if (people.length > 0) facts.push(["Counted by", <CountedBy key="people" people={people} />]);
+	facts.push(
+		["With annotation", withAnnotation ? "Yes" : "No"],
+		["With region of interest", withRoi ? "Yes" : "No"],
+		["Count", count],
+		["Dot size", `${dotSize}px`],
+	);
+
 	return (
-		<div className="cell-count-form">
-			<DockedCard className="cell-count-form-field-card">
-				<label className="cell-count-form-field">
-					Label
-					<input type="text" maxLength={LABEL_MAX} {...fieldProps("label")} />
-				</label>
-				{!values.label.trim() && <p className="cell-count-form-hint">A label is needed, so the last one is kept for now.</p>}
-			</DockedCard>
-
-			<DockedCard className="cell-count-form-field-card cell-count-form-notes-card">
-				<label className="cell-count-form-field">
-					Notes
-					<textarea maxLength={NOTES_MAX} rows={3} placeholder="Add any thoughts on this count" {...fieldProps("notes")} />
-				</label>
-			</DockedCard>
-
-			{/* Everything below is a fact about how the session was counted, not
-          something this screen lets you retype (see the comment above) -
-          grouped into one Details card rather than one each, the same
-          "same slot" reasoning used throughout the docked toolbars: with
-          nothing else in this view sharing a row with a different card
-          count, there's no resize risk in bundling them together, and it
-          keeps this card list from growing much past AddCellCountForm's. */}
-			<DockedCard title="Details" className="cell-count-form-details-card cell-count-form-summary-card">
-				<div className="cell-count-form-field">
-					Colour
-					<div className="cell-count-form-static cell-count-form-colour-breakdown">
-						<CellCountColourSwatch breakdown={colourBreakdown} className="cell-count-form-colour-swatch" />
-						{colourBreakdown.length > 0 ? (
-							colourBreakdown.map(({ colour, count: colourCount }) => (
-								<span key={colour} className="cell-count-form-colour-chip">
-									<span className="cell-count-form-colour-chip-swatch" style={{ backgroundColor: colour }} />
-									{colourCount}
-								</span>
-							))
-						) : (
-							<span>No colour recorded</span>
-						)}
-					</div>
-				</div>
-
-				<CountedBy people={people} />
-
-				<div className="cell-count-form-row">
-					<div className="cell-count-form-field">
-						With annotation
-						<p className="cell-count-form-static">{cellCount.withAnnotation ? "Yes" : "No"}</p>
-					</div>
-
-					<div className="cell-count-form-field">
-						With region of interest
-						<p className="cell-count-form-static">{cellCount.withRoi ? "Yes" : "No"}</p>
-					</div>
-				</div>
-
-				<div className="cell-count-form-row">
-					<div className="cell-count-form-field">
-						Count
-						<p className="cell-count-form-static">{cellCount.count}</p>
-					</div>
-
-					<div className="cell-count-form-field">
-						Dot size
-						<p className="cell-count-form-static">{cellCount.dotSize}px</p>
-					</div>
-				</div>
-			</DockedCard>
-
-			<DockedCard title="Actions" className="cell-count-form-actions-card">
-				<div className="cell-count-form-actions cell-count-form-actions--stacked">
-					<button type="button" className="cell-count-form-button cell-count-form-button--primary" onClick={onBack}>
-						Done
-					</button>
-					<button type="button" className="cell-count-form-button cell-count-form-button--danger" data-cy="delete-button" onClick={handleDelete}>
-						Delete
-					</button>
-				</div>
-				<p className="cell-count-form-hint">Changes save as you go.</p>
-				<EditingWith editors={editors} />
-			</DockedCard>
-		</div>
+		<>
+			<BackBar onBack={onBack}>
+				<MoreMenu label="More for this count" items={[{ label: "Delete", danger: true, onSelect: handleDelete }]} />
+			</BackBar>
+			<div className="pn-cols cc-cols themed-scroll">
+				<CountSection className="cc-form">
+					<label className="cc-field">
+						Label
+						<input className="pn-field" type="text" maxLength={LABEL_MAX} {...fieldProps("label")} />
+					</label>
+					{!values.label.trim() && <p className="pn-note warn">Label needed - the last one's kept for now</p>}
+					<label className="cc-field">
+						Notes
+						<textarea className="pn-field cc-notes" maxLength={NOTES_MAX} rows={3} placeholder="Any thoughts on this count" {...fieldProps("notes")} />
+					</label>
+					<p className="pn-meta">Saves as you go</p>
+					<EditingWith editors={editors} />
+				</CountSection>
+				<CountSection title="Details" fold>
+					<ListDetails facts={facts} />
+				</CountSection>
+			</div>
+			<div className="pn-foot cc-foot">
+				<button type="button" className="pn-btn pn-btn-primary" onClick={onBack}>
+					Done
+				</button>
+			</div>
+		</>
 	);
 }
 

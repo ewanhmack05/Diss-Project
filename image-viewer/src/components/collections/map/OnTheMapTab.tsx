@@ -71,7 +71,7 @@ function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
 
 	// From the row as it is when it's applied - two clicks then a double-click
 	// arrive faster than renders. What's hidden comes out of what's picked on
-	// the Select tab, which watches for it.
+	// the Groups tab, which watches for it.
 	const only = (row: Row, key: string) =>
 		setRow(row, (current) => (isOnlyShown(rows[row], current, key) ? new Set() : onlyShowing(rows[row], key)));
 
@@ -184,11 +184,11 @@ function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
 			{chipRow(
 				"groups",
 				"Groups",
-				canEdit ? "No groups yet - pick some on the Annotations panel's Select tab and make one." : "No groups and nothing drawn yet.",
+				canEdit ? "No groups yet - pick some on the Annotations panel's Groups tab and make one." : "No groups and nothing drawn yet.",
 				groups.length > 0
 					? "Right-click a group to open it."
 					: canEdit
-						? "Make a group from what you pick on the Annotations panel's Select tab."
+						? "Make a group from what you pick on the Annotations panel's Groups tab."
 						: undefined,
 			)}
 

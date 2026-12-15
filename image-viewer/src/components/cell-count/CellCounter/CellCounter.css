@@ -1,0 +1,39 @@
+.cc-options .pn-chip {
+	font-size: 0.9em;
+}
+
+.cc-recent {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	margin: 0;
+}
+
+.cc-recent-label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.cc-tally {
+	display: flex;
+	align-items: baseline;
+	gap: 0.4em;
+}
+
+.cc-tally-label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.cc-tally .pn-btn {
+	align-self: center;
+}
+
+.cc-elsewhere {
+	flex-wrap: wrap;
+}

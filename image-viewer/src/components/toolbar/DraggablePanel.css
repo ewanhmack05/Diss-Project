@@ -75,6 +75,13 @@
 	gap: 0.125em;
 }
 
+/* A panel's tabs, moved up here when it's docked along the top or bottom. */
+.draggable-panel-actions > .pn-seg {
+	order: -1;
+	margin: 0 0.5em 0 0;
+	width: 18em;
+}
+
 .draggable-panel-close {
 	width: 2.5em;
 	height: 2.5em;

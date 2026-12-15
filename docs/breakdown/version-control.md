@@ -54,7 +54,7 @@ whole collection back to how it was after any change, for everyone, live.
 ```mermaid
 flowchart LR
   subgraph Viewer
-    S["Select tab<br/>bulk delete + Undo"]
+    S["Groups tab<br/>bulk delete + Undo"]
     H["Collections > History<br/>list, detail, Put back"]
     C["Contexts<br/>annotations, counts,<br/>groups, adjustments"]
   end
@@ -396,13 +396,13 @@ flowchart LR
 
 ### Undo on a bulk delete
 
-The Select tab's delete asks first, takes them off the map, and sends the
+The Groups tab's delete asks first, takes them off the map, and sends the
 delete straight away as one change set. The toast's **Undo** (8 seconds)
 puts that change set back. The delete isn't held back for the 8 seconds any
 more - it's in annotation-store at once, with its history, so closing the
 tab during the toast doesn't lose it. After the toast's gone, the History
 tab can still put it back. See
-[image-viewer.md](image-viewer.md#the-select-tab---many-at-once).
+[image-viewer.md](image-viewer.md#the-groups-tab---many-at-once).
 
 ### The History tab
 
@@ -457,7 +457,7 @@ everyone else gets a toast saying someone did it. See
 
 - Someone else's create op clears that id from your deleted ids - otherwise
   the Saved list kept hiding a row that had been put back.
-- The Select tab forgets annotations once they're deleted, so putting them
+- The Groups tab forgets annotations once they're deleted, so putting them
   back doesn't pick them again.
 - `POST /collections/ensure` hands back the other request's collection when
   two arrive together, instead of a 500 - the viewer's first load can send

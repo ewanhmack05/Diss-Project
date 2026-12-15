@@ -341,7 +341,7 @@ How it's put together:
   shown annotations (`shownInGroup` in `layers.ts`) and raises the
   Annotations panel on its Select tab. Picking is cleared on leaving Select by
   `useClearPickedOnLeave`, not when the tab unmounts - see the
-  [viewer breakdown](breakdown/image-viewer.md#the-select-tab---many-at-once)
+  [viewer breakdown](breakdown/image-viewer.md#the-groups-tab---many-at-once)
   for why.
 
 Checked:

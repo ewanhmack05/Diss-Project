@@ -170,7 +170,7 @@ function viewedAnnotationStyle(feature: FeatureLike): Style[] {
 	];
 }
 
-// Annotations picked on the Select tab - an accent halo behind each, like
+// Annotations picked on the Groups tab - an accent halo behind each, like
 // the View on map one but in the panel's teal.
 function selectedAnnotationStyle(feature: FeatureLike): Style[] {
 	const lineThickness = (feature.get("lineThickness") as number | undefined) ?? 2;

@@ -1,0 +1,242 @@
+.gl,
+.gl-rows {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.gl-group + .gl-group {
+	border-top: 1px solid var(--panel-line);
+}
+
+.gl-group-h .pn-row-main {
+	gap: 0.5em;
+	padding-left: 0.6em;
+	font-weight: 600;
+}
+
+.gl-chevron {
+	color: var(--panel-text-3);
+}
+
+.gl-swatch {
+	width: 0.85em;
+	height: 0.85em;
+	flex: none;
+	border-radius: 0.2em;
+	background: var(--panel-text-3);
+}
+
+/* Ungrouped has no colour of its own. */
+.gl-swatch.loose {
+	background: none;
+	border: 1px dashed var(--panel-text-3);
+}
+
+/* The count sits by the name, so the eye and more columns stay put. */
+.gl-group-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* An empty eye or more slot, the size of the button it stands in for. */
+.gl-slot {
+	width: 2.5em;
+	flex: none;
+}
+
+.gl-rows .pn-row-main {
+	padding-left: 2.2em;
+}
+
+.gl-pick {
+	margin: 0 0 0 0.9em;
+	accent-color: var(--panel-accent);
+}
+
+.gl-rows .pn-row-main.picks {
+	padding-left: 0.6em;
+}
+
+.gl-glyph {
+	display: inline-flex;
+	flex: none;
+}
+
+.gl-text {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	padding: 0.35em 0;
+}
+
+.gl-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.gl-meta {
+	display: flex;
+	align-items: center;
+	gap: 0.35em;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.gl-details {
+	padding: 0.5em 0.9em 0.9em 2.2em;
+	background: var(--panel-accent-soft);
+}
+
+.gl-facts {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 0.3em 0.9em;
+	margin: 0;
+	font-size: 0.9em;
+}
+
+.gl-fact {
+	display: contents;
+}
+
+.gl-fact dt {
+	color: var(--panel-text-3);
+}
+
+.gl-fact dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.gl-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4em;
+	margin-top: 0.75em;
+}
+
+.gl-actions .pn-btn {
+	height: 2.2em;
+	padding: 0 0.7em;
+}
+
+/* Docked along the top or bottom on its own: the list, then the open row's
+   details in a column of their own. */
+.gl-split {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+
+.gl-split-list {
+	display: flex;
+	flex-direction: column;
+	flex: 3 1 0;
+	min-width: 0;
+	min-height: 0;
+	border-right: 1px solid var(--panel-line);
+}
+
+.gl-split-details {
+	flex: 2 1 0;
+	min-width: 0;
+	overflow-y: auto;
+}
+
+.gl-split-details:has(.gl-details) .gl-split-empty {
+	display: none;
+}
+
+.gl-details.side {
+	padding: 0;
+	background: none;
+}
+
+.gl-details-name {
+	margin: 0 0 0.6em;
+	font-size: 1em;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+/* GroupManager - the Groups tabs. */
+/* The list runs edge to edge, like the Saved lists. */
+.pn-sec.gm {
+	padding: 0.9em 0 0;
+}
+
+.gm > .pn-sec-h,
+.gm-empty {
+	padding: 0 0.9em;
+}
+
+.gm-new {
+	display: flex;
+	gap: 0.5em;
+	padding: 0 0.9em 0.6em;
+}
+
+.gm-new > .pn-field,
+.gm-rename > .pn-field {
+	flex: 1;
+	min-width: 0;
+}
+
+.gm-list {
+	border-top: 1px solid var(--panel-line);
+}
+
+.gm-rename {
+	display: flex;
+	flex: 1;
+	min-width: 0;
+	padding: 0.3em 0.3em 0.3em 0.9em;
+}
+
+.gm-body {
+	padding: 0.2em 0.9em 0.8em 2.2em;
+}
+
+.gm-members {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.gm-member {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	min-height: 2.4em;
+}
+
+.gm-member > .gl-text {
+	flex: 1;
+	padding: 0.2em 0;
+}
+
+.gm-note {
+	margin: 0.3em 0;
+}
+
+.gm-lookup {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4em;
+	margin-top: 0.6em;
+	padding-top: 0.6em;
+	border-top: 1px solid var(--panel-line);
+}
+
+.gm-lookup > .pn-field {
+	width: 100%;
+}
+
+.gm-add {
+	height: 2em;
+	padding: 0 0.7em;
+}

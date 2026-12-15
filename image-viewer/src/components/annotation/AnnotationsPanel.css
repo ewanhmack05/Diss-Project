@@ -1,72 +1,113 @@
-.annotations-panel {
+/* Fills the panel's body, so each view's own body scrolls and its foot
+   stays put at the bottom. */
+.an-panel {
 	display: flex;
 	flex-direction: column;
-	/* Fills whatever height DraggablePanel's body actually has - the full
-     DockEdge when docked, up to 70vh when floating - so the Saved list
-     below can in turn grow to match it instead of stopping at a fixed
-     row count regardless of how much room is actually available. */
 	flex: 1;
 	min-height: 0;
 }
 
-.annotations-panel-tabs {
-	display: flex;
-	flex-shrink: 0;
-	border-bottom: 1px solid var(--white-10);
-	/* Belt-and-braces: nothing above annotations-panel-content scrolls in
-     the normal (Saved list) case any more, since the list scrolls
-     internally within its own bounded flex space - but a long Free Form
-     view on a short window can still make annotations-panel-content
-     itself scroll (see below), and this keeps the tabs out of that too. */
-	position: sticky;
-	top: 0;
-	z-index: 1;
-	background: var(--chrome-bg);
+.an-tabs {
+	flex: none;
+	margin: 0.75em 0.9em 0;
 }
 
-.annotations-panel-tab {
-	flex: 1;
-	padding: 0.6em;
-	font-family: var(--sans);
-	font-size: 0.9em;
-	font-weight: 600;
-	color: var(--chrome-text-secondary);
-	background: none;
-	border: none;
-	border-bottom: 2px solid transparent;
-	cursor: pointer;
+.an-note {
+	flex: none;
+	padding: 0.75em 0.9em 0;
 }
 
-.annotations-panel-tab:hover {
-	color: var(--chrome-text);
+.an-note:empty {
+	display: none;
 }
 
-.annotations-panel-tab:disabled {
-	color: var(--disabled);
-	cursor: not-allowed;
+.an-note .presenter-note {
+	margin: 0;
 }
 
-.annotations-panel-tab--active {
-	color: var(--chrome-text);
-	border-bottom-color: var(--accent);
-}
-
-.annotations-panel-content {
-	padding: 1em;
+/* A view's scrolling part, above its .pn-foot. */
+.an-body {
 	flex: 1;
 	min-height: 0;
-	flex-direction: column;
-	/* Fallback scroll for a Free Form view taller than the available space -
-     the Saved list (a flex:1 child - see SavedAnnotationList.css) bounds
-     itself exactly to whatever's left here and scrolls on its own, so this
-     normally stays dormant for that case. */
 	overflow-y: auto;
 }
 
-/* Docked top/bottom has less vertical budget (a fixed 21em) than a tall
-   floating/left/right panel, so trims the padding a bit to help the
-   reflowed content (see FreeFormToolPicker.css etc.) actually fit. */
-.draggable-panel--docked-top .annotations-panel-content,
-.draggable-panel--docked-bottom .annotations-panel-content {
-	padding: 0.5em 1em;
+.an-back {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35em;
+	margin: 0.6em 0.9em 0;
+	padding: 0;
+	font: inherit;
+	font-size: 0.9em;
+	color: var(--panel-text-2);
+	background: none;
+	border: 0;
+	cursor: pointer;
+}
+
+.an-back:hover {
+	color: var(--panel-text);
+}
+
+/* Label above its box - the draw, save and edit forms. */
+.an-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3em;
+	min-width: 0;
+	font-size: 0.9em;
+	color: var(--panel-text-2);
+}
+
+.an-field + .an-field {
+	margin-top: 0.6em;
+}
+
+.an-field .pn-field {
+	width: 100%;
+	box-sizing: border-box;
+	font-size: 1.1em;
+}
+
+.an-field textarea.pn-field {
+	height: auto;
+	padding: 0.5em 0.6em;
+	resize: vertical;
+}
+
+.an-field select.pn-field option {
+	color: var(--panel-text);
+	background: var(--panel-bg);
+}
+
+.an-fields {
+	display: flex;
+	gap: 0.6em;
+}
+
+.an-fields .an-field {
+	flex: 1;
+	margin-top: 0;
+}
+
+.an-check {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	color: var(--panel-text);
+	cursor: pointer;
+}
+
+.an-check input {
+	margin: 0;
+	accent-color: var(--panel-accent);
+}
+
+.an-hint {
+	margin: 0.5em 0 0;
+}
+
+.an-empty-note {
+	padding: 0.9em;
 }

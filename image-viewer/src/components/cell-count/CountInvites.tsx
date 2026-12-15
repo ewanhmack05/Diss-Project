@@ -1,73 +1,78 @@
 import { useComparisonContext } from "../../context/ComparisonContext";
 import { useSharedCountContext } from "../../context/SharedCountContext";
 import { useCellCountDrawContext } from "../../context/CellCountDrawContext";
-import DockedCard from "../toolbar/DockedCard";
-import "./CellCounter/CellCounterToolPicker.css";
-import "./comparison/Comparison.css";
+import "./CellCountPanel.css";
 
 interface CountInviteProps {
 	title: string;
 	host: { displayName: string; colour: string } | undefined;
-	text: string;
+	about: string;
 	busy: boolean;
 	onJoin: () => void;
 	onDecline: () => void;
 }
 
-function CountInvite({ title, host, text, busy, onJoin, onDecline }: CountInviteProps) {
+function CountInvite({ title, host, about, busy, onJoin, onDecline }: CountInviteProps) {
 	return (
-		<DockedCard title={title} className="comparison-invite">
-			<p className="comparison-text">
-				<span className="comparison-swatch" style={{ background: host?.colour }} />
-				{host?.displayName ?? "Someone"} {text}
+		<div className="cc-invite">
+			<p className="cc-invite-line" title={about}>
+				<span className="cc-dot" style={{ background: host?.colour }} />
+				<span>
+					<strong>{title}</strong> from {host?.displayName ?? "someone"}
+				</span>
 			</p>
-			{busy && <p className="comparison-hint">Finish or save your own count first.</p>}
-			<div className="cell-counter-tool-picker-actions">
-				<button type="button" className="cell-counter-tool-picker-button" onClick={onDecline}>
+			{busy && <p className="pn-note warn">Finish or save your own count first</p>}
+			<div className="cc-buttons">
+				<button type="button" className="pn-btn" onClick={onDecline}>
 					Decline
 				</button>
-				<button type="button" className="cell-counter-tool-picker-button cell-counter-tool-picker-button--primary" disabled={busy} onClick={onJoin}>
+				<button type="button" className="pn-btn pn-btn-primary" disabled={busy} onClick={onJoin}>
 					Join
 				</button>
 			</div>
-		</DockedCard>
+		</div>
 	);
 }
 
 // Any comparison or shared count invite you haven't answered yet. Shown in
-// the cell counter and the RealTime panel.
-function CountInvites() {
+// the cell counter (col: one of its columns) and the RealTime panel.
+function CountInvites({ col = false }: { col?: boolean }) {
 	const comparison = useComparisonContext();
 	const shared = useSharedCountContext();
 	const { counting, pending } = useCellCountDrawContext();
 	const busy = counting || pending !== null;
 
+	const comparisonInvite = comparison.myCounter?.state === "invited";
+	const sharedInvite = shared.myContributor?.state === "invited";
+	if (!comparisonInvite && !sharedInvite) return null;
+
 	const comparisonHost = comparison.comparison?.counters.find((c) => c.connectionId === comparison.comparison?.hostConnectionId);
 	const sharedHost = shared.sharedCount?.contributors.find((c) => c.connectionId === shared.sharedCount?.hostConnectionId);
 
 	return (
-		<>
-			{comparison.myCounter?.state === "invited" && (
+		<section className={`pn-sec cc-invites${col ? " pn-col" : ""}`}>
+			<h3 className="pn-sec-h">Invites</h3>
+			{comparisonInvite && (
 				<CountInvite
 					title="Comparison count"
 					host={comparisonHost}
-					text="wants everyone to count the same region, then compare."
+					about="Everyone counts the same region, then compare"
 					busy={busy}
 					onJoin={comparison.join}
 					onDecline={comparison.decline}
 				/>
 			)}
-			{shared.myContributor?.state === "invited" && (
+			{sharedInvite && (
 				<CountInvite
 					title="Shared count"
 					host={sharedHost}
-					text={`started a shared count - everyone adds to the same tally${shared.sharedCount?.settings.roiGeoJson ? " inside their box" : ""}.`}
+					about={`Everyone adds to the same tally${shared.sharedCount?.settings.roiGeoJson ? ", inside their box" : ""}`}
 					busy={busy}
 					onJoin={shared.join}
 					onDecline={shared.decline}
 				/>
 			)}
-		</>
+		</section>
 	);
 }
 

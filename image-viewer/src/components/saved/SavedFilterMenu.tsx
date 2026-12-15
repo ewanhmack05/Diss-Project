@@ -161,7 +161,7 @@ function SavedFilterMenu({
 			{groups && (
 				<FilterSection title="Group">
 					{groups.length === 1 ? (
-						<p className="saved-filter-empty">No groups yet - make them on the Select tab.</p>
+						<p className="saved-filter-empty">No groups yet - make them on the Groups tab.</p>
 					) : (
 						<div className="saved-filter-chips">
 							{groups.map((group) => (

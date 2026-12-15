@@ -20,7 +20,7 @@ const CLICK_TOLERANCE_PX = 6;
 // A lasso smaller than this (screen pixels, squared) was a click, not a lasso.
 const MIN_LASSO_AREA_PX = 64;
 
-// The Select tab on the map: drag a box or a lasso to pick everything fully
+// The Groups tab on the map: drag a box or a lasso to pick everything fully
 // inside it (Shift adds to what's picked), click a shape to put it in or
 // take it out, click empty space or Escape to clear. Hold Space, or drag
 // with the middle button, to move the map instead. Picked shapes get a

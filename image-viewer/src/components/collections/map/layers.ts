@@ -78,7 +78,7 @@ function groupsIn(annotations: Drawn[], groups: { id: string; name: string }[]):
 }
 
 // Whether an annotation is on the map - its person and its group both on.
-// The map, the On the map count and the Select tab's All button all go by
+// The map, the On the map count and the Groups tab's All button all go by
 // this, so they can't disagree.
 function isShown(annotation: Drawn, hidden: Hidden): boolean {
 	return !hidden.people.has(personKey(annotation)) && !hidden.groups.has(groupKey(annotation));

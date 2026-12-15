@@ -5,7 +5,6 @@ import type { Annotation, SliceRange } from "../../../interfaces/Annotation";
 import { debounce } from "../../realtime/realtime";
 import { TEXT_SAVE_MS } from "../../realtime/autosave";
 import { rangeFromInputs } from "../../depth/markers";
-import DockedCard from "../../toolbar/DockedCard";
 
 interface SliceRangeCardProps {
 	annotation: Annotation;
@@ -74,25 +73,26 @@ function SliceRangeCard({ annotation, changeSet }: SliceRangeCardProps) {
 	};
 
 	return (
-		<DockedCard title="Slices" className="annotation-form-field-card">
-			<label className="annotation-form-check">
+		<section className="pn-col pn-sec">
+			<h3 className="pn-sec-h">Slices</h3>
+			<label className="an-check">
 				<input type="checkbox" checked={everySlice} onChange={(e) => setEverySlice(e.target.checked)} />
 				On every slice
 			</label>
 			{!everySlice && (
-				<div className="annotation-form-slices">
-					<label className="annotation-form-field">
+				<div className="an-fields sv-slices">
+					<label className="an-field">
 						From
-						<input type="number" min={1} max={count} value={from} onChange={(e) => typed(e.target.value, to)} aria-label="First slice" />
+						<input type="number" className="pn-field" min={1} max={count} value={from} onChange={(e) => typed(e.target.value, to)} aria-label="First slice" />
 					</label>
-					<label className="annotation-form-field">
+					<label className="an-field">
 						To
-						<input type="number" min={1} max={count} value={to} onChange={(e) => typed(from, e.target.value)} aria-label="Last slice" />
+						<input type="number" className="pn-field" min={1} max={count} value={to} onChange={(e) => typed(from, e.target.value)} aria-label="Last slice" />
 					</label>
 				</div>
 			)}
-			{!everySlice && !range && <p className="annotation-form-hint">Slices go from 1 to {count} - the last one saved is kept for now.</p>}
-		</DockedCard>
+			{!everySlice && !range && <p className="pn-note warn an-hint">Slices 1 to {count} - keeping the last one saved.</p>}
+		</section>
 	);
 }
 

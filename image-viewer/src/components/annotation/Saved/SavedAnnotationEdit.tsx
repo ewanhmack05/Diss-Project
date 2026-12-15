@@ -8,9 +8,11 @@ import EditingWith from "../../realtime/EditingWith";
 import { LABEL_MAX, NOTES_MAX } from "../../realtime/autosave";
 import { newChangeSet } from "../bulk";
 import ColourPicker from "../../colour-picker/ColourPicker";
-import DockedCard from "../../toolbar/DockedCard";
+import MoreMenu from "../../panel/MoreMenu";
+import Icon from "../../../icons/Icon";
+import chevronLeftSvg from "../../../icons/chevron-left.svg?raw";
 import SliceRangeCard from "./SliceRangeCard";
-import "../FreeForm/AnnotationForm.css";
+import "./Saved.css";
 
 interface SavedAnnotationEditProps {
 	annotation: Annotation;
@@ -90,41 +92,44 @@ function SavedAnnotationEdit({ annotation, onBack }: SavedAnnotationEditProps) {
 	};
 
 	return (
-		<div className="annotation-form">
-			<DockedCard className="annotation-form-field-card">
-				<label className="annotation-form-field">
-					Label
-					<input type="text" maxLength={LABEL_MAX} {...fieldProps("label")} />
-				</label>
-				{!values.label.trim() && <p className="annotation-form-hint">A label is needed, so the last one is kept for now.</p>}
-			</DockedCard>
+		<>
+			<div className="an-body">
+				<button type="button" className="an-back" onClick={onBack}>
+					<Icon svg={chevronLeftSvg} size={12} />
+					Saved
+				</button>
+				<div className="pn-cols sv-cols">
+					<section className="pn-col pn-sec">
+						<label className="an-field">
+							Label
+							<input type="text" className="pn-field" maxLength={LABEL_MAX} {...fieldProps("label")} />
+						</label>
+						{!values.label.trim() && <p className="pn-note warn an-hint">Needs a label - keeping the last one.</p>}
+						<label className="an-field">
+							Notes
+							<textarea className="pn-field" maxLength={NOTES_MAX} rows={3} placeholder="Optional" {...fieldProps("notes")} />
+						</label>
+					</section>
 
-			<DockedCard className="annotation-form-field-card annotation-form-notes-card">
-				<label className="annotation-form-field">
-					Notes
-					<textarea maxLength={NOTES_MAX} rows={3} placeholder="Add any thoughts on this annotation" {...fieldProps("notes")} />
-				</label>
-			</DockedCard>
+					<section className="pn-col pn-sec">
+						<h3 className="pn-sec-h">Colour</h3>
+						<ColourPicker value={colour} onChange={handleColourChange} />
+					</section>
 
-			<DockedCard title="Colour" className="annotation-form-colour-card">
-				<ColourPicker value={colour} onChange={handleColourChange} />
-			</DockedCard>
-
-			<SliceRangeCard annotation={annotation} changeSet={changeSet} />
-
-			<DockedCard title="Actions" className="annotation-form-actions-card">
-				<div className="annotation-form-actions annotation-form-actions--stacked">
-					<button type="button" className="annotation-form-button annotation-form-button--primary" onClick={onBack}>
-						Done
-					</button>
-					<button type="button" className="annotation-form-button annotation-form-button--danger" data-cy="delete-button" onClick={handleDelete}>
-						Delete
-					</button>
+					<SliceRangeCard annotation={annotation} changeSet={changeSet} />
 				</div>
-				<p className="annotation-form-hint">Changes save as you go.</p>
-				<EditingWith editors={editors} />
-			</DockedCard>
-		</div>
+			</div>
+			<div className="pn-foot sv-foot">
+				<div className="sv-saving">
+					<span className="pn-meta">Saves as you go</span>
+					<EditingWith editors={editors} />
+				</div>
+				<button type="button" className="pn-btn pn-btn-primary" onClick={onBack}>
+					Done
+				</button>
+				<MoreMenu label="More options for this annotation" items={[{ label: "Delete annotation", danger: true, onSelect: handleDelete }]} />
+			</div>
+		</>
 	);
 }
 

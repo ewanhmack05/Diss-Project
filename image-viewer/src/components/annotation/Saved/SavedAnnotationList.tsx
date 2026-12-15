@@ -5,7 +5,13 @@ import { ShapeOrder, ShapeTools } from "../Tools";
 import { LinePreview, ShapeGlyph } from "../ShapeGlyph";
 import SavedAnnotationEdit from "./SavedAnnotationEdit";
 import ItemHistory from "../../collections/history/ItemHistory";
-import SavedRow, { SavedDetails } from "../../saved/SavedRow";
+import { GroupedList, ListDetails, ListRow, SplitDetails, type ListGroup } from "../../panel/GroupedList";
+import { groupItems, mostUsedColour } from "../../panel/grouping";
+import { useAnnotationSelectContext } from "../../../context/AnnotationSelectContext";
+import { useLayersContext } from "../../../context/LayersContext";
+import { UNGROUPED } from "../../collections/map/layers";
+import GroupPage from "../Select/GroupPage";
+import PickedActions from "../Select/PickedActions";
 import { formatLongDate, formatShortDate } from "../../saved/savedDates";
 import { sliceRangeText, sliceTagText } from "../../depth/markers";
 import { SAVED_PAGE_SIZE, clampPage, isFiltered, mergePage } from "../../saved/paging";
@@ -20,7 +26,7 @@ import { useAuthContext } from "../../../context/AuthContext";
 import { useCollectionContext } from "../../../context/CollectionContext";
 import { useMessagingContext } from "../../../context/MessagingContext";
 import type { ListTotal } from "../../saved/useSavedTotal";
-import "./SavedAnnotationList.css";
+import "./Saved.css";
 
 // How long typing in the search waits before the map follows.
 const MAP_SEARCH_SETTLE_MS = 250;
@@ -60,8 +66,15 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 	const { groups } = useAnnotationGroupContext();
 	// One open at a time. Kept through an edit too, so Back lands on it.
 	const [openId, setOpenId] = useState<string | null>(null);
+	// The group whose page is showing, in place of the list.
+	const [groupOf, setGroupOf] = useState<string | null>(null);
+	const { selectedIds, toggle } = useAnnotationSelectContext();
+	const { hidden, toggle: toggleLayer } = useLayersContext();
 	// The one whose timeline is showing, in place of the list.
-	const [historyOf, setHistoryOf] = useState<{ id: string; name: string } | null>(null);
+	const [historyOf, setHistoryOf] = useState<{
+		id: string;
+		name: string;
+	} | null>(null);
 	// Kept through an edit too, and reset to the first page by a new search.
 	const [page, setPage] = useState(0);
 	// The On the map tab's Show all clears them. Reset while rendering, so the
@@ -95,9 +108,21 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 	// Counted from the map's copy, which has every annotation. A group picked
 	// and then deleted is still listed, so it can be unpicked.
 	const inGroup = new Map<string, number>();
-	for (const a of annotations) inGroup.set(a.groupId ?? NO_GROUP, (inGroup.get(a.groupId ?? NO_GROUP) ?? 0) + 1);
+	// And each group's annotations, for its swatch.
+	const membersOf = new Map<string, Annotation[]>();
+	for (const a of annotations) {
+		const key = a.groupId ?? NO_GROUP;
+		inGroup.set(key, (inGroup.get(key) ?? 0) + 1);
+		const members = membersOf.get(key);
+		if (members) members.push(a);
+		else membersOf.set(key, [a]);
+	}
 	const groupChoices = [
-		...groups.map((g) => ({ id: g.id, name: g.name, count: inGroup.get(g.id) ?? 0 })),
+		...groups.map((g) => ({
+			id: g.id,
+			name: g.name,
+			count: inGroup.get(g.id) ?? 0,
+		})),
 		...filters.groups.filter((id) => id !== NO_GROUP && !groups.some((g) => g.id === id)).map((id) => ({ id, name: "Deleted group", count: 0 })),
 		{ id: NO_GROUP, name: "No group", count: inGroup.get(NO_GROUP) ?? 0 },
 	];
@@ -138,15 +163,28 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 	}
 
 	if (historyOf) {
-		return <ItemHistory item={{ entity: "annotation", ...historyOf }} backLabel="Saved" onBack={() => setHistoryOf(null)} />;
+		return (
+			<div className="an-body">
+				<ItemHistory item={{ entity: "annotation", ...historyOf }} backLabel="Saved" onBack={() => setHistoryOf(null)} />
+			</div>
+		);
+	}
+
+	const openGroup = groups.find((g) => g.id === groupOf);
+	if (openGroup) {
+		return (
+			<div className="an-body">
+				<GroupPage key={openGroup.id} group={openGroup} editable={canEdit} backLabel="Saved" onBack={() => setGroupOf(null)} />
+			</div>
+		);
 	}
 
 	if (status === "loading" || savedPage.status === "loading") {
-		return <p className="saved-annotation-list-empty">Loading...</p>;
+		return <p className="pn-empty">Loading...</p>;
 	}
 
 	if (status === "error" || savedPage.status === "error") {
-		return <p className="saved-annotation-list-empty">Couldn't reach the annotation store.</p>;
+		return <p className="pn-empty">Couldn't reach the annotation store.</p>;
 	}
 
 	// A delete can leave this page past the end - step back to the last one.
@@ -154,115 +192,159 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 	if (shownPage !== page) setPage(shownPage);
 
 	if (total === 0 && !isFiltered(search, filters)) {
-		return <p className="saved-annotation-list-empty">Nothing saved yet.</p>;
+		return <p className="pn-empty">Nothing saved yet.</p>;
 	}
+
+	const row = (annotation: Annotation) => {
+		const shape = ShapeTools[annotation.shape].label;
+		const line = `${annotation.lineThickness}px ${annotation.lineStyle}`;
+		const by = savedBy(annotation, user.id);
+		const isViewing = viewedAnnotationId === annotation.id;
+		const name = annotation.label || "this annotation";
+		const view = () => setViewedAnnotationId(isViewing ? null : annotation.id);
+		const history = () => setHistoryOf({ id: annotation.id, name: annotation.label });
+		const send = () =>
+			sendToSomeone({
+				label: name,
+				pick: { kind: "annotations", ids: [annotation.id] },
+			});
+		const edit = () => setSelectedAnnotationId(annotation.id);
+		return (
+			<ListRow
+				key={annotation.id}
+				glyph={<ShapeGlyph shape={annotation.shape} colour={annotation.colour} />}
+				name={annotation.label}
+				meta={
+					<>
+						<LinePreview colour={annotation.colour} thickness={annotation.lineThickness} lineStyle={annotation.lineStyle} />
+						{[line, sliceTagText(annotation), by, formatShortDate(annotation.created)].filter(Boolean).join(" · ")}
+					</>
+				}
+				open={openId === annotation.id}
+				onOpen={() => setOpenId((current) => (current === annotation.id ? null : annotation.id))}
+				picked={canEdit ? selectedIds.has(annotation.id) : undefined}
+				onPick={canEdit ? () => toggle(annotation.id) : undefined}
+				// Open to viewers too - looking isn't editing.
+				eye={{
+					kind: "view",
+					on: isViewing,
+					onToggle: view,
+					label: isViewing ? `Stop viewing ${name}` : `View ${name} on map`,
+				}}
+				menu={[
+					{ label: "History", onSelect: history },
+					...(messaging !== "off" ? [{ label: "Send", onSelect: send }] : []),
+					{ label: "Edit", onSelect: edit, disabled: !canEdit },
+				]}
+			>
+				<ListDetails
+					facts={[
+						["Shape", shape],
+						["Line", line],
+						...(sliceRangeText(annotation) ? [["Slices", sliceRangeText(annotation)!] as [string, string]] : []),
+						...(annotation.notes ? [["Notes", annotation.notes] as [string, string]] : []),
+						...(by ? [["Saved by", by] as [string, string]] : []),
+						["Saved", formatLongDate(annotation.created)],
+					]}
+					actions={
+						<>
+							<button type="button" className="pn-btn" onClick={view}>
+								{isViewing ? "Stop viewing" : "View on map"}
+							</button>
+							<button type="button" className="pn-btn" onClick={history}>
+								History
+							</button>
+							{messaging !== "off" && (
+								<button type="button" className="pn-btn" onClick={send}>
+									Send
+								</button>
+							)}
+							<button type="button" className="pn-btn pn-btn-primary" onClick={edit} disabled={!canEdit}>
+								Edit
+							</button>
+						</>
+					}
+				/>
+			</ListRow>
+		);
+	};
+
+	const listGroups: ListGroup[] = groupItems(items, (a) => a.groupId, groups).map((group) => {
+		const layerKey = group.id ?? UNGROUPED;
+		const shown = !hidden.groups.has(layerKey);
+		const id = group.id;
+		return {
+			id,
+			name: group.name,
+			colour: mostUsedColour(membersOf.get(id ?? NO_GROUP) ?? [], (a) => a.colour),
+			count: inGroup.get(id ?? NO_GROUP) ?? 0,
+			eye: {
+				on: shown,
+				onToggle: () => toggleLayer("groups", layerKey),
+				label: shown ? `Hide ${group.name} on the map` : `Show ${group.name} on the map`,
+			},
+			menu:
+				id === null
+					? []
+					: [
+							{ label: "Open group", onSelect: () => setGroupOf(id) },
+							...(messaging !== "off"
+								? [
+										{
+											label: "Send",
+											onSelect: () =>
+												sendToSomeone({
+													label: `Group: ${group.name}`,
+													pick: { kind: "group" as const, id },
+												}),
+										},
+									]
+								: []),
+						],
+			rows: group.items.map(row),
+		};
+	});
 
 	return (
 		<>
-			<div className="saved-search-row">
-				<input
-					type="search"
-					className="saved-annotation-list-search"
-					value={search}
-					placeholder="Search saved annotations"
-					onChange={(e) => {
-						setSearch(e.target.value);
-						setPage(0);
-					}}
-				/>
-				<SavedFilterMenu
-					filters={filters}
-					onChange={(next) => {
-						setFilters(next);
-						setPage(0);
-					}}
-					facets={facets}
-					myId={user.id}
-					shapes={SHAPE_CHOICES}
-					colours
-					groups={groupChoices}
-				/>
-			</div>
-			{items.length === 0 ? (
-				<p className="saved-annotation-list-empty">{savedPage.loadingMore ? "Searching..." : "No matches."}</p>
-			) : (
-				<ul className="saved-annotation-list themed-scroll">
-					{items.map((annotation) => {
-						const shape = ShapeTools[annotation.shape].label;
-						const line = `${annotation.lineThickness}px ${annotation.lineStyle}`;
-						const by = savedBy(annotation, user.id);
-						const isViewing = viewedAnnotationId === annotation.id;
-						return (
-							<SavedRow
-								key={annotation.id}
-								open={openId === annotation.id}
-								onToggle={() => setOpenId((current) => (current === annotation.id ? null : annotation.id))}
-								leading={<ShapeGlyph shape={annotation.shape} colour={annotation.colour} />}
-								label={annotation.label}
-								trailing={<span className="saved-annotation-list-shape">{shape}</span>}
-								meta={
-									<>
-										<span className="saved-row-tag">
-											<LinePreview colour={annotation.colour} thickness={annotation.lineThickness} lineStyle={annotation.lineStyle} />
-											{line}
-										</span>
-										{sliceTagText(annotation) && (
-											<span className="saved-row-tag">{sliceTagText(annotation)}</span>
-										)}
-										{isViewing && <span className="saved-row-tag saved-row-tag--active">On map</span>}
-										<span className="saved-row-spacer" />
-										{by && <span className="saved-row-by">{by}</span>}
-										<span>{formatShortDate(annotation.created)}</span>
-									</>
-								}
-								notes={annotation.notes}
-							>
-								<SavedDetails
-									items={[
-										["Shape", shape],
-										["Line", line],
-										...(sliceRangeText(annotation) ? [["Slices", sliceRangeText(annotation)!] as [string, string]] : []),
-										...(annotation.notes ? [["Notes", annotation.notes] as [string, string]] : []),
-										...(by ? [["Saved by", by] as [string, string]] : []),
-										["Saved", formatLongDate(annotation.created)],
-									]}
-									actions={
-										<>
-											{/* Open to viewers too - looking isn't editing. */}
-											<button type="button" className="saved-row-button" onClick={() => setViewedAnnotationId(isViewing ? null : annotation.id)}>
-												{isViewing ? "Stop viewing" : "View on map"}
-											</button>
-											<button type="button" className="saved-row-button" onClick={() => setHistoryOf({ id: annotation.id, name: annotation.label })}>
-												History
-											</button>
-											{messaging !== "off" && (
-												<button
-													type="button"
-													className="saved-row-button"
-													onClick={() =>
-														sendToSomeone({ label: annotation.label || "this annotation", pick: { kind: "annotations", ids: [annotation.id] } })
-													}
-												>
-													Send
-												</button>
-											)}
-											<button
-												type="button"
-												className="saved-row-button saved-row-button--primary"
-												onClick={() => setSelectedAnnotationId(annotation.id)}
-												disabled={!canEdit}
-											>
-												Edit
-											</button>
-										</>
-									}
-								/>
-							</SavedRow>
-						);
-					})}
-				</ul>
-			)}
-			<SavedPager page={page} total={total} pageSize={SAVED_PAGE_SIZE} loading={savedPage.loadingMore} onPage={setPage} />
+			<SplitDetails>
+				<div className="an-body">
+					<div className="saved-search-row sv-search">
+						<input
+							type="search"
+							className="pn-field"
+							value={search}
+							placeholder="Search"
+							aria-label="Search saved annotations"
+							onChange={(e) => {
+								setSearch(e.target.value);
+								setPage(0);
+							}}
+						/>
+						<SavedFilterMenu
+							filters={filters}
+							onChange={(next) => {
+								setFilters(next);
+								setPage(0);
+							}}
+							facets={facets}
+							myId={user.id}
+							shapes={SHAPE_CHOICES}
+							colours
+							groups={groupChoices}
+						/>
+					</div>
+					{items.length === 0 ? (
+						<p className="pn-empty">{savedPage.loadingMore ? "Searching..." : "No matches."}</p>
+					) : (
+						<GroupedList groups={listGroups} label="Saved annotations" />
+					)}
+					<div className="sv-pager">
+						<SavedPager page={page} total={total} pageSize={SAVED_PAGE_SIZE} loading={savedPage.loadingMore} onPage={setPage} />
+					</div>
+				</div>
+			</SplitDetails>
+			{canEdit && selectedIds.size > 0 && <PickedActions />}
 		</>
 	);
 }

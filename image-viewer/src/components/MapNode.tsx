@@ -96,6 +96,7 @@ import "./MapNode.css";
 import { newId } from "../newId";
 import { useSliceContext } from "../context/SliceContext";
 import { countOnSlice, onSlice } from "./depth/markers";
+import { countsToDraw, mapChanges, type DrawnFrom } from "./cell-count-map/shownCounts";
 import { isVolume, keyStep, readSlices, sliceLabel, sliceWindow, wheelStepper, type Slice } from "./depth/slices";
 import { isTypingTarget } from "../typing";
 
@@ -210,7 +211,7 @@ function MapNode() {
 	// and clicks don't add to it.
 	const countHere = !volume || countSlice === null || countSlice === currentSlice;
 	const mySlice = volume ? currentSlice : null;
-	const { cellCounts, viewedCellCountId, setViewedCellCountId } = useCellCountStoreContext();
+	const { cellCounts, viewedCellCountId, setViewedCellCountId, shownGroups } = useCellCountStoreContext();
 	const { activeTools } = useToolbarContext();
 	const isOnTheMap = useOnTheMap();
 	const { me, others, sendViewport, sendSketch, clearSketch, addSharedDot, removeSharedDot } = useRealtimeContext();
@@ -272,6 +273,12 @@ function MapNode() {
 	// Same as viewedDotsSourceRef, but for a saved count's ROI box - keeps
 	// it separate from any live counting session's own box.
 	const viewedRoiSourceRef = useRef(new VectorSource());
+	// Every count in a group shown with its eye, bar the viewed one. One source
+	// for all of them, with each count's features kept so only what changed
+	// is added or taken off.
+	const shownDotsSourceRef = useRef(new VectorSource());
+	const shownRoiSourceRef = useRef(new VectorSource());
+	const shownFeaturesRef = useRef(new globalThis.Map<string, { from: DrawnFrom; dots: Feature[]; roi: Feature | null }>());
 	// A copy of the annotation picked with View on map, for its halo.
 	const viewedAnnotationSourceRef = useRef(new VectorSource());
 	// Everyone's dots once a comparison is revealed, plus rings round the
@@ -311,6 +318,8 @@ function MapNode() {
 	const roiLayerRef = useRef<WebGLVectorLayer<VectorSource> | null>(null);
 	const viewedDotsLayerRef = useRef<WebGLVectorLayer<VectorSource> | null>(null);
 	const viewedRoiLayerRef = useRef<WebGLVectorLayer<VectorSource> | null>(null);
+	const shownDotsLayerRef = useRef<WebGLVectorLayer<VectorSource> | null>(null);
+	const shownRoiLayerRef = useRef<WebGLVectorLayer<VectorSource> | null>(null);
 	const rulerLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
 	const roiFeatureRef = useRef<Feature<Polygon> | null>(null);
 	const roiDragRef = useRef<RoiDrag | null>(null);
@@ -434,6 +443,18 @@ function MapNode() {
 					visible: cellCountVisible,
 					disableHitDetection: true,
 				});
+				const shownDotsLayer = new WebGLVectorLayer({
+					source: shownDotsSourceRef.current,
+					style: cellCountDotFlatStyle,
+					visible: cellCountVisible,
+					disableHitDetection: true,
+				});
+				const shownRoiLayer = new WebGLVectorLayer({
+					source: shownRoiSourceRef.current,
+					style: roiBoxFlatStyle,
+					visible: cellCountVisible,
+					disableHitDetection: true,
+				});
 				const viewedDotsLayer = new WebGLVectorLayer({
 					source: viewedDotsSourceRef.current,
 					style: cellCountDotFlatStyle,
@@ -509,6 +530,8 @@ function MapNode() {
 				cellCountDotsLayerRef.current = cellCountDotsLayer;
 				roiLayerRef.current = roiLayer;
 				viewedDotsLayerRef.current = viewedDotsLayer;
+				shownDotsLayerRef.current = shownDotsLayer;
+				shownRoiLayerRef.current = shownRoiLayer;
 				viewedRoiLayerRef.current = viewedRoiLayer;
 				rulerLayerRef.current = rulerLayer;
 				const { map, tiles, overviewMap, showSlide } = OpenLayerMap(
@@ -524,6 +547,8 @@ function MapNode() {
 						drawLayer,
 						cellCountDotsLayer,
 						roiLayer,
+						shownDotsLayer,
+						shownRoiLayer,
 						viewedDotsLayer,
 						viewedRoiLayer,
 						comparisonLayer,
@@ -566,6 +591,8 @@ function MapNode() {
 								roi: roiLayer,
 								viewedDots: viewedDotsLayer,
 								viewedRoi: viewedRoiLayer,
+								shownDots: shownDotsLayer,
+								shownRoi: shownRoiLayer,
 							},
 						},
 					});
@@ -873,6 +900,8 @@ function MapNode() {
 		roiLayerRef.current?.setVisible(shown);
 		viewedDotsLayerRef.current?.setVisible(cellCountVisible);
 		viewedRoiLayerRef.current?.setVisible(cellCountVisible);
+		shownDotsLayerRef.current?.setVisible(cellCountVisible);
+		shownRoiLayerRef.current?.setVisible(cellCountVisible);
 	}, [cellCountVisible, countHere, comparisonResults, sharedCounting]);
 
 	// Same as annotations: closing the Cell Count panel takes the viewed count
@@ -1626,6 +1655,52 @@ function MapNode() {
 			duration: 400,
 		});
 	}, [viewedCellCountId, cellCounts]);
+
+	// Shown groups' counts, drawn as the viewed count is but without moving
+	// the map. Only the counts that changed are rebuilt - a label edit or
+	// another group's dots arriving leaves the rest alone.
+	useEffect(() => {
+		const drawn = shownFeaturesRef.current;
+		const { gone, added } = mapChanges(
+			new globalThis.Map([...drawn].map(([id, { from }]) => [id, from])),
+			countsToDraw(cellCounts, shownGroups, viewedCellCountId, currentSlice, volume),
+		);
+		const goneDots: Feature[][] = [];
+		const goneRoi: Feature[] = [];
+		for (const id of gone) {
+			const { dots, roi } = drawn.get(id)!;
+			goneDots.push(dots);
+			if (roi) goneRoi.push(roi);
+			drawn.delete(id);
+		}
+		// Clearing is much quicker than taking tens of thousands out one by one.
+		if (gone.length > 0 && drawn.size === 0) {
+			shownDotsSourceRef.current.clear();
+			shownRoiSourceRef.current.clear();
+		} else {
+			if (goneDots.length > 0) shownDotsSourceRef.current.removeFeatures(goneDots.flat());
+			if (goneRoi.length > 0) shownRoiSourceRef.current.removeFeatures(goneRoi);
+		}
+
+		const addedDots: Feature[][] = [];
+		const addedRoi: Feature[] = [];
+		for (const count of added) {
+			const dots = parseCellCountDots(count.dots).map(({ x, y, colour }) => {
+				const feature = new Feature({ geometry: new Point([x, y]) });
+				feature.set("colour", colour);
+				feature.set("dotSize", count.dotSize);
+				return feature;
+			});
+			const roi = count.regionOfInterest ? geoJsonToFeature(count.regionOfInterest.geoJson) : null;
+			addedDots.push(dots);
+			if (roi) addedRoi.push(roi);
+			drawn.set(count.id, { from: count, dots, roi });
+		}
+		// One addFeatures for the lot - it fires one change, so the layer
+		// rebuilds its buffers once rather than per count.
+		if (addedDots.length > 0) shownDotsSourceRef.current.addFeatures(addedDots.flat());
+		if (addedRoi.length > 0) shownRoiSourceRef.current.addFeatures(addedRoi);
+	}, [cellCounts, shownGroups, viewedCellCountId, currentSlice, volume]);
 
 	// While the naming form is open, let the user drag the just-drawn shape to
 	// reposition it - Translate mutates pending.feature's geometry in place, so

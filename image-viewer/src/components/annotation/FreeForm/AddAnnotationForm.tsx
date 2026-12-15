@@ -3,8 +3,7 @@ import { useDrawContext } from "../../../context/DrawContext";
 import { useAnnotationStoreContext } from "../../../context/AnnotationStoreContext";
 import { featureToGeoJson } from "../../open-layers/GeoJSON";
 import ColourPicker from "../../colour-picker/ColourPicker";
-import DockedCard from "../../toolbar/DockedCard";
-import "./AnnotationForm.css";
+import "./FreeForm.css";
 import { newId } from "../../../newId";
 import { useSliceContext } from "../../../context/SliceContext";
 import { sliceOf } from "../../depth/markers";
@@ -54,51 +53,41 @@ function AddAnnotationForm() {
 	};
 
 	return (
-		<div className="annotation-form">
-			<DockedCard className="annotation-form-field-card">
-				<label className="annotation-form-field">
-					Label
-					<input type="text" value={label} maxLength={64} autoFocus placeholder="Name this annotation" onChange={(e) => setLabel(e.target.value)} />
-				</label>
-			</DockedCard>
+		<>
+			<div className="an-body">
+				<div className="pn-cols ff-cols">
+					<section className="pn-col pn-sec">
+						<label className="an-field">
+							Label
+							<input type="text" className="pn-field" value={label} maxLength={64} autoFocus placeholder="Name this annotation" onChange={(e) => setLabel(e.target.value)} />
+						</label>
+						<label className="an-field">
+							Notes
+							<textarea className="pn-field" value={notes} maxLength={256} rows={3} placeholder="Optional" onChange={(e) => setNotes(e.target.value)} />
+						</label>
+					</section>
 
-			<DockedCard className="annotation-form-field-card annotation-form-notes-card">
-				<label className="annotation-form-field">
-					Notes
-					<textarea
-						value={notes}
-						maxLength={256}
-						rows={3}
-						placeholder="Add any thoughts on this annotation"
-						onChange={(e) => setNotes(e.target.value)}
-					/>
-				</label>
-			</DockedCard>
-
-			{volume && (
-				<DockedCard title="Slices" className="annotation-form-field-card">
-					<label className="annotation-form-check">
-						<input type="checkbox" checked={everySlice} onChange={(e) => setEverySlice(e.target.checked)} />
-						On every slice, not just slice {current + 1}
-					</label>
-				</DockedCard>
-			)}
-
-			<DockedCard title="Colour" className="annotation-form-colour-card">
-				<ColourPicker value={colour} onChange={handleColourChange} />
-			</DockedCard>
-
-			<DockedCard title="Actions" className="annotation-form-actions-card">
-				<div className="annotation-form-actions">
-					<button type="button" className="annotation-form-button" onClick={handleRedraw}>
-						Redraw
-					</button>
-					<button type="button" className="annotation-form-button annotation-form-button--primary" disabled={!label.trim()} onClick={handleSave}>
-						Save
-					</button>
+					<section className="pn-col pn-sec">
+						<h3 className="pn-sec-h">Colour</h3>
+						<ColourPicker value={colour} onChange={handleColourChange} />
+						{volume && (
+							<label className="an-check ff-every">
+								<input type="checkbox" checked={everySlice} onChange={(e) => setEverySlice(e.target.checked)} />
+								On every slice, not just slice {current + 1}
+							</label>
+						)}
+					</section>
 				</div>
-			</DockedCard>
-		</div>
+			</div>
+			<div className="pn-foot ff-foot">
+				<button type="button" className="pn-btn" onClick={handleRedraw}>
+					Redraw
+				</button>
+				<button type="button" className="pn-btn pn-btn-primary" disabled={!label.trim()} onClick={handleSave}>
+					Save
+				</button>
+			</div>
+		</>
 	);
 }
 

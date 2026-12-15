@@ -1,67 +1,182 @@
-.cell-count-panel {
+/* Fills the panel body: tabs, then the view's scrolling sections, then its foot. */
+.cc-panel {
 	display: flex;
 	flex-direction: column;
-	/* Fills whatever height DraggablePanel's body actually has - the full
-     DockEdge when docked, up to 70vh when floating - so the Saved list
-     below can in turn grow to match it instead of stopping at a fixed
-     row count regardless of how much room is actually available. */
 	flex: 1;
 	min-height: 0;
 }
 
-.cell-count-panel-tabs {
-	display: flex;
-	flex-shrink: 0;
-	border-bottom: 1px solid var(--white-10);
-	/* Belt-and-braces: nothing above cell-count-panel-content scrolls in the
-     normal (Saved list) case any more, since the list scrolls internally
-     within its own bounded flex space - but a long New/counting view on a
-     short window can still make cell-count-panel-content itself scroll
-     (see below), and this keeps the tabs out of that too. */
-	position: sticky;
-	top: 0;
-	z-index: 1;
-	background: var(--chrome-bg);
+.cc-tabs {
+	flex: none;
+	padding: 0.6em 0.9em;
+	border-bottom: 1px solid var(--panel-line);
 }
 
-.cell-count-panel-tab {
-	flex: 1;
-	padding: 0.6em;
-	font-family: var(--sans);
-	font-size: 0.9em;
-	font-weight: 600;
-	color: var(--chrome-text-secondary);
-	background: none;
-	border: none;
-	border-bottom: 2px solid transparent;
-	cursor: pointer;
+.cc-panel > .presenter-note {
+	flex: none;
+	margin: 0.6em 0.9em 0;
 }
 
-.cell-count-panel-tab:hover {
-	color: var(--chrome-text);
-}
-
-.cell-count-panel-tab--active {
-	color: var(--chrome-text);
-	border-bottom-color: var(--accent);
-}
-
-.cell-count-panel-content {
-	padding: 1em;
-	flex: 1;
-	min-height: 0;
-	flex-direction: column;
-	/* Fallback scroll for a New/counting view taller than the available
-     space - the Saved list (a flex:1 child - see SavedCountList.css)
-     bounds itself exactly to whatever's left here and scrolls on its own,
-     so this normally stays dormant for that case. */
+.cc-cols {
 	overflow-y: auto;
 }
 
-/* Docked top/bottom has less vertical budget (a fixed 21em) than a tall
-   floating/left/right panel, so trims the padding a bit to help the
-   reflowed content (see CellCounterToolPicker.css etc.) actually fit. */
-.draggable-panel--docked-top .cell-count-panel-content,
-.draggable-panel--docked-bottom .cell-count-panel-content {
-	padding: 0.5em 1em;
+.cc-sec {
+	display: flex;
+	flex-direction: column;
+	gap: 0.6em;
+}
+
+.cc-sec > .pn-sec-h {
+	margin: 0;
+}
+
+[data-layout^="wide"] .cc-cols > .pn-sec {
+	border-bottom: 0;
+}
+
+/* Sharing the bottom edge, two columns that scroll together. */
+[data-layout="wide-compact"] .cc-cols {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-auto-rows: min-content;
+	overflow-y: auto;
+}
+
+[data-layout="wide-compact"] .cc-cols > .pn-col {
+	overflow: visible;
+	border-right: 0;
+}
+
+.cc-foot > .pn-btn {
+	flex: 1;
+}
+
+.cc-hint {
+	flex: none;
+	padding: 0.6em 0.9em 0;
+}
+
+.cc-text {
+	margin: 0;
+}
+
+.cc-wrap {
+	margin: 0;
+	white-space: normal;
+}
+
+.cc-small {
+	height: 2.2em;
+	padding: 0 0.7em;
+}
+
+.cc-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em;
+}
+
+.cc-buttons > .pn-btn {
+	flex: 1;
+}
+
+.cc-dot {
+	display: inline-block;
+	flex: none;
+	width: 0.7em;
+	height: 0.7em;
+	border-radius: 50%;
+}
+
+/* A count's colours, as a flat circle or a pie. */
+.cc-swatch {
+	display: inline-block;
+	flex: none;
+	width: 0.9em;
+	height: 0.9em;
+	border-radius: 50%;
+}
+
+.cc-chips {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35em;
+}
+
+.cc-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3em;
+	padding: 0.1em 0.5em;
+	font-size: 0.9em;
+	background: var(--panel-raised);
+	border: 1px solid var(--panel-line);
+	border-radius: 999px;
+}
+
+.cc-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3em;
+	font-size: 0.9em;
+	color: var(--panel-text-2);
+}
+
+.cc-field .pn-field {
+	font-size: 1.11em;
+}
+
+.cc-notes {
+	height: auto;
+	padding: 0.5em 0.6em;
+	resize: vertical;
+}
+
+.cc-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35em;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.cc-list-row {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+}
+
+.cc-list-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.cc-big {
+	font-size: 2em;
+	font-weight: 600;
+	line-height: 1.1;
+	color: var(--panel-accent);
+}
+
+.cc-invite {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5em;
+}
+
+.cc-invite + .cc-invite {
+	margin-top: 0.8em;
+}
+
+.cc-invite-line {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	margin: 0;
 }
