@@ -17,7 +17,7 @@ A toolbar button, second after fullscreen, opens a panel like any other.
 
 Cards or filmstrip is your own setting - **Gallery view** under Preferences
 in the user panel's Account tab, cards to start with. It's the
-`galleryView` preference in annotation-store (`GalleryViewContext.tsx`,
+`galleryView` preference in annotation-store (`context/ChoicePreference.tsx`,
 saved the same way as the shortcut wheel): signed in it follows you to any
 browser, with a copy in this browser that shows straight away; a change the
 store didn't get is marked unsynced and sent again next time, and a failed

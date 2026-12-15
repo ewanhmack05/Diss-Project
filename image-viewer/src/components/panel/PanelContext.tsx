@@ -4,16 +4,22 @@ import type { PanelLayout } from "./panelLayout";
 
 interface PanelContextValue {
 	layout: PanelLayout;
+	// Along an edge rather than floating.
+	docked: boolean;
 	// The panel header's action slot - PanelActions renders into it.
 	actions: HTMLElement | null;
 	// A slot next to the title, inside the drag handle - PanelLead renders into it.
 	lead: HTMLElement | null;
 }
 
-const PanelContext = createContext<PanelContextValue>({ layout: "tall-full", actions: null, lead: null });
+const PanelContext = createContext<PanelContextValue>({ layout: "tall-full", docked: false, actions: null, lead: null });
 
 function usePanelLayout(): PanelLayout {
 	return useContext(PanelContext).layout;
+}
+
+function usePanelDocked(): boolean {
+	return useContext(PanelContext).docked;
 }
 
 // Buttons for the panel's own header (search, new, filter, more), next to
@@ -30,4 +36,4 @@ function PanelLead({ children }: { children: ReactNode }) {
 	return lead ? createPortal(children, lead) : null;
 }
 
-export { PanelContext, PanelActions, PanelLead, usePanelLayout };
+export { PanelContext, PanelActions, PanelLead, usePanelDocked, usePanelLayout };

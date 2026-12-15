@@ -104,7 +104,7 @@ function DraggablePanel({
 				</button>
 			</div>
 			<div className="draggable-panel-body themed-scroll">
-				<PanelContext.Provider value={{ layout, actions, lead }}>{children}</PanelContext.Provider>
+				<PanelContext.Provider value={{ layout, docked: dockedSide !== null, actions, lead }}>{children}</PanelContext.Provider>
 			</div>
 		</div>
 	);

@@ -286,7 +286,7 @@ function ConversationView({ target, conversation, title, readOnlyNote, canDelete
 							className="pn-field ms-input"
 							rows={1}
 							aria-label="Write a message"
-							placeholder="Write a message"
+							placeholder="Message"
 							value={body}
 							onChange={(e) => setBody(e.target.value)}
 							onKeyDown={(e) => {
@@ -298,7 +298,7 @@ function ConversationView({ target, conversation, title, readOnlyNote, canDelete
 						/>
 						<button type="button" className="pn-btn pn-btn-primary" aria-label={sending ? "Sending" : "Send"} disabled={!canSend} onClick={submit}>
 							<Icon svg={sendSvg} size={16} />
-							Send
+							<span className="ms-send-text">Send</span>
 						</button>
 					</div>
 				</div>

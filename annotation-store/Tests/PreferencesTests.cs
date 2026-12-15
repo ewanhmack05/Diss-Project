@@ -65,6 +65,17 @@ public class PreferencesTests : IClassFixture<CellCountApiFactory>
     }
 
     [Fact]
+    public async Task Messages_view_is_a_key_of_its_own()
+    {
+        var ann = As(NewUser("ann"));
+        (await PutAsync(ann, "filmstrip", "/preferences/galleryView")).EnsureSuccessStatusCode();
+        (await PutAsync(ann, "expanded", "/preferences/messagesView")).EnsureSuccessStatusCode();
+
+        Assert.Equal("expanded", (await GetAsync(ann, "/preferences/messagesView")).Value!.Value.GetString());
+        Assert.Equal("filmstrip", (await GetAsync(ann, "/preferences/galleryView")).Value!.Value.GetString());
+    }
+
+    [Fact]
     public async Task Saving_again_replaces_it()
     {
         var ann = As(NewUser("ann"));

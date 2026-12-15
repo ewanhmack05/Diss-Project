@@ -233,11 +233,17 @@ part in them.
 
 - **A Messages tool on the toolbar**, with a badge for how many are unread. Guests don't
   get it.
-- **An inbox in its panel**, wider than the others and solid so text isn't read over the slide.
-  Your conversations run down the side with the thread beside them, the pencil finds anyone with
-  an account, and the chat of the session you're in sits at the bottom of the list while you're in
-  one. The side folds down to a rail of initials, with unread counts, so the panel covers less of
-  the slide. In a side dock, which is only 20em, it stays a rail.
+- **An inbox in its panel**, solid so text isn't read over the slide. How it's laid out is your
+  own setting, **Messages** under Preferences in the user panel (the `messagesView` preference,
+  saved like the gallery view):
+  - **Compact** (to start with): floating, or alone down a side, the list and the chat take turns,
+    with a Conversations / Chat switch under the header.
+  - **Expanded**: both at once - floating, the conversations beside the chat in a wider panel;
+    down a side, which is only 20em, a rail of initials beside the chat.
+
+  Along the top or bottom they always sit side by side, and the list can fold to a rail; sharing
+  a side it's a rail. The pencil finds anyone with an account, and the chat of the session you're
+  in sits at the bottom of the list while you're in one.
 - **The Users tab** has a **Message** button on each person, which opens it on them. If
   you're hosting there's **Invite** too, for anyone not already in the session. It opens
   your conversation with them and sends the invite there straight away, without whatever's

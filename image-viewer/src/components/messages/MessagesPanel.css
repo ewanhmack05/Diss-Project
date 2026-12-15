@@ -8,7 +8,19 @@
 }
 
 .draggable-panel:not(.draggable-panel--docked) .ms-panel {
+	/* none, or flex-basis 0 wins over the height and it's as short as what's in it. */
+	flex: none;
 	height: min(40em, calc(100vh - 9em));
+}
+
+/* Expanded (a user panel setting): the list beside the chat, as wide as the
+   window lets it be. */
+.draggable-panel:not(.draggable-panel--docked):has(.ms-panel--expanded) {
+	width: min(38em, calc(100vw - 2em));
+}
+
+.ms-panel--expanded .ms-list {
+	flex: 0 0 15em;
 }
 
 .ms-alone {
@@ -372,10 +384,19 @@
 }
 
 .ms-write-row {
+	container-type: inline-size;
 	align-self: stretch;
 	display: flex;
 	align-items: flex-end;
 	gap: 0.4em;
+}
+
+/* Narrow (beside a rail of initials) the box gets the room - the button keeps
+   its aria-label. */
+@container (max-width: 17em) {
+	.ms-send-text {
+		display: none;
+	}
 }
 
 /* One line high, growing with what's typed to six lines, then it scrolls.

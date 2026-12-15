@@ -6,7 +6,8 @@ import Icon from "../../icons/Icon";
 import pencilSvg from "../../icons/pencil.svg?raw";
 import { censorText } from "../../textFilter";
 import MoreMenu from "../panel/MoreMenu";
-import { PanelActions, usePanelLayout } from "../panel/PanelContext";
+import { PanelActions, usePanelDocked, usePanelLayout } from "../panel/PanelContext";
+import { useMessagesViewContext } from "../../context/ChoicePreference";
 import ConversationList from "./ConversationList";
 import ConversationView from "./ConversationView";
 import PeoplePicker from "./PeoplePicker";
@@ -15,7 +16,8 @@ import "./MessagesPanel.css";
 
 // An inbox: your conversations, with the session you're in at the bottom of
 // them, and whichever's open. Floating or docked to a side on its own it's one
-// or the other, switched under the header; sharing a side the list is a rail of
+// or the other, switched under the header - or with Expanded set in the user
+// panel, both: the list beside the chat floating, a rail of initials down a side; sharing a side the list is a rail of
 // initials; along the top or bottom they sit side by side, and the list can fold
 // to a rail.
 function MessagesPanel() {
@@ -39,6 +41,10 @@ function MessagesPanel() {
 	const { users, deactivated } = usePresenceContext();
 	const layout = usePanelLayout();
 	const wide = layout.startsWith("wide");
+	const { view: messagesView } = useMessagesViewContext();
+	// Expanded: no taking turns - both at once, as when it's wide.
+	const expanded = messagesView === "expanded" && layout === "tall-full";
+	const floating = !usePanelDocked();
 	const [wantsSession, setWantsSession] = useState(false);
 	const [picking, setPicking] = useState(false);
 	// Only matters in tall-full, where the list and the chat take turns.
@@ -142,14 +148,15 @@ function MessagesPanel() {
 		);
 	}
 
-	const rail = layout === "tall-compact" || (wide && sideCollapsed);
+	const rail = layout === "tall-compact" || (wide && sideCollapsed) || (expanded && !floating);
 	// Sending something from where it's saved asks who to, which is in the chat.
 	const tallView = askingWho ? "chat" : view;
-	const showList = layout !== "tall-full" || tallView === "list";
-	const showThread = layout !== "tall-full" || tallView === "chat";
+	const turns = layout === "tall-full" && !expanded;
+	const showList = !turns || tallView === "list";
+	const showThread = !turns || tallView === "chat";
 
 	return (
-		<div className="ms-panel">
+		<div className={`ms-panel${expanded && floating ? " ms-panel--expanded" : ""}`}>
 			<PanelActions>
 				<span className="pn-count pn-num" aria-label={`${conversations.length} conversations`}>
 					{conversations.length}
@@ -170,7 +177,7 @@ function MessagesPanel() {
 					/>
 				)}
 			</PanelActions>
-			{layout === "tall-full" && (
+			{turns && (
 				<div className="ms-tabs">
 					<div className="pn-seg" role="group" aria-label="View">
 						<button type="button" aria-pressed={tallView === "list"} onClick={() => setView("list")}>

@@ -47,7 +47,7 @@ import SavedPager from "../saved/SavedPager";
 import { clampPage } from "../saved/paging";
 import { PanelActions, PanelLead, usePanelLayout } from "../panel/PanelContext";
 import MoreMenu from "../panel/MoreMenu";
-import { useGalleryViewContext } from "../../context/GalleryViewContext";
+import { useGalleryViewContext } from "../../context/ChoicePreference";
 import "./GalleryPanel.css";
 
 interface GalleryPanelProps {

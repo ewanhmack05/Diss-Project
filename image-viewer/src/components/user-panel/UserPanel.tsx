@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAuthContext } from "../../context/AuthContext";
 import { useDialogContext } from "../../context/DialogContext";
-import { useGalleryViewContext } from "../../context/GalleryViewContext";
+import { useGalleryViewContext, useMessagesViewContext } from "../../context/ChoicePreference";
 import WheelSettings from "../shortcut-wheel/WheelSettings";
 import EditDetails from "./EditDetails";
 import "./UserPanel.css";
@@ -137,9 +137,10 @@ function Account() {
 	);
 }
 
-// Your own settings that aren't the wheel. Saved for you (see GalleryViewContext).
+// Your own settings that aren't the wheel. Saved for you (see context/ChoicePreference.tsx).
 function Preferences() {
 	const { view, setView } = useGalleryViewContext();
+	const messages = useMessagesViewContext();
 	return (
 		<section className="user-panel-section" aria-labelledby="user-panel-preferences">
 			<h3 id="user-panel-preferences" className="pn-sec-h">
@@ -153,6 +154,22 @@ function Preferences() {
 					</button>
 					<button type="button" aria-pressed={view === "filmstrip"} onClick={() => setView("filmstrip")}>
 						Filmstrip
+					</button>
+				</div>
+			</div>
+			<div className="user-panel-pref">
+				<span id="user-panel-messages-view">Messages</span>
+				<div className="pn-seg" role="group" aria-labelledby="user-panel-messages-view">
+					<button type="button" aria-pressed={messages.view === "compact"} onClick={() => messages.setView("compact")}>
+						Compact
+					</button>
+					<button
+						type="button"
+						aria-pressed={messages.view === "expanded"}
+						title="The list and the chat side by side"
+						onClick={() => messages.setView("expanded")}
+					>
+						Expanded
 					</button>
 				</div>
 			</div>

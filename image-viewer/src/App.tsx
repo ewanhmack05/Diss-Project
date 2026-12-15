@@ -72,7 +72,7 @@ import PresenceList from "./components/presence/PresenceList";
 import GuestEditPrompt from "./components/guest/GuestEditPrompt";
 import ShortcutWheel from "./components/shortcut-wheel/ShortcutWheel";
 import { ShortcutWheelContextProvider } from "./components/shortcut-wheel/ShortcutWheelContext";
-import { GalleryViewContextProvider, useGalleryViewContext } from "./context/GalleryViewContext";
+import { GalleryViewContextProvider, MessagesViewContextProvider, useGalleryViewContext } from "./context/ChoicePreference";
 import type { EditPolicy } from "./components/realtime/editPolicy";
 import "./App.css";
 
@@ -166,7 +166,13 @@ function App({ source, tilerServiceUrl, annotationStoreUrl, realtimeHubUrl, mess
 																												<LayersContextProvider>
 																													<ShortcutWheelContextProvider baseUrl={annotationStoreUrl}>
 																														<GalleryViewContextProvider baseUrl={annotationStoreUrl}>
-																															<ViewerShell fontSize={options?.fontSize} tools={options?.tools} storeUrl={annotationStoreUrl} />
+																															<MessagesViewContextProvider baseUrl={annotationStoreUrl}>
+																																<ViewerShell
+																																	fontSize={options?.fontSize}
+																																	tools={options?.tools}
+																																	storeUrl={annotationStoreUrl}
+																																/>
+																															</MessagesViewContextProvider>
 																														</GalleryViewContextProvider>
 																													</ShortcutWheelContextProvider>
 																												</LayersContextProvider>
