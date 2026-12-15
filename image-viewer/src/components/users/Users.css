@@ -1,27 +1,78 @@
-/* Users tab and Join with a code - built on RealTimePanel.css's classes. */
-.users-person {
-	align-items: center;
+/* Users tab and Join with a code, inside the Collaboration panel. */
+.us-people {
+	margin: 0 -0.9em;
+	padding: 0;
+	list-style: none;
 }
 
-.users-about {
+.us-person {
+	gap: 0.6em;
+	padding-left: 0.9em;
+}
+
+/* Filled - online. Hollow - offline. */
+.us-dot {
+	flex: none;
+	box-sizing: border-box;
+	width: 0.6em;
+	height: 0.6em;
+	border: 1.5px solid var(--panel-text-3);
+	border-radius: 50%;
+}
+
+.us-dot.here {
+	background: var(--panel-accent);
+	border-color: var(--panel-accent);
+}
+
+.us-about {
+	flex: 1;
+	min-width: 0;
 	display: flex;
 	flex-direction: column;
+	padding: 0.3em 0;
+}
+
+.us-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--panel-text);
+}
+
+.us-name.away {
+	color: var(--panel-text-2);
+}
+
+.us-where {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.us-invite {
+	height: 2.2em;
+	padding: 0 0.7em;
+}
+
+.us-foot-note {
+	padding: 0.75em 0.9em;
+	white-space: normal;
+}
+
+.us-join {
+	display: flex;
+	gap: 0.5em;
+}
+
+.us-join-field {
 	flex: 1;
 	min-width: 0;
 }
 
-.users-about .realtime-person-name {
-	flex: none;
+.us-join-field[aria-invalid="true"] {
+	border-color: var(--panel-warn);
 }
 
-.users-where {
-	font-size: 0.75em;
-	color: var(--chrome-text-secondary);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.users-wrong {
-	color: #e8a87c;
+.us-wrong {
+	margin-top: 0.5em;
 }
