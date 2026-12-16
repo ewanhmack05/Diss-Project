@@ -15,15 +15,19 @@ done as tags rather than groups: a group is just the slides with a tag.
   shows slides with any of them, together with search and the other filters.
   The arrows step through what's showing. Works docked too. Each card shows
   its tags, and a strip tile has them in its tooltip.
-- **Select** (in the bar, floating only). A click picks a slide instead of
-  opening it. The bar under the search then says how many are picked, has a
+- **Select slides** (in the header's menu, floating only). A click picks a
+  slide instead of opening it. The bar at the bottom then says how many are picked, has a
   box to **Add tag** to all of them (it suggests existing tags as you type),
   and **Take off…**, listing the tags any of them have, with how many.
-- **Tags** (in the bar, floating only) lists every tag with how many slides
-  have it, and how many of those this tile server hasn't got. Each one has
-  **Show** (filters the gallery to it), **Rename**, **Send** and **Delete**.
+- **Right-click a slide** to add a tag to just that one - an existing tag or
+  a new one - or take one off. Works docked and in the filmstrip.
+- **Manage tags** (in the header's menu, floating only) lists every tag with
+  how many slides have it, and how many of those this tile server hasn't got.
+  Click one to filter the gallery to it; its own menu has **Show slides**,
+  **Rename**, **Send** and **Delete**.
   Renaming into a tag that's already there merges them, after asking.
-  Deleting asks first. **Tag history** lists every change by anyone, newest
+  Deleting asks first. **Tag history** (the header's menu, or from the tag
+  list) lists every change by anyone, newest
   first ("Alice deleted Patient 12, 3 slides"), with **Put back** on anything
   that took tags off or renamed them. Taking off, renaming and deleting also
   put up a toast with **Put back**.

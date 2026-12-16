@@ -7,6 +7,18 @@ afternoon, medium a few days, large a week or more.
 
 ## Done
 
+- **The Saved lists show every group**, annotations and cell counts - folded, with its full count and 50
+  a page of its own, so an older group isn't cut short or pages away. See
+  [image-viewer.md](breakdown/image-viewer.md#11-the-saved-lists)
+- **Hover an annotation for its details** - area and perimeter (length for a
+  line), its group, and everything its Saved row shows, in a small box by the
+  pointer. A click opens it on the Saved tab. See
+  [image-viewer.md](breakdown/image-viewer.md#hovering-an-annotation)
+- **Right-click menus** - on saved annotations and cell counts (Edit, Add to
+  group, History, Send, Delete), groups, collections, gallery slides (tags,
+  Select, Copy link) and ruler measurements, which can be converted to an
+  annotation named with their length. See
+  [image-viewer.md](breakdown/image-viewer.md#right-click-menus)
 - **User panel** - its own button at the right end of the toolbar, always
   there. An Account tab with who you are, Switch user and Sign out (out of
   Collaboration), and a Wheel tab with the shortcut wheel's settings (out
@@ -119,7 +131,7 @@ afternoon, medium a few days, large a week or more.
   tool is an inbox, with a list that folds down to a rail. See [messaging.md](messaging.md)
 - **Sending things** - **Send** on saved annotations and counts, both kinds of group,
   what's picked on the Select tab and collections. **Attach** sends the area you're
-  looking at, or an invite to your session. What's sent is a copy, up to 5MB
+  looking at, or an invite to your session. What's sent is a copy, however big
 - **Looking at what's sent** - a preview on each card and **View** on the map, in
   its own colours, without keeping anything. **Add to my collection** adds it as new rows
 - **Where something came from** - adding something sent records who sent it, the
@@ -409,8 +421,6 @@ it close to the merge in
 
 ## 8. Design
 
-- Dark and light mode, following the system setting. The CSS already uses
-  variables, so it's mostly a second set of values
 - Top and bottom dock layout - docking there works, and most panels lay
   themselves out for it. Collections, Collaboration and Messages have no styles
   for it
@@ -453,11 +463,9 @@ Not being done for this project - left for the write up as what comes next. See
 ## 12. Ideas from the reading
 
 From the four viewers read so far - Cytomine 2013, xOpat, PIMIP and CytoBrowser,
-written up in [background.md](background.md#read-and-noted). None built yet.
+written up in [background.md](background.md#read-and-noted).
 
-- **Hover an annotation for its details** (Cytomine) - area, perimeter, term,
-  who drew it, in a small box over the map. The map has no hover on
-  annotations today, only on people's names. Good to add, small
+- ~~**Hover an annotation for its details**~~ (Cytomine) - done, see Done
 - ~~**A layer per person**~~ (Cytomine) - done, in a joint collection: People
   chips on the Collections panel's On the map tab. See [layers.md](layers.md).
   Other people's personal collections as layers on top of yours is still open

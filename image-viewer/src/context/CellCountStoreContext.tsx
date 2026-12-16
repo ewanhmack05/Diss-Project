@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CellCount } from "../interfaces/CellCount";
 import { useImageViewerContext } from "./ImageViewerContext";
 import { useEmitEvent } from "./EventContext";
@@ -12,6 +12,9 @@ import { jsonHeaders } from "../components/annotation/bulk";
 import { oneAtATime } from "../components/realtime/editPolicy";
 import { idsOf, readBehind, saveText, whatChanged, type SaveOptions, type TextEdit } from "../components/realtime/ownText";
 import { StoredText, takeWhen, textAt, withWhen } from "../components/realtime/storedText";
+import { NO_FILTERS } from "../components/saved/filters";
+import { pageUrls } from "../components/saved/paging";
+import { countsWantingDots, groupKey, limitTo } from "../components/cell-count-map/shownCounts";
 
 type Status = "loading" | "ready" | "error";
 
@@ -62,7 +65,20 @@ interface CellCountStoreContextValue {
 	deleteCellCount: (id: string) => void;
 	setSelectedCellCountId: (id: string | null) => void;
 	setViewedCellCountId: (id: string | null) => void;
+	// Groups whose counts are all on the map at once - a group id, or NO_GROUP
+	// (components/saved/filters) for counts in none. Yours alone, and empty
+	// again in another collection.
+	shownGroups: ReadonlySet<string>;
+	toggleShownGroup: (key: string) => void;
+	// Shown groups still fetching their counts or their dots.
+	loadingGroups: ReadonlySet<string>;
 }
+
+const EMPTY: ReadonlySet<string> = new Set();
+// annotation-store's MaxTake.
+const GROUP_PAGE = 500;
+// Dots can be megabytes each - a shown group fetches them a few at a time.
+const DOTS_AT_ONCE = 4;
 
 const CellCountStoreContext = createContext<CellCountStoreContextValue | null>(null);
 
@@ -94,7 +110,7 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 	const bumpRevision = () => setRevision((current) => current + 1);
 	const wasDeleted = useCallback((id: string) => deletedIdsRef.current.has(id), []);
 	// Ids being fetched by ensureCellCountDots, so asking twice fetches once.
-	const ensuringRef = useRef(new Set<string>());
+	const ensuringRef = useRef(new Map<string, Promise<boolean>>());
 	// Same as AnnotationStoreContext - a form closing because its count was
 	// deleted mustn't then PUT its last autosave to something that's gone.
 	const deletedIdsRef = useRef(new Set<string>());
@@ -360,35 +376,137 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 	// if you've never paged to it, e.g. following a host who's viewing it.
 	// The fetched count takes the place of the dot-less one from the list,
 	// keeping any edit made since.
+	// False if the fetch failed.
 	const ensureCellCountDots = useCallback(
-		(id: string) => {
+		(id: string): Promise<boolean> => {
 			const known = cellCountsRef.current.find((c) => c.id === id);
-			if (known && known.dots !== null) return;
-			if (deletedIdsRef.current.has(id) || ensuringRef.current.has(id)) return;
-			ensuringRef.current.add(id);
-			authFetch(`${baseUrl}/cellcounts/${encodeURIComponent(id)}`)
+			if (known && known.dots !== null) return Promise.resolve(true);
+			if (deletedIdsRef.current.has(id)) return Promise.resolve(true);
+			const already = ensuringRef.current.get(id);
+			if (already) return already;
+			const fetching = authFetch(`${baseUrl}/cellcounts/${encodeURIComponent(id)}`)
 				.then((response) => {
 					if (!response.ok) throw new Error(String(response.status));
 					return response.json() as Promise<CellCount>;
 				})
 				.then((full) => {
-					if (deletedIdsRef.current.has(id)) return;
+					if (deletedIdsRef.current.has(id)) return true;
 					setCellCounts((current) =>
 						current.some((c) => c.id === id) ? current.map((c) => (c.id === id ? { ...full, ...c, dots: full.dots } : c)) : [...current, full],
 					);
+					return true;
 				})
-				.catch(() => emit("cellcount:load-error", { id }))
+				.catch(() => {
+					emit("cellcount:load-error", { id });
+					return false;
+				})
 				.finally(() => ensuringRef.current.delete(id));
+			ensuringRef.current.set(id, fetching);
+			return fetching;
 		},
 		[authFetch, baseUrl, emit],
 	);
 
-	// Only the count on the map needs its dots - the list and the edit form
+	// Only counts on the map need their dots - the list and the edit form
 	// make do with the summary. Whoever picked it: following a host can land
 	// on a count you've never paged to.
 	useEffect(() => {
 		if (viewedCellCountId) ensureCellCountDots(viewedCellCountId);
 	}, [viewedCellCountId, ensureCellCountDots]);
+
+	// Reset while rendering, same as LayersContext - another collection's
+	// groups don't carry over.
+	const [shown, setShown] = useState<{ collectionId: string | null; keys: ReadonlySet<string> }>({ collectionId, keys: EMPTY });
+	if (shown.collectionId !== collectionId) setShown({ collectionId, keys: EMPTY });
+	const shownGroups = shown.collectionId === collectionId ? shown.keys : EMPTY;
+	// Ids whose dots wouldn't load for a shown group - not asked for again
+	// until a group is shown or hidden.
+	const [failedDots, setFailedDots] = useState<ReadonlySet<string>>(EMPTY);
+	const toggleShownGroup = useCallback(
+		(key: string) => {
+			setShown((current) => {
+				const keys = new Set(current.collectionId === collectionId ? current.keys : EMPTY);
+				if (!keys.delete(key)) keys.add(key);
+				return { collectionId, keys };
+			});
+			setFailedDots(EMPTY);
+		},
+		[collectionId],
+	);
+
+	// A shown group's counts, every page of them. Most won't have been paged
+	// to in the Saved list. Kept per key so showing another group doesn't
+	// fetch this one again; hiding it stops it.
+	const pagingRef = useRef(new Map<string, { cancelled: boolean }>());
+	const [pagesLoading, setPagesLoading] = useState<ReadonlySet<string>>(EMPTY);
+	useEffect(() => {
+		const paging = pagingRef.current;
+		for (const [key, run] of paging) {
+			if (shownGroups.has(key)) continue;
+			run.cancelled = true;
+			paging.delete(key);
+		}
+		if (collectionId === null) return;
+		for (const key of shownGroups) {
+			if (paging.has(key)) continue;
+			const run = { cancelled: false };
+			paging.set(key, run);
+			setPagesLoading((current) => new Set(current).add(key));
+			const groups = { ...NO_FILTERS, groups: [key] };
+			(async () => {
+				for (let page = 0; ; page++) {
+					const response = await authFetch(pageUrls(baseUrl, "cellcounts", collectionId, page, GROUP_PAGE, "", groups).page);
+					if (!response.ok) throw new Error(String(response.status));
+					const counts = (await response.json()) as CellCount[];
+					if (run.cancelled) return;
+					rememberCellCounts(counts);
+					if (counts.length < GROUP_PAGE) return;
+				}
+			})()
+				.catch(() => {
+					if (!run.cancelled) emit("cellcounts:load-error", { slideId });
+				})
+				.finally(() => {
+					// Hidden and shown again since - the new fetch is still going.
+					if (paging.has(key) && paging.get(key) !== run) return;
+					setPagesLoading((current) => {
+						const next = new Set(current);
+						next.delete(key);
+						return next;
+					});
+				});
+		}
+	}, [shownGroups, collectionId, authFetch, baseUrl, rememberCellCounts, emit, slideId]);
+
+	// Dots for every count in a shown group - fetched pages, but also a count
+	// moved into the group, a new save or one arriving live.
+	const shownGroupsRef = useRef(shownGroups);
+	useEffect(() => {
+		shownGroupsRef.current = shownGroups;
+	}, [shownGroups]);
+	const [queueDots] = useState(() => limitTo(DOTS_AT_ONCE));
+	const queuedRef = useRef(new Set<string>());
+	const wantingDots = useMemo(() => countsWantingDots(cellCounts, shownGroups, failedDots), [cellCounts, shownGroups, failedDots]);
+	useEffect(() => {
+		for (const { id } of wantingDots) {
+			if (queuedRef.current.has(id)) continue;
+			queuedRef.current.add(id);
+			queueDots(async () => {
+				// Hidden again, moved out or loaded some other way while it waited.
+				const now = cellCountsRef.current.find((c) => c.id === id);
+				const wanted = !!now && now.dots === null && shownGroupsRef.current.has(groupKey(now));
+				const got = !wanted || (await ensureCellCountDots(id));
+				queuedRef.current.delete(id);
+				if (!got) setFailedDots((current) => new Set(current).add(id));
+			});
+		}
+	}, [wantingDots, queueDots, ensureCellCountDots]);
+
+	const loadingGroups = useMemo(() => {
+		const keys = new Set([...pagesLoading].filter((key) => shownGroups.has(key)));
+		for (const c of wantingDots) keys.add(groupKey(c));
+		return keys.size === 0 ? EMPTY : keys;
+	}, [pagesLoading, shownGroups, wantingDots]);
 
 	return (
 		<CellCountStoreContext.Provider
@@ -415,6 +533,9 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 				deleteCellCount,
 				setSelectedCellCountId,
 				setViewedCellCountId,
+				shownGroups,
+				toggleShownGroup,
+				loadingGroups,
 			}}
 		>
 			{children}

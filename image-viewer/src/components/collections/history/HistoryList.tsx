@@ -75,7 +75,7 @@ function HistoryList({ collection }: { collection: Collection }) {
 	const kinds = (facets?.kinds ?? []).map((k) => ({
 		kind: k.kind,
 		label: KIND_LABELS[k.kind as ChangeKind] ?? k.kind,
-		glyph: <ChangeIcon kind={k.kind as ChangeKind} className="history-icon" />,
+		glyph: <ChangeIcon kind={k.kind as ChangeKind} className="co-h-icon" />,
 		count: k.count,
 	}));
 	const filtered = activeFilterCount(filters) > 0;
@@ -116,8 +116,8 @@ function HistoryList({ collection }: { collection: Collection }) {
 		);
 	}
 
-	if (savedPage.status === "loading") return <p className="collections-note">Loading…</p>;
-	if (savedPage.status === "error") return <p className="collections-note">Couldn't load the history.</p>;
+	if (savedPage.status === "loading") return <p className="pn-empty">Loading…</p>;
+	if (savedPage.status === "error") return <p className="pn-empty">Couldn't load the history.</p>;
 
 	const { fetched: changeSets, total } = savedPage;
 	const shownPage = clampPage(page, total, SAVED_PAGE_SIZE);
@@ -125,11 +125,11 @@ function HistoryList({ collection }: { collection: Collection }) {
 	const now = new Date();
 
 	return (
-		<section className="collections-section">
-			<h3 className="collections-heading">
-				History of {collection.collectionName} ({total.toLocaleString("en-GB")})
-			</h3>
-			<div className="history-tools">
+		<div className="co-body">
+			<div className="co-h-tools">
+				<h3 className="pn-sec-h co-h-title" title={`History of ${collection.collectionName}`}>
+					History <span className="pn-count">{total.toLocaleString("en-GB")}</span>
+				</h3>
 				<SavedFilterMenu
 					filters={filters}
 					onChange={(next) => {
@@ -145,56 +145,56 @@ function HistoryList({ collection }: { collection: Collection }) {
 				/>
 				<button
 					type="button"
-					className="saved-filter-toggle"
+					className="pn-btn"
 					aria-label={order === "newest" ? "Newest first - show oldest first" : "Oldest first - show newest first"}
 					onClick={() => {
 						setOrder(order === "newest" ? "oldest" : "newest");
 						setPage(0);
 					}}
 				>
-					{order === "newest" ? "Newest first" : "Oldest first"}
+					{order === "newest" ? "Newest" : "Oldest"}
 				</button>
 			</div>
 			{changeSets.length === 0 ? (
-				<p className="collections-note">{filtered ? "No changes match these filters." : "Nothing's changed in here yet."}</p>
+				<p className="pn-empty">{filtered ? "No changes match." : "Nothing's changed yet."}</p>
 			) : (
-				<div className="history-days">
-					{byDay(changeSets, (iso) => dayHeading(iso, now)).map((day) => (
-						<div key={day.heading} className="history-day">
-							<h4 className="history-day-heading">{day.heading}</h4>
-							<ul className="history-rows">
-								{day.items.map((changeSet) => {
-									const kind = changeKind(changeSet.what);
-									const stillDeleted = kind === "delete" && !wasPutBack(changeSet);
-									return (
-										<li key={changeSet.id}>
-											<button
-												type="button"
-												className="history-row"
-												title={`${changeSet.userName || "Someone"}, ${formatFullDate(changeSet.created)}`}
-												onClick={() => {
-													setOpened(changeSet);
-													setPutBack(false);
-													setAllDeleted(null);
-												}}
-											>
-												<ChangeIcon kind={kind} className={`history-icon${stillDeleted ? " history-icon--deleted" : ""}`} />
-												<span className="history-row-label">{changeLabel(changeSet)}</span>
-												<span className="history-avatar" aria-label={changeSet.userName || "Someone"}>
-													{initials(changeSet.userName)}
-												</span>
-												<span className="history-row-time">{formatTime(changeSet.created)}</span>
-											</button>
-										</li>
-									);
-								})}
-							</ul>
-						</div>
-					))}
-				</div>
+				byDay(changeSets, (iso) => dayHeading(iso, now)).map((day) => (
+					<section key={day.heading} aria-label={day.heading}>
+						<h4 className="pn-sec-h co-h-day">{day.heading}</h4>
+						<ul className="co-list">
+							{day.items.map((changeSet) => {
+								const kind = changeKind(changeSet.what);
+								const stillDeleted = kind === "delete" && !wasPutBack(changeSet);
+								return (
+									<li key={changeSet.id} className="pn-row">
+										<button
+											type="button"
+											className="pn-row-main"
+											title={`${changeSet.userName || "Someone"}, ${formatFullDate(changeSet.created)}`}
+											onClick={() => {
+												setOpened(changeSet);
+												setPutBack(false);
+												setAllDeleted(null);
+											}}
+										>
+											<ChangeIcon kind={kind} className={`co-h-icon${stillDeleted ? " deleted" : ""}`} />
+											<span className="co-h-label">{changeLabel(changeSet)}</span>
+											<span className="co-avatar" aria-label={changeSet.userName || "Someone"}>
+												{initials(changeSet.userName)}
+											</span>
+											<span className="pn-meta pn-num">{formatTime(changeSet.created)}</span>
+										</button>
+									</li>
+								);
+							})}
+						</ul>
+					</section>
+				))
 			)}
-			<SavedPager page={shownPage} total={total} pageSize={SAVED_PAGE_SIZE} loading={savedPage.loadingMore} onPage={setPage} />
-		</section>
+			<div className="co-pager">
+				<SavedPager page={shownPage} total={total} pageSize={SAVED_PAGE_SIZE} loading={savedPage.loadingMore} onPage={setPage} />
+			</div>
+		</div>
 	);
 }
 

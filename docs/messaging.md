@@ -118,13 +118,19 @@ A chat per session, with everyone in it, as well as one to one.
 | Annotations or a group | A copy is kept in the message. They press **Add to my collection**                       | It's what you meant when you sent it, even if you change or delete it later, and they don't need access to yours |
 | A cell count           | The same, dots included                                                                  | Fetched whole first                                                                                              |
 | A session              | The invite code, from its working link. The preview shows what it's for before they join | Host only, the same as today. Anyone else gets told to ask the host                                              |
-| A whole collection     | A copy, up to the size limit                                                             | A personal collection can't be joined, so it's the only way to give someone one                                  |
+| A whole collection     | A copy, however big                                                                      | A personal collection can't be joined, so it's the only way to give someone one                                  |
 | An area of the slide   | Where you're looking. They press **View** and their map goes there, with a dashed box    | Pointing someone at something shouldn't mean copying anything, and it works with nothing in common but the slide |
 | A tag on slides        | The tag and its slides. They press **Open in gallery** - see [slide-tags.md](slide-tags.md#sending-a-tag) | Slides are files, so there's nothing to copy. It opens as it is now, or as sent if no slide has it any more     |
-| Too big to copy        | Turned down, saying how big and what the limit is                                        | 27,000 annotations is 25MB, and a count can be 80MB. A message isn't the place. A session is                     |
+| Too big to copy        | Turned down, saying how big                                                              | Over 256MB, which is the most Postgres holds in one `jsonb` value                                                |
 
-**The limit** is 5MB a message to start with, about 5,000 annotations, and worth
-changing once it's been used.
+**There's no limit of our own.** It was 5MB, about 5,000 annotations, which turned out
+too small for a real session: 27,000 annotations is 25MB, and a count can be 80MB. What's
+left is Postgres' 256MB. Both requests, sending here and adding through annotation-store's
+import, stop at 512MB, since JSON can be up to twice what it's stored as. Two costs:
+
+- **Every send is a whole copy**, kept until the conversation's deleted, so sending a big
+  session to five people stores it five times.
+- **It's all held in memory** while it's sent, opened or added, several times its size.
 
 ## Where it came from
 
@@ -220,7 +226,7 @@ erDiagram
 | `GET /sessions/{id}/conversation`              | A session's chat, if you're in the session                                                                                                                   |
 | `DELETE /conversations/{id}`                   | Hides a direct one for you, or removes a session's if you're the host                                                                                        |
 | `GET /conversations/{id}/messages?skip=&take=` | A page of messages, newest first, without attachments' payloads                                                                                              |
-| `POST /messages`                               | `{ id, toUserId or sessionId, body, attachment? }`. Finds or makes the conversation. 413 past the limit, 403 if you're not in the session, 409 if it's ended |
+| `POST /messages`                               | `{ id, toUserId or sessionId, body, attachment? }`. Finds or makes the conversation. 413 past what Postgres can hold, 403 if you're not in the session, 409 if it's ended |
 | `GET /messages/{id}/attachment`                | The copy, only if you're in the conversation                                                                                                                 |
 | `POST /messages/{id}/added`                    | Records that it was added                                                                                                                                    |
 | `POST /conversations/{id}/read`                | Marks it read up to now                                                                                                                                      |
@@ -233,11 +239,17 @@ part in them.
 
 - **A Messages tool on the toolbar**, with a badge for how many are unread. Guests don't
   get it.
-- **An inbox in its panel**, wider than the others and solid so text isn't read over the slide.
-  Your conversations run down the side with the thread beside them, the pencil finds anyone with
-  an account, and the chat of the session you're in sits at the bottom of the list while you're in
-  one. The side folds down to a rail of initials, with unread counts, so the panel covers less of
-  the slide. In a side dock, which is only 20em, it stays a rail.
+- **An inbox in its panel**, solid so text isn't read over the slide. How it's laid out is your
+  own setting, **Messages** under Preferences in the user panel (the `messagesView` preference,
+  saved like the gallery view):
+  - **Compact** (to start with): floating, or alone down a side, the list and the chat take turns,
+    with a Conversations / Chat switch under the header.
+  - **Expanded**: both at once - floating, the conversations beside the chat in a wider panel;
+    down a side, which is only 20em, a rail of initials beside the chat.
+
+  Along the top or bottom they always sit side by side, and the list can fold to a rail; sharing
+  a side it's a rail. The pencil finds anyone with an account, and the chat of the session you're
+  in sits at the bottom of the list while you're in one.
 - **The Users tab** has a **Message** button on each person, which opens it on them. If
   you're hosting there's **Invite** too, for anyone not already in the session. It opens
   your conversation with them and sends the invite there straight away, without whatever's
@@ -298,7 +310,7 @@ Each is its own piece, and useful without the next. All built.
 6. **Cell counts and whole collections** - mostly the size limit. A day.
 
 Tests with each: access (only the two people can read a direct conversation, and only people
-in a session can read its chat, including straight after being taken out), the limit, sending
+in a session can read its chat, including straight after being taken out), a big attachment, sending
 twice, an ended session being read only, adding a copy keeps nothing of the sender's access,
 and `Source` surviving a rollback.
 
@@ -315,7 +327,6 @@ Still open:
 
 - **Viewers in session chat.** Drafted as able to write. Worth a second look if view only is
   meant to mean silent.
-- **The 5MB limit**, which is a starting guess.
 
 Left out on purpose: group chats beyond sessions, attachments other than these, read receipts
 shown to the sender, blocking people, and guests using any of it.

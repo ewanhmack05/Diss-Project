@@ -247,6 +247,28 @@ public class SlideApiTests : IClassFixture<TilerApiFactory>
         Assert.Equal("public, max-age=86400", response.Headers.CacheControl?.ToString());
     }
 
+    [SlideTheory]
+    [InlineData("/slides/000/TileGroup0/3-1-1.jpg")]
+    [InlineData("/slides/000/slice/0/TileGroup0/3-1-1.jpg")]
+    public async Task Tiles_can_be_cached_for_a_day(string url)
+    {
+        var response = await _factory.CreateClient().GetAsync(url);
+
+        Assert.Equal("public, max-age=86400", response.Headers.CacheControl?.ToString());
+    }
+
+    // A missing tile might turn up later, so it isn't kept.
+    [SlideTheory]
+    [InlineData("/slides/000/TileGroup0/3-999-999.jpg")]
+    [InlineData("/slides/000/slice/1/TileGroup0/3-1-1.jpg")]
+    public async Task Missing_tiles_arent_cached(string url)
+    {
+        var response = await _factory.CreateClient().GetAsync(url);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Null(response.Headers.CacheControl);
+    }
+
     // Slide 003 is 101832 x 219976. Reading all of that for a card would
     // take minutes and gigabytes - it should come from a level a few
     // hundred pixels wide.

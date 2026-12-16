@@ -125,7 +125,7 @@ A guest token only works on these, and is a 401 everywhere else:
 - `GET /collections/{id}/membership` - `role: viewer` for their session
 - `GET /annotations`, `/annotations/total`, `/annotations/facets`
 - `GET /cellcounts`, `/cellcounts/total`, `/cellcounts/facets`,
-  `/cellcounts/{id}`
+  `/cellcounts/groups`, `/cellcounts/{id}`
 - `GET /annotationgroups`
 
 On those a guest is a viewer of their own session (ended or not) and gets a
@@ -310,7 +310,8 @@ back, changed, gone }`, how many of each kind come back, go back how they
   changes, whatever the session's edit policy. Left out, not checked. Editors
   only (403 for a viewer, 404 for someone not in it, 409 for an ended session)
 
-- `GET /annotations?collectionId=` - every annotation in the collection,
+- `GET /annotations?collectionId=` (gzipped if the browser takes it, like
+  every JSON answer here) - every annotation in the collection,
   newest first. What the map loads
 - `GET /annotations?collectionId=&skip=&take=&search=` plus filters - one
   page of them, for the viewer's Saved list. All optional; `take` is 1-500.
@@ -390,6 +391,9 @@ Endpoints and rules are in [docs/slide-tags.md](../docs/slide-tags.md).
   it's saved and kept on the row (`CellCounts/CellCountSummary.cs`). Counts
   from before that get them the first time they're listed
 - `GET /cellcounts/total?collectionId=&search=` plus filters - same as annotations
+- `GET /cellcounts/groups?collectionId=&search=` plus filters - how many match
+  in each group, `[{ groupId, count }]`, with `groupId` null for the ones in
+  no group. Groups with no match are left out
 - `GET /cellcounts/facets?collectionId=` - same as annotations, with
   `colours` always empty
 - `GET /cellcounts/{id}` - one count, dots and ROI box included
@@ -420,10 +424,12 @@ in the tab instead.
   there was one
 
 Only keys the store knows (`Keys` in `Preferences/UserPreferences.cs`) -
-anything else is a 404, so it can't be used to keep anything at all. Just
-`shortcut-wheel` for now, the viewer's 8 wheel slots as ids
-(`["shape:polygon", "panel:gallery", null, ...]`). Whose it is always
-comes from the token, never the request.
+anything else is a 404, so it can't be used to keep anything at all.
+`shortcut-wheel` is the viewer's 8 wheel slots as ids
+(`["shape:polygon", "panel:gallery", null, ...]`), `galleryView` is
+`"cards"` or `"filmstrip"`, `messagesView` is `"compact"` or `"expanded"`,
+and `theme` is `"dark"`, `"light"` or `"system"`. Whose it is always comes
+from the token, never the request.
 
 ## Where a change came from
 

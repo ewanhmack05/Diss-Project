@@ -5,8 +5,10 @@ import App from "./App.tsx";
 
 // The backends are proxied through the page's own server (see
 // vite.config.ts), so this works from localhost, the LAN or the VPN without
-// anything but port 5173 being reachable.
+// anything but port 5173 being reachable. Deployed, each service has its own
+// address, set when it's built (see infra/deploy.py).
 const backend = window.location.origin;
+const env = import.meta.env;
 
 // Available slide IDs, from tiler/data/ (each id.mrxs + a same-named
 // companion folder):
@@ -18,11 +20,11 @@ createRoot(document.getElementById("root")!).render(
 	<StrictMode>
 		<App
 			source={"003"}
-			tilerServiceUrl={`${backend}/tiler`}
-			annotationStoreUrl={`${backend}/store`}
-			realtimeHubUrl={`${backend}/hub`}
-			messagingUrl={`${backend}/messaging`}
-			auth={{ authority: `${backend}/auth/realms/diss`, clientId: "image-viewer" }}
+			tilerServiceUrl={env.VITE_TILER_URL ?? `${backend}/tiler`}
+			annotationStoreUrl={env.VITE_ANNOTATION_STORE_URL ?? `${backend}/store`}
+			realtimeHubUrl={env.VITE_REALTIME_HUB_URL ?? `${backend}/hub`}
+			messagingUrl={env.VITE_MESSAGING_URL ?? `${backend}/messaging`}
+			auth={{ authority: `${env.VITE_KEYCLOAK_URL ?? `${backend}/auth`}/realms/diss`, clientId: "image-viewer" }}
 			options={{
 				fontSize: "11px",
 				maxEditors: 6,

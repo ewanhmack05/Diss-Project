@@ -78,16 +78,17 @@ function groupsIn(annotations: Drawn[], groups: { id: string; name: string }[]):
 }
 
 // Whether an annotation is on the map - its person and its group both on.
-// The map, the On the map count and the Select tab's All button all go by
+// The map, the On the map count and the Groups tab's All button all go by
 // this, so they can't disagree.
 function isShown(annotation: Drawn, hidden: Hidden): boolean {
 	return !hidden.people.has(personKey(annotation)) && !hidden.groups.has(groupKey(annotation));
 }
 
 // Shown by the chips and let through by the open Saved list, when it's
-// narrowing the map - exactly what tally counts as shown.
-function onTheMap<T extends Drawn>(annotation: T, hidden: Hidden, passesSaved?: (annotation: T) => boolean): boolean {
-	return isShown(annotation, hidden) && (!passesSaved || passesSaved(annotation));
+// narrowing the map - exactly what tally counts as shown. One being viewed or
+// edited is on whatever's hidden, or there'd be nothing to look at.
+function onTheMap<T extends Drawn>(annotation: T, hidden: Hidden, passesSaved?: (annotation: T) => boolean, lookingAt?: (annotation: T) => boolean): boolean {
+	return !!lookingAt?.(annotation) || (isShown(annotation, hidden) && (!passesSaved || passesSaved(annotation)));
 }
 
 // A group's annotations that are on the map, by id - what picking a group
@@ -106,6 +107,17 @@ function isOnlyShown(row: Chip[], hidden: ReadonlySet<string>, key: string): boo
 	return row.length > 1 && !hidden.has(key) && row.every((chip) => chip.key === key || hidden.has(chip.key));
 }
 
+// These chips all off if any are on, otherwise all on. The rest stay as they are.
+function toggledAll(hidden: ReadonlySet<string>, keys: readonly string[]): Set<string> {
+	const hide = keys.some((key) => !hidden.has(key));
+	const next = new Set(hidden);
+	for (const key of keys) {
+		if (hide) next.add(key);
+		else next.delete(key);
+	}
+	return next;
+}
+
 interface Tally {
 	total: number;
 	shown: number;
@@ -119,10 +131,11 @@ interface Tally {
 
 // How many are on the map out of how many there are, and why. passesSaved is
 // the open Saved list's search and filters, when it's narrowing the map.
-function tally<T extends Drawn>(annotations: T[], hidden: Hidden, passesSaved?: (annotation: T) => boolean): Tally {
+function tally<T extends Drawn>(annotations: T[], hidden: Hidden, passesSaved?: (annotation: T) => boolean, lookingAt?: (annotation: T) => boolean): Tally {
 	const counts: Tally = { total: annotations.length, shown: 0, byPeople: 0, byGroups: 0, bySaved: 0 };
 	for (const annotation of annotations) {
-		if (hidden.people.has(personKey(annotation))) counts.byPeople++;
+		if (lookingAt?.(annotation)) counts.shown++;
+		else if (hidden.people.has(personKey(annotation))) counts.byPeople++;
 		else if (hidden.groups.has(groupKey(annotation))) counts.byGroups++;
 		else if (passesSaved && !passesSaved(annotation)) counts.bySaved++;
 		else counts.shown++;
@@ -150,5 +163,5 @@ function offTheMap(counts: Tally): string | null {
 	return `${off} ${off === 1 ? "annotation" : "annotations"} off the map`;
 }
 
-export { NOBODY, UNGROUPED, NONE_HIDDEN, personKey, groupKey, peopleIn, groupsIn, isShown, onTheMap, shownInGroup, onlyShowing, isOnlyShown, tally, reasons, offTheMap };
+export { NOBODY, UNGROUPED, NONE_HIDDEN, personKey, groupKey, peopleIn, groupsIn, isShown, onTheMap, shownInGroup, onlyShowing, isOnlyShown, toggledAll, tally, reasons, offTheMap };
 export type { Drawn, Chip, Person, Hidden, Tally };

@@ -10,6 +10,7 @@ import { applyOp, isRollbackOp, type AnnotationOp } from "../components/realtime
 import { deleteStillThere, failedStatus, undoOp } from "../components/realtime/failedSave";
 import { useSavedTotalAt } from "../components/saved/useSavedTotal";
 import type { SavedFilters } from "../components/saved/filters";
+import { changedSince, mergeLoad } from "../components/annotation/freshLoad";
 import { changeSetHeaders, deleteAsOneChange, inBatches, jsonHeaders, newChangeSet } from "../components/annotation/bulk";
 import { useToastContext } from "./ToastContext";
 import { TextEdit, idsOf, readBehind, saveText, type SaveOptions, type When } from "../components/realtime/ownText";
@@ -52,26 +53,23 @@ interface AnnotationStoreContextValue {
 	annotations: Annotation[];
 	status: Status;
 	// Goes up each time a create or delete settles - yours once annotation-store
-	// has answered, someone else's when it arrives. The Saved list refetches
-	// its page on it.
+	// has answered, someone else's when it arrives. Lists that
+	// fetch refetch on it.
 	revision: number;
 	// How many annotations the collection has, from annotation-store - null until
 	// it's known. For the Saved tab's label. Takes off a bulk delete straight
 	// away, before annotation-store has answered.
 	total: number | null;
-	// The Saved list's own unfiltered /total, so the label keeps up with
-	// anything that wrote to annotation-store without telling realtime.
-	seenTotal: (total: number, at: number, asked: number) => void;
-	// Deleted here but not yet out of a fetch made at revision `at` - for the
-	// Saved list, which fetches separately, to take off its own count.
-	pendingRemoved: (at: number) => Annotation[];
 	mapFilter: MapFilter | null;
 	setMapFilter: (filter: MapFilter | null) => void;
 	// Asks the open Saved list to clear its search and filters - the On the
 	// map tab's Show all. Goes up by one each time; the list watches it.
 	savedClears: number;
 	clearSaved: () => void;
-	wasDeleted: (id: string) => boolean;
+	// Asks the Saved list to open this one's row, on whatever page it's on. A
+	// new object each time, so asking for the same one again counts.
+	savedGoTo: { id: string } | null;
+	goToSaved: (id: string | null) => void;
 	// annotation-store's address, for the Saved list's own paged reads.
 	baseUrl: string;
 	selectedAnnotationId: string | null;
@@ -129,7 +127,7 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 	const { source } = useImageViewerContext();
 	const { slideId } = source;
 	const emit = useEmitEvent();
-	const { collectionId, status: collectionStatus, canEdit, editPolicy, reopened } = useCollectionContext();
+	const { collectionId, personalCollectionId, status: collectionStatus, canEdit, editPolicy, reopened } = useCollectionContext();
 	const { sendOp, onOp } = useRealtimeContext();
 	const { authFetch, user } = useAuthContext();
 	const { addToast } = useToastContext();
@@ -142,6 +140,8 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 	const [mapFilter, setMapFilter] = useState<MapFilter | null>(null);
 	const [savedClears, setSavedClears] = useState(0);
 	const clearSaved = useCallback(() => setSavedClears((current) => current + 1), []);
+	const [savedGoTo, setSavedGoTo] = useState<{ id: string } | null>(null);
+	const goToSaved = useCallback((id: string | null) => setSavedGoTo(id === null ? null : { id }), []);
 	// Read straight after a bump, to know which revision a delete settled at.
 	const revisionRef = useRef(0);
 	const bumpRevision = useCallback(() => {
@@ -151,13 +151,9 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 	// Bulk deletes - from when they're made until a fetch after they're saved.
 	// settledAt is the revision they were saved at, null until then.
 	const [removals, setRemovals] = useState<{ key: number; items: Annotation[]; settledAt: number | null }[]>([]);
-	const pendingRemoved = useCallback(
-		(at: number) => removals.filter((r) => r.settledAt === null || r.settledAt > at).flatMap((r) => r.items),
-		[removals],
-	);
+	const pendingRemoved = (at: number) => removals.filter((r) => r.settledAt === null || r.settledAt > at).flatMap((r) => r.items);
 	const fetchedTotal = useSavedTotalAt(baseUrl, "annotations", collectionId, revision);
 	const total = fetchedTotal.total === null ? null : Math.max(0, fetchedTotal.total - pendingRemoved(fetchedTotal.at).length);
-	const wasDeleted = useCallback((id: string) => deletedIdsRef.current.has(id), []);
 	const nextRemovalRef = useRef(0);
 	const annotationsSourceRef = useRef(new VectorSource());
 	// Anything deleted, by you or anyone else. An edit form that closes
@@ -209,6 +205,12 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 		if (reopened) reload();
 	}, [reopened, reload]);
 
+	// Which collection's annotations are in state, and your own ones from when
+	// you went into a session. Coming back shows those straight away - 20,000
+	// take the best part of a minute to load again over slow wifi.
+	const loadedIdRef = useRef<string | null>(null);
+	const ownRef = useRef<{ collectionId: string; annotations: Annotation[] } | null>(null);
+
 	// Load whatever's already saved for this slide - the reason to have a
 	// backend at all is that this survives a reload, unlike plain React state.
 	useEffect(() => {
@@ -217,10 +219,27 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 		if (collectionId === null) {
 			setStatus(collectionStatus === "error" ? "error" : "loading");
 			setAnnotations([]);
+			loadedIdRef.current = null;
 			return;
 		}
 
-		setStatus("loading");
+		// What's on screen until it's loaded: the same ones when it's the same
+		// collection again, your own from before, or nothing.
+		let started = annotationsRef.current;
+		let shown = false;
+		if (loadedIdRef.current !== collectionId) {
+			const own = ownRef.current?.collectionId === collectionId ? ownRef.current.annotations : null;
+			started = own ?? [];
+			shown = own !== null;
+			loadedIdRef.current = null;
+			storedRef.current.clear();
+			remember(started);
+			// Not left to the next render - moving again before it would keep the
+			// last collection's as this one's.
+			annotationsRef.current = started;
+			setAnnotations(started);
+		}
+		setStatus(shown ? "ready" : "loading");
 
 		authFetch(`${baseUrl}/annotations?collectionId=${encodeURIComponent(collectionId)}`)
 			.then((response) => {
@@ -229,9 +248,11 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 			})
 			.then((data) => {
 				if (cancelled) return;
-				storedRef.current.clear();
-				remember(data);
-				setAnnotations(data);
+				const changed = changedSince(started, annotationsRef.current);
+				for (const id of [...storedRef.current.keys()]) if (!changed.has(id)) storedRef.current.delete(id);
+				remember(data.filter((a) => !changed.has(a.id)));
+				setAnnotations((current) => mergeLoad(data, started, current));
+				loadedIdRef.current = collectionId;
 				setStatus("ready");
 			})
 			.catch(() => {
@@ -243,8 +264,11 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 
 		return () => {
 			cancelled = true;
+			if (collectionId === personalCollectionId && (shown || loadedIdRef.current === collectionId)) {
+				ownRef.current = { collectionId, annotations: annotationsRef.current };
+			}
 		};
-	}, [baseUrl, slideId, collectionId, collectionStatus, emit, authFetch, remember, reloads]);
+	}, [baseUrl, slideId, collectionId, personalCollectionId, collectionStatus, emit, authFetch, remember, reloads]);
 
 	// Someone else's change, already saved by them - just mirror it locally.
 	// No toast/emit here, those are for your own actions.
@@ -650,14 +674,13 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 				annotations,
 				status,
 				revision,
-				wasDeleted,
 				baseUrl,
 				total,
-				seenTotal: fetchedTotal.seen,
-				pendingRemoved,
 				mapFilter,
 				savedClears,
 				clearSaved,
+				savedGoTo,
+				goToSaved,
 				setMapFilter,
 				selectedAnnotationId,
 				viewedAnnotationId,

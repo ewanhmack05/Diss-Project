@@ -64,7 +64,7 @@ told it's there and what it's for.
 
 ## Sent copies
 
-Sending copies the rows into the message, up to 5MB, so what's sent still works when
+Sending copies the rows into the message, however many there are, so what's sent still works when
 the original changes. See [messaging.md](messaging.md#decisions). That's a deliberate
 choice, and it has a cost:
 

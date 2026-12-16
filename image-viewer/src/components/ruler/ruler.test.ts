@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { pixelDistance, physicalDistanceMicrons, formatDistanceMicrons, formatDistancePixels } from "./ruler";
+import {
+	pixelDistance,
+	physicalDistanceMicrons,
+	formatDistanceMicrons,
+	formatDistancePixels,
+	formatAreaMicrons,
+	addToHistory,
+	measurementLabel,
+	HISTORY_LIMIT,
+	type Measurement,
+} from "./ruler";
 
 describe("pixelDistance", () => {
 	it("computes a 3-4-5 triangle", () => {
@@ -27,6 +37,14 @@ describe("physicalDistanceMicrons", () => {
 	it("combines both axes independently for non-square pixels", () => {
 		// dx*mppX = 3, dy*mppY = 4 -> 3-4-5 triangle
 		expect(physicalDistanceMicrons(6, 16, 0.5, 0.25)).toBe(5);
+	});
+});
+
+describe("formatAreaMicrons", () => {
+	it("changes to mm² at a square millimetre", () => {
+		expect(formatAreaMicrons(3.456)).toBe("3.5 µm²");
+		expect(formatAreaMicrons(999_000)).toBe("999,000 µm²");
+		expect(formatAreaMicrons(1_250_000)).toBe("1.3 mm²");
 	});
 });
 
@@ -63,5 +81,44 @@ describe("formatDistancePixels", () => {
 
 	it("formats zero", () => {
 		expect(formatDistancePixels(0)).toBe("0 px");
+	});
+});
+
+function measured(id: string, realDistanceMicrons: number | null = 100): Measurement {
+	return {
+		id,
+		coordinates: [
+			[0, 0],
+			[10, 0],
+		],
+		pixelDistance: 10,
+		realDistanceMicrons,
+		at: 0,
+		slice: null,
+	};
+}
+
+describe("addToHistory", () => {
+	it("puts the newest first", () => {
+		const history = addToHistory([measured("a")], measured("b"));
+		expect(history.map((m) => m.id)).toEqual(["b", "a"]);
+	});
+
+	it("drops the oldest past the limit", () => {
+		let history: Measurement[] = [];
+		for (let i = 0; i <= HISTORY_LIMIT; i++) history = addToHistory(history, measured(String(i)));
+		expect(history).toHaveLength(HISTORY_LIMIT);
+		expect(history[0].id).toBe(String(HISTORY_LIMIT));
+		expect(history.some((m) => m.id === "0")).toBe(false);
+	});
+});
+
+describe("measurementLabel", () => {
+	it("uses microns when the slide has a pixel size", () => {
+		expect(measurementLabel(measured("a", 412))).toBe("412 µm");
+	});
+
+	it("falls back to pixels when it doesn't", () => {
+		expect(measurementLabel(measured("a", null))).toBe("10 px");
 	});
 });

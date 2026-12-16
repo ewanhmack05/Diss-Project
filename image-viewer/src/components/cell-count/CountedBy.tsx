@@ -1,23 +1,32 @@
 import type { PlacedByCount } from "../../interfaces/CellCount";
-import "./CellCounter/CellCountForm.css";
+import "./CellCountPanel.css";
 
-// Who placed how many of the dots - only shared counts record it, so it
-// renders nothing for anything else.
+// Who placed how many of the dots - only shared counts record it.
 function CountedBy({ people }: { people: PlacedByCount[] }) {
-	if (people.length === 0) return null;
-
 	return (
-		<div className="cell-count-form-field">
-			Counted by
-			<div className="cell-count-form-static cell-count-form-colour-breakdown">
-				{people.map(({ userId, name, count }) => (
-					<span key={userId} className="cell-count-form-colour-chip" title={userId}>
-						{name} · {count}
-					</span>
-				))}
-			</div>
-		</div>
+		<span className="cc-chips">
+			{people.map(({ userId, name, count }) => (
+				<span key={userId} className="cc-chip" title={userId}>
+					{name} <span className="pn-num">{count}</span>
+				</span>
+			))}
+		</span>
 	);
 }
 
+// Each colour and how many dots it has.
+function ColourCounts({ colours }: { colours: { colour: string; count: number }[] }) {
+	return (
+		<span className="cc-chips">
+			{colours.map(({ colour, count }) => (
+				<span key={colour} className="cc-chip">
+					<span className="cc-dot" style={{ background: colour }} />
+					<span className="pn-num">{count}</span>
+				</span>
+			))}
+		</span>
+	);
+}
+
+export { ColourCounts };
 export default CountedBy;

@@ -7,12 +7,15 @@ import { useMessagingContext } from "../../context/MessagingContext";
 import { newId } from "../../newId";
 import { useSentThings } from "../messages/useSentThings";
 import { describeUser, whyCantInvite, type ListedUser } from "./presence";
+import Icon from "../../icons/Icon";
+import arrowRightSvg from "../../icons/arrow-right.svg?raw";
+import messagesSvg from "../../icons/messages.svg?raw";
 import "./Users.css";
 
 const STATUS_TEXT = {
-	off: "Collaboration is off, so nobody's online status can be seen.",
+	off: "Collaboration is off.",
 	connecting: "Connecting…",
-	offline: "Can't reach the real-time hub - trying again.",
+	offline: "Can't reach the hub - retrying.",
 } as const;
 
 // Everyone with an account in Keycloak - who's online now, with what they're
@@ -62,31 +65,38 @@ function UsersList() {
 		const theirSlide = person.online?.slideId;
 		const elsewhere = !!theirSlide && theirSlide !== source.slideId;
 		return (
-			<li key={person.userId} className="realtime-person users-person" title={person.userId}>
-				<span className={`realtime-presence${person.online ? " realtime-presence--here" : ""}`} aria-label={person.online ? "Online" : "Offline"} />
-				<span className="users-about">
-					<span className={`realtime-person-name${person.online ? "" : " realtime-person-name--away"}`}>{person.displayName || person.userId}</span>
-					<span className="users-where">{describeUser(person.online, me)}</span>
+			<li key={person.userId} className="pn-row us-person" title={person.userId}>
+				<span className={`us-dot${person.online ? " here" : ""}`} role="img" aria-label={person.online ? "Online" : "Offline"} />
+				<span className="us-about">
+					<span className={`us-name${person.online ? "" : " away"}`}>{person.displayName || person.userId}</span>
+					<span className="pn-meta us-where">{describeUser(person.online, me)}</span>
 				</span>
 				{elsewhere && (
 					<button
 						type="button"
-						className="realtime-button"
+						className="pn-ib"
+						title="Go there"
 						aria-label={`Open slide ${theirSlide}, where ${person.displayName} is`}
 						onClick={() => void moveToSlide(theirSlide!)}
 					>
-						Go there
+						<Icon svg={arrowRightSvg} size={14} />
 					</button>
 				)}
 				{messaging !== "off" && (
-					<button type="button" className="realtime-button" aria-label={`Message ${person.displayName}`} onClick={() => messageUser(person.userId)}>
-						Message
+					<button
+						type="button"
+						className="pn-ib"
+						title="Message"
+						aria-label={`Message ${person.displayName}`}
+						onClick={() => messageUser(person.userId)}
+					>
+						<Icon svg={messagesSvg} size={16} />
 					</button>
 				)}
 				{me.hosting && messaging !== "off" && (
 					<button
 						type="button"
-						className="realtime-button"
+						className="pn-btn us-invite"
 						disabled={!!why || sending === person.userId}
 						title={why ?? undefined}
 						aria-label={`Invite ${person.displayName} to your session`}
@@ -101,27 +111,26 @@ function UsersList() {
 
 	return (
 		<>
-			<section className="realtime-section">
-				<h3 className="realtime-heading">Online now ({onlineCount})</h3>
-				{status !== "connected" && <p className="realtime-note">{STATUS_TEXT[status]}</p>}
-				{status === "connected" && online.length === 0 && <p className="realtime-note">Nobody else is online right now.</p>}
-				{online.length > 0 && <ul className="realtime-people">{online.map(row)}</ul>}
+			<section className="pn-sec">
+				<h3 className="pn-sec-h">
+					Online now <span className="pn-count">{onlineCount}</span>
+				</h3>
+				{status !== "connected" && <p className="pn-note">{STATUS_TEXT[status]}</p>}
+				{status === "connected" && online.length === 0 && <p className="pn-meta">Nobody else is online.</p>}
+				{status === "connected" && !everyoneLoaded && <p className="pn-note warn">Couldn't load everyone - showing who's online.</p>}
+				{online.length > 0 && <ul className="us-people">{online.map(row)}</ul>}
 			</section>
 
 			{offline.length > 0 && (
-				<section className="realtime-section">
-					<h3 className="realtime-heading">Offline ({offline.length})</h3>
-					<ul className="realtime-people">{offline.map(row)}</ul>
+				<section className="pn-sec">
+					<h3 className="pn-sec-h">
+						Offline <span className="pn-count">{offline.length}</span>
+					</h3>
+					<ul className="us-people">{offline.map(row)}</ul>
 				</section>
 			)}
-			{status === "connected" && !everyoneLoaded && (
-				<p className="realtime-note">Couldn't load everyone from Keycloak - only showing who's online.</p>
-			)}
 			{users.length > 0 && me.hosting && messaging !== "off" && (
-				<p className="realtime-note">
-					Invite sends your session's invite as a message, for them to look at first. With no working invite, one is made that lets them edit for 24
-					hours.
-				</p>
+				<p className="pn-meta us-foot-note">Invite messages them the session link (edit, 24 hours, if there isn't one).</p>
 			)}
 		</>
 	);

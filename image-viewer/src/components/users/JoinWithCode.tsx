@@ -22,16 +22,17 @@ function JoinWithCode() {
 	};
 
 	return (
-		<section className="realtime-section">
-			<h3 className="realtime-heading">Join with a code</h3>
+		<section className="pn-sec">
+			<h3 className="pn-sec-h">Join with a code</h3>
 			<form
-				className="realtime-invite-link"
+				className="us-join"
 				onSubmit={(e) => {
 					e.preventDefault();
 					submit();
 				}}
 			>
 				<input
+					className="pn-field us-join-field"
 					type="text"
 					aria-label="Invite code"
 					aria-invalid={wrong}
@@ -45,10 +46,15 @@ function JoinWithCode() {
 						setWrong(false);
 					}}
 				/>
-				<button type="submit" className="realtime-button realtime-button--accent" disabled={!text.trim()}>
+				<button type="submit" className="pn-btn" disabled={!text.trim()}>
 					Join
 				</button>
 			</form>
+			{wrong && (
+				<p id="join-code-wrong" className="pn-note warn us-wrong">
+					Not a valid code or link.
+				</p>
+			)}
 		</section>
 	);
 }

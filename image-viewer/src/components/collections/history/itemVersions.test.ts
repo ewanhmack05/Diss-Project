@@ -122,8 +122,8 @@ describe("asLines", () => {
 describe("goBackNote", () => {
 	it("says later changes go, whoever made them", () => {
 		const note = goBackNote("annotation", { gone: false, groupGone: null });
-		expect(note).toContain("undoes every change to this annotation since, whoever made it");
-		expect(note).toContain("gone back on too");
+		expect(note).toContain("every change to this annotation since, whoever made it");
+		expect(note).toContain("Can be undone");
 	});
 
 	it("says a deleted one comes back", () => {

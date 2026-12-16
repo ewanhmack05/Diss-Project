@@ -13,12 +13,13 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton<SlideCatalog>();
 builder.Services.AddHostedService<SlideInfoWarmup>();
-// Any origin, so the viewer works from other devices on the network too.
-// Needs a real origin list once deployed.
+// Any origin unless Cors:Origins lists some, so the viewer works from other
+// devices on the network too. Deployed, it's the viewer's address (see infra/).
+var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>();
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
-        policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader());
+        (origins is null ? policy.AllowAnyOrigin() : policy.WithOrigins(origins)).AllowAnyMethod().AllowAnyHeader());
 });
 
 builder.Services.AddOpenApi();
@@ -73,15 +74,15 @@ app.MapGet("/slides/{id}", (string id, SlideCatalog catalog) =>
 
 // The default slice - for a flat slide, its only one - so a viewer that
 // doesn't know about slices still works.
-app.MapGet("/slides/{id}/TileGroup{group:int}/{z:int}-{x:int}-{y:int}.jpg", (string id, int z, int x, int y, SlideCatalog catalog) =>
-    Tile(catalog, id, null, z, x, y));
+app.MapGet("/slides/{id}/TileGroup{group:int}/{z:int}-{x:int}-{y:int}.jpg", (string id, int z, int x, int y, SlideCatalog catalog, HttpContext http) =>
+    Tile(catalog, http, id, null, z, x, y));
 
 // One slice of a volume. Every slice is on the same grid, so the same z-x-y
 // is the same place on each.
-app.MapGet("/slides/{id}/slice/{slice:int}/TileGroup{group:int}/{z:int}-{x:int}-{y:int}.jpg", (string id, int slice, int z, int x, int y, SlideCatalog catalog) =>
-    Tile(catalog, id, slice, z, x, y));
+app.MapGet("/slides/{id}/slice/{slice:int}/TileGroup{group:int}/{z:int}-{x:int}-{y:int}.jpg", (string id, int slice, int z, int x, int y, SlideCatalog catalog, HttpContext http) =>
+    Tile(catalog, http, id, slice, z, x, y));
 
-static IResult Tile(SlideCatalog catalog, string id, int? slice, int z, int x, int y)
+static IResult Tile(SlideCatalog catalog, HttpContext http, string id, int? slice, int z, int x, int y)
 {
     var pool = catalog.GetPool(id, slice);
     var info = catalog.GetInfo(id);
@@ -115,6 +116,8 @@ static IResult Tile(SlideCatalog catalog, string id, int? slice, int z, int x, i
 
     using var image = SKImage.FromBitmap(tileBitmap);
     using var data = image.Encode(SKEncodedImageFormat.Jpeg, 85);
+    // Same as the thumbnail - a slide's pixels never change.
+    http.Response.Headers.CacheControl = "public, max-age=86400";
     return Results.Bytes(data.ToArray(), "image/jpeg");
 }
 

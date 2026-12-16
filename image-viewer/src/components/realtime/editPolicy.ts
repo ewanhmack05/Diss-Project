@@ -13,12 +13,12 @@ const EDIT_POLICY_CHOICES: { policy: EditPolicy; label: string; note: string }[]
 	{
 		policy: "lastWriteWins",
 		label: "Last change wins",
-		note: "If two people change the same colour or group, the later change stays and the earlier one's gone.",
+		note: "The later change stays.",
 	},
 	{
 		policy: "firstComeWins",
 		label: "First change wins",
-		note: "If two people change the same colour or group, the second is asked whether to keep theirs or the first person's.",
+		note: "The second person picks which to keep.",
 	},
 ];
 

@@ -57,7 +57,7 @@ Keycloak is in, locally, and everything needs signing in.
   any address as long as it's the `diss` realm and the signature checks out.
 - **Viewer** - `oidc-client-ts`, sign-in with PKCE, tokens per tab so two
   tabs can be two people ("Switch user" in the User panel).
-- **Your own account** - from the User panel's Account tab. Edit Details
+- **Your own account** - from the User panel's Account tab. Edit details
   changes your first and last name through Keycloak's Account REST API
   (`/auth/realms/diss/account`), with your own token - that needs the
   account roles from `default-roles-diss`, which every user gets. Change

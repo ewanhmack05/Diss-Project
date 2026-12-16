@@ -1,331 +1,229 @@
-/* Wider than other panels, for the list and the thread side by side. Docked it
-   takes what the dock gives it, as they all do. */
-.draggable-panel:has(.messages-inbox):not(.draggable-panel--docked) {
-	width: auto;
-}
-
-/* Solid, unlike the other panels - it's for reading, and text over a slide isn't. */
-.messages-inbox {
+/* Fills the panel body: the view switch (tall-full only), then the list and
+   the open chat. Floating it needs a height of its own for the chat to scroll in. */
+.ms-panel {
 	display: flex;
-	width: 36em;
-	height: min(36em, calc(100vh - 9em));
-	background: rgb(var(--chrome-bg-rgb));
-	transition: width 150ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.messages-inbox--collapsed {
-	width: 25em;
-}
-
-.draggable-panel--docked .messages-inbox {
+	flex-direction: column;
 	flex: 1;
-	width: auto;
-	min-width: 0;
-	height: auto;
 	min-height: 0;
 }
 
-.messages-note {
-	margin: 0;
-	font-size: 0.82em;
-	line-height: 1.45;
-	color: var(--chrome-text-secondary);
+.draggable-panel:not(.draggable-panel--docked) .ms-panel {
+	/* none, or flex-basis 0 wins over the height and it's as short as what's in it. */
+	flex: none;
+	height: min(40em, calc(100vh - 9em));
 }
 
-.messages-alone {
-	padding: 0.8em;
+/* Expanded (a user panel setting): the list beside the chat, as wide as the
+   window lets it be. */
+.draggable-panel:not(.draggable-panel--docked):has(.ms-panel--expanded) {
+	width: min(38em, calc(100vw - 2em));
 }
 
-.messages-heading {
-	flex: 1;
-	min-width: 0;
-	margin: 0;
-	overflow: hidden;
-	font-size: 0.72em;
-	font-weight: 700;
-	letter-spacing: 0.06em;
-	color: var(--chrome-text-secondary);
-	text-overflow: ellipsis;
-	text-transform: uppercase;
-	white-space: nowrap;
+.ms-panel--expanded .ms-list {
+	flex: 0 0 15em;
 }
 
-.messages-button,
-.messages-icon-button {
-	flex-shrink: 0;
-	font-family: var(--sans);
+.ms-alone {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.7em;
+	margin: auto 0;
+}
+
+.ms-alone-btn {
+	display: flex;
+	margin: 0.7em auto 0;
+}
+
+.ms-tabs {
+	flex: none;
+	padding: 0.6em 0.9em;
+	border-bottom: 1px solid var(--panel-line);
+}
+
+.ms-unread {
+	flex: none;
+	min-width: 1.6em;
+	height: 1.6em;
+	margin-left: 0.4em;
+	padding: 0 0.4em;
+	font-size: 0.8em;
 	font-weight: 600;
-	color: var(--chrome-text);
-	background: var(--white-08);
-	border: none;
-	border-radius: 0.3125rem;
-	cursor: pointer;
-	transition: color 200ms cubic-bezier(0.4, 0, 0.2, 1);
+	line-height: 1.6em;
+	text-align: center;
+	color: var(--panel-accent-ink);
+	background: var(--panel-accent);
+	border-radius: 999px;
 }
 
-.messages-button {
-	padding: 0.35em 0.65em;
-	font-size: 0.82em;
-}
-
-.messages-button:hover:not(:disabled),
-.messages-icon-button:hover:not(:disabled) {
-	color: var(--accent);
-}
-
-.messages-button:disabled,
-.messages-icon-button:disabled {
-	color: var(--disabled);
-	cursor: not-allowed;
-}
-
-.messages-button--accent {
-	color: var(--accent);
-}
-
-.messages-icon-button {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 2em;
-	height: 2em;
-	padding: 0;
-	color: var(--chrome-text-secondary);
-	background: none;
-}
-
-.messages-icon-button--accent {
-	color: var(--accent);
-}
-
-.messages-search,
-.messages-input,
-.messages-send-select {
-	box-sizing: border-box;
-	width: 100%;
-	padding: 0.4em 0.5em;
-	font-family: var(--sans);
-	font-size: 0.9em;
-	color: var(--chrome-text);
-	background: var(--white-06);
-	border: 1px solid var(--white-10);
-	border-radius: 0.3125rem;
-}
-
-.messages-search:focus,
-.messages-input:focus,
-.messages-send-select:focus {
-	border-color: var(--accent);
-	outline: none;
-}
-
-.messages-send-select option {
-	color: var(--chrome-text);
-	background: rgb(var(--chrome-bg-rgb));
-}
-
-/* The list down the side */
-.messages-side {
-	display: flex;
-	flex: 0 0 13em;
-	flex-direction: column;
-	min-height: 0;
-	border-right: 1px solid var(--white-10);
-}
-
-.messages-inbox--collapsed .messages-side {
-	flex-basis: 3.4em;
-}
-
-.messages-side-top {
-	display: flex;
-	flex-shrink: 0;
-	align-items: center;
-	gap: 0.2em;
-	min-height: 3em;
-	padding: 0.4em 0.4em 0.4em 0.8em;
-	border-bottom: 1px solid var(--white-10);
-}
-
-.messages-inbox--collapsed .messages-side-top {
-	flex-direction: column;
-	padding: 0.4em 0;
-}
-
-.messages-side-note {
-	padding: 0.8em;
-}
-
-.messages-list {
+.ms-body {
 	display: flex;
 	flex: 1;
-	flex-direction: column;
 	min-height: 0;
-	margin: 0;
-	padding: 0;
-	overflow-y: auto;
-	list-style: none;
-	scrollbar-width: thin;
-	scrollbar-color: var(--white-22) transparent;
 }
 
-.messages-row {
-	position: relative;
+/* The list */
+.ms-list {
 	display: flex;
-	align-items: center;
-	gap: 0.55em;
-	box-sizing: border-box;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+	overflow-y: auto;
+}
+
+[data-layout="wide-full"] .ms-list {
+	flex: 0 0 18em;
+}
+
+[data-layout="wide-compact"] .ms-list {
+	flex: 0 0 13em;
+}
+
+.ms-list.ms-rail {
+	flex: 0 0 3.6em;
+}
+
+.ms-list + .ms-thread {
+	border-left: 1px solid var(--panel-line);
+}
+
+.ms-row {
+	flex: none;
+	gap: 0.6em;
 	width: 100%;
-	padding: 0.55em 0.7em;
-	font-family: var(--sans);
-	font-size: 1em;
-	color: var(--chrome-text);
+	padding: 0.45em 0.9em;
+	font: inherit;
+	color: inherit;
 	text-align: left;
 	background: none;
-	border: none;
+	border: 0;
 	cursor: pointer;
 }
 
-.messages-inbox--collapsed .messages-side .messages-row {
+.ms-rail .ms-row {
+	position: relative;
 	justify-content: center;
 	padding: 0.45em 0;
 }
 
-.messages-row:hover {
-	background: var(--white-06);
+.ms-rail .ms-unread {
+	position: absolute;
+	top: 0.2em;
+	right: 0.2em;
+	margin: 0;
 }
 
-.messages-row[aria-current="true"] {
-	background: var(--white-10);
-}
-
-.messages-row--session {
-	flex-shrink: 0;
-	border-top: 1px solid var(--white-10);
-}
-
-.messages-avatar {
-	display: inline-flex;
-	flex-shrink: 0;
-	align-items: center;
-	justify-content: center;
-	width: 2.2em;
-	height: 2.2em;
-	font-size: 0.9em;
+.ms-avatar {
+	position: relative;
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 2.4em;
+	height: 2.4em;
+	font-size: 0.75em;
 	font-weight: 600;
-	color: var(--chrome-text);
-	background: var(--accent-active);
+	color: var(--panel-text);
+	background: var(--panel-raised);
+	border: 1px solid var(--panel-line);
 	border-radius: 50%;
 }
 
-.messages-avatar--session {
-	background: var(--white-10);
+.ms-avatar-session {
+	color: var(--panel-accent);
+	background: var(--panel-accent-soft);
+	border-color: transparent;
 }
 
-.messages-rail-unread {
+/* Online or not, on a person's initials in the picker. */
+.ms-dot {
 	position: absolute;
-	top: 0.15em;
-	right: 0.25em;
+	right: -0.2em;
+	bottom: -0.2em;
+	width: 0.85em;
+	height: 0.85em;
+	background: var(--panel-text-3);
+	border: 2px solid var(--panel-bg);
+	border-radius: 50%;
 }
 
-.messages-row-text {
+.ms-dot-on {
+	background: var(--panel-accent);
+}
+
+.ms-row-text {
 	display: flex;
-	flex: 1;
 	flex-direction: column;
+	flex: 1;
 	gap: 0.1em;
 	min-width: 0;
 }
 
-.messages-row-top {
+.ms-row-top {
 	display: flex;
 	align-items: center;
 	gap: 0.4em;
 	min-width: 0;
 }
 
-.messages-row-name {
+.ms-row-name {
 	flex: 1;
 	min-width: 0;
 	overflow: hidden;
-	font-weight: 600;
+	font-weight: 500;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.messages-row-name--unread {
+.ms-row-name-unread {
 	font-weight: 700;
 }
 
-.messages-row-when {
-	flex-shrink: 0;
-	font-size: 0.78em;
-	color: var(--chrome-text-secondary);
-}
-
-.messages-row-preview {
+.ms-row-preview {
 	overflow: hidden;
-	font-size: 0.82em;
-	color: var(--chrome-text-secondary);
+	font-size: 0.9em;
+	color: var(--panel-text-2);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.messages-unread {
-	display: inline-block;
-	flex-shrink: 0;
-	box-sizing: border-box;
-	min-width: 1.5em;
-	padding: 0.05em 0.35em;
-	font-size: 0.74em;
-	font-weight: 700;
-	line-height: 1.5;
-	color: rgb(var(--chrome-bg-rgb));
-	text-align: center;
-	background: var(--accent);
-	border-radius: 1em;
+.ms-session {
+	margin-top: auto;
+	padding-top: 0.4em;
+	border-top: 1px solid var(--panel-line);
 }
 
-/* Finding someone */
-.messages-picker {
+.ms-session-h {
+	margin: 0.2em 0.9em 0.2em;
+}
+
+/* The open chat, or the picker in its place */
+.ms-thread {
 	display: flex;
-	flex: 1;
 	flex-direction: column;
-	gap: 0.5em;
-	min-height: 0;
-	padding: 0.6em 0.8em;
-}
-
-.messages-picker-list {
-	margin: 0 -0.8em -0.6em;
-}
-
-/* What's open */
-.messages-thread {
-	display: flex;
 	flex: 1;
-	flex-direction: column;
 	min-width: 0;
 	min-height: 0;
 }
 
-.messages-chat {
+.ms-chat {
 	display: flex;
-	flex: 1;
 	flex-direction: column;
+	flex: 1;
 	min-height: 0;
 }
 
-.messages-chat-top {
+.ms-chat-top {
+	flex: none;
 	display: flex;
-	flex-shrink: 0;
 	align-items: center;
-	gap: 0.4em;
+	gap: 0.6em;
 	min-height: 3em;
-	padding: 0.4em 0.8em;
-	border-bottom: 1px solid var(--white-10);
+	padding: 0 0.4em 0 0.9em;
+	border-bottom: 1px solid var(--panel-line);
 }
 
-.messages-chat-title {
+.ms-chat-title {
 	flex: 1;
 	min-width: 0;
 	margin: 0;
@@ -336,270 +234,312 @@
 	white-space: nowrap;
 }
 
-.messages-scroll {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	min-height: 6em;
-	overflow-y: auto;
-	padding: 0.7em 0.8em;
-	gap: 0.25em;
-	scrollbar-width: thin;
-	scrollbar-color: var(--white-22) transparent;
+.ms-small {
+	height: 2.2em;
+	padding: 0 0.7em;
+	font-size: 0.9em;
 }
 
-.messages-older {
+.ms-accent {
+	color: var(--panel-accent);
+	border-color: var(--panel-accent);
+}
+
+.ms-scroll {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	gap: 0.25em;
+	min-height: 6em;
+	padding: 0.5em 0.9em 0.8em;
+	overflow-y: auto;
+}
+
+.ms-scroll > .pn-empty {
+	margin: auto 0;
+}
+
+.ms-older {
+	flex: none;
 	align-self: center;
 }
 
-.messages-day {
-	margin: 0.5em 0 0.2em;
-	font-size: 0.72em;
-	font-weight: 600;
-	color: var(--chrome-text-secondary);
-	text-align: center;
+.ms-message-wrap {
+	display: flex;
+	flex-direction: column;
+}
+
+.ms-day {
+	align-self: center;
+	margin: 0.6em 0 0.2em;
 }
 
 /* A run of messages from one person gets the one name and time. */
-.messages-message {
+.ms-message {
 	display: flex;
 	flex-direction: column;
-	gap: 0.2em;
+	align-self: flex-start;
+	gap: 0.3em;
+	max-width: 88%;
 	min-width: 0;
 }
 
-.messages-message--starts {
-	margin-top: 0.6em;
+.ms-message-mine {
+	align-self: flex-end;
+	align-items: flex-end;
 }
 
-.messages-from {
-	font-size: 0.78em;
-	color: var(--chrome-text-secondary);
+.ms-message-starts {
+	margin-top: 0.5em;
 }
 
-.messages-from-name {
-	font-weight: 700;
+.ms-from b {
+	color: var(--panel-text-2);
 }
 
-.messages-body {
+.ms-bubble {
 	margin: 0;
+	padding: 0.45em 0.75em;
 	overflow-wrap: anywhere;
 	line-height: 1.4;
 	white-space: pre-wrap;
+	background: var(--panel-raised);
+	border: 1px solid var(--panel-line);
+	border-radius: 0.75em;
+}
+
+.ms-message-mine .ms-bubble {
+	background: var(--panel-accent-soft);
+	border-color: transparent;
 }
 
 /* Something sent */
-.messages-card {
+.ms-card {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3em;
+	width: 17em;
+	max-width: 100%;
+	padding: 0.6em;
+	background: var(--panel-bg);
+	border: 1px solid var(--panel-line);
+	border-radius: 0.75em;
+}
+
+.ms-card-kind {
+	font-size: 0.8em;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--panel-text-3);
+}
+
+.ms-card-name {
+	overflow-wrap: anywhere;
+	font-weight: 600;
+}
+
+.ms-card-meta {
+	white-space: normal;
+}
+
+.ms-card-actions {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.5em 0.6em;
-	margin: 0.2em 0;
-	padding: 0.5em;
-	border: 1px solid var(--white-10);
-	border-radius: 0.3125rem;
+	gap: 0.4em;
+	margin-top: 0.15em;
 }
 
-.messages-card-about {
-	display: flex;
-	flex: 1 1 9em;
-	flex-direction: column;
-	gap: 0.15em;
-	min-width: 0;
-}
-
-.messages-preview {
+.ms-preview {
 	display: block;
-	flex: 0 1 10em;
-	min-width: 7em;
+	width: 100%;
 	padding: 0;
-	font-size: inherit;
 	overflow: hidden;
+	font-size: inherit;
 	line-height: 0;
-	background: #000;
-	border: none;
-	border-radius: 0.2em;
+	background: none;
+	border: 0;
+	border-radius: 0.45em;
 }
 
-.messages-preview:enabled {
+.ms-preview:enabled {
 	cursor: pointer;
 }
 
-.messages-preview:enabled:hover {
-	outline: 1px solid var(--accent);
+.ms-preview:enabled:hover {
+	outline: 2px solid var(--panel-accent);
 }
 
-.messages-preview-canvas {
+.ms-preview-canvas {
 	display: block;
 	width: 100%;
 	height: auto;
 }
 
-.messages-card-kind {
-	font-size: 0.7em;
-	font-weight: 700;
-	letter-spacing: 0.06em;
-	color: var(--chrome-text-secondary);
-	text-transform: uppercase;
-}
-
-.messages-card-name {
-	overflow-wrap: anywhere;
-	font-weight: 600;
-}
-
-.messages-card-meta {
-	font-size: 0.78em;
-	color: var(--chrome-text-secondary);
-}
-
-.messages-card-actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.3em;
-	margin-top: 0.25em;
-}
-
 /* Writing */
-.messages-write {
-	display: flex;
-	flex-shrink: 0;
+.pn-foot.ms-write {
+	position: relative;
 	flex-direction: column;
-	gap: 0.4em;
-	padding: 0.6em 0.8em;
-	border-top: 1px solid var(--white-10);
+	gap: 0.45em;
 }
 
-.messages-read-only {
-	flex-shrink: 0;
-	padding: 0.6em 0.8em;
-	border-top: 1px solid var(--white-10);
-}
-
-.messages-write-row {
+.ms-write-row {
+	container-type: inline-size;
+	align-self: stretch;
 	display: flex;
-	align-items: center;
-	gap: 0.3em;
+	align-items: flex-end;
+	gap: 0.4em;
 }
 
-.messages-input {
-	display: block;
+/* Narrow (beside a rail of initials) the box gets the room - the button keeps
+   its aria-label. */
+@container (max-width: 17em) {
+	.ms-send-text {
+		display: none;
+	}
+}
+
+/* One line high, growing with what's typed to six lines, then it scrolls.
+   Where field-sizing isn't there ConversationView sets the height. */
+.pn-field.ms-input {
 	flex: 1;
 	min-width: 0;
-	max-height: 8em;
+	height: auto;
+	min-height: calc(1lh + 1.2em + 2px);
+	max-height: calc(6lh + 1.2em + 2px);
+	padding: 0.6em;
+	line-height: 1.4;
 	resize: none;
+	overflow-y: auto;
+	field-sizing: content;
 }
 
-.messages-count {
-	align-self: flex-end;
-	font-size: 0.78em;
-	color: var(--chrome-text-secondary);
-}
-
-.messages-count--over {
-	color: #e87c7c;
-}
-
-.messages-staged {
-	display: flex;
+.ms-staged {
+	display: inline-flex;
 	align-items: center;
+	align-self: flex-start;
 	gap: 0.3em;
-	padding: 0.2em 0.2em 0.2em 0.5em;
-	font-size: 0.86em;
-	background: rgba(var(--accent-rgb), 0.12);
-	border-radius: 0.3125rem;
+	max-width: 100%;
+	height: 2em;
+	padding: 0 0.3em 0 0.75em;
+	font-size: 0.9em;
+	color: var(--panel-accent);
+	background: var(--panel-accent-soft);
+	border: 1px solid var(--panel-accent);
+	border-radius: 999px;
 }
 
-.messages-staged-label {
-	flex: 1;
+.ms-staged-label {
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.messages-send-menu {
-	display: flex;
-	flex-direction: column;
-	gap: 0.3em;
-	max-height: 18em;
-	overflow-y: auto;
-	padding: 0.45em;
-	background: var(--white-06);
-	border-radius: 0.3125rem;
-}
-
-/* A list in the menu: back, and what it's a list of. */
-.messages-send-head {
-	display: flex;
-	align-items: center;
-	gap: 0.5em;
-}
-
-.messages-send-back {
-	flex-shrink: 0;
-	padding: 0.2em 0.45em;
-	font-family: var(--sans);
-	font-size: 0.82em;
-	color: var(--chrome-text);
+.ms-unstage {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 1.6em;
+	height: 1.6em;
+	padding: 0;
+	color: inherit;
 	background: none;
-	border: none;
-	border-radius: 0.3125rem;
+	border: 0;
+	border-radius: 50%;
 	cursor: pointer;
 }
 
-.messages-send-back:hover {
-	color: var(--accent);
+.ms-unstage:hover {
+	background: var(--panel-hover);
 }
 
-.messages-send-title {
+.ms-count {
+	align-self: flex-end;
 	font-size: 0.85em;
+	color: var(--panel-text-3);
+}
+
+.ms-count-over {
+	color: var(--panel-danger);
+}
+
+/* Attaching - opens upwards over the chat. */
+.pn-menu.ms-attach {
+	position: absolute;
+	right: 0.6em;
+	bottom: 100%;
+	left: 0.6em;
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	max-width: none;
+	max-height: 18em;
+	margin-bottom: 0.4em;
+	overflow-y: auto;
+}
+
+[data-layout^="wide"] .pn-menu.ms-attach,
+[data-layout="tall-compact"] .pn-menu.ms-attach {
+	max-height: 12em;
+}
+
+.pn-menu .ms-attach-item {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+}
+
+.ms-attach-why {
+	white-space: normal;
+}
+
+.pn-menu .ms-attach-row {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.ms-attach-head {
+	display: flex;
+	align-items: center;
+	gap: 0.3em;
+}
+
+.pn-menu .ms-attach-head > .pn-ib {
+	width: 2.5em;
+	padding: 0;
+}
+
+.ms-attach-title {
 	font-weight: 600;
 }
 
-.messages-send-search {
-	box-sizing: border-box;
-	width: 100%;
-	padding: 0.35em 0.5em;
-	font-family: var(--sans);
-	font-size: 0.85em;
-	color: var(--chrome-text);
-	background: var(--white-08);
-	border: 1px solid transparent;
-	border-radius: 0.3125rem;
+.pn-field.ms-attach-search {
+	flex: none;
+	margin: 0.2em 0 0.3em;
 }
 
-.messages-send-search:focus {
-	outline: none;
-	border-color: var(--accent);
+.ms-attach-note {
+	margin: 0.3em 0.7em;
+	white-space: normal;
 }
 
-.messages-send-from {
-	margin: 0.1em 0 0;
-	font-size: 0.78em;
-	color: var(--chrome-text-secondary);
+/* Finding someone */
+.ms-picker-search {
+	flex: none;
+	display: flex;
+	padding: 0.6em 0.9em 0.3em;
 }
 
-.messages-send-item {
-	flex-shrink: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	padding: 0.35em 0.5em;
-	font-family: var(--sans);
-	font-size: 0.9em;
-	color: var(--chrome-text);
-	text-align: left;
-	background: var(--white-08);
-	border: none;
-	border-radius: 0.3125rem;
-	cursor: pointer;
+.pn-field.ms-search {
+	flex: 1;
+	min-width: 0;
 }
 
-.messages-send-item:hover:not(:disabled) {
-	color: var(--accent);
-}
-
-.messages-send-item:disabled {
-	color: var(--disabled);
-	cursor: not-allowed;
+.ms-picker {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
 }

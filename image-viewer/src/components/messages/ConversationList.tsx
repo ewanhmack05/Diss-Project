@@ -2,9 +2,6 @@ import { useAuthContext } from "../../context/AuthContext";
 import { useMessagingContext } from "../../context/MessagingContext";
 import { usePresenceContext } from "../../context/PresenceContext";
 import Icon from "../../icons/Icon";
-import chevronLeftSvg from "../../icons/chevron-left.svg?raw";
-import chevronRightSvg from "../../icons/chevron-right.svg?raw";
-import pencilSvg from "../../icons/pencil.svg?raw";
 import peopleSvg from "../../icons/people.svg?raw";
 import { censorText } from "../../textFilter";
 import { initials } from "../collections/history/history";
@@ -13,10 +10,7 @@ import { conversationName, previewOf } from "./messages";
 
 interface ConversationListProps {
 	// Just a rail of initials.
-	collapsed: boolean;
-	// Not somewhere too narrow to open it, like a side dock.
-	canToggle: boolean;
-	onToggle: () => void;
+	rail: boolean;
 	onNew: () => void;
 	selectedUserId: string | null;
 	// Only while you're in a session.
@@ -26,10 +20,10 @@ interface ConversationListProps {
 	onOpenSession: () => void;
 }
 
-function Unread({ count }: { count: number }) {
+function Unread({ count, label = true }: { count: number; label?: boolean }) {
 	if (count === 0) return null;
 	return (
-		<span className="messages-unread" aria-label={`${count} unread`}>
+		<span className="ms-unread" aria-label={label ? `${count} unread` : undefined} aria-hidden={label ? undefined : true}>
 			{count}
 		</span>
 	);
@@ -37,111 +31,78 @@ function Unread({ count }: { count: number }) {
 
 // Your conversations, most recent first, with the session you're in kept at the
 // bottom since that's a different thing from talking to one person.
-function ConversationList({
-	collapsed,
-	canToggle,
-	onToggle,
-	onNew,
-	selectedUserId,
-	sessionName,
-	sessionUnread,
-	sessionSelected,
-	onOpenSession,
-}: ConversationListProps) {
+function ConversationList({ rail, onNew, selectedUserId, sessionName, sessionUnread, sessionSelected, onOpenSession }: ConversationListProps) {
 	const { user } = useAuthContext();
 	const { conversations, messageUser } = useMessagingContext();
 	const { users, deactivated } = usePresenceContext();
 
 	return (
-		<nav className="messages-side" aria-label="Conversations">
-			<div className="messages-side-top">
-				{!collapsed && <h3 className="messages-heading">Conversations ({conversations.length})</h3>}
-				<button
-					type="button"
-					className="messages-icon-button messages-icon-button--accent"
-					title="New message"
-					aria-label="New message"
-					onClick={onNew}
-				>
-					<Icon svg={pencilSvg} size={13} />
-				</button>
-				{canToggle && (
-					<button
-						type="button"
-						className="messages-icon-button"
-						title={collapsed ? "Show the list" : "Fold the list away"}
-						aria-label={collapsed ? "Show the list" : "Fold the list away"}
-						aria-expanded={!collapsed}
-						onClick={onToggle}
-					>
-						<Icon svg={collapsed ? chevronRightSvg : chevronLeftSvg} size={12} />
+		<nav className={`ms-list themed-scroll${rail ? " ms-rail" : ""}`} aria-label="Conversations">
+			{conversations.length === 0 && !rail && (
+				<div className="pn-empty">
+					No conversations yet.
+					<button type="button" className="pn-btn ms-alone-btn" onClick={onNew}>
+						New message
 					</button>
-				)}
-			</div>
-
-			<ul className="messages-list">
-				{conversations.length === 0 && !collapsed && (
-					<li className="messages-note messages-side-note">Nothing yet. Start one with the pencil, or Message on the Users tab.</li>
-				)}
-				{conversations.map((conversation) => {
-					const name = censorText(conversationName(conversation, users, deactivated));
-					return (
-						<li key={conversation.id}>
-							<button
-								type="button"
-								className="messages-row"
-								aria-current={conversation.withUserId === selectedUserId ? "true" : undefined}
-								aria-label={collapsed ? `${name}${conversation.unread > 0 ? `, ${conversation.unread} unread` : ""}` : undefined}
-								title={collapsed ? name : undefined}
-								onClick={() => conversation.withUserId && messageUser(conversation.withUserId)}
-							>
-								<span className="messages-avatar">{initials(name)}</span>
-								{collapsed ? (
-									<span className="messages-rail-unread">
-										<Unread count={conversation.unread} />
-									</span>
-								) : (
-									<span className="messages-row-text">
-										<span className="messages-row-top">
-											<span className={`messages-row-name${conversation.unread > 0 ? " messages-row-name--unread" : ""}`}>{name}</span>
-											{conversation.lastMessage && <span className="messages-row-when">{formatShortDate(conversation.lastMessage.sent)}</span>}
-											<Unread count={conversation.unread} />
-										</span>
-										<span className="messages-row-preview">{censorText(previewOf(conversation.lastMessage, user.id))}</span>
-									</span>
-								)}
-							</button>
-						</li>
-					);
-				})}
-			</ul>
+				</div>
+			)}
+			{conversations.map((conversation) => {
+				const name = censorText(conversationName(conversation, users, deactivated));
+				const selected = conversation.withUserId === selectedUserId;
+				return (
+					<button
+						key={conversation.id}
+						type="button"
+						className={`pn-row ms-row${selected ? " sel" : ""}`}
+						aria-current={selected ? "true" : undefined}
+						aria-label={rail ? `${name}${conversation.unread > 0 ? `, ${conversation.unread} unread` : ""}` : undefined}
+						title={rail ? name : undefined}
+						onClick={() => conversation.withUserId && messageUser(conversation.withUserId)}
+					>
+						<span className="ms-avatar">{initials(name)}</span>
+						{rail ? (
+							<Unread count={conversation.unread} label={false} />
+						) : (
+							<span className="ms-row-text">
+								<span className="ms-row-top">
+									<span className={`ms-row-name${conversation.unread > 0 ? " ms-row-name-unread" : ""}`}>{name}</span>
+									{conversation.lastMessage && <span className="pn-meta">{formatShortDate(conversation.lastMessage.sent)}</span>}
+									<Unread count={conversation.unread} />
+								</span>
+								<span className="ms-row-preview">{censorText(previewOf(conversation.lastMessage, user.id))}</span>
+							</span>
+						)}
+					</button>
+				);
+			})}
 
 			{sessionName && (
-				<button
-					type="button"
-					className="messages-row messages-row--session"
-					aria-current={sessionSelected ? "true" : undefined}
-					aria-label={collapsed ? `Session chat, ${sessionName}${sessionUnread > 0 ? `, ${sessionUnread} unread` : ""}` : undefined}
-					title={collapsed ? `Session chat - ${sessionName}` : undefined}
-					onClick={onOpenSession}
-				>
-					<span className="messages-avatar messages-avatar--session">
-						<Icon svg={peopleSvg} size={13} />
-					</span>
-					{collapsed ? (
-						<span className="messages-rail-unread">
-							<Unread count={sessionUnread} />
+				<div className="ms-session">
+					{!rail && <h3 className="pn-sec-h ms-session-h">This session</h3>}
+					<button
+						type="button"
+						className={`pn-row ms-row${sessionSelected ? " sel" : ""}`}
+						aria-current={sessionSelected ? "true" : undefined}
+						aria-label={rail ? `Session chat, ${sessionName}${sessionUnread > 0 ? `, ${sessionUnread} unread` : ""}` : undefined}
+						title={rail ? `Session chat - ${sessionName}` : undefined}
+						onClick={onOpenSession}
+					>
+						<span className="ms-avatar ms-avatar-session">
+							<Icon svg={peopleSvg} size={14} />
 						</span>
-					) : (
-						<span className="messages-row-text">
-							<span className="messages-row-top">
-								<span className={`messages-row-name${sessionUnread > 0 ? " messages-row-name--unread" : ""}`}>Session chat</span>
-								<Unread count={sessionUnread} />
+						{rail ? (
+							<Unread count={sessionUnread} label={false} />
+						) : (
+							<span className="ms-row-text">
+								<span className="ms-row-top">
+									<span className={`ms-row-name${sessionUnread > 0 ? " ms-row-name-unread" : ""}`}>Session chat</span>
+									<Unread count={sessionUnread} />
+								</span>
+								<span className="ms-row-preview">{sessionName}</span>
 							</span>
-							<span className="messages-row-preview">{sessionName}</span>
-						</span>
-					)}
-				</button>
+						)}
+					</button>
+				</div>
 			)}
 		</nav>
 	);

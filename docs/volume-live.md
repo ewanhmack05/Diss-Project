@@ -116,6 +116,8 @@ What you see of others while you're in 3D:
 - **Too many** - past six or so cameras, only the host's and anyone who's
   moved in the last minute are drawn. The same idea as viewport boxes being
   off by default in a large session.
+- **Not in Follow or Present** - none of these are drawn, for the host
+  either, the same as the boxes on the map. They come back if you break away.
 
 ### 3.4 Follow and Present in 3D
 

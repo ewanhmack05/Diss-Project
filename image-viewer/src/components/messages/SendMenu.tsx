@@ -8,6 +8,8 @@ import { useCollectionContext } from "../../context/CollectionContext";
 import { useRealtimeContext } from "../../context/RealtimeContext";
 import type { Annotation } from "../../interfaces/Annotation";
 import type { CellCount } from "../../interfaces/CellCount";
+import Icon from "../../icons/Icon";
+import chevronLeftSvg from "../../icons/chevron-left.svg?raw";
 import useSavedPage from "../saved/useSavedPage";
 import { slideTagApi, slidesText, type TagView } from "../gallery/slideTags";
 import type { Staged } from "./messages";
@@ -58,15 +60,14 @@ function SendMenu({ offerInvite, onPick, onClose }: SendMenuProps) {
 	if (list) return <PickList list={list} onPick={chosen} onBack={() => setList(null)} />;
 
 	return (
-		<div className="messages-send-menu" role="menu" aria-label="Attach">
+		<div className="pn-menu ms-attach themed-scroll" role="menu" aria-label="Attach">
 			{items.map((item) => (
 				<button
 					key={item.id}
 					type="button"
 					role="menuitem"
-					className="messages-send-item"
+					className="ms-attach-item"
 					disabled={!!item.off}
-					title={item.off ?? undefined}
 					onClick={() => {
 						if (item.id === "area") {
 							// Where you are now, not when it goes - you may move to write the message.
@@ -82,6 +83,7 @@ function SendMenu({ offerInvite, onPick, onClose }: SendMenuProps) {
 					}}
 				>
 					{item.label}
+					{item.off && <span className="pn-meta ms-attach-why">{item.off}</span>}
 				</button>
 			))}
 		</div>
@@ -99,35 +101,40 @@ function PickList({ list, onPick, onBack }: PickListProps) {
 	const [search, setSearch] = useState("");
 	const { rows, total, status } = useRows(list, search);
 	return (
-		<div className="messages-send-menu" role="menu" aria-label={LIST_TITLES[list]}>
-			<div className="messages-send-head">
-				<button type="button" className="messages-send-back" onClick={onBack} aria-label="Back to everything you can send">
-					‹ Back
+		<div className="pn-menu ms-attach themed-scroll" role="menu" aria-label={LIST_TITLES[list]}>
+			<div className="ms-attach-head">
+				<button type="button" className="pn-ib" onClick={onBack} aria-label="Back to everything you can send">
+					<Icon svg={chevronLeftSvg} size={16} />
 				</button>
-				<span className="messages-send-title">{LIST_TITLES[list]}</span>
+				<span className="ms-attach-title">{LIST_TITLES[list]}</span>
 			</div>
 			<input
 				type="search"
-				className="messages-send-search"
+				className="pn-field ms-attach-search"
 				placeholder="Search"
 				aria-label={`Search ${LIST_TITLES[list].toLowerCase()}`}
 				value={search}
 				autoFocus
 				onChange={(e) => setSearch(e.target.value)}
 			/>
-			{status === "loading" && <p className="messages-send-from">Loading…</p>}
-			{status === "error" && <p className="messages-send-from">Couldn't load these - try again.</p>}
-			{status === "ready" && rows.length === 0 && <p className="messages-send-from">{search.trim() ? "Nothing matches." : "There's nothing here yet."}</p>}
+			{status === "loading" && <p className="pn-meta ms-attach-note">Loading…</p>}
+			{status === "error" && <p className="pn-meta ms-attach-note">Couldn't load these - try again.</p>}
+			{status === "ready" && rows.length === 0 && (
+				<p className="pn-meta ms-attach-note">{search.trim() ? "Nothing matches." : "Nothing here yet."}</p>
+			)}
 			{rows.map((row) => (
-				<button key={row.key} type="button" role="menuitem" className="messages-send-item" title={row.text} onClick={() => onPick(row.pick)}>
+				<button
+					key={row.key}
+					type="button"
+					role="menuitem"
+					className="ms-attach-item ms-attach-row"
+					title={row.text}
+					onClick={() => onPick(row.pick)}
+				>
 					{row.text}
 				</button>
 			))}
-			{total > rows.length && (
-				<p className="messages-send-from">
-					{(total - rows.length).toLocaleString("en-GB")} more - search to find one.
-				</p>
-			)}
+			{total > rows.length && <p className="pn-meta ms-attach-note">{(total - rows.length).toLocaleString("en-GB")} more - search</p>}
 		</div>
 	);
 }
@@ -206,7 +213,9 @@ function useRows(list: SendList, search: string): { rows: Row[]; total: number; 
 				if (tags === "error") return { rows: [], total: 0, status: "error" as const };
 				const found = matching(tags, search, (tag) => tag.tag);
 				return {
-					rows: found.slice(0, SHOWN).map((tag) => ({ key: tag.tag, text: `${tag.tag} (${slidesText(tag.slideIds.length)})`, pick: staged.tag(tag) })),
+					rows: found
+						.slice(0, SHOWN)
+						.map((tag) => ({ key: tag.tag, text: `${tag.tag} (${slidesText(tag.slideIds.length)})`, pick: staged.tag(tag) })),
 					total: found.length,
 					status: "ready" as const,
 				};

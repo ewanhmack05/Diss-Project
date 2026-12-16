@@ -8,7 +8,7 @@ import { useMessagingContext } from "../../context/MessagingContext";
 import type { FullCollection } from "../collections/collectionGeoJson";
 import { useCollectionFiles } from "../collections/useCollectionFiles";
 import type { Viewport } from "../realtime/realtime";
-import { addRequest, buildPayload, formatBytes, overLimit, type Attachment, type Message, type NewAttachment, type SendPick } from "./messages";
+import { addRequest, buildPayload, type Attachment, type Message, type NewAttachment, type SendPick } from "./messages";
 import { readRows, shownFromArea, shownFromRows, type ShownArea } from "./sentArea";
 
 // What's sent never changes, so it's only worked out once for each message -
@@ -39,8 +39,6 @@ function useSentThings() {
 			if (!response.ok) throw new Error("Couldn't read that from your collection");
 			const built = buildPayload((await response.json()) as FullCollection, pick);
 			if (!built) throw new Error("There's nothing in that to send");
-			const tooBig = overLimit(built.payload);
-			if (tooBig) throw new Error(`That's ${formatBytes(tooBig)}, and a message can take 5MB. Share a session instead`);
 			return {
 				// Either kind of group is a group to whoever gets it.
 				kind: pick.kind === "cellCountGroup" ? "group" : pick.kind,

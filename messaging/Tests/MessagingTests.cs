@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Messaging.Conversations;
 using Messaging.Sessions;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -288,27 +290,29 @@ public class MessagingTests(MessagingApiFactory factory) : IClassFixture<Messagi
         Assert.Equal(HttpStatusCode.NotFound, (await alice.PostAsync($"/messages/{sent.Id}/added", null)).StatusCode);
     }
 
+    // Bigger than a whole session of 20,000 annotations.
     [Fact]
-    public async Task OverTheLimit_IsTurnedDown_SayingHowBig()
+    public async Task ABigAttachment_GoesThrough_AndComesBackWhole()
     {
-        var alice = factory.As(NewUser("alice"));
-        var payload = new { blob = new string('a', Endpoints.MaxPayloadBytes + 10) };
+        var bobId = NewUser("bob");
+        var blob = new string('a', 30 * 1024 * 1024);
 
-        var response = await SendAsync(alice, new { id = Guid.NewGuid(), toUserId = NewUser("bob"), body = "", attachment = Sent(payload: payload) });
+        var sent = await SendToAsync(factory.As(NewUser("alice")), bobId, "", Sent("collection", new { blob }));
 
-        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
-        Assert.Contains("5.0MB", await response.Content.ReadAsStringAsync());
+        var full = (await factory.As(bobId).GetFromJsonAsync<AttachmentWithPayload>($"/messages/{sent.Id}/attachment", Json))!;
+        Assert.True(full.Bytes > blob.Length);
+        Assert.Equal(blob, full.Payload!.Value.GetProperty("blob").GetString());
     }
 
+    // TestServer doesn't enforce Kestrel's body limit, which is 30MB unless the
+    // endpoint says otherwise.
     [Fact]
-    public async Task JustUnderTheLimit_GoesThrough()
+    public void Sending_TakesWhateverPostgresCanHold()
     {
-        var alice = factory.As(NewUser("alice"));
-        var payload = new { blob = new string('a', Endpoints.MaxPayloadBytes - 100) };
+        var post = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Single(e => e.RoutePattern.RawText == "/messages" && e.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Contains("POST"));
 
-        var response = await SendAsync(alice, new { id = Guid.NewGuid(), toUserId = NewUser("bob"), body = "", attachment = Sent(payload: payload) });
-
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(512L * 1024 * 1024, post.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize);
     }
 
     [Fact]

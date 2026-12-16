@@ -1,304 +1,256 @@
-.collections-panel-wrap {
+/* Fills the panel body: tabs, the showing note, then the view's scrolling
+   part and its foot. */
+.co-panel {
 	display: flex;
 	flex-direction: column;
 	flex: 1;
 	min-height: 0;
 }
 
-/* Mine / Shared / History - same as RealTime's tabs. */
-.collections-tabs {
-	display: flex;
-	flex-shrink: 0;
-	border-bottom: 1px solid var(--white-10);
-	background: var(--chrome-bg);
+/* Only under the header - in it, the header spaces it. */
+.co-panel > .co-tabs {
+	flex: none;
+	margin: 0.75em 0.9em 0;
 }
 
-.collections-tab {
-	flex: 1;
-	padding: 0.6em;
-	font-family: var(--sans);
-	font-size: 0.9em;
-	font-weight: 600;
-	color: var(--chrome-text-secondary);
-	background: none;
-	border: none;
-	border-bottom: 2px solid transparent;
-	cursor: pointer;
-}
-
-.collections-tab:hover {
-	color: var(--chrome-text);
-}
-
-.collections-tab--active {
-	color: var(--chrome-text);
-	border-bottom-color: var(--accent);
-}
-
-/* Scrolls itself, like the RealTime panel - the panel body clips (see
-   DraggablePanel.css). */
-.collections-panel {
+/* A view with a foot - its body scrolls, the foot stays put. */
+.co-view {
 	display: flex;
 	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+}
+
+.co-body {
 	flex: 1;
 	min-height: 0;
 	overflow-y: auto;
-	padding: 0.8em;
-	gap: 1.1em;
 }
 
-.collections-section {
-	display: flex;
-	flex-direction: column;
-	gap: 0.5em;
-}
-
-.collections-heading {
-	margin: 0;
-	font-size: 0.72em;
-	font-weight: 700;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-	color: var(--chrome-text-secondary);
-}
-
-.collections-note {
-	margin: 0;
-	font-size: 0.82em;
-	line-height: 1.45;
-	color: var(--chrome-text-secondary);
-}
-
-.collections-note strong {
-	color: var(--chrome-text);
-	font-weight: 600;
+.co-scroll {
+	overflow-y: auto;
 }
 
 /* Not your own on the map - and the way back. */
-.collections-showing {
+.co-showing {
+	flex: none;
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 0.5em;
+	gap: 0.4em 0.5em;
+	margin: 0.75em 0.9em 0;
 	padding: 0.5em 0.6em;
-	background: rgba(var(--accent-rgb), 0.12);
-	border-radius: 0.4em;
+	background: var(--panel-accent-soft);
+	border-radius: 0.5em;
 }
 
-.collections-showing .collections-note {
+.co-showing .pn-note {
 	flex: 1;
-	min-width: 0;
+	min-width: 10em;
 }
 
-.collections-list,
-.collections-found,
-.collections-skipped {
-	display: flex;
-	flex-direction: column;
+.co-showing strong {
+	color: var(--panel-text);
+	font-weight: 600;
+}
+
+.co-showing .pn-btn {
+	height: 2.2em;
+}
+
+.co-back {
+	display: inline-flex;
+	align-self: flex-start;
+	align-items: center;
+	gap: 0.35em;
+	margin-bottom: 0.6em;
+	padding: 0;
+	font: inherit;
+	font-size: 0.9em;
+	color: var(--panel-text-2);
+	background: none;
+	border: 0;
+	cursor: pointer;
+}
+
+.co-back:hover {
+	color: var(--panel-text);
+}
+
+.co-link {
+	padding: 0;
+	font: inherit;
+	font-size: 0.9em;
+	color: var(--panel-accent);
+	background: none;
+	border: 0;
+	cursor: pointer;
+}
+
+.co-link:hover {
+	text-decoration: underline;
+}
+
+/* Collections tab - rows run edge to edge, so the section only pads its
+   heading. */
+.pn-sec.co-sec {
+	padding-left: 0;
+	padding-right: 0;
+}
+
+.co-sec > .pn-sec-h,
+.co-empty {
+	padding: 0 0.9em;
+}
+
+.co-empty {
+	margin: 0;
+}
+
+.pn-sec-h.co-ended-h {
+	margin-top: 0.9em;
+}
+
+.co-list {
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
-.collections-row {
-	display: flex;
-	flex-direction: column;
-	gap: 0.15em;
-	padding: 0.5em 0;
-	border-bottom: 1px solid var(--white-06);
+.co-row .pn-row-main {
+	padding-top: 0.35em;
+	padding-bottom: 0.35em;
 }
 
-.collections-row-top {
+/* Already there, or being renamed - nothing to click. */
+.co-row-still {
+	cursor: default;
+}
+
+.co-glyph {
+	flex: none;
+	align-self: flex-start;
+	margin-top: 0.15em;
+	color: var(--panel-text-3);
+}
+
+.co-row.sel .co-glyph {
+	color: var(--panel-accent);
+}
+
+.co-row-text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.1em;
+}
+
+.co-row-name {
 	display: flex;
 	align-items: center;
 	gap: 0.4em;
 	min-width: 0;
 }
 
-.collections-row-name {
+.co-row-title {
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+	font-weight: 500;
+}
+
+.co-row-meta {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* When and what's in it - the row's title has it in compact. */
+[data-layout$="compact"] .co-row-more {
+	display: none;
+}
+
+.co-badge {
+	flex: none;
+	padding: 0.05em 0.5em;
+	font-size: 0.75em;
 	font-weight: 600;
+	color: var(--panel-accent);
+	border: 1px solid var(--panel-accent);
+	border-radius: 999px;
 }
 
-.collections-row-meta {
-	font-size: 0.78em;
-	color: var(--chrome-text-secondary);
+/* What clicking the row does. */
+.co-go {
+	flex: none;
+	font-size: 0.85em;
+	font-weight: 500;
+	color: var(--panel-text-2);
 }
 
-.collections-badge {
-	flex-shrink: 0;
-	padding: 0.1em 0.5em;
-	font-size: 0.72em;
-	font-weight: 600;
-	color: #9fd4d4;
-	background: rgba(var(--accent-rgb), 0.16);
-	border-radius: 0.6em;
+.co-row .pn-row-main:hover .co-go,
+.co-go.accent {
+	color: var(--panel-accent);
 }
 
-.collections-row-actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.35em;
-	margin-top: 0.35em;
+/* Where the more button would be, so rows without one line up. */
+.co-slot {
+	width: 2.5em;
+	flex: none;
 }
 
-/* Spread to fill each line, so one that wraps onto its own isn't left
-   stranded at the start. */
-.collections-row-actions .collections-button {
-	flex: 1 0 auto;
-}
-
-/* Ended sessions, folded under the live ones. Looks like the headings. */
-.collections-fold {
-	display: flex;
-	align-items: center;
-	gap: 0.35em;
+.pn-field.co-rename {
 	width: 100%;
-	margin-top: 0.6em;
-	padding: 0.3em 0;
-	font-family: var(--sans);
-	font-size: 0.72em;
-	font-weight: 700;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-	color: var(--chrome-text-secondary);
-	background: none;
-	border: none;
-	cursor: pointer;
-}
-
-.collections-fold:hover {
-	color: var(--accent);
-}
-
-.collections-fold-arrow {
-	width: 0.8em;
-}
-
-.collections-name-row {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.3em;
-	min-width: 0;
-}
-
-.collections-name-input {
 	box-sizing: border-box;
-	width: 100%;
-	padding: 0.25em 0.4em;
-	font-family: var(--sans);
-	font-size: 1em;
-	font-weight: 600;
-	color: var(--chrome-text);
-	background: var(--white-06);
-	border: 1px solid var(--accent);
-	border-radius: 0.3125rem;
-}
-
-.collections-button,
-.collections-icon-button {
-	flex-shrink: 0;
-	font-family: var(--sans);
-	font-weight: 600;
-	color: var(--chrome-text);
-	background: var(--white-08);
-	border: none;
-	border-radius: 0.3125rem;
-	cursor: pointer;
-	transition: color 200ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.collections-button {
-	padding: 0.35em 0.65em;
-	font-size: 0.82em;
-}
-
-.collections-button:hover:not(:disabled),
-.collections-icon-button:hover {
-	color: var(--accent);
-}
-
-.collections-button:disabled {
-	color: var(--disabled);
-	cursor: not-allowed;
-}
-
-/* Filled, so it doesn't read as greyed out next to the plain ones. */
-.collections-button--accent {
-	color: var(--accent);
-	background: rgba(var(--accent-rgb), 0.18);
-}
-
-.collections-button--danger,
-.collections-button--danger:hover:not(:disabled) {
-	color: #e87c7c;
-}
-
-.collections-icon-button {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 1.5em;
-	height: 1.5em;
-	padding: 0;
-	color: var(--chrome-text-secondary);
-	background: none;
-}
-
-.collections-button-row {
-	display: flex;
-	gap: 0.4em;
-}
-
-.collections-button-row .collections-button {
-	flex: 1;
-	padding: 0.55em;
-	font-size: 0.9em;
+	height: 2.2em;
 }
 
 /* Under your own - letting others look. */
-.collections-share {
-	display: flex;
-	flex-direction: column;
-	gap: 0.2em;
-	padding-top: 0.5em;
-}
-
-.collections-toggle {
+.co-share {
 	display: flex;
 	align-items: center;
-	gap: 0.45em;
-	font-size: 0.88em;
+	gap: 0.5em;
+	padding: 0.3em 0.9em 0.2em 3.1em;
+	font-size: 0.9em;
+	color: var(--panel-text-2);
 	cursor: pointer;
 }
 
-.collections-toggle input {
+.co-share input {
 	margin: 0;
-	accent-color: var(--accent);
+	accent-color: var(--panel-accent);
 }
 
 /* Import preview */
-.collections-file {
-	margin: 0;
+.co-file {
+	margin: 0 0 0.3em;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	font-weight: 600;
 }
 
-.collections-found {
+.co-found,
+.co-skipped {
+	display: flex;
+	flex-direction: column;
 	gap: 0.25em;
-	font-size: 0.9em;
+	margin: 0;
+	padding: 0;
+	list-style: none;
 }
 
-.collections-found-detail {
-	color: var(--chrome-text-secondary);
+.pn-meta.co-found-note {
+	margin: 0.6em 0 0;
+	white-space: normal;
 }
 
-.collections-skipped {
-	gap: 0.2em;
-	font-size: 0.8em;
-	color: #e8b37c;
+.co-skipped {
+	font-size: 0.85em;
+	color: var(--panel-warn);
+}
+
+.co-foot {
+	justify-content: flex-end;
 }

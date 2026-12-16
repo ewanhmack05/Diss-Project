@@ -1,52 +1,54 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useCellCountStoreContext } from "../../../context/CellCountStoreContext";
 import type { CellCount } from "../../../interfaces/CellCount";
 import { countSummary } from "../CellCountDots";
 import { toggleViewedCellCountId } from "../CellCountView";
 import CellCountColourSwatch from "../CellCountColourSwatch";
+import CountedBy, { ColourCounts } from "../CountedBy";
 import SavedCountEdit from "./SavedCountEdit";
 import ItemHistory from "../../collections/history/ItemHistory";
-import SavedRow, { SavedDetails } from "../../saved/SavedRow";
 import { countSliceText } from "../../depth/markers";
 import { formatLongDate, formatShortDate } from "../../saved/savedDates";
-import { SAVED_PAGE_SIZE, clampPage, isFiltered, mergePage } from "../../saved/paging";
 import { NO_FILTERS, NO_GROUP, type SavedFilters } from "../../saved/filters";
 import SavedFilterMenu from "../../saved/SavedFilterMenu";
 import { useSavedFacets } from "../../saved/useSavedFacets";
-import useSavedPage from "../../saved/useSavedPage";
-import SavedPager from "../../saved/SavedPager";
 import { savedBy } from "../../saved/savedBy";
 import { useAuthContext } from "../../../context/AuthContext";
 import { useCollectionContext } from "../../../context/CollectionContext";
+import { useDialogContext } from "../../../context/DialogContext";
 import { useCellCountGroupContext } from "../../../context/CellCountGroupContext";
 import { useMessagingContext } from "../../../context/MessagingContext";
-import { CountGroupPage, CountGroups } from "./CountGroups";
+import { CountGroupPage, NewGroupForm } from "./CountGroups";
+import { useDeleteGroup, useSendGroup } from "./useCountGroups";
+import { countMeta, currentPicks, mainColour, savedGroups } from "./savedGroups";
+import { GroupedList, ListDetails, ListRow, SplitDetails, type ListGroup, type OpenGroups } from "../../panel/GroupedList";
+import { mostUsedColour } from "../../panel/grouping";
+import type { MenuItem } from "../../panel/MoreMenu";
+import MoreMenu from "../../panel/MoreMenu";
+import { groupMenuItems } from "../../panel/menuItems";
+import { PanelActions } from "../../panel/PanelContext";
 import type { ListTotal } from "../../saved/useSavedTotal";
-import Icon from "../../../icons/Icon";
-import peopleSvg from "../../../icons/people.svg?raw";
-import roiSvg from "../../../icons/roi.svg?raw";
+import CountGroupRows from "./CountGroupRows";
+import useGroupCounts from "./useGroupCounts";
+import CountPickedActions from "./CountPickedActions";
+import type { CountPicks } from "./useCountPicks";
 import "./SavedCountList.css";
-
-function RoiIcon() {
-	return <Icon svg={roiSvg} size={11} />;
-}
-
-function PeopleIcon() {
-	return <Icon svg={peopleSvg} size={13} height={11} />;
-}
 
 interface SavedCountRowProps {
 	cellCount: CellCount;
 	open: boolean;
 	onToggle: () => void;
 	onHistory: () => void;
+	picked?: boolean;
+	onPick?: () => void;
 }
 
-function SavedCountRow({ cellCount, open, onToggle, onHistory }: SavedCountRowProps) {
-	const { viewedCellCountId, setSelectedCellCountId, setViewedCellCountId } = useCellCountStoreContext();
+function SavedCountRow({ cellCount, open, onToggle, onHistory, picked, onPick }: SavedCountRowProps) {
+	const { viewedCellCountId, setSelectedCellCountId, setViewedCellCountId, deleteCellCount } = useCellCountStoreContext();
 	const { canEdit } = useCollectionContext();
 	const { user } = useAuthContext();
-	const { groups, moveToGroup } = useCellCountGroupContext();
+	const { groups, createGroup, moveToGroup } = useCellCountGroupContext();
+	const { showDialog } = useDialogContext();
 	const { status: messaging, sendToSomeone } = useMessagingContext();
 	const groupName = groups.find((g) => g.id === cellCount.groupId)?.name;
 	const by = savedBy(cellCount, user.id);
@@ -56,56 +58,39 @@ function SavedCountRow({ cellCount, open, onToggle, onHistory }: SavedCountRowPr
 	const { colourCounts, placedByCounts, dots } = cellCount;
 	const { colours, people } = useMemo(() => countSummary({ colourCounts, placedByCounts, dots }), [colourCounts, placedByCounts, dots]);
 	const isViewing = viewedCellCountId === cellCount.id;
-	// Same rules as the old View button - nothing to draw without dots or
-	// a location.
+	// Nothing to draw without dots or a location.
 	const canView = cellCount.withAnnotation && cellCount.locationX !== null && cellCount.locationY !== null;
+	const noView = "Nothing to show - no dots or location were recorded";
+	const toggleView = () => setViewedCellCountId(toggleViewedCellCountId(viewedCellCountId, cellCount.id));
+	const send =
+		messaging === "off"
+			? null
+			: () =>
+					sendToSomeone({
+						label: cellCount.label || "this cell count",
+						pick: { kind: "cellCount", id: cellCount.id },
+					});
+	const edit = () => setSelectedCellCountId(cellCount.id);
+	const slice = countSliceText(cellCount);
+	const confirmDelete = () =>
+		showDialog({
+			title: `Delete ${cellCount.label}?`,
+			message: "It'll be gone for everyone in this collection. It can be put back from the collection's history.",
+			actions: [{ label: "Delete", variant: "danger", onClick: () => deleteCellCount(cellCount.id) }, { label: "Cancel" }],
+		});
 
-	const colourChips =
-		colours.length > 0 ? (
-			colours.map(({ colour, count }) => (
-				<span key={colour} className="saved-row-tag">
-					<span className="saved-row-dot" style={{ background: colour }} />
-					{count}
-				</span>
-			))
-		) : (
-			<span>Tally only</span>
-		);
-
-	const details: [string, ReactNode][] = [
-		[
-			"Colours",
-			colours.length > 0 ? (
-				<span key="colours" className="saved-row-chips">
-					{colourChips}
-				</span>
-			) : (
-				"Tally only, no dots"
-			),
-		],
+	const facts: [string, ReactNode][] = [
+		["Colours", colours.length > 0 ? <ColourCounts key="colours" colours={colours} /> : "Tally only, no dots"],
 		["Region", cellCount.withRoi ? "Region of interest box" : "None"],
 	];
-	if (people.length > 0) {
-		details.push([
-			"Counted by",
-			<span key="people" className="saved-row-people">
-				{people.map((person) => (
-					<span key={person.userId} className="saved-row-person" title={person.userId}>
-						<span>{person.name}</span>
-						<span>{person.count}</span>
-					</span>
-				))}
-			</span>,
-		]);
-	}
-	if (countSliceText(cellCount)) details.push(["Counted on", countSliceText(cellCount)]);
-	// Picked on its own line - in the action row it pushed the buttons off the panel.
+	if (people.length > 0) facts.push(["Counted by", <CountedBy key="people" people={people} />]);
+	if (slice) facts.push(["Counted on", slice]);
 	if (canEdit && groups.length > 0) {
-		details.push([
+		facts.push([
 			"Group",
 			<select
 				key="group"
-				className="saved-row-group"
+				className="pn-field cc-group-pick"
 				aria-label="Move to a group"
 				value={cellCount.groupId ?? ""}
 				onChange={(e) => moveToGroup([cellCount.id], e.target.value || null).catch(() => {})}
@@ -119,98 +104,87 @@ function SavedCountRow({ cellCount, open, onToggle, onHistory }: SavedCountRowPr
 			</select>,
 		]);
 	} else if (groupName) {
-		details.push(["Group", groupName]);
+		facts.push(["Group", groupName]);
 	}
-	if (cellCount.notes) details.push(["Notes", cellCount.notes]);
-	if (by) details.push(["Saved by", by]);
-	details.push(["Saved", formatLongDate(cellCount.created)]);
+	if (cellCount.notes) facts.push(["Notes", cellCount.notes]);
+	if (by) facts.push(["Saved by", by]);
+	facts.push(["Saved", formatLongDate(cellCount.created)]);
+
+	const menu: MenuItem[] = [
+		{ label: "Edit", disabled: !canEdit, onSelect: edit },
+		...(canEdit
+			? groupMenuItems({
+					groups,
+					groupId: cellCount.groupId,
+					onMove: (groupId) => void moveToGroup([cellCount.id], groupId).catch(() => {}),
+					onNew: (newName) => void createGroup(newName, [cellCount.id]).catch(() => {}),
+				})
+			: []),
+		{ label: "History", onSelect: onHistory },
+		...(send ? [{ label: "Send", onSelect: send }] : []),
+		...(canEdit ? [{ label: "Delete", danger: true, onSelect: confirmDelete }] : []),
+	];
 
 	return (
-		<SavedRow
+		<ListRow
+			glyph={<CellCountColourSwatch breakdown={colours} className="cc-swatch" />}
+			name={cellCount.label}
+			meta={countMeta({
+				count: cellCount.count,
+				withRoi: cellCount.withRoi,
+				people: people.length,
+				tallyOnly: colours.length === 0,
+				slice,
+				by,
+				date: formatShortDate(cellCount.created),
+			})}
 			open={open}
-			onToggle={onToggle}
-			leading={<CellCountColourSwatch breakdown={colours} className="saved-cell-count-list-swatch" />}
-			label={cellCount.label}
-			trailing={<span className="saved-cell-count-list-count">{cellCount.count}</span>}
-			meta={
-				<>
-					{colourChips}
-					{cellCount.withRoi && (
-						<span className="saved-row-tag saved-row-tag--roi">
-							<RoiIcon />
-							ROI
-						</span>
-					)}
-					{people.length > 0 && (
-						<span className="saved-row-tag" title={people.map((p) => p.name).join(", ")}>
-							<PeopleIcon />
-							{people.length}
-						</span>
-					)}
-					{countSliceText(cellCount) && <span className="saved-row-tag">{countSliceText(cellCount)}</span>}
-					{groupName && (
-						<span className="saved-row-tag saved-row-tag--group" title={`In ${groupName}`}>
-							{groupName}
-						</span>
-					)}
-					{isViewing && <span className="saved-row-tag saved-row-tag--active">On map</span>}
-					<span className="saved-row-spacer" />
-					{by && <span className="saved-row-by">{by}</span>}
-					<span>{formatShortDate(cellCount.created)}</span>
-				</>
-			}
-			notes={cellCount.notes}
+			onOpen={onToggle}
+			picked={picked}
+			onPick={onPick}
+			eye={{
+				on: isViewing,
+				onToggle: toggleView,
+				label: isViewing ? `Hide ${cellCount.label} from the map` : `View ${cellCount.label} on the map`,
+				disabledReason: canView ? undefined : noView,
+			}}
+			menu={menu}
 		>
-			<SavedDetails
-				items={details}
+			<ListDetails
+				facts={facts}
 				actions={
 					<>
-						<button
-							type="button"
-							className="saved-row-button"
-							disabled={!canView}
-							title={canView ? undefined : "Nothing to show - no dots or location were recorded"}
-							onClick={() => setViewedCellCountId(toggleViewedCellCountId(viewedCellCountId, cellCount.id))}
-						>
+						<button type="button" className="pn-btn" disabled={!canView} title={canView ? undefined : noView} onClick={toggleView}>
 							{isViewing ? "Hide from map" : "View on map"}
 						</button>
-						<button type="button" className="saved-row-button" onClick={onHistory}>
+						<button type="button" className="pn-btn" onClick={onHistory}>
 							History
 						</button>
-						{messaging !== "off" && (
-							<button
-								type="button"
-								className="saved-row-button"
-								onClick={() => sendToSomeone({ label: cellCount.label || "this cell count", pick: { kind: "cellCount", id: cellCount.id } })}
-							>
+						{send && (
+							<button type="button" className="pn-btn" onClick={send}>
 								Send
 							</button>
 						)}
-						<button
-							type="button"
-							className="saved-row-button saved-row-button--primary"
-							onClick={() => setSelectedCellCountId(cellCount.id)}
-							disabled={!canEdit}
-						>
+						<button type="button" className="pn-btn pn-btn-primary" disabled={!canEdit} onClick={edit}>
 							Edit
 						</button>
 					</>
 				}
 			/>
-		</SavedRow>
+		</ListRow>
 	);
 }
 
 // onTotal hears how many the list is showing, for the tab's label - null
-// while it's loading, and once it's closed.
-function SavedCountList({ onTotal }: { onTotal?: (total: ListTotal | null) => void }) {
+// while it's loading, and once it's closed. picks gives each row a pick box,
+// for the Groups tab - editors only.
+function SavedCountList({ onTotal, picks }: { onTotal?: (total: ListTotal | null) => void; picks?: CountPicks }) {
 	const {
 		cellCounts,
 		status,
 		revision,
 		wasDeleted,
 		baseUrl,
-		rememberCellCounts,
 		selectedCellCountId,
 		setSelectedCellCountId,
 		seenTotal,
@@ -219,9 +193,13 @@ function SavedCountList({ onTotal }: { onTotal?: (total: ListTotal | null) => vo
 	const { canEdit, collectionId } = useCollectionContext();
 	const { user } = useAuthContext();
 	const { groups } = useCellCountGroupContext();
+	const confirmDelete = useDeleteGroup();
+	const sendGroup = useSendGroup();
 	// A group's own page, in place of the list.
 	const [openGroupId, setOpenGroupId] = useState<string | null>(null);
 	const openGroup = groups.find((g) => g.id === openGroupId);
+	// Naming a new group, at the top of the list.
+	const [adding, setAdding] = useState(false);
 	// Kept here rather than reset on edit, so Back returns to the same results.
 	const [search, setSearch] = useState("");
 	// Same as the search - kept through an edit, and back to the first page
@@ -229,46 +207,28 @@ function SavedCountList({ onTotal }: { onTotal?: (total: ListTotal | null) => vo
 	const [filters, setFilters] = useState<SavedFilters>(NO_FILTERS);
 	// One open at a time. Kept through an edit too, so Back lands on it.
 	const [openId, setOpenId] = useState<string | null>(null);
+	const [openGroups, setOpenGroups] = useState<OpenGroups>(new Map());
 	// The one whose timeline is showing, in place of the list.
-	const [historyOf, setHistoryOf] = useState<{ id: string; name: string } | null>(null);
-	// Kept through an edit too, and reset to the first page by a new search.
-	const [page, setPage] = useState(0);
-	// A page at a time from annotation-store, searched there too - all of
-	// them at once meant every count's dots, which ran to tens of megabytes.
-	const savedPage = useSavedPage<CellCount>({
-		baseUrl,
-		path: "cellcounts",
-		collectionId,
-		page,
-		pageSize: SAVED_PAGE_SIZE,
-		search,
-		filters,
-		revision,
-	});
+	const [historyOf, setHistoryOf] = useState<{
+		id: string;
+		name: string;
+	} | null>(null);
+	// Kept through an edit too. Each group has its own page, all back to the
+	// first by a new search.
+	const [pages, setPages] = useState<ReadonlyMap<string | null, number>>(new Map());
+	// What each open group has on its page, for Pick these.
+	const shownRef = useRef(new Map<string | null, CellCount[]>());
+	const inGroups = useGroupCounts(baseUrl, collectionId, search, filters, revision);
+	const total = inGroups.counts.reduce((sum, group) => sum + group.count, 0);
 	const facets = useSavedFacets(baseUrl, "cellcounts", collectionId, revision);
-	// An unfiltered page knows the whole collection's total - pass it on, so
-	// the tab still says it once the list's closed.
+	// Unfiltered, that's the whole collection's total - pass it on, so the tab
+	// still says it once the list's closed.
 	useEffect(() => {
-		if (savedPage.status === "ready" && !savedPage.filtered) seenTotal(savedPage.total, savedPage.at, savedPage.asked);
-	}, [savedPage.status, savedPage.filtered, savedPage.total, savedPage.at, savedPage.asked, seenTotal]);
-	// So View and Edit find a count from this page in the store.
-	useEffect(() => {
-		rememberCellCounts(savedPage.fetched);
-	}, [savedPage.fetched, rememberCellCounts]);
+		if (inGroups.status === "ready" && !inGroups.filtered) seenTotal(total, inGroups.at, inGroups.asked);
+	}, [inGroups.status, inGroups.filtered, inGroups.at, inGroups.asked, total, seenTotal]);
 
-	// Worked out before anything's shown, so the tab has it during an edit too.
-	const { items, total } = mergePage({
-		fetched: savedPage.fetched,
-		total: savedPage.total,
-		live: cellCounts,
-		isDeleted: wasDeleted,
-		page,
-		search,
-		filters,
-		pageSize: SAVED_PAGE_SIZE,
-	});
-	const ready = status === "ready" && savedPage.status === "ready";
-	const filtered = isFiltered(search, filters);
+	const ready = status === "ready" && inGroups.status === "ready";
+	const filtered = inGroups.filtered;
 	useEffect(() => {
 		onTotal?.(ready ? { total, filtered } : null);
 	}, [onTotal, ready, total, filtered]);
@@ -277,11 +237,21 @@ function SavedCountList({ onTotal }: { onTotal?: (total: ListTotal | null) => vo
 	// From what the store says is in each, since the counts aren't all loaded. A
 	// group picked and then deleted is still listed, so it can be unpicked.
 	const inAGroup = groups.reduce((sum, g) => sum + g.count, 0);
+	const looseCount = Math.max((collectionTotal ?? 0) - inAGroup, 0);
 	const groupChoices = [
 		...groups.map((g) => ({ id: g.id, name: g.name, count: g.count })),
 		...filters.groups.filter((id) => id !== NO_GROUP && !groups.some((g) => g.id === id)).map((id) => ({ id, name: "Deleted group", count: 0 })),
-		{ id: NO_GROUP, name: "No group", count: Math.max((collectionTotal ?? 0) - inAGroup, 0) },
+		{ id: NO_GROUP, name: "No group", count: looseCount },
 	];
+
+	const showGroup = (id: string) => {
+		setFilters({ ...NO_FILTERS, groups: [id] });
+		setSearch("");
+		setPages(new Map());
+		// Even if it was folded.
+		setOpenGroups(new Map(openGroups).set(id === NO_GROUP ? null : id, true));
+		setOpenGroupId(null);
+	};
 
 	const editing = cellCounts.find((c) => c.id === selectedCellCountId);
 	if (editing && canEdit) {
@@ -293,84 +263,155 @@ function SavedCountList({ onTotal }: { onTotal?: (total: ListTotal | null) => vo
 	}
 
 	if (openGroup) {
-		return (
-			<CountGroupPage
-				key={openGroup.id}
-				group={openGroup}
-				onBack={() => setOpenGroupId(null)}
-				onShow={() => {
-					setFilters({ ...NO_FILTERS, groups: [openGroup.id] });
-					setSearch("");
-					setPage(0);
-					setOpenGroupId(null);
-				}}
-			/>
-		);
+		return <CountGroupPage key={openGroup.id} group={openGroup} onBack={() => setOpenGroupId(null)} onShow={() => showGroup(openGroup.id)} />;
 	}
 
-	if (status === "loading" || savedPage.status === "loading") {
-		return <p className="saved-cell-count-list-empty">Loading...</p>;
-	}
+	const actions = canEdit && (
+		<PanelActions>
+			<MoreMenu label="More saved count options" items={[{ label: "New group", onSelect: () => setAdding(true) }]} />
+		</PanelActions>
+	);
+	const newGroup = adding && <NewGroupForm onDone={() => setAdding(false)} />;
 
-	if (status === "error" || savedPage.status === "error") {
-		return <p className="saved-cell-count-list-empty">Couldn't reach the annotation store.</p>;
-	}
-
-	// A delete can leave this page past the end - step back to the last one.
-	const shownPage = clampPage(page, total, SAVED_PAGE_SIZE);
-	if (shownPage !== page) setPage(shownPage);
-
-	if (total === 0 && !isFiltered(search, filters)) {
+	if (status === "loading" || inGroups.status === "loading") {
 		return (
 			<>
-				<CountGroups onOpen={setOpenGroupId} />
-				<p className="saved-cell-count-list-empty">Nothing saved yet.</p>
+				{actions}
+				{newGroup}
+				<p className="pn-empty">Loading...</p>
 			</>
 		);
 	}
 
+	if (status === "error" || inGroups.status === "error") {
+		return (
+			<>
+				{actions}
+				<p className="pn-empty">Couldn't reach the annotation store</p>
+			</>
+		);
+	}
+
+	const row = (cellCount: CellCount) => (
+		<SavedCountRow
+			key={cellCount.id}
+			cellCount={cellCount}
+			open={openId === cellCount.id}
+			onToggle={() => setOpenId((current) => (current === cellCount.id ? null : cellCount.id))}
+			onHistory={() => setHistoryOf({ id: cellCount.id, name: cellCount.label })}
+			picked={picks?.picked.has(cellCount.id)}
+			onPick={picks ? () => picks.toggle(cellCount) : undefined}
+		/>
+	);
+
+	const sections = savedGroups(inGroups.counts, groups, filtered);
+	// Folded, so every group's in sight - unless there's only one, or it's been
+	// searched, when the matches are what's wanted.
+	const startOpen = filtered || sections.length === 1;
+	const listGroups: ListGroup[] = sections.map((listed) => {
+		const open = openGroups.get(listed.id) ?? startOpen;
+		const pickThese = picks && open && listed.count > 0 ? [{ label: "Pick these", onSelect: () => picks.addAll(shownRef.current.get(listed.id) ?? []) }] : [];
+		const group = groups.find((g) => g.id === listed.id);
+		const menu: MenuItem[] = group
+			? [
+					...pickThese,
+					{ label: "Open group", onSelect: () => setOpenGroupId(group.id) },
+					{
+						label: "Show in the list",
+						disabled: group.count === 0,
+						onSelect: () => showGroup(group.id),
+					},
+					...(sendGroup
+						? [
+								{
+									label: "Send",
+									disabled: group.count === 0,
+									onSelect: () => sendGroup(group),
+								},
+							]
+						: []),
+					...(canEdit
+						? [
+								{
+									label: "Delete group",
+									danger: true,
+									onSelect: () => confirmDelete(group),
+								},
+							]
+						: []),
+				]
+			: [
+					...pickThese,
+					{ label: "Show in the list", onSelect: () => showGroup(listed.id ?? NO_GROUP) },
+				];
+		return {
+			id: listed.id,
+			name: listed.name,
+			// From the ones loaded so far.
+			colour: mostUsedColour(
+				cellCounts.filter((c) => (c.groupId ?? null) === listed.id),
+				(c) => mainColour(countSummary(c).colours),
+			),
+			count: listed.count,
+			menu,
+			rows: () => (
+				<CountGroupRows
+					groupId={listed.id}
+					search={search}
+					filters={filters}
+					page={pages.get(listed.id) ?? 0}
+					onPage={(next) => setPages(new Map(pages).set(listed.id, next))}
+					row={row}
+					onShown={(cellCounts) => shownRef.current.set(listed.id, cellCounts)}
+				/>
+			),
+		};
+	});
+
+	const empty = total === 0 && groups.length === 0 && !filtered;
+	// The latest copy of each, so a move made by anyone shows; deleted ones drop out.
+	const pickedNow = picks ? currentPicks(picks.picked.values(), cellCounts, wasDeleted) : [];
 	return (
 		<>
-			<CountGroups onOpen={setOpenGroupId} />
-			<div className="saved-search-row">
-				<input
-					type="search"
-					className="saved-cell-count-list-search"
-					value={search}
-					placeholder="Search saved counts"
-					onChange={(e) => {
-						setSearch(e.target.value);
-						setPage(0);
-					}}
-				/>
-				<SavedFilterMenu
-					filters={filters}
-					onChange={(next) => {
-						setFilters(next);
-						setPage(0);
-					}}
-					facets={facets}
-					myId={user.id}
-					roi
-					groups={groupChoices}
-				/>
-			</div>
-			{items.length === 0 ? (
-				<p className="saved-cell-count-list-empty">{savedPage.loadingMore ? "Searching..." : "No matches."}</p>
-			) : (
-				<ul className="saved-cell-count-list themed-scroll">
-					{items.map((cellCount) => (
-						<SavedCountRow
-							key={cellCount.id}
-							cellCount={cellCount}
-							open={openId === cellCount.id}
-							onToggle={() => setOpenId((current) => (current === cellCount.id ? null : cellCount.id))}
-							onHistory={() => setHistoryOf({ id: cellCount.id, name: cellCount.label })}
+			{actions}
+			{newGroup}
+			<SplitDetails>
+				{!empty && (
+					<div className="cc-strip">
+						<input
+							type="search"
+							className="pn-field cc-grow"
+							aria-label="Search saved counts"
+							value={search}
+							placeholder="Search"
+							onChange={(e) => {
+								setSearch(e.target.value);
+								setPages(new Map());
+							}}
 						/>
-					))}
-				</ul>
-			)}
-			<SavedPager page={page} total={total} pageSize={SAVED_PAGE_SIZE} loading={savedPage.loadingMore} onPage={setPage} />
+						<SavedFilterMenu
+							filters={filters}
+							onChange={(next) => {
+								setFilters(next);
+								setPages(new Map());
+							}}
+							facets={facets}
+							myId={user.id}
+							roi
+							groups={groupChoices}
+						/>
+					</div>
+				)}
+				<div className="cc-list-scroll themed-scroll">
+					{listGroups.length > 0 && <GroupedList groups={listGroups} label="Saved cell counts" openGroups={openGroups} onOpenGroups={setOpenGroups} startOpen={startOpen} />}
+					{empty ? (
+						<p className="pn-empty">Nothing saved yet</p>
+					) : (
+						listGroups.length === 0 && <p className="pn-empty">{inGroups.loadingMore ? "Searching..." : "No matches"}</p>
+					)}
+				</div>
+			</SplitDetails>
+			{picks && pickedNow.length > 0 && <CountPickedActions picked={pickedNow} onClear={picks.clear} />}
 		</>
 	);
 }

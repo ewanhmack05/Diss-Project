@@ -47,7 +47,7 @@
 	},
 	"Attachments": {
 		"summary": "What was sent with a message, as it was when it was sent. It's a copy, so it stays the same if the original changes or goes, and whoever gets it doesn't need access to the original. messaging doesn't read the rows - the viewer sends them, and annotation-store checks them when they're added.",
-		"make": "Sent inside the message, as `attachment`. Up to 5MB.",
+		"make": "Sent inside the message, as `attachment`.",
 		"columns": {
 			"MessageId": ["client", "The message it came with"],
 			"Bytes": ["server", "The size of `Payload`"],

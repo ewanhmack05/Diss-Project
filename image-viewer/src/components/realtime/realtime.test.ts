@@ -21,6 +21,7 @@ import {
 	throttle,
 	toBase64,
 	viewportDisplay,
+	viewportsHidden,
 	viewportShown,
 	pickedBoxes,
 	viewportFrom,
@@ -396,6 +397,28 @@ describe("viewport boxes", () => {
 
 	it("changes nothing when the one pointed at hasn't sent a viewport yet", () => {
 		expect(viewportDisplay("amy", "eve", {}, false, [...others, person("eve", null)])).toBe("normal");
+	});
+});
+
+describe("viewportsHidden", () => {
+	it("hides them from whoever is following or being presented to", () => {
+		expect(viewportsHidden("follow", false, true)).toBe(true);
+		expect(viewportsHidden("present", false, true)).toBe(true);
+	});
+
+	it("hides them from the host leading, who follows nobody", () => {
+		expect(viewportsHidden("follow", true, false)).toBe(true);
+		expect(viewportsHidden("present", true, false)).toBe(true);
+	});
+
+	it("shows them when everyone moves on their own", () => {
+		expect(viewportsHidden("free", false, false)).toBe(false);
+		expect(viewportsHidden("free", true, false)).toBe(false);
+	});
+
+	it("shows them again once you break away, or the host has gone", () => {
+		expect(viewportsHidden("follow", false, false)).toBe(false);
+		expect(viewportsHidden("present", false, false)).toBe(false);
 	});
 });
 

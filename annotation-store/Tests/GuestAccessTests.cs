@@ -76,6 +76,7 @@ public class GuestAccessTests : IClassFixture<CellCountApiFactory>
         $"/cellcounts?collectionId={collectionId}",
         $"/cellcounts/total?collectionId={collectionId}",
         $"/cellcounts/facets?collectionId={collectionId}",
+        $"/cellcounts/groups?collectionId={collectionId}",
         $"/cellcounts/{cellCountId}",
         $"/annotationgroups?collectionId={collectionId}",
         $"/changesets?collectionId={collectionId}",

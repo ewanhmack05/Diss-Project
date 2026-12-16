@@ -59,15 +59,16 @@ function sideOfPanel(assignments: DockAssignments, panelId: string): DockSide | 
 }
 
 // How deep each edge is - its width at the sides, its height along the top
-// and bottom. Must match DockEdge.css. The gallery's strip is narrower than
-// any other panel, so an edge with only the gallery on it shrinks to fit -
-// see GalleryPanel.css for what the slim sizes hold.
+// and bottom. Must match DockEdge.css. The gallery's filmstrip is narrower than
+// any other panel, so an edge with only the gallery on it shrinks to fit when
+// it's a filmstrip - its cards need the full depth. See GalleryPanel.css for
+// what the slim sizes hold.
 const EDGE_SIZE_EM: Record<DockSide, number> = { left: 20, right: 20, top: 21, bottom: 21 };
 const SLIM_EDGE_SIZE_EM: Record<DockSide, number> = { left: 11, right: 11, top: 14, bottom: 14 };
 const SLIM_PANELS = ["gallery-panel"];
 
-function edgeSizeEm(side: DockSide, panelIds: string[]): number {
-	const slim = panelIds.length > 0 && panelIds.every((id) => SLIM_PANELS.includes(id));
+function edgeSizeEm(side: DockSide, panelIds: string[], galleryStrip = true): number {
+	const slim = galleryStrip && panelIds.length > 0 && panelIds.every((id) => SLIM_PANELS.includes(id));
 	return slim ? SLIM_EDGE_SIZE_EM[side] : EDGE_SIZE_EM[side];
 }
 

@@ -311,7 +311,8 @@ How it's put together:
   through `onTheMap`. The 2D map and the 3D block's markers (`shownMarkers`
   in `depth/markers.ts`) both draw from it, so a person or group turned off
   is off in 3D too. `savedCheck` is the Saved list part, shared with
-  `useMapTally`.
+  `useMapTally`. The one being viewed or edited is always on (`useLookingAt`),
+  even in a hidden group, and counts as shown.
 - [LayersContext.tsx](../image-viewer/src/context/LayersContext.tsx) - which
   chips are off. Kept with the collection it's about and reset during render
   when that changes, so moving collection (and coming back) starts with
@@ -341,7 +342,7 @@ How it's put together:
   shown annotations (`shownInGroup` in `layers.ts`) and raises the
   Annotations panel on its Select tab. Picking is cleared on leaving Select by
   `useClearPickedOnLeave`, not when the tab unmounts - see the
-  [viewer breakdown](breakdown/image-viewer.md#the-select-tab---many-at-once)
+  [viewer breakdown](breakdown/image-viewer.md#the-groups-tab---many-at-once)
   for why.
 
 Checked:

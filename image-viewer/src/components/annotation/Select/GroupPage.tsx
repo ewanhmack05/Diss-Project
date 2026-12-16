@@ -17,6 +17,7 @@ import { DefaultColour } from "../Tools";
 import Icon from "../../../icons/Icon";
 import chevronLeftSvg from "../../../icons/chevron-left.svg?raw";
 import { shownInGroup } from "../../collections/map/layers";
+import MoreMenu from "../../panel/MoreMenu";
 import "./Select.css";
 
 // Group notes save once you pause, like an annotation's.
@@ -28,13 +29,16 @@ interface GroupPageProps {
 	group: AnnotationGroup;
 	editable: boolean;
 	onBack: () => void;
+	// Where Back goes - the On the map tab unless said otherwise.
+	backLabel?: string;
 }
 
 // One group - its name and notes, and everything in it at once: recolour,
 // pick on the map, send, delete, or merge it into another group. Viewers see
 // the name, notes and how many are in it, and can send it. Opened from the
-// group's chip on the Collections panel's On the map tab.
-function GroupPage({ group, editable, onBack }: GroupPageProps) {
+// group's chip on the Collections panel's On the map tab, or a group in the
+// Saved list.
+function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupPageProps) {
 	const { groups, updateGroup, mergeGroup, deleteGroup } = useAnnotationGroupContext();
 	const { annotations, updateMany, deleteMany } = useAnnotationStoreContext();
 	const { select } = useAnnotationSelectContext();
@@ -46,7 +50,7 @@ function GroupPage({ group, editable, onBack }: GroupPageProps) {
 	const members = annotations.filter((a) => a.groupId === group.id).map((a) => a.id);
 	// The ones on the map - hidden ones can't be picked.
 	const shownMembers = shownInGroup(annotations, group.id, hidden);
-	// Picking happens on the Annotations panel's Select tab, so that's where
+	// Picking happens on the Annotations panel's Groups tab, so that's where
 	// this goes, with them picked.
 	const pickOnMap = () => {
 		select(shownMembers, false);
@@ -99,7 +103,6 @@ function GroupPage({ group, editable, onBack }: GroupPageProps) {
 	}, [saveNotes]);
 	// Leaving the page doesn't lose the last few keys.
 	useEffect(() => () => saveNotes.flush(), [saveNotes]);
-
 
 	const saveName = () => {
 		const trimmed = name.trim();
@@ -170,40 +173,51 @@ function GroupPage({ group, editable, onBack }: GroupPageProps) {
 		});
 
 	return (
-		<div className="select-tab">
-			<button type="button" className="select-back" onClick={onBack}>
+		<div className="sel-page">
+			<button type="button" className="an-back" onClick={onBack}>
 				<Icon svg={chevronLeftSvg} size={12} />
-				On the map
+				{backLabel}
 			</button>
 
-			<section className="select-section">
-				{editable ? (
-					<input
-						className="select-page-name"
-						aria-label="Group name"
-						value={name}
-						maxLength={64}
-						onChange={(e) => setName(e.target.value)}
-						onBlur={saveName}
-						onKeyDown={(e) => {
-							if (e.key === "Enter") e.currentTarget.blur();
-							if (e.key === "Escape") {
-								setName(group.name);
-								e.currentTarget.blur();
-							}
-						}}
-					/>
-				) : (
-					<h2 className="select-page-title">{group.name}</h2>
-				)}
-				<div className="select-count-row">
-					<span className="select-count">{plural(members.length)}</span>
+			<section className="pn-sec">
+				<div className="sel-line">
+					{editable ? (
+						<input
+							className="pn-field sel-page-name"
+							aria-label="Group name"
+							value={name}
+							maxLength={64}
+							onChange={(e) => setName(e.target.value)}
+							onBlur={saveName}
+							onKeyDown={(e) => {
+								if (e.key === "Enter") e.currentTarget.blur();
+								if (e.key === "Escape") {
+									setName(group.name);
+									e.currentTarget.blur();
+								}
+							}}
+						/>
+					) : (
+						<h2 className="sel-page-title">{group.name}</h2>
+					)}
+					{editable && (
+						<MoreMenu
+							label={`More options for ${group.name}`}
+							items={[
+								{ label: `Delete its ${plural(members.length)}`, danger: true, disabled: members.length === 0, onSelect: confirmDeleteAnnotations },
+								{ label: "Delete the group, keep its annotations", danger: true, onSelect: confirmDeleteGroup },
+							]}
+						/>
+					)}
+				</div>
+				<div className="sel-line sel-page-count">
+					<span className="sel-count pn-num">{plural(members.length)}</span>
 					{editable && (
 						<button
 							type="button"
-							className="select-button"
+							className="pn-btn"
 							disabled={shownMembers.length === 0}
-							title={members.length > 0 && shownMembers.length === 0 ? "They're all hidden on the map" : "Pick them on the Select tab"}
+							title={members.length > 0 && shownMembers.length === 0 ? "They're all hidden on the map" : "Pick them on the Groups tab"}
 							onClick={pickOnMap}
 						>
 							Select on map
@@ -212,7 +226,7 @@ function GroupPage({ group, editable, onBack }: GroupPageProps) {
 					{messaging !== "off" && (
 						<button
 							type="button"
-							className="select-button"
+							className="pn-btn"
 							disabled={members.length === 0}
 							title={members.length === 0 ? "There's nothing in it to send" : `Send ${group.name} to someone`}
 							onClick={() => sendToSomeone({ label: `Group: ${group.name}`, pick: { kind: "group", id: group.id } })}
@@ -223,11 +237,11 @@ function GroupPage({ group, editable, onBack }: GroupPageProps) {
 				</div>
 			</section>
 
-			<section className="select-section">
-				<h3 className="select-heading">Notes</h3>
+			<section className="pn-sec">
+				<h3 className="pn-sec-h">Notes</h3>
 				{editable ? (
 					<textarea
-						className="select-notes"
+						className="pn-field sel-notes"
 						aria-label="Group notes"
 						placeholder="What's this group for?"
 						value={notes}
@@ -247,58 +261,37 @@ function GroupPage({ group, editable, onBack }: GroupPageProps) {
 						}}
 					/>
 				) : (
-					<p className="select-hint">{group.notes || "No notes."}</p>
+					<p className="pn-note">{group.notes || "No notes."}</p>
 				)}
 			</section>
 
 			{editable && (
-				<>
-					<section className="select-section">
-						<h3 className="select-heading">Colour</h3>
-						<ColourPicker value={colour} onChange={setColour} />
-						<button
-							type="button"
-							className="select-button select-button--wide"
-							disabled={members.length === 0}
-							onClick={() => updateMany(members, { colour })}
-						>
-							Recolour {plural(members.length)}
-						</button>
-					</section>
+				<section className="pn-sec">
+					<h3 className="pn-sec-h">Colour</h3>
+					<ColourPicker value={colour} onChange={setColour} />
+					<button type="button" className="pn-btn sel-wide" disabled={members.length === 0} onClick={() => updateMany(members, { colour })}>
+						Recolour {plural(members.length)}
+					</button>
+				</section>
+			)}
 
-					{others.length > 0 && (
-						<section className="select-section">
-							<h3 className="select-heading">Merge</h3>
-							<div className="select-row">
-								<select aria-label="Merge into" value={mergeInto} onChange={(e) => setMergeInto(e.target.value)}>
-									<option value="">Into…</option>
-									{others.map((g) => (
-										<option key={g.id} value={g.id}>
-											{g.name}
-										</option>
-									))}
-								</select>
-								<button type="button" className="select-button" disabled={!target} onClick={confirmMerge}>
-									Merge
-								</button>
-							</div>
-						</section>
-					)}
-
-					<section className="select-section">
-						<button
-							type="button"
-							className="select-button select-button--danger select-button--wide"
-							disabled={members.length === 0}
-							onClick={confirmDeleteAnnotations}
-						>
-							Delete its {plural(members.length)}
+			{editable && others.length > 0 && (
+				<section className="pn-sec">
+					<h3 className="pn-sec-h">Merge</h3>
+					<div className="sel-line">
+						<select className="pn-field" aria-label="Merge into" value={mergeInto} onChange={(e) => setMergeInto(e.target.value)}>
+							<option value="">Into…</option>
+							{others.map((g) => (
+								<option key={g.id} value={g.id}>
+									{g.name}
+								</option>
+							))}
+						</select>
+						<button type="button" className="pn-btn" disabled={!target} onClick={confirmMerge}>
+							Merge
 						</button>
-						<button type="button" className="select-button select-button--wide" onClick={confirmDeleteGroup}>
-							Delete the group, keep its annotations
-						</button>
-					</section>
-				</>
+					</div>
+				</section>
 			)}
 		</div>
 	);

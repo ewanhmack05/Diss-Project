@@ -5,6 +5,10 @@ import { useCellCountStoreContext } from "../../context/CellCountStoreContext";
 import { useEmitEvent } from "../../context/EventContext";
 import { useToastContext } from "../../context/ToastContext";
 import { usePresenceContext } from "../../context/PresenceContext";
+import { PanelActions, usePanelLayout } from "../panel/PanelContext";
+import Icon from "../../icons/Icon";
+import chevronDownSvg from "../../icons/chevron-down.svg?raw";
+import chevronRightSvg from "../../icons/chevron-right.svg?raw";
 import { parseImport, type ParsedImport } from "./collectionGeoJson";
 import { useCollectionFiles } from "./useCollectionFiles";
 import ImportPreview from "./ImportPreview";
@@ -33,17 +37,19 @@ function ShowingNote({ active }: { active: Collection }) {
 	// Someone's gone back in since you opened it to look.
 	const someoneIn = dormant && busySessions?.has(active.collectionId);
 	return (
-		<div className="collections-showing">
-			<p className="collections-note">
-				Showing <strong>{active.collectionName}</strong>
-				{dormant ? (someoneIn ? " - someone's in it now." : " - nobody's in it, so it's read-only.") : readOnly ? " - read-only." : "."}
+		<div className="co-showing">
+			<p className="pn-note">
+				<span>
+					Showing <strong>{active.collectionName}</strong>
+					{dormant ? (someoneIn ? " - someone's in it." : " - nobody's in it, read-only.") : readOnly ? " - read-only." : ""}
+				</span>
 			</p>
 			{dormant && (someoneIn || active.myRole === "owner") && (
-				<button type="button" className="collections-button collections-button--accent" onClick={reopen}>
+				<button type="button" className="pn-btn pn-btn-primary" onClick={reopen}>
 					{someoneIn ? "Rejoin" : "Reopen"}
 				</button>
 			)}
-			<button type="button" className="collections-button" onClick={leaveSession}>
+			<button type="button" className="pn-btn" onClick={leaveSession}>
 				Back to mine
 			</button>
 		</div>
@@ -72,6 +78,8 @@ function CollectionsPanel() {
 	const [endedOpen, setEndedOpen] = useState(false);
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const importTargetRef = useRef<Collection | null>(null);
+	// Docked along the top or bottom, the tabs sit in the header to save height.
+	const wide = usePanelLayout().startsWith("wide");
 
 	// Counts are kept up to date while it's open - as things are added or
 	// deleted, and for anyone who's started sharing since.
@@ -110,7 +118,7 @@ function CollectionsPanel() {
 
 	let body;
 	if (status !== "ready") {
-		body = <p className="collections-note">{status === "error" ? "Couldn't load collections." : "Loading…"}</p>;
+		body = <p className="pn-empty">{status === "error" ? "Couldn't load collections." : "Loading…"}</p>;
 	} else if (tab === "map") {
 		body = <OnTheMapTab onSwitch={() => setTab("collections")} />;
 	} else if (tab === "history") {
@@ -118,9 +126,9 @@ function CollectionsPanel() {
 		body = active ? <HistoryList key={active.collectionId} collection={active} /> : null;
 	} else {
 		body = (
-			<>
-				<section className="collections-section">
-					<h3 className="collections-heading">Your own</h3>
+			<div className="pn-cols co-scroll">
+				<section className="pn-col pn-sec co-sec" aria-label="Your own">
+					<h3 className="pn-sec-h">Your own</h3>
 					{mine && (
 						<UserCollection
 							collection={mine}
@@ -131,42 +139,54 @@ function CollectionsPanel() {
 					)}
 				</section>
 
-				<section className="collections-section">
-					<h3 className="collections-heading">Sessions ({live.length})</h3>
+				<section className="pn-col pn-sec co-sec" aria-label="Sessions">
+					<h3 className="pn-sec-h">
+						Sessions <span className="pn-count">{live.length}</span>
+					</h3>
 					{live.length > 0 ? (
 						<SharedCollectionList collections={live} activeId={activeId} onExport={startExport} onImport={startImport} />
 					) : (
-						<p className="collections-note">
-							{ended.length > 0 ? "None going at the moment." : "Sessions you start or join from RealTime show up here."}
-						</p>
+						<p className="pn-meta co-empty">{ended.length > 0 ? "None going." : "Start or join one in RealTime."}</p>
 					)}
 					{ended.length > 0 && (
 						<>
-							<button type="button" className="collections-fold" aria-expanded={showEnded} onClick={() => setEndedOpen((open) => !open)}>
-								<span className="collections-fold-arrow" aria-hidden>
-									{showEnded ? "▾" : "▸"}
-								</span>
-								Ended ({ended.length})
-							</button>
+							<h3 className="pn-sec-h co-ended-h">
+								<button type="button" className="pn-fold" aria-expanded={showEnded} onClick={() => setEndedOpen((open) => !open)}>
+									<Icon svg={showEnded ? chevronDownSvg : chevronRightSvg} size={10} />
+									Ended <span className="pn-count">{ended.length}</span>
+								</button>
+							</h3>
 							{showEnded && <SharedCollectionList collections={ended} activeId={activeId} onExport={startExport} onImport={startImport} />}
 						</>
 					)}
 				</section>
 
-				<section className="collections-section">
-					<h3 className="collections-heading">Shared with you ({others.length})</h3>
+				<section className="pn-col pn-sec co-sec" aria-label="Shared with you">
+					<h3 className="pn-sec-h">
+						Shared with you <span className="pn-count">{others.length}</span>
+					</h3>
 					{others.length > 0 ? (
 						<SharedCollectionList collections={others} activeId={activeId} onExport={startExport} onImport={startImport} />
 					) : (
-						<p className="collections-note">Nobody else has shared their collection on this slide yet.</p>
+						<p className="pn-meta co-empty">Nobody's shared one yet.</p>
 					)}
 				</section>
-			</>
+			</div>
 		);
 	}
 
+	const tabs = (
+		<div className="pn-seg co-tabs" role="group" aria-label="Collections">
+			{(["map", "collections", "history"] as const).map((option) => (
+				<button key={option} type="button" aria-pressed={tab === option} onClick={() => setTab(option)}>
+					{TAB_NAMES[option]}
+				</button>
+			))}
+		</div>
+	);
+
 	return (
-		<div className="collections-panel-wrap">
+		<div className="co-panel">
 			<input
 				ref={fileInputRef}
 				type="file"
@@ -179,25 +199,10 @@ function CollectionsPanel() {
 					if (file) readFile(file);
 				}}
 			/>
-			<div className="collections-tabs" role="tablist" aria-label="Collections">
-				{(["map", "collections", "history"] as const).map((option) => (
-					<button
-						key={option}
-						type="button"
-						role="tab"
-						aria-selected={tab === option}
-						className={`collections-tab${tab === option ? " collections-tab--active" : ""}`}
-						onClick={() => setTab(option)}
-					>
-						{TAB_NAMES[option]}
-					</button>
-				))}
-			</div>
-			<div className="collections-panel" role="tabpanel">
-				{/* On the map says where you are itself, with Switch for the way back. */}
-				{status === "ready" && tab !== "map" && active && active.collectionId !== personalCollectionId && <ShowingNote active={active} />}
-				{body}
-			</div>
+			{wide ? <PanelActions>{tabs}</PanelActions> : tabs}
+			{/* On the map says where you are itself, with Switch for the way back. */}
+			{status === "ready" && tab !== "map" && active && active.collectionId !== personalCollectionId && <ShowingNote active={active} />}
+			{body}
 		</div>
 	);
 }

@@ -2,51 +2,13 @@ import { useState } from "react";
 import { useCellCountGroupContext } from "../../../context/CellCountGroupContext";
 import { useCollectionContext } from "../../../context/CollectionContext";
 import { useDialogContext } from "../../../context/DialogContext";
-import { useMessagingContext } from "../../../context/MessagingContext";
 import { useBox } from "../../realtime/useBox";
-import Icon from "../../../icons/Icon";
-import chevronLeftSvg from "../../../icons/chevron-left.svg?raw";
+import MoreMenu from "../../panel/MoreMenu";
+import CountSection from "../CountSection";
+import BackBar from "./BackBar";
 import type { CellCountGroup } from "../../../interfaces/CellCountGroup";
-import "../../annotation/Select/Select.css";
-
-const plural = (n: number) => `${n} ${n === 1 ? "count" : "counts"}`;
-
-function useDeleteGroup() {
-	const { deleteGroup } = useCellCountGroupContext();
-	const { showDialog } = useDialogContext();
-	return (group: CellCountGroup, then?: () => void) =>
-		showDialog({
-			title: `Delete ${group.name}?`,
-			message: group.count > 0 ? `The ${plural(group.count)} in it stay - they just won't be in a group.` : "It's empty, so nothing else changes.",
-			actions: [
-				{
-					label: "Delete group",
-					variant: "danger",
-					onClick: () =>
-						deleteGroup(group.id)
-							.then(then)
-							.catch(() => {}),
-				},
-				{ label: "Cancel" },
-			],
-		});
-}
-
-function SendGroup({ group, wide }: { group: CellCountGroup; wide?: boolean }) {
-	const { status, sendToSomeone } = useMessagingContext();
-	if (status === "off") return null;
-	return (
-		<button
-			type="button"
-			className={`select-button${wide ? " select-button--wide" : ""}`}
-			disabled={group.count === 0}
-			title={group.count === 0 ? "There's nothing in it to send" : undefined}
-			onClick={() => sendToSomeone({ label: `Group: ${group.name}`, pick: { kind: "cellCountGroup", id: group.id } })}
-		>
-			Send
-		</button>
-	);
-}
+import { plural, useDeleteGroup, useSendGroup } from "./useCountGroups";
+import "./SavedCountList.css";
 
 interface CountGroupPageProps {
 	group: CellCountGroup;
@@ -60,6 +22,7 @@ function CountGroupPage({ group, onBack, onShow }: CountGroupPageProps) {
 	const { canEdit } = useCollectionContext();
 	const { showDialog } = useDialogContext();
 	const confirmDelete = useDeleteGroup();
+	const send = useSendGroup();
 	const [mergeInto, setMergeInto] = useState("");
 	const others = groups.filter((g) => g.id !== group.id);
 	const target = others.find((g) => g.id === mergeInto);
@@ -98,89 +61,90 @@ function CountGroupPage({ group, onBack, onShow }: CountGroupPageProps) {
 	};
 
 	return (
-		<div className="select-tab">
-			<button type="button" className="select-back" onClick={onBack}>
-				<Icon svg={chevronLeftSvg} size={12} />
-				Saved
-			</button>
-			<section className="select-section">
-				{canEdit ? (
-					<input
-						className="select-page-name"
-						aria-label="Group name"
-						value={name}
-						maxLength={64}
-						onChange={(e) => setName(e.target.value)}
-						onBlur={saveName}
-						onKeyDown={(e) => {
-							if (e.key === "Enter") e.currentTarget.blur();
-						}}
-					/>
-				) : (
-					<h2 className="select-page-title">{group.name}</h2>
-				)}
-				<div className="select-count-row">
-					<span className="select-count">{plural(group.count)}</span>
-					<button type="button" className="select-button" disabled={group.count === 0} onClick={onShow}>
-						Show in the list
-					</button>
-				</div>
-			</section>
-			<section className="select-section">
-				<h3 className="select-heading">Notes</h3>
-				{canEdit ? (
-					<textarea
-						className="select-notes"
-						aria-label="Group notes"
-						rows={4}
-						maxLength={10000}
-						value={notes}
-						onChange={(e) => setNotes(e.target.value)}
-						onBlur={saveNotes}
-					/>
-				) : (
-					<p className="select-hint">{group.notes || "No notes."}</p>
-				)}
-			</section>
-			<SendGroup group={group} wide />
-			{canEdit && others.length > 0 && (
-				<section className="select-section">
-					<h3 className="select-heading">Merge</h3>
-					<div className="select-row">
-						<select aria-label="Merge into" value={mergeInto} onChange={(e) => setMergeInto(e.target.value)}>
-							<option value="">Into…</option>
-							{others.map((g) => (
-								<option key={g.id} value={g.id}>
-									{g.name}
-								</option>
-							))}
-						</select>
-						<button type="button" className="select-button" disabled={!target} onClick={confirmMerge}>
-							Merge
+		<>
+			<BackBar onBack={onBack}>
+				{canEdit && <MoreMenu label={`More for ${group.name}`} items={[{ label: "Delete group", danger: true, onSelect: () => confirmDelete(group, onBack) }]} />}
+			</BackBar>
+			<div className="pn-cols cc-cols themed-scroll">
+				<CountSection className="cc-form">
+					{canEdit ? (
+						<label className="cc-field">
+							Group name
+							<input
+								className="pn-field"
+								value={name}
+								maxLength={64}
+								onChange={(e) => setName(e.target.value)}
+								onBlur={saveName}
+								onKeyDown={(e) => {
+									if (e.key === "Enter") e.currentTarget.blur();
+								}}
+							/>
+						</label>
+					) : (
+						<h2 className="cc-title">{group.name}</h2>
+					)}
+					<div className="cc-row">
+						<span className="pn-meta">{plural(group.count)}</span>
+						<button type="button" className="pn-btn cc-small" disabled={group.count === 0} onClick={onShow}>
+							Show in the list
 						</button>
 					</div>
-				</section>
+				</CountSection>
+				<CountSection title="Notes">
+					{canEdit ? (
+						<textarea
+							className="pn-field cc-notes"
+							aria-label="Group notes"
+							rows={4}
+							maxLength={10000}
+							value={notes}
+							onChange={(e) => setNotes(e.target.value)}
+							onBlur={saveNotes}
+						/>
+					) : (
+						<p className="cc-text">{group.notes || "No notes"}</p>
+					)}
+				</CountSection>
+				{canEdit && others.length > 0 && (
+					<CountSection title="Merge">
+						<div className="cc-row">
+							<select className="pn-field cc-grow" aria-label="Merge into" value={mergeInto} onChange={(e) => setMergeInto(e.target.value)}>
+								<option value="">Into…</option>
+								{others.map((g) => (
+									<option key={g.id} value={g.id}>
+										{g.name}
+									</option>
+								))}
+							</select>
+							<button type="button" className="pn-btn" disabled={!target} onClick={confirmMerge}>
+								Merge
+							</button>
+						</div>
+						<p className="pn-meta">History can undo this</p>
+					</CountSection>
+				)}
+			</div>
+			{send && (
+				<div className="pn-foot cc-foot">
+					<button
+						type="button"
+						className="pn-btn pn-btn-primary"
+						disabled={group.count === 0}
+						title={group.count === 0 ? "There's nothing in it to send" : undefined}
+						onClick={() => send(group)}
+					>
+						Send
+					</button>
+				</div>
 			)}
-			{canEdit && (
-				<button type="button" className="select-button select-button--danger select-button--wide" onClick={() => confirmDelete(group, onBack)}>
-					Delete group
-				</button>
-			)}
-		</div>
+		</>
 	);
 }
 
-interface CountGroupsProps {
-	// Opens a group's page in place of the list.
-	onOpen: (groupId: string) => void;
-}
-
-// The collection's groups of counts, above the Saved list. Folded away until
-// it's wanted, since most of the time the list is what you came for.
-function CountGroups({ onOpen }: CountGroupsProps) {
-	const { groups, createGroup } = useCellCountGroupContext();
-	const { canEdit } = useCollectionContext();
-	const confirmDelete = useDeleteGroup();
+// Naming a new group, at the top of the Saved list.
+function NewGroupForm({ onDone }: { onDone: () => void }) {
+	const { createGroup } = useCellCountGroupContext();
 	const [name, setName] = useState("");
 	const [busy, setBusy] = useState(false);
 
@@ -189,54 +153,39 @@ function CountGroups({ onOpen }: CountGroupsProps) {
 		if (!tidy || busy) return;
 		setBusy(true);
 		createGroup(tidy)
-			.then(() => setName(""))
+			.then(() => {
+				setName("");
+				onDone();
+			})
 			.catch(() => {})
 			.finally(() => setBusy(false));
 	};
 
 	return (
-		<details className="saved-count-groups">
-			<summary className="select-heading saved-count-groups-title">Groups ({groups.length})</summary>
-			{groups.length === 0 && !canEdit && <p className="select-hint">No groups in this collection.</p>}
-			{groups.length > 0 && (
-				<ul className="select-groups">
-					{groups.map((group) => (
-						<li key={group.id} className="select-group">
-							<button type="button" className="select-group-name" title={`Open ${group.name}`} onClick={() => onOpen(group.id)}>
-								{group.name}
-							</button>
-							<span className="select-group-count">{plural(group.count)}</span>
-							<SendGroup group={group} />
-							{canEdit && (
-								<button
-									type="button"
-									className="select-icon-button select-icon-button--danger"
-									aria-label={`Delete ${group.name}`}
-									onClick={() => confirmDelete(group)}
-								>
-									×
-								</button>
-							)}
-						</li>
-					))}
-				</ul>
-			)}
-			{canEdit && (
-				<form
-					className="select-row saved-count-groups-new"
-					onSubmit={(e) => {
-						e.preventDefault();
-						make();
-					}}
-				>
-					<input aria-label="New group name" placeholder="New group" value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
-					<button type="submit" className="select-button select-button--accent" disabled={busy || !name.trim()}>
-						Add
-					</button>
-				</form>
-			)}
-		</details>
+		<form
+			className="cc-strip"
+			onSubmit={(e) => {
+				e.preventDefault();
+				make();
+			}}
+		>
+			<input
+				className="pn-field cc-grow"
+				aria-label="New group name"
+				placeholder="New group"
+				value={name}
+				maxLength={64}
+				autoFocus
+				onChange={(e) => setName(e.target.value)}
+				onKeyDown={(e) => {
+					if (e.key === "Escape") onDone();
+				}}
+			/>
+			<button type="submit" className="pn-btn pn-btn-primary" disabled={busy || !name.trim()}>
+				Add
+			</button>
+		</form>
 	);
 }
 
-export { CountGroupPage, CountGroups };
+export { CountGroupPage, NewGroupForm };

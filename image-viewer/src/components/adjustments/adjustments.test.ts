@@ -5,6 +5,7 @@ import {
 	parseAdjustments,
 	serializeAdjustments,
 	withUpdatedAdjustments,
+	isDefaultAdjustments,
 	type ImageAdjustmentValues,
 } from "./adjustments";
 
@@ -109,5 +110,15 @@ describe("withUpdatedAdjustments", () => {
 		expect(updated.slideId).toBe("slide-1");
 		expect(updated.created).toBe("2026-01-01T00:00:00.000Z");
 		expect(parseAdjustments(updated.adjustments)).toEqual(values);
+	});
+});
+
+describe("isDefaultAdjustments", () => {
+	it("is true for the defaults", () => {
+		expect(isDefaultAdjustments({ ...DEFAULT_ADJUSTMENTS })).toBe(true);
+	});
+
+	it("is false once any one value moves", () => {
+		expect(isDefaultAdjustments({ ...DEFAULT_ADJUSTMENTS, blue: 1.2 })).toBe(false);
 	});
 });

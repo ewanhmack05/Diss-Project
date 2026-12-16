@@ -27,6 +27,7 @@ any edge of the screen - two panels on the same edge split it evenly.
 - **Annotations** - **Free Form**, **Select** and **Saved** tabs
   - Six shape tools: line, freehand, polygon, arrow, rectangle, circle, plus
     line thickness, line style (solid/dashed) and a colour palette
+  - On a tablet one finger or a pen draws, and two fingers pan and zoom
   - Finishing a shape opens a label + colour form. While it's open, the shape
     can be dragged to reposition it before saving (an OL `Translate`
     interaction)
@@ -34,6 +35,9 @@ any edge of the screen - two panels on the same edge split it evenly.
   - Annotations can be drawn anywhere, including outside the slide's border
   - Other people's shapes show while they draw them, and while they sit
     waiting to be named, tagged with their name in their presence colour
+  - Hovering a saved annotation on the map shows its details in a small box -
+    area and perimeter (length for a line), group, and what its Saved row has.
+    With no tool on, clicking one opens its row on the **Saved** tab
   - **Saved** lists the slide's annotations; opening one shows an edit form
     for its label, notes and colour, with Delete. Label and notes are shared
     live with anyone else who has the same annotation open - a
@@ -41,9 +45,10 @@ any edge of the screen - two panels on the same edge split it evenly.
     box both keep their text (`src/components/realtime/sharedFields.ts`).
     Everything saves as it changes, each person saving only what they typed
     (`src/components/realtime/ownText.ts`); the form lists who else is editing
-  - **Saved** shows 50 a page, newest first, with search done by
-    annotation-store across all of them. The map still loads every
-    annotation - only the list pages. The page size is `SAVED_PAGE_SIZE` in
+  - **Saved** lists every group, folded, with how many are in it. Opening one
+    shows everything in it, newest first, 50 a page with a pager of its own,
+    so a big group never pushes the others out of sight. A search or filter
+    opens the groups with matches. The page size is `SAVED_PAGE_SIZE` in
     `src/components/saved/paging.ts`, shared with saved cell counts
   - **Saved**'s Filter narrows by who saved it, shape, colour, group, notes
     and date. While it's open the map only draws what the search and
@@ -60,16 +65,17 @@ any edge of the screen - two panels on the same edge split it evenly.
   with a running tally, dot size and colour options, and an optional region
   of interest box. Saved counts can be reopened and viewed on the slide.
   A saved count's label and notes are shared live and autosave, the same
-  as annotations. Saved counts page and search the same way. A count's dots
+  as annotations. Saved counts are listed, paged and searched the same way. A count's dots
   load only when it's viewed on the map - the list and the edit form use
   the colour and placed-by summary annotation-store sends instead
 - **Gallery** - every slide the tiler has, as cards (size, zoom, real size,
   channels, collections, who's on it) or a filmstrip, and going to another
-  without a reload. Docked it's always a filmstrip. Asks first if you'd lose
+  without a reload. Which one is your own setting, in the user panel. Asks first if you'd lose
   something - see [docs/gallery.md](../docs/gallery.md)
 - **Rotate** - rotate the slide view
 - **Ruler** - measure a straight-line distance, shown in µm using the slide's
-  microns-per-pixel, or in pixels
+  microns-per-pixel, or in pixels. Right-click a measurement to convert it
+  to an annotation named with its length, in a Measurements group
 - **Image Adjustments** - brightness, contrast and gamma, applied in the
   WebGL tile layer's shader. Settings can be saved as named presets
 - **RealTime** - **Session** and **Users** tabs (and **Active** and
@@ -111,7 +117,9 @@ any edge of the screen - two panels on the same edge split it evenly.
   `tools` the viewer is given, since signing out is in it. **Account** and
   **Wheel** tabs
   - **Account** - who you're signed in as, **Switch user** and **Sign out**
-    (**Sign in** and **Leave** for a guest)
+    (**Sign in** and **Leave** for a guest). **Preferences** has the theme
+    (dark, light or the computer's), and how the gallery and Messages are
+    laid out, saved like the wheel's slots (`src/context/ChoicePreference.tsx`)
   - **Wheel** - what each of the shortcut wheel's 8 slots does
     (`src/components/user-panel/`)
 - **Shortcut wheel** - right-click the slide for a ring of 8 shortcuts
@@ -123,6 +131,11 @@ any edge of the screen - two panels on the same edge split it evenly.
   store can't be reached. Shift+right-click still gets the
   browser's menu. See [docs/shortcut-wheel.md](../docs/shortcut-wheel.md)
   (`src/components/shortcut-wheel/`)
+- **Right-click menus** - right-click a saved annotation, cell count, group,
+  collection, gallery slide or measurement for what you can do with it, the
+  same as its more button. See
+  [docs/breakdown/image-viewer.md](../docs/breakdown/image-viewer.md#right-click-menus)
+  (`src/components/panel/RightClickMenu.tsx`)
 - **Depth** - moving through a volume's slices: serial sections lined up on
   one canvas (see [docs/zstack.md](../docs/zstack.md)). The button's only
   there when the slide has more than one slice, and the panel closes itself
@@ -228,6 +241,7 @@ the slide's own tile route, the same URLs as before volumes.
 ```bash
 npm install
 npm run dev     # http://localhost:5173 - passes --host, so it's also reachable on your LAN IP
+npm start       # builds it and serves that on the same address - quicker from other machines, no hot reload
 npm test        # vitest
 npm run lint    # oxlint
 ```

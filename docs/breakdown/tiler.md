@@ -284,8 +284,9 @@ came from.
   JPEG without being laid on a colour first, so they come out black.
   Thumbnails are laid on the slide's background colour, so they don't -
   tiles could do the same.
-- **No caching.** Every tile and thumbnail is read and encoded every time. The browser
-  caches what it's seen, but two people looking at the same place both pay
+- **No caching on the server.** Every tile and thumbnail is read and encoded every time. The browser
+  keeps what it's seen for a day (not over the self-signed https, where Chrome
+  caches nothing), but two people looking at the same place both pay
   for it. A response cache or CDN in front would fix it.
 - **CORS allows any origin.** Left over from LAN testing. Needs a real
   origin list before deploying.

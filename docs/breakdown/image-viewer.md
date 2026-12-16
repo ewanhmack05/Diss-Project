@@ -80,7 +80,7 @@ src/
   components/
     MapNode.tsx      the OpenLayers map and everything drawn on it (~1500 lines)
     open-layers/     map, view, tile layer, overview, scale bar, styles, GeoJSON
-    annotation/      Free Form tab (tool picker, name form), Select tab (picking, groups) and Saved tab
+    annotation/      Draw tab (tool picker, name form), Groups tab (picking, groups) and Saved tab
     cell-count/      counter, saved counts, comparison/, shared/
     saved/           paging, search, filters - shared by both Saved lists
     realtime/        Collaboration panel, invite gate, sketches, shared text, autosave
@@ -90,6 +90,7 @@ src/
     presence/        who's here, top left
     rotation/ ruler/ adjustments/   one panel each, plus their maths
     toolbar/         toolbar, draggable panels, docking
+    panel/           the parts every panel is built from - layout by dock state, header buttons, more and right-click menus, the grouped list, panel.css
     colour-picker/   wrapper round the vendored react-colour-palette
     toast/ dialog/   notifications and popups
   icons/             every fixed icon as an .svg file, and Icon.tsx to draw one
@@ -141,8 +142,8 @@ flowchart TD
 | `Presence`                         | Everyone with an account, who's online and what they're doing                                                                                                                                           |
 | `Realtime`                         | The SignalR connection to the session's room - see [realtime-hub.md](realtime-hub.md#10-viewer-side)                                                                                                    |
 | `AnnotationStore`                  | Every annotation in the collection, plus the OpenLayers source they're drawn from. Bulk updates and deletes (each one change set, undone by restoring it), and the Saved list's filter the map draws by |
-| `AnnotationGroup`                  | The collection's groups, and which groups and people are hidden on the map while the Select tab's open                                                                                                  |
-| `AnnotationSelect`                 | What's picked on the Select tab, and box or lasso. Your own, not shared                                                                                                                                 |
+| `AnnotationGroup`                  | The collection's groups, and which groups and people are hidden on the map while the Groups tab's open                                                                                                  |
+| `AnnotationSelect`                 | What's picked on the Groups tab, and box or lasso. Your own, not shared                                                                                                                                 |
 | `CellCountStore`                   | Counts loaded so far (not all - see [section 11](#11-the-saved-lists))                                                                                                                                  |
 | `Draw`                             | Selected shape tool, colour, thickness, line style, the shape waiting to be named, quick draw                                                                                                           |
 | `CellCountDraw`                    | Whether you're counting, the tally, dot size, colour, ROI settings, the count waiting to be saved                                                                                                       |
@@ -153,9 +154,10 @@ flowchart TD
 | `Toast`, `Dialog`, `Event`         | Notifications, popups, and the public `on` callback                                                                                                                                                     |
 
 `MapNode` is the one place that holds the OpenLayers map, so tools that
-need it (cell count undo, ruler clear) ring a counter in their context and
+need it (cell count undo) ring a counter in their context and
 `MapNode` notices it went up - a "request bell" rather than calling the map
-directly.
+directly. The ruler doesn't need one: `MapNode` draws whichever measurement
+the context says is shown.
 
 ## 4. Signing in
 
@@ -415,7 +417,7 @@ again:
 The page stays open and says it's back, keeping the title it opened with.
 If you move to another collection while it's on its way, the rows aren't put
 in the new one's lists. The list reloads after a restore - the restore is a
-change of its own ("Put back a change"). What's picked on the Select tab
+change of its own ("Put back a change"). What's picked on the Groups tab
 forgets anything deleted, so putting it back later doesn't pick it again.
 
 ### The invite gate
@@ -480,7 +482,7 @@ in the table.
 | --------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Slide tiles                       | WebGL    | The image. Brightness, contrast, gamma and colour gains run in its shader                                                                                                                                                                                                                                            |
 | Saved annotations                 | WebGL    | Every annotation in the collection - minus hidden groups and people, and anything the open Saved list's search and filters leave out. Drawn with less detail zoomed out ([LessDetail.ts](../../image-viewer/src/components/open-layers/LessDetail.ts), see [rendering.md](../rendering.md#less-detail-zoomed-out---2026-10-25)) |
-| Selected annotations              | Canvas   | A teal halo round what's picked on the Select tab                                                                                                                                                                                                                                                                    |
+| Selected annotations              | Canvas   | A teal halo round what's picked on the Groups tab                                                                                                                                                                                                                                                                    |
 | Arrowheads                        | Canvas   | The heads of arrow annotations - only with `?renderer=webgl`, ours draws them otherwise                                                                                                                                                                                                                              |
 | Viewed annotation                 | Canvas   | A halo round the one picked with View on map                                                                                                                                                                                                                                                                         |
 | Draw                              | Canvas   | The shape being drawn or waiting to be named                                                                                                                                                                                                                                                                         |
@@ -499,6 +501,30 @@ reopening.
 
 The measured limits (smooth to ~10k annotations, dots fine to 450k+) and
 why are in [rendering.md](../rendering.md).
+
+The annotations layer is kept in step by `showAnnotations`
+([annotationFeatures.ts](../../image-viewer/src/components/open-layers/annotationFeatures.ts)),
+which adds and removes only what's different, so hiding a group, searching or
+someone else's edit leaves everything else as it was. See
+[rendering.md](../rendering.md#our-own-webgl-layer---2026-12-09).
+
+### Hovering an annotation
+
+[AnnotationHover.tsx](../../image-viewer/src/components/annotation/AnnotationHover.tsx)
+shows a box by the pointer with the annotation's label, area and perimeter
+(length for a line), group, and the same details as its open Saved row - both
+come from `annotationFacts`. Sizes are in microns, or pixels when the slide
+doesn't give a pixel size. Where shapes overlap the smallest wins, the same as
+a click on the Select tab.
+
+It shows whenever saved annotations do, but not while a shape tool or the Ruler
+is on, during a cell count, while the map's moving, or on touch. Notes past six
+lines are cut off - the Saved tab has all of them.
+
+With no tool on, a click goes to the annotation on the Saved tab - its group
+opened on the right page (`placeOf`), its row open and scrolled to - opening
+the panel if it's shut. On the Groups tab a click still picks, and while a new
+shape is waiting for its name it does nothing.
 
 ### Coordinates and GeoJSON
 
@@ -536,11 +562,24 @@ sequenceDiagram
 - **Six shapes** - line, freehand, polygon, arrow, rectangle, circle - each
   an OpenLayers `Draw` interaction, with thickness, solid or dashed, and a
   colour from the palette or a custom one.
+- **Fingers and pens.** One finger or a pen draws every shape but the polygon
+  in a single drag; a polygon's corners are tapped in and a drag pans. Two
+  fingers pan and zoom, whatever tool's on - a second one landing part way
+  through a shape throws the shape away and moves the map. While a pen's down
+  other touches are palms and ignored, and it takes over from one that landed
+  first
+  ([OneFinger.ts](../../image-viewer/src/components/open-layers/OneFinger.ts)).
+  It's round the ruler, the box and lasso, and moving an unnamed shape too.
+  A mouse still clicks twice for a two-point shape, or drags with Shift.
 - **The arrowhead follows the sketch** while drawing, not just when done.
 - **Naming.** Finishing opens a label and colour form. While it's open the
   shape can be dragged to move it before saving.
 - **Quick draw** skips the form - every shape drawn while it's on saves
-  straight away with a set label and notes.
+  straight away with a set label, notes and group. The group box suggests the
+  ones there are; a name that isn't one yet is made with the next shape
+  ([groupNamed.ts](../../image-viewer/src/components/annotation/groupNamed.ts)),
+  once, however fast they're drawn. If it can't be made the shape still saves,
+  in no group. On a volume they go on the slice they're drawn on.
 - **Drawing is paused** while the Annotations panel is closed, while a shape
   waits to be named, and while you're counting cells, so one click only
   ever means one thing.
@@ -558,7 +597,7 @@ sequenceDiagram
   one row for the whole edit (see
   [version-control.md](version-control.md#3-change-sets)).
 
-### The Select tab - many at once
+### The Groups tab - many at once
 
 [SelectTab.tsx](../../image-viewer/src/components/annotation/Select/SelectTab.tsx)
 picks annotations on the map to change together. The map side is
@@ -573,6 +612,12 @@ and not shared.
   the smallest one under the click winning. Esc or clicking empty space
   clears. Picked shapes get a teal halo on a canvas layer under the
   annotations. Only while the tab's open and you're not counting cells.
+  The Saved tab has a pick box on each row too, and picks carry between
+  Select and Saved; they clear on Draw, closing the panel or losing edit.
+- **The bulk bar** ([PickedActions.tsx](../../image-viewer/src/components/annotation/Select/PickedActions.tsx))
+  sits at the foot of Select and Saved once anything's picked: Group and
+  Recolour, with Send, taking them out of their groups, clearing and Delete
+  in its menu.
 - **Recolour** and **group** go to `PUT /annotations/bulk` in one request,
   with an update op per annotation for everyone else. On first change wins,
   any someone else changed first are left as they are, and a card says how
@@ -667,7 +712,7 @@ happen in the viewer.
 | Tool                  | How it works                                                                                                                                                                                                                |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Rotate**            | A dial and buttons in the panel, plus OpenLayers' own Alt+Shift+drag and pinch. Map and panel stay in sync both ways, compared with a small tolerance so they don't fight over rounding.                                    |
-| **Ruler**             | A two-point line `Draw`. Distance in µm using the slide's microns per pixel, or pixels without. One measurement at a time; closing the panel clears it.                                                                     |
+| **Ruler**             | A two-point line `Draw`. Distance in µm using the slide's microns per pixel, or pixels without. One line on the map at a time; the panel keeps the last 10 on this slide under Recent, and any of them can be put back on the map. Right-click one to convert it to an annotation. Closing the panel takes the line off; moving slide clears the list. |
 | **Image adjustments** | Brightness, contrast, gamma and red/green/blue gain. Sliders update WebGL style variables on the tile layer - no shader rebuild, so dragging is smooth. Settings can be saved as named presets in your personal collection. |
 | **Fullscreen**        | The browser's Fullscreen API.                                                                                                                                                                                               |
 | **RealTime**          | Session and Users tabs - see [section 12](#12-working-together).                                                                                                                                                            |
@@ -732,23 +777,58 @@ flowchart LR
   was. See
   [version-control.md](version-control.md#8-two-people-changing-the-same-thing)
   and [editPolicy.ts](../../image-viewer/src/components/realtime/editPolicy.ts).
-- **Bulk changes** from the Select tab go in one request
+- **Bulk changes** from the Groups tab go in one request
   (`PUT /annotations/bulk`), with an op per annotation for everyone else. A
   bulk delete is shown and sent straight away, and Undo restores it - see
-  [the Select tab](#the-select-tab---many-at-once).
+  [the Groups tab](#the-groups-tab---many-at-once).
 
 `newId()` uses `crypto.randomUUID()` where it exists and builds a v4 UUID
 from `getRandomValues` where it doesn't (plain http from another machine).
 
 ## 11. The Saved lists
 
-Both Saved tabs (annotations and cell counts) page through annotation-store
-rather than loading everything. The shared code is in
+The annotations list is made from the map's copy, which has every annotation.
+Cell counts aren't all loaded, so theirs comes from annotation-store. The
+shared code is in
 [components/saved/](../../image-viewer/src/components/saved).
 
-- **50 a page**, newest first (`SAVED_PAGE_SIZE` in `paging.ts`).
-- **Search and filters run on the server**, across every row, not just the
-  page. Typing waits 250ms after the last key before asking.
+Both used to fetch the newest 50 and then group those, so an older group of
+132 could show one row, or be pages away. Now:
+
+- **Every group is listed**, empty ones too, folded to begin with and with its
+  full count. Ungrouped is last. With only one to show, it starts open.
+- **Each group has its own pages** of 50 (`SAVED_PAGE_SIZE`), so opening one
+  shows everything in it and nothing moves to another page.
+- **A group's name stays at the top** while its rows scroll, so a long one can
+  be folded from anywhere in it.
+- **A search or filter** leaves only the groups with matches, opens them, and
+  their counts become the number of matches.
+- What's open and which page each is on are kept through Edit and History.
+
+Annotations are grouped by `savedSections` in
+[sections.ts](../../image-viewer/src/components/annotation/Saved/sections.ts).
+For cell counts, `GET /cellcounts/groups` says how many match in each group
+(`useGroupCounts`), and each open group fetches its own page
+([CountGroupRows.tsx](../../image-viewer/src/components/cell-count/Saved/CountGroupRows.tsx)).
+A folded group fetches nothing.
+
+- **Grouped the same way** with
+  [GroupedList.tsx](../../image-viewer/src/components/panel/GroupedList.tsx):
+  each group folds, Ungrouped comes last, and a group's swatch is the colour
+  most of its items use (`mostUsedColour` in `grouping.ts`). Every row and
+  group has the same two slots, an eye and a more menu, so they line up. An
+  annotation group's eye hides it on the map (the same as its chip on the On
+  the map tab); a row's crosshair views it. A count's eye shows it on the map,
+  one at a time, so count groups have none. The eye beside the annotations
+  search hides every group in the list, or shows them all again once none are
+  on - searched or filtered, just the groups still listed (`toggledAll` in
+  `layers.ts`). Viewing or editing one in a hidden group shows just that one,
+  and it goes again once you stop.
+- **Right-click a row** for the same menu as its more button, at the pointer:
+  Edit, Add to group (or Move to another group and Take out), History, Send
+  and Delete. See [Right-click menus](#right-click-menus).
+- **Cell count search and filters run on the server**, across every row, not
+  just the page. Typing waits 250ms after the last key before asking.
 - **Filters** - who saved it, shape, colour (palette colours or Custom),
   group (or No group), has notes, has an ROI, date range. The Filter button
   shows how many are on.
@@ -760,29 +840,47 @@ rather than loading everything. The shared code is in
   the map only draws what its search and filters let through
   (`mapFilter` in `AnnotationStoreContext`, checked with the same `passes`
   and `matchesSearch`). Leaving the tab draws everything again.
-- **Live changes merge into the page** (`mergePage`) until the next fetch:
+- **Live changes merge into a page of cell counts** (`mergePage`) until the next fetch:
   an edit shows straight away, a delete drops out, and something new goes to
   the top of page 1 if it passes the filters (and there's no search, since
   whether that matches is the server's call).
 - **Refetch on `revision`.** The stores bump it each time a create or delete
   settles, and a burst of them turns into one refetch.
-- **Deletes come off the counts straight away.** Each fetch remembers the
-  revision it was made at. A bulk delete that hasn't been sent yet (or was
-  sent after that fetch) is taken off its count, if it would have matched
-  the search and filters, until a fetch arrives that already leaves it out -
-  so nothing's taken off twice.
-- **Page kept in range.** Deleting the last row on the last page moves you
+- **Deletes come off the tab's count straight away.** Each fetched total
+  remembers the revision it was made at. A bulk annotation delete that was
+  sent after that is taken off until a fetch arrives that already leaves it
+  out - so nothing's taken off twice.
+- **Page kept in range.** Deleting the last row on a group's last page moves you
   back a page rather than leaving you on an empty one.
 
 ### Annotations vs cell counts
 
-The map still loads **every annotation**, so all of them can be drawn - only
-the list pages. Cell counts aren't drawn unless you View one, so
+The map loads **every annotation**, so all of them can be drawn, and the list
+uses the same copy. Cell counts aren't drawn unless you View one, so
 `CellCountStoreContext` only loads the newest (for the counter's "Recent"
 card) plus whatever pages you go through. List rows come **without dots**,
 with a colour and placed-by summary instead. Dots load only for the count on
 the map, fetched by id if it isn't loaded (e.g. following a host who's
 viewing one you've never paged to).
+
+Both **Groups** tabs are built the same way, on
+[GroupManager.tsx](../../image-viewer/src/components/panel/GroupManager.tsx):
+what's picked at the top, then every group (Ungrouped last) with its swatch,
+how many are in it, an eye and a menu - Add picked, Pick these, Send, Rename
+(in place), Notes and more (the group's own page) and Delete. Opening a group
+lists what's in it, each with a button to take it out, and a lookup to find
+more to add. A new group is made from what's picked, or empty.
+
+- **Annotations** are picked on the map, by box or lasso. A group's eye hides
+  it on the map, the same as its chip on the On the map tab.
+- **Cell counts** are picked with the boxes in Saved - the panel keeps the
+  picks, so they carry to the Groups tab, and New clears them. A group's eye
+  draws every count in it at once (`shownGroups` in `CellCountStoreContext`):
+  it pages the group's counts 500 at a time, then fetches their dots four at a
+  time, as the list leaves dots out. The map keeps each count's dots and only
+  redraws one whose dots change
+  ([shownCounts.ts](../../image-viewer/src/components/cell-count-map/shownCounts.ts)).
+  Yours alone, and cleared when you move collection.
 
 ## 12. Working together
 
@@ -852,6 +950,10 @@ The other tabs:
   the annotation or count they're viewing, and their image adjustments.
   Your own adjustments come back when it ends. Panels and tabs you're busy
   in (part way through drawing or counting) catch up once you're done.
+
+Nobody's viewport box is drawn in Follow or Present, for the host either -
+everyone's in the same place. The same goes for cameras, cuts and boxes in
+the 3D view. Break away from Follow and they come back.
 
 The host can also **ask** everyone, or one person, to look where they are or
 open a panel. It comes up as a toast with Go / Not now.
@@ -941,6 +1043,40 @@ The geometry is in [dock.ts](../../image-viewer/src/components/toolbar/dock.ts),
 and [focusOrder.ts](../../image-viewer/src/components/toolbar/focusOrder.ts),
 all tested without a browser.
 
+### Right-click menus
+
+Right-clicking a row in a panel (or the context menu key on it) opens its menu
+at the pointer. A row's right-click menu and its more button are always the
+same list of `MenuItem`s, so neither can fall behind the other.
+
+| Right-click | Menu |
+| --- | --- |
+| Saved annotation or cell count | Edit, Add to group, Take out of the group, History, Send, Delete. An annotation is deleted straight away with an Undo on the toast; a count asks first, and can be put back from History |
+| A group, a collection, a slide tag | What its more button has |
+| Gallery slide, card or filmstrip | Open, Add tag, Take off a tag, Select (floating only), Copy link. Tagging works docked too |
+| Ruler measurement, or the distance showing | Convert to annotation, Remove |
+| A chip on the On the map tab | Only this one, Show all, Open group |
+
+- `panel/menuItems.ts` - the item type and the group items. An item can do
+  something (`onSelect`), open more choices in the menu's place (`items`) or
+  ask for some text first (`ask`), like a new group's name.
+- `panel/Menu.tsx` - the open menu, for both. Arrow keys, Home and End move
+  through it, right and left go in and back, and Escape gives the focus back.
+  Its keys are caught before the map's, so Escape doesn't also clear what's
+  picked. It's kept on screen with `computePopupPosition`.
+- `panel/RightClickMenu.tsx` - `RightClickRow` for a row, or
+  `useRightClickMenu` for anything else.
+
+Shift+right-click still gets the browser's own menu, and so does a
+right-click in a box you type in. On the map, right-click is the
+[shortcut wheel](../shortcut-wheel.md).
+
+**Converting a measurement** saves a line between its two points, named with
+its length ("7.3 mm"), in the colour and line the Draw tab is set to and on the
+slice it was measured on (`ruler/rulerAnnotation.ts`). It goes in the
+**Measurements** group, made the first time it's needed. The measurement goes, and
+Annotations opens on Saved, since annotations only show while that panel's open.
+
 ## 14. Events, toasts and popups
 
 - **`on` callback.** `App` takes an `on(event, payload)` prop, so a page
@@ -977,18 +1113,20 @@ a live map.
 | open-layers | OpenLayers, Styles, GeoJSON                                                                                  | Zoom ladder, styles, GeoJSON round trips                                                                                                                                                                           |
 | realtime    | realtime, sharedFields, ownText, sharedTyping, textMerge, storedText, putText, textSaves, sketch, editPolicy | `applyOp`, caret moves, Yjs merges, sketch simplifying; which of a shared box is yours to save and when, simulated with people, a store and a hub; reading a 409, the conflict card's wording, saves one at a time |
 | cell-count  | CellCountDots, CellCountView, compare, sharedCount                                                           | Dot parsing, view extent, comparison matching, double counts                                                                                                                                                       |
-| saved       | paging, filters, savedBy, savedDates, sheetPlacement, useSavedTotal                                          | Page maths, `mergePage` (pending deletes too), filter query strings, live filtering, search matching, the tab label, History's day headings and times                                                              |
+| saved       | paging, filters, savedBy, savedDates, sheetPlacement, useSavedTotal                                          | Page maths, `mergePage`, filter query strings, live filtering, search matching, the tab label, History's day headings and times                                                              |
 | annotation  | selection, bulk                                                                                              | Fully inside a box or lasso, which shape a click is on; batches and one change set per bulk change                                                                                                                 |
 | collections | collectionGeoJson, history                                                                                   | Export and import, y flipping, QuPath-style files, groups, what's skipped; History labels, icons, initials, what's still deleted, day headings, who can put back, the ops sent                                     |
 | toolbar     | dock, focusOrder, panelPlacement                                                                             | Docking, splitting, stacking, placing                                                                                                                                                                              |
-| other       | adjustments, rotation, ruler, popupPosition, presence, newId, icons                                          | Clamping, angles, distances, out-of-order presence, every icon is a file with a viewBox and no fixed colour                                                                                                        |
+| panel       | menuItems, grouping, panelLayout | Group items in a menu, following a path through it, grouping rows, layout by dock state |
+| other       | adjustments, rotation, ruler, rulerAnnotation, popupPosition, presence, newId, icons                                          | Clamping, angles, distances, out-of-order presence, every icon is a file with a viewBox and no fixed colour                                                                                                        |
 
 CI (`.github/workflows/image-viewer.yml`) runs lint (oxlint), tests and a
 build on every push that touches the viewer.
 
 ## 16. Known gaps
 
-- **The map loads every annotation.** Zoomed out it now draws a simplified
+- **The map loads every annotation.** Your own are kept while you're in a
+  session, so only the first load is a wait. Zoomed out it now draws a simplified
   copy, which cuts what the GPU draws at the fitted view to about a fifth,
   but the whole collection is still loaded and held. Loading by extent is
   the rest - see [rendering.md](../rendering.md#what-would-move-the-limits).
@@ -1027,8 +1165,8 @@ build on every push that touches the viewer.
 | Optimistic write   | Showing a change before the server has confirmed it                                         |
 | Revision           | A counter the stores bump when a save settles, so the Saved list knows to refetch           |
 | Shared collection  | Someone's own collection they've let anyone signed in look at, read-only                    |
-| Group              | A named set of annotations in a collection, with notes - made and managed on the Select tab |
-| Picked             | Annotations selected on the Select tab, to change together                                  |
+| Group              | A named set of annotations in a collection, with notes - made and managed on the Groups tab |
+| Picked             | Annotations selected on the Groups tab, to change together                                  |
 | OIDC / PKCE        | The sign-in standard Keycloak speaks, and the extra check that makes it safe in a browser   |
 | Present / Follow   | Navigation modes where your view follows the host's                                         |
 | Dock               | Snapping a panel to an edge of the screen                                                   |

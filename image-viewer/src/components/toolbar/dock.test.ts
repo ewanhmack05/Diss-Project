@@ -189,6 +189,11 @@ describe("openDockAssignments", () => {
 });
 
 describe("edgeSizeEm", () => {
+	it("keeps the full depth for the gallery's cards", () => {
+		expect(edgeSizeEm("bottom", ["gallery-panel"], false)).toBe(21);
+		expect(edgeSizeEm("bottom", ["gallery-panel"], true)).toBe(14);
+	});
+
 	it("is the usual size for any panel but the gallery", () => {
 		expect(edgeSizeEm("left", ["annotations-panel"])).toBe(20);
 		expect(edgeSizeEm("bottom", ["annotations-panel"])).toBe(21);

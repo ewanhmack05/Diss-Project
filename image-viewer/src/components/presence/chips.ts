@@ -27,4 +27,7 @@ function matchesName(participant: Participant, search: string): boolean {
 	return term === "" || participant.displayName.toLowerCase().includes(term);
 }
 
-export { splitChips, peopleByName, matchesName };
+// On everyone's name while viewportsHidden - switching a box would do nothing.
+const HIDDEN_TITLE = "Viewports are hidden while following or presenting";
+
+export { HIDDEN_TITLE, splitChips, peopleByName, matchesName };

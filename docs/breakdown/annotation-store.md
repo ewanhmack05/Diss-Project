@@ -329,7 +329,7 @@ in [guests.md](../guests.md).
   guest token is a 401 on every endpoint unless it's marked `AllowGuests()`.
   Only these are: `GET /collections?slideId=`, `/collections/{id}/membership`,
   `/annotations` (and `/total`, `/facets`), `/cellcounts` (and `/total`,
-  `/facets`, `/{id}`) and `/annotationgroups`. Every write, presets, exports
+  `/facets`, `/groups`, `/{id}`) and `/annotationgroups`. Every write, presets, exports
   and invites stay out of reach.
 - **Same check as everyone.** `RoleAsync` gives a guest Viewer on the session
   in their token, if it's a session, and nothing on anything else - so

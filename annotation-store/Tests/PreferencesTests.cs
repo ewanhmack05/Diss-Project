@@ -54,6 +54,36 @@ public class PreferencesTests : IClassFixture<CellCountApiFactory>
     }
 
     [Fact]
+    public async Task Gallery_view_is_kept_apart_from_the_wheel()
+    {
+        var ann = As(NewUser("ann"));
+        (await PutAsync(ann, Slots)).EnsureSuccessStatusCode();
+        (await PutAsync(ann, "filmstrip", "/preferences/galleryView")).EnsureSuccessStatusCode();
+
+        Assert.Equal("filmstrip", (await GetAsync(ann, "/preferences/galleryView")).Value!.Value.GetString());
+        Assert.Equal(Slots, (await GetAsync(ann)).Value!.Value.Deserialize<string?[]>());
+    }
+
+    [Fact]
+    public async Task Messages_view_is_a_key_of_its_own()
+    {
+        var ann = As(NewUser("ann"));
+        (await PutAsync(ann, "filmstrip", "/preferences/galleryView")).EnsureSuccessStatusCode();
+        (await PutAsync(ann, "expanded", "/preferences/messagesView")).EnsureSuccessStatusCode();
+
+        Assert.Equal("expanded", (await GetAsync(ann, "/preferences/messagesView")).Value!.Value.GetString());
+        Assert.Equal("filmstrip", (await GetAsync(ann, "/preferences/galleryView")).Value!.Value.GetString());
+    }
+
+    [Fact]
+    public async Task Theme_is_kept()
+    {
+        var ann = As(NewUser("ann"));
+        (await PutAsync(ann, "light", "/preferences/theme")).EnsureSuccessStatusCode();
+        Assert.Equal("light", (await GetAsync(ann, "/preferences/theme")).Value!.Value.GetString());
+    }
+
+    [Fact]
     public async Task Saving_again_replaces_it()
     {
         var ann = As(NewUser("ann"));

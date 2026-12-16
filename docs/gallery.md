@@ -11,9 +11,17 @@ A toolbar button, second after fullscreen, opens a panel like any other.
 | Where the panel is      | What it shows                                                                                                           |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Floating, cards         | A card per slide - picture, name, size in pixels, max zoom and µm per pixel, real size, kind and channels, file size, collections, live sessions, who's on it now. 24 to a page |
-| Floating, filmstrip     | Pictures only in a row, with the name in a bar under each. The button at the top switches between the two              |
-| Docked left or right    | Always a filmstrip, running down the edge                                                                                |
-| Docked top or bottom    | Always a filmstrip, running along the edge, with the search box and Filter button down its left                         |
+| Floating, filmstrip     | Pictures only in a long row (the panel is 44em, or the window less 2em), with the name in a bar under each             |
+| Docked left or right    | Cards in one column, picture on top, or a filmstrip, running down the edge                                               |
+| Docked top or bottom    | Cards in one row (21em each, scrolling sideways), or a filmstrip, running along the edge, with search and Filter down its left |
+
+Cards or filmstrip is your own setting - **Gallery view** under Preferences
+in the user panel's Account tab, cards to start with. It's the
+`galleryView` preference in annotation-store (`context/ChoicePreference.tsx`,
+saved the same way as the shortcut wheel): signed in it follows you to any
+browser, with a copy in this browser that shows straight away; a change the
+store didn't get is marked unsynced and sent again next time, and a failed
+save shows the usual settings toast. A guest's is kept for the tab only.
 
 Down the side the pictures are smaller and a fixed size (8em). Along the top
 or bottom they're as big as fits over the scrollbar - the list is a size
@@ -27,9 +35,10 @@ shrinks to fit - 11em at the sides, 14em along the top or bottom, against
 with another panel and it goes back to the usual size, since that panel needs
 the room.
 
-A filmstrip has the arrows on a ribbon floating over the bottom of it, with
-"3 of 4" between them. Along the top or bottom it sits just above the
-scrollbar, so all of the scrollbar can be dragged. The open slide has an outline, and a dot by a
+A filmstrip's arrows, with "3 of 4" between them, sit in the header next
+to the title when it runs sideways (floating, or along the top or bottom),
+and on a ribbon under the strip down a side. Along the top or bottom the
+open slide's details - the same as its card - are in a column on the right. The open slide has an outline, and a dot by a
 name means someone's working on it now - a live session you're in, or
 someone online with it open.
 
@@ -45,6 +54,10 @@ left black squares in the strip whenever the tiler was busy or restarting,
 until the page was reloaded. Checked by stopping the tiler while a page of
 cards loaded and starting it again: every first try and `try=1` got a 502,
 every `try=2` loaded, none fell back.
+
+Right-click a slide to open it, add or take off a tag, select it, or copy a
+link to it (`?slide=`, without any invite in the address now). Selecting is
+floating only; the rest works docked too.
 
 Slides can be tagged, and the Filter sheet narrows by tags - see
 [slide-tags.md](slide-tags.md).
@@ -260,7 +273,8 @@ the hub, and the viewer's move becoming two-way.
   dock side, moving along, thumbnail retries), `gallery/galleryFilters.test.ts`
   (search, every filter, chip counts, arrows over what's showing, pages),
   `gallery/slideTags.test.ts` (tags on slides, picking, a sent tag, history
-  lines, the calls), `gallery/stripLayout.test.ts` (the CSS that keeps the bottom strip's
+  lines, the calls), `gallery/slideMenu.test.ts` (what's in a slide's right-click
+  menu, docked and for a guest), `gallery/stripLayout.test.ts` (the CSS that keeps the bottom strip's
   scrollbar in reach), `saved/sheetPlacement.test.ts` (the sheet coming up
   from the bottom dock), `gallery/moving.test.ts` (what the popup says),
   `open-layers/OpenLayers.test.ts` (each slide's own extent and ladder)

@@ -4,13 +4,18 @@ import { useDialogContext } from "../../context/DialogContext";
 import { useMessagingContext } from "../../context/MessagingContext";
 import { useToastContext } from "../../context/ToastContext";
 import Icon from "../../icons/Icon";
+import closeSvg from "../../icons/close.svg?raw";
 import paperclipSvg from "../../icons/paperclip.svg?raw";
+import peopleSvg from "../../icons/people.svg?raw";
 import sendSvg from "../../icons/send.svg?raw";
 import { newId } from "../../newId";
 import { censorText } from "../../textFilter";
+import { initials } from "../collections/history/history";
+import MoreMenu from "../panel/MoreMenu";
 import { dayHeading, formatTime } from "../saved/savedDates";
 import AttachmentCard from "./AttachmentCard";
 import SendMenu from "./SendMenu";
+import { messageBoxHeight } from "./messageBox";
 import {
 	BODY_COUNT_FROM,
 	MAX_BODY,
@@ -55,6 +60,7 @@ function ConversationView({ target, conversation, title, readOnlyNote, canDelete
 	const [sending, setSending] = useState(false);
 	const [menuOpen, setMenuOpen] = useState(false);
 	const scrollRef = useRef<HTMLDivElement>(null);
+	const boxRef = useRef<HTMLTextAreaElement>(null);
 	// Kept until it's gone through, so sending again after a dropped connection
 	// is the same message.
 	const draftId = useRef(newId());
@@ -101,6 +107,18 @@ function ConversationView({ target, conversation, title, readOnlyNote, canDelete
 	}, []);
 
 	useLayoutEffect(keepToBottom, [messages, keepToBottom]);
+
+	// The box grows with what's typed. CSS does it where field-sizing is there;
+	// elsewhere (Firefox) it's set from scrollHeight.
+	useLayoutEffect(() => {
+		const box = boxRef.current;
+		if (!box || (typeof CSS !== "undefined" && CSS.supports("field-sizing", "content"))) return;
+		const style = getComputedStyle(box);
+		const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+		const edges = padding + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+		box.style.height = "auto";
+		box.style.height = `${messageBoxHeight(box.scrollHeight - padding, parseFloat(style.lineHeight), edges)}px`;
+	}, [body]);
 
 	const older = () => {
 		if (!conversationId) return;
@@ -154,8 +172,8 @@ function ConversationView({ target, conversation, title, readOnlyNote, canDelete
 			title: deleteLabel,
 			message:
 				target.kind === "direct"
-					? "It goes from your list. They keep their copy, and it comes back if either of you writes again."
-					: "This removes the chat for everyone in the session, and nothing can bring it back.",
+					? "It goes from your list. They keep their copy, and it comes back if either of you writes."
+					: "Gone for everyone in the session. Can't be undone.",
 			actions: [
 				{
 					label: "Delete",
@@ -174,51 +192,49 @@ function ConversationView({ target, conversation, title, readOnlyNote, canDelete
 		setMessages((current) => current.map((m) => (m.id === messageId ? { ...m, attachment } : m)));
 
 	return (
-		<div className="messages-chat">
-			<header className="messages-chat-top">
-				<h3 className="messages-chat-title" title={title}>
+		<div className="ms-chat">
+			<header className="ms-chat-top">
+				<span className={`ms-avatar${target.kind === "session" ? " ms-avatar-session" : ""}`}>
+					{target.kind === "session" ? <Icon svg={peopleSvg} size={14} /> : initials(title)}
+				</span>
+				<h3 className="ms-chat-title" title={title}>
 					{title}
 				</h3>
 				{canDelete && conversationId && (
-					<button type="button" className="messages-button" onClick={confirmDelete}>
-						Delete
-					</button>
+					<MoreMenu label="Conversation options" items={[{ label: deleteLabel, onSelect: confirmDelete, danger: true }]} />
 				)}
 			</header>
 
 			<div
 				ref={scrollRef}
-				className="messages-scroll"
+				className="ms-scroll themed-scroll"
 				onScroll={(e) => {
 					const scroller = e.currentTarget;
 					stickToBottom.current = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40;
 				}}
 			>
 				{messages.length < total && (
-					<button type="button" className="messages-button messages-older" onClick={older}>
+					<button type="button" className="pn-btn ms-small ms-older" onClick={older}>
 						Older messages
 					</button>
 				)}
-				{problem && <p className="messages-note">{problem}</p>}
-				{!problem && messages.length === 0 && (!conversationId || loaded) && (
-					<p className="messages-note">{conversationId ? "No messages yet." : `Write something to start talking to ${title}.`}</p>
-				)}
+				{problem && <p className="pn-empty">{problem}</p>}
+				{!problem && messages.length === 0 && (!conversationId || loaded) && <p className="pn-empty">No messages yet.</p>}
 				{messages.map((message, index) => {
 					const mine = message.fromUserId === user.id;
 					const before = messages[index - 1];
 					const newDay = !before || dayHeading(before.sent) !== dayHeading(message.sent);
 					const starts = newDay || startsRun(before, message);
 					return (
-						<div key={message.id}>
-							{newDay && <p className="messages-day">{dayHeading(message.sent)}</p>}
-							<div className={`messages-message${mine ? " messages-message--mine" : ""}${starts ? " messages-message--starts" : ""}`}>
+						<div key={message.id} className="ms-message-wrap">
+							{newDay && <p className="pn-meta ms-day">{dayHeading(message.sent)}</p>}
+							<div className={`ms-message${mine ? " ms-message-mine" : ""}${starts ? " ms-message-starts" : ""}`}>
 								{starts && (
-									<span className="messages-from">
-										<span className="messages-from-name">{mine ? "You" : censorText(message.fromName)}</span>{" "}
-										<time dateTime={message.sent}>{formatTime(message.sent)}</time>
+									<span className="pn-meta ms-from">
+										<b>{mine ? "You" : censorText(message.fromName)}</b> <time dateTime={message.sent}>{formatTime(message.sent)}</time>
 									</span>
 								)}
-								{message.body && <p className="messages-body">{censorText(message.body)}</p>}
+								{message.body && <p className="ms-bubble">{censorText(message.body)}</p>}
 								{message.attachment && (
 									<AttachmentCard
 										message={message}
@@ -235,59 +251,54 @@ function ConversationView({ target, conversation, title, readOnlyNote, canDelete
 			</div>
 
 			{readOnlyNote ? (
-				<p className="messages-note messages-read-only">{readOnlyNote}</p>
+				<p className="pn-foot pn-note">{readOnlyNote}</p>
 			) : (
-				<div className="messages-write">
+				<div className="pn-foot ms-write">
 					{menuOpen && <SendMenu offerInvite={target.kind === "direct"} onPick={setStaged} onClose={() => setMenuOpen(false)} />}
 					{staged && (
-						<div className="messages-staged">
-							<span className="messages-staged-label" title={staged.label}>
+						<span className="ms-staged">
+							<span className="ms-staged-label" title={staged.label}>
 								{staged.label}
 							</span>
-							<button type="button" className="messages-icon-button" aria-label="Don't send this" onClick={() => setStaged(null)}>
-								×
+							<button type="button" className="ms-unstage" aria-label="Don't send this" onClick={() => setStaged(null)}>
+								<Icon svg={closeSvg} size={12} />
 							</button>
-						</div>
+						</span>
 					)}
 					{body.length >= BODY_COUNT_FROM && (
-						<span className={`messages-count${body.length > MAX_BODY ? " messages-count--over" : ""}`}>
+						<span className={`pn-num ms-count${body.length > MAX_BODY ? " ms-count-over" : ""}`}>
 							{body.length.toLocaleString("en-GB")} / {MAX_BODY.toLocaleString("en-GB")}
 						</span>
 					)}
-					<div className="messages-write-row">
+					<div className="ms-write-row">
 						<button
 							type="button"
-							className="messages-icon-button"
-							title="Attach an area or an invite"
+							className={`pn-ib${menuOpen ? " on" : ""}`}
+							title="Attach"
 							aria-label="Attach an area or an invite"
 							aria-expanded={menuOpen}
 							onClick={() => setMenuOpen((open) => !open)}
 						>
-							<Icon svg={paperclipSvg} size={14} />
+							<Icon svg={paperclipSvg} size={16} />
 						</button>
 						<textarea
-							className="messages-input"
-							rows={2}
+							ref={boxRef}
+							className="pn-field ms-input"
+							rows={1}
 							aria-label="Write a message"
-							placeholder="Write a message"
+							placeholder="Message"
 							value={body}
 							onChange={(e) => setBody(e.target.value)}
 							onKeyDown={(e) => {
-								if (e.key === "Enter" && !e.shiftKey) {
+								if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
 									e.preventDefault();
 									submit();
 								}
 							}}
 						/>
-						<button
-							type="button"
-							className="messages-icon-button messages-icon-button--accent"
-							title="Send"
-							aria-label={sending ? "Sending" : "Send"}
-							disabled={!canSend}
-							onClick={submit}
-						>
-							<Icon svg={sendSvg} size={14} />
+						<button type="button" className="pn-btn pn-btn-primary" aria-label={sending ? "Sending" : "Send"} disabled={!canSend} onClick={submit}>
+							<Icon svg={sendSvg} size={16} />
+							<span className="ms-send-text">Send</span>
 						</button>
 					</div>
 				</div>

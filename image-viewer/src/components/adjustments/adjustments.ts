@@ -66,5 +66,10 @@ function withUpdatedAdjustments<T extends { adjustments: string }>(preset: T, va
 	return { ...preset, adjustments: serializeAdjustments(values) };
 }
 
-export { DEFAULT_ADJUSTMENTS, clampAdjustmentValues, parseAdjustments, serializeAdjustments, withUpdatedAdjustments };
+// Nothing moved off its default - Reset has nothing to do.
+function isDefaultAdjustments(values: ImageAdjustmentValues): boolean {
+	return (Object.keys(DEFAULT_ADJUSTMENTS) as (keyof ImageAdjustmentValues)[]).every((key) => values[key] === DEFAULT_ADJUSTMENTS[key]);
+}
+
+export { DEFAULT_ADJUSTMENTS, isDefaultAdjustments, clampAdjustmentValues, parseAdjustments, serializeAdjustments, withUpdatedAdjustments };
 export type { ImageAdjustmentValues };

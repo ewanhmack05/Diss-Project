@@ -72,7 +72,8 @@ python scripts/run_all.py
 ```
 
 Starts Keycloak, tiler, annotation-store, realtime-hub, messaging and the viewer, shows
-their output together and stops them on Ctrl+C. `--dashboard` adds Grafana,
+their output together and stops them on Ctrl+C. `--network` shows each one's
+port, data in and out, and hits instead. `--dashboard` adds Grafana,
 `--docker` runs the backend in containers. See
 [scripts/README.md](scripts/README.md#running-everything).
 
@@ -148,7 +149,9 @@ the Vite server proxies `/tiler`, `/store`, `/hub` and `/auth` through to the
 services on localhost (see `image-viewer/vite.config.ts`), so they stay off
 the network and no firewall rules are needed for them. `npm run dev` passes
 `--host`, so Vite already listens on every interface. `vite preview` uses
-the same proxy.
+the same proxy and port. Over slow wifi use
+`python scripts/run_all.py --share`, which serves a built viewer - about
+0.5 MB to open rather than 17 MB.
 
 This is the base setup for the real-time collaboration - all of this is
 rough work and to be taken as proof of concept.

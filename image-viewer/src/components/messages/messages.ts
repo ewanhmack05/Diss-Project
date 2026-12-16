@@ -39,7 +39,7 @@ interface Conversation {
 }
 
 // What's kept in a message: the rows themselves, shaped so adding them is an
-// import. Only messaging's size limit applies - it doesn't read them.
+// import. messaging doesn't read them.
 interface SentRows {
 	annotations: Annotation[];
 	cellCounts: CellCount[];
@@ -81,10 +81,7 @@ interface SentSlideTag {
 
 // What's going with a message, before it's sent.
 type Staged =
-	| { label: string; pick: SendPick }
-	| { label: string; invite: true }
-	| { label: string; area: Viewport }
-	| { label: string; slideTag: SentSlideTag };
+	{ label: string; pick: SendPick } | { label: string; invite: true } | { label: string; area: Viewport } | { label: string; slideTag: SentSlideTag };
 
 // Who a conversation's with, before there's necessarily a conversation.
 type ChatTarget = { kind: "direct"; userId: string } | { kind: "session"; sessionId: string };
@@ -92,7 +89,6 @@ type ChatTarget = { kind: "direct"; userId: string } | { kind: "session"; sessio
 // What messaging's limits are - it checks them too.
 const MAX_BODY = 4000;
 const MAX_NAME = 200;
-const MAX_PAYLOAD_BYTES = 5 * 1024 * 1024;
 // The body's counter only shows once it's getting close.
 const BODY_COUNT_FROM = 3500;
 
@@ -201,12 +197,6 @@ function buildPayload(full: FullCollection, pick: SendPick): { name: string; pay
 	};
 }
 
-// Its size if it's over the limit, so it can be turned down before the upload.
-function overLimit(payload: SentRows): number | null {
-	const bytes = new TextEncoder().encode(JSON.stringify(payload)).length;
-	return bytes > MAX_PAYLOAD_BYTES ? bytes : null;
-}
-
 function formatBytes(bytes: number): string {
 	if (bytes < 1024) return `${bytes} bytes`;
 	if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)}KB`;
@@ -304,15 +294,6 @@ function startsRun(before: Message | undefined, message: Message): boolean {
 	return !(gap >= 0 && gap <= RUN_WITHIN_MS);
 }
 
-// Below this there's no room for the list beside a thread you can read. A side
-// dock is 20em. Only when docked: floating, the panel's own width follows the
-// list, so folding it mustn't then stop you unfolding it.
-const ROOM_FOR_THE_LIST_EM = 26;
-
-function isCramped(docked: boolean, widthPx: number, fontSizePx: number): boolean {
-	return docked && widthPx > 0 && widthPx / fontSizePx < ROOM_FOR_THE_LIST_EM;
-}
-
 // What to tell someone when a call to messaging fails.
 function problemText(status: number, detail: string): string {
 	if (status === 0) return "Can't reach messaging - try again";
@@ -327,16 +308,13 @@ function problemText(status: number, detail: string): string {
 export {
 	BODY_COUNT_FROM,
 	MAX_BODY,
-	MAX_PAYLOAD_BYTES,
 	addRequest,
 	attachmentNoun,
 	buildPayload,
 	conversationName,
 	deactivatedName,
 	formatBytes,
-	isCramped,
 	mergeMessages,
-	overLimit,
 	previewOf,
 	problemText,
 	readSentSlideTag,
@@ -344,4 +322,17 @@ export {
 	startsRun,
 	totalUnread,
 };
-export type { Attachment, AttachmentKind, ChatTarget, Conversation, ImportSource, Message, NewAttachment, SendMessage, SendPick, SentRows, SentSlideTag, Staged };
+export type {
+	Attachment,
+	AttachmentKind,
+	ChatTarget,
+	Conversation,
+	ImportSource,
+	Message,
+	NewAttachment,
+	SendMessage,
+	SendPick,
+	SentRows,
+	SentSlideTag,
+	Staged,
+};

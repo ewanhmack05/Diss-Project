@@ -20,28 +20,28 @@
 	padding: 0 0.7em;
 	font-family: var(--sans);
 	font-size: 0.9em;
-	color: var(--chrome-text);
-	background: var(--white-06);
+	color: var(--panel-text);
+	background: var(--panel-raised);
 	border: 1px solid transparent;
 	border-radius: 0.3125rem;
 	cursor: pointer;
 }
 
 .saved-filter-toggle:hover {
-	background: var(--white-10);
+	background: var(--panel-hover);
 }
 
 .saved-filter-toggle:focus-visible {
 	outline: none;
-	border-color: var(--accent);
+	border-color: var(--panel-accent);
 }
 
 .saved-filter-toggle--active {
-	border-color: var(--accent);
+	border-color: var(--panel-accent);
 }
 
 .saved-filter-toggle[aria-expanded="true"] {
-	background: rgba(var(--accent-rgb), 0.15);
+	background: var(--panel-accent-soft);
 }
 
 .saved-filter-badge {
@@ -52,8 +52,8 @@
 	font-weight: 600;
 	line-height: 1.4em;
 	text-align: center;
-	color: var(--chrome-bg-solid);
-	background: var(--accent);
+	color: var(--panel-accent-ink);
+	background: var(--panel-accent);
 	border-radius: 0.7em;
 }
 
@@ -67,21 +67,21 @@
 	display: flex;
 	flex-direction: column;
 	font-family: var(--sans);
-	color: var(--chrome-text);
-	background: var(--chrome-bg-solid);
-	border: 1px solid var(--white-10);
+	color: var(--panel-text);
+	background: var(--panel-bg);
+	border: 1px solid var(--panel-line);
 	border-radius: 0.5rem;
-	box-shadow: 0 0.5em 1.5em var(--black-35);
+	box-shadow: var(--panel-shadow);
 }
 
 /* Joined to the panel on the side they meet. */
 .saved-filter-popup--right {
-	border-left-color: var(--white-06);
+	border-left-color: var(--panel-line);
 	border-radius: 0 0.5rem 0.5rem 0;
 }
 
 .saved-filter-popup--left {
-	border-right-color: var(--white-06);
+	border-right-color: var(--panel-line);
 	border-radius: 0.5rem 0 0 0.5rem;
 }
 
@@ -98,7 +98,7 @@
 .saved-filter-popup-close {
 	display: inline-flex;
 	padding: 0.2em;
-	color: var(--chrome-text-secondary);
+	color: var(--panel-text-2);
 	background: none;
 	border: none;
 	border-radius: 0.25rem;
@@ -106,12 +106,12 @@
 }
 
 .saved-filter-popup-close:hover {
-	color: var(--chrome-text);
-	background: var(--white-06);
+	color: var(--panel-text);
+	background: var(--panel-raised);
 }
 
 .saved-filter-popup-close:focus-visible {
-	outline: 1px solid var(--accent);
+	outline: 1px solid var(--panel-accent);
 }
 
 .saved-filter-popup-body {
@@ -136,13 +136,13 @@
 	font-weight: 600;
 	letter-spacing: 0.05em;
 	text-transform: uppercase;
-	color: var(--chrome-text-secondary);
+	color: var(--panel-text-2);
 }
 
 .saved-filter-empty {
 	margin: 0;
 	font-size: 0.85em;
-	color: var(--chrome-text-secondary);
+	color: var(--panel-text-2);
 }
 
 .saved-filter-chips {
@@ -159,41 +159,41 @@
 	padding: 0.2em 0.5em;
 	font-family: var(--sans);
 	font-size: 0.85em;
-	color: var(--chrome-text);
-	background: var(--white-06);
+	color: var(--panel-text);
+	background: var(--panel-raised);
 	border: 1px solid transparent;
 	border-radius: 0.4em;
 	cursor: pointer;
 }
 
 .saved-filter-chip:hover {
-	background: var(--white-10);
+	background: var(--panel-hover);
 }
 
 .saved-filter-chip:focus-visible {
 	outline: none;
-	border-color: var(--accent);
+	border-color: var(--panel-accent);
 }
 
 .saved-filter-chip--on {
-	color: var(--accent);
-	background: rgba(var(--accent-rgb), 0.15);
-	border-color: var(--accent);
+	color: var(--panel-accent);
+	background: var(--panel-accent-soft);
+	border-color: var(--panel-accent);
 }
 
 .saved-filter-chip--on:hover {
-	background: rgba(var(--accent-rgb), 0.22);
+	background: var(--panel-accent-soft);
 }
 
 /* "No group" - not a group itself, so set apart a little. */
 .saved-filter-chip--plain:not(.saved-filter-chip--on) {
 	font-style: italic;
-	color: var(--chrome-text-secondary);
+	color: var(--panel-text-2);
 }
 
 .saved-filter-count {
 	font-size: 0.85em;
-	color: var(--chrome-text-secondary);
+	color: var(--panel-text-2);
 }
 
 /* Icon-only, one row of six - the name is in the tooltip. */
@@ -222,7 +222,7 @@
 	width: 100%;
 	max-width: 1.5em;
 	padding: 0;
-	border: 1px solid var(--white-22);
+	border: 1px solid var(--panel-line);
 	border-radius: 50%;
 	cursor: pointer;
 }
@@ -236,22 +236,22 @@
 }
 
 .saved-filter-swatch:focus-visible {
-	outline: 2px solid var(--accent);
+	outline: 2px solid var(--panel-accent);
 	outline-offset: 2px;
 }
 
 .saved-filter-swatch--on {
 	opacity: 1;
 	box-shadow:
-		0 0 0 2px var(--chrome-bg-solid),
-		0 0 0 3.5px var(--accent);
+		0 0 0 2px var(--panel-bg),
+		0 0 0 3.5px var(--panel-accent);
 }
 
 /* Any / With / Without joined into one control. */
 .saved-filter-either {
 	display: flex;
 	padding: 0.15em;
-	background: var(--white-06);
+	background: var(--panel-raised);
 	border-radius: 0.3125rem;
 }
 
@@ -260,7 +260,7 @@
 	padding: 0.25em 0;
 	font-family: var(--sans);
 	font-size: 0.85em;
-	color: var(--chrome-text-secondary);
+	color: var(--panel-text-2);
 	background: none;
 	border: none;
 	border-radius: 0.25rem;
@@ -268,16 +268,16 @@
 }
 
 .saved-filter-either-option:hover {
-	color: var(--chrome-text);
+	color: var(--panel-text);
 }
 
 .saved-filter-either-option:focus-visible {
-	outline: 1px solid var(--accent);
+	outline: 1px solid var(--panel-accent);
 }
 
 .saved-filter-either-option--on {
-	color: var(--chrome-text);
-	background: var(--white-10);
+	color: var(--panel-text);
+	background: var(--panel-hover);
 }
 
 /* From and To on their own lines - side by side, two date inputs don't fit
@@ -292,7 +292,7 @@
 	grid-template-columns: 2.6em 1fr;
 	align-items: center;
 	font-size: 0.85em;
-	color: var(--chrome-text-secondary);
+	color: var(--panel-text-2);
 }
 
 .saved-filter-dates input {
@@ -300,16 +300,16 @@
 	padding: 0.25em 0.35em;
 	font-family: var(--sans);
 	font-size: 1em;
-	color: var(--chrome-text);
+	color: var(--panel-text);
 	color-scheme: dark;
-	background: var(--white-06);
+	background: var(--panel-raised);
 	border: 1px solid transparent;
 	border-radius: 0.3125rem;
 }
 
 .saved-filter-dates input:focus {
 	outline: none;
-	border-color: var(--accent);
+	border-color: var(--panel-accent);
 }
 
 .saved-filter-popup-footer {
@@ -317,34 +317,34 @@
 	justify-content: space-between;
 	gap: 0.5em;
 	padding: 0.45em 0.6em;
-	border-top: 1px solid var(--white-08);
+	border-top: 1px solid var(--panel-line);
 }
 
 .saved-filter-footer-button {
 	padding: 0.3em 0.8em;
 	font-family: var(--sans);
 	font-size: 0.85em;
-	color: var(--chrome-text);
-	background: var(--white-06);
+	color: var(--panel-text);
+	background: var(--panel-raised);
 	border: none;
 	border-radius: 0.3125rem;
 	cursor: pointer;
 }
 
 .saved-filter-footer-button:hover:not(:disabled) {
-	background: var(--white-10);
+	background: var(--panel-hover);
 }
 
 .saved-filter-footer-button:disabled {
-	color: var(--disabled);
+	color: var(--panel-text-3);
 	cursor: default;
 }
 
 .saved-filter-footer-button--primary {
-	color: var(--chrome-bg-solid);
-	background: var(--accent);
+	color: var(--panel-accent-ink);
+	background: var(--panel-accent);
 }
 
 .saved-filter-footer-button--primary:hover:not(:disabled) {
-	background: var(--accent-active);
+	background: var(--panel-accent);
 }

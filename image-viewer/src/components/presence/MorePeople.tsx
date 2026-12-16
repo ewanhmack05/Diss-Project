@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigationContext } from "../../context/NavigationContext";
 import { pointerProps, useViewportsContext } from "../../context/ViewportsContext";
 import { viewportShown, type Participant } from "../realtime/realtime";
-import { matchesName, peopleByName } from "./chips";
+import { HIDDEN_TITLE, matchesName, peopleByName } from "./chips";
 
 interface MorePeopleProps {
 	// Everyone else in the session, not just the ones without a chip - the
@@ -16,6 +17,7 @@ interface MorePeopleProps {
 // a name picks their box out, the same as a chip.
 function MorePeople({ others, hiddenCount, large }: MorePeopleProps) {
 	const { pointedAt, pointAt, shown, setShown, setManyShown } = useViewportsContext();
+	const { viewportsHidden } = useNavigationContext();
 	const [open, setOpen] = useState(false);
 	const [search, setSearch] = useState("");
 	const rootRef = useRef<HTMLDivElement>(null);
@@ -76,6 +78,7 @@ function MorePeople({ others, hiddenCount, large }: MorePeopleProps) {
 							<button
 								type="button"
 								className="presence-more-action"
+								disabled={viewportsHidden}
 								onClick={() =>
 									setManyShown(
 										found.map((p) => p.userId),
@@ -88,6 +91,7 @@ function MorePeople({ others, hiddenCount, large }: MorePeopleProps) {
 							<button
 								type="button"
 								className="presence-more-action"
+								disabled={viewportsHidden}
 								onClick={() =>
 									setManyShown(
 										found.map((p) => p.userId),
@@ -104,15 +108,16 @@ function MorePeople({ others, hiddenCount, large }: MorePeopleProps) {
 					) : (
 						<ul className="presence-more-list themed-scroll">
 							{found.map((person) => {
-								const on = viewportShown(person.userId, shown, large);
+								const on = !viewportsHidden && viewportShown(person.userId, shown, large);
 								return (
 									<li key={person.userId}>
 										<button
 											type="button"
 											className={`presence-more-row${on ? "" : " presence-more-row--off"}${pointedAt === person.userId ? " presence-more-row--pointed" : ""}`}
 											aria-pressed={on}
-											title={on ? `Hide where ${person.displayName} is looking` : `Show where ${person.displayName} is looking`}
-											onClick={() => setShown(person.userId, !on)}
+											aria-disabled={viewportsHidden}
+											title={viewportsHidden ? HIDDEN_TITLE : on ? `Hide where ${person.displayName} is looking` : `Show where ${person.displayName} is looking`}
+											onClick={() => !viewportsHidden && setShown(person.userId, !on)}
 											{...pointerProps(person.userId, pointAt)}
 										>
 											<span className="presence-dot presence-dot--toggle" style={{ color: person.colour }} />

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Feature, type Map, type MapBrowserEvent } from "ol";
 import type Geometry from "ol/geom/Geometry";
-import type LineString from "ol/geom/LineString";
+import LineString from "ol/geom/LineString";
 import Point from "ol/geom/Point";
 import Polygon, { fromExtent } from "ol/geom/Polygon";
 import { containsCoordinate, type Extent } from "ol/extent";
@@ -25,7 +25,6 @@ import {
 	annotationFlatStyle,
 	annotationArrowHeadStyle,
 	viewedAnnotationStyle,
-	setAnnotationRenderProperties,
 	sketchStyle,
 	cellCountDotFlatStyle,
 	roiBoxFlatStyle,
@@ -41,14 +40,17 @@ import {
 	sentAreaStyle,
 } from "./open-layers/Styles";
 import { featureToGeoJson, geoJsonToFeature } from "./open-layers/GeoJSON";
+import { showAnnotations } from "./open-layers/annotationFeatures";
 import AnnotationLayer from "./open-layers/AnnotationLayer";
 import { LessDetail } from "./open-layers/LessDetail";
+import { dragDraws, oneFinger } from "./open-layers/OneFinger";
 import { translatePending } from "./open-layers/TranslatePending";
 import { annotationRenderer, hasWebGL2 } from "./open-layers/renderer";
 import { useMapSelection } from "./annotation/Select/useMapSelection";
+import AnnotationHover from "./annotation/AnnotationHover";
 import { useOnTheMap } from "./collections/map/useOnTheMap";
 import { degreesToRadians, radiansToDegrees } from "./rotation/rotation";
-import { pixelDistance, physicalDistanceMicrons, formatDistanceMicrons, formatDistancePixels } from "./ruler/ruler";
+import { pixelDistance, physicalDistanceMicrons, measurementLabel } from "./ruler/ruler";
 import { parseCellCountDots, dotsFromHistory } from "./cell-count/CellCountDots";
 import { computeViewedCellCountExtent } from "./cell-count/CellCountView";
 import { compareCounts } from "./cell-count/comparison/compare";
@@ -73,6 +75,8 @@ import {
 	type SketchLook,
 } from "./realtime/sketch";
 import { useImageViewerContext } from "../context/ImageViewerContext";
+import { useAnnotationGroupContext } from "../context/AnnotationGroupContext";
+import { useAnnotationSelectContext } from "../context/AnnotationSelectContext";
 import { useAnnotationStoreContext } from "../context/AnnotationStoreContext";
 import { useDrawContext } from "../context/DrawContext";
 import { useRotationContext } from "../context/RotationContext";
@@ -89,13 +93,15 @@ import { useNavigationContext } from "../context/NavigationContext";
 import { useComparisonContext } from "../context/ComparisonContext";
 import { useMessagingContext } from "../context/MessagingContext";
 import { useSharedCountContext } from "../context/SharedCountContext";
+import type { Annotation } from "../interfaces/Annotation";
 import type { SharedDot } from "./realtime/realtime";
 import { useEmitEvent } from "../context/EventContext";
-import { ShapeTools } from "./annotation/Tools";
+import { ShapeTools, straightLine } from "./annotation/Tools";
 import "./MapNode.css";
 import { newId } from "../newId";
 import { useSliceContext } from "../context/SliceContext";
-import { countOnSlice, onSlice } from "./depth/markers";
+import { countOnSlice, onSlice, sliceOf } from "./depth/markers";
+import { countsToDraw, mapChanges, type DrawnFrom } from "./cell-count-map/shownCounts";
 import { isVolume, keyStep, readSlices, sliceLabel, sliceWindow, wheelStepper, type Slice } from "./depth/slices";
 import { isTypingTarget } from "../typing";
 
@@ -124,6 +130,7 @@ interface SlideMetadata {
 // move's delta.
 interface RoiDrag {
 	last: Coordinate;
+	pointerId: number;
 }
 
 // A rotation round-tripped through radians won't come back bit-for-bit
@@ -168,6 +175,7 @@ function MapNode() {
 	const { source } = useImageViewerContext();
 	const { annotations, selectedAnnotationId, viewedAnnotationId, setViewedAnnotationId, annotationsSource, addAnnotation } =
 		useAnnotationStoreContext();
+	const { groupNamed } = useAnnotationGroupContext();
 	const { activeTool, colour, lineThickness, lineStyle, pending, setPending, quickDraw } = useDrawContext();
 	const { rotationDegrees, setRotationDegrees, resetRotation } = useRotationContext();
 	const {
@@ -182,9 +190,9 @@ function MapNode() {
 		cameraNow,
 		onCamera,
 	} = useSliceContext();
-	// The slide's size, for the 3D view - set with each slide.
-	const [slideSize, setSlideSize] = useState<{ width: number; height: number; mppX: number | null; tileSize: number } | null>(null);
-	const { setLastMeasurement, clearSignal: rulerClearSignal } = useRulerContext();
+	// The slide's size, for the 3D view and measuring - set with each slide.
+	const [slideSize, setSlideSize] = useState<{ width: number; height: number; mppX: number | null; mppY: number | null; tileSize: number } | null>(null);
+	const { shown: shownMeasurement, addMeasurement, showMeasurement, clearHistory: clearRulerHistory } = useRulerContext();
 	const { values: adjustmentValues, resetValues: resetAdjustments } = useAdjustmentsContext();
 	const {
 		counting,
@@ -210,13 +218,14 @@ function MapNode() {
 	// and clicks don't add to it.
 	const countHere = !volume || countSlice === null || countSlice === currentSlice;
 	const mySlice = volume ? currentSlice : null;
-	const { cellCounts, viewedCellCountId, setViewedCellCountId } = useCellCountStoreContext();
+	const { cellCounts, viewedCellCountId, setViewedCellCountId, shownGroups } = useCellCountStoreContext();
 	const { activeTools } = useToolbarContext();
+	const { selecting } = useAnnotationSelectContext();
 	const isOnTheMap = useOnTheMap();
 	const { me, others, sendViewport, sendSketch, clearSketch, addSharedDot, removeSharedDot } = useRealtimeContext();
 	const { pointedAt, shown: viewportsShown } = useViewportsContext();
 	const { session } = useCollectionContext();
-	const { following, leader, mode: navigationMode, breakAway, lookAt } = useNavigationContext();
+	const { following, leader, mode: navigationMode, viewportsHidden, breakAway, lookAt } = useNavigationContext();
 	const { shownArea } = useMessagingContext();
 	const {
 		stage: comparisonStage,
@@ -255,13 +264,26 @@ function MapNode() {
 	const showSlideRef = useRef<ShowSlide | null>(null);
 	const lessDetailRef = useRef<LessDetail | null>(null);
 	const drawSourceRef = useRef(new VectorSource());
-	// Read inside the drawend handler - refs so typing a quick draw label
+	// Read inside the drawend handler - a ref so typing a quick draw label
 	// doesn't tear down and rebuild the Draw interaction on every keystroke.
-	const quickDrawRef = useRef(quickDraw);
-	const addAnnotationRef = useRef(addAnnotation);
+	// Null when quick draw's off, or has no label yet.
+	const quickSave =
+		quickDraw.enabled && quickDraw.label.trim()
+			? (shape: Pick<Annotation, "colour" | "shape" | "lineStyle" | "lineThickness" | "geoJson">) => {
+					const annotation = {
+						...shape,
+						id: newId(),
+						label: quickDraw.label.trim(),
+						notes: quickDraw.notes.trim(),
+						created: new Date().toISOString(),
+						...sliceOf(volume, currentSlice, false),
+					};
+					void groupNamed(quickDraw.group).then((groupId) => addAnnotation({ ...annotation, groupId }));
+				}
+			: null;
+	const quickSaveRef = useRef(quickSave);
 	useEffect(() => {
-		quickDrawRef.current = quickDraw;
-		addAnnotationRef.current = addAnnotation;
+		quickSaveRef.current = quickSave;
 	});
 	const cellCountDotsSourceRef = useRef(new VectorSource());
 	const roiSourceRef = useRef(new VectorSource());
@@ -272,6 +294,12 @@ function MapNode() {
 	// Same as viewedDotsSourceRef, but for a saved count's ROI box - keeps
 	// it separate from any live counting session's own box.
 	const viewedRoiSourceRef = useRef(new VectorSource());
+	// Every count in a group shown with its eye, bar the viewed one. One source
+	// for all of them, with each count's features kept so only what changed
+	// is added or taken off.
+	const shownDotsSourceRef = useRef(new VectorSource());
+	const shownRoiSourceRef = useRef(new VectorSource());
+	const shownFeaturesRef = useRef(new globalThis.Map<string, { from: DrawnFrom; dots: Feature[]; roi: Feature | null }>());
 	// A copy of the annotation picked with View on map, for its halo.
 	const viewedAnnotationSourceRef = useRef(new VectorSource());
 	// Everyone's dots once a comparison is revealed, plus rings round the
@@ -311,6 +339,8 @@ function MapNode() {
 	const roiLayerRef = useRef<WebGLVectorLayer<VectorSource> | null>(null);
 	const viewedDotsLayerRef = useRef<WebGLVectorLayer<VectorSource> | null>(null);
 	const viewedRoiLayerRef = useRef<WebGLVectorLayer<VectorSource> | null>(null);
+	const shownDotsLayerRef = useRef<WebGLVectorLayer<VectorSource> | null>(null);
+	const shownRoiLayerRef = useRef<WebGLVectorLayer<VectorSource> | null>(null);
 	const rulerLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
 	const roiFeatureRef = useRef<Feature<Polygon> | null>(null);
 	const roiDragRef = useRef<RoiDrag | null>(null);
@@ -325,7 +355,8 @@ function MapNode() {
 	const cellCountRedoRef = useRef<(Feature<Point> | null)[]>([]);
 	const lastUndoSignalRef = useRef(undoSignal);
 	const lastRedoSignalRef = useRef(redoSignal);
-	const lastRulerClearSignalRef = useRef(rulerClearSignal);
+	// The shown measurement, for putting it back when a new line is let go of.
+	const shownMeasurementRef = useRef(shownMeasurement);
 	const rotationDegreesRef = useRef(rotationDegrees);
 	const [error, setError] = useState<string | null>(null);
 	// Bumped right after mapRef.current is (re)built - the map is constructed
@@ -340,7 +371,7 @@ function MapNode() {
 	useEffect(() => {
 		setError(null);
 		resetRotation();
-		setLastMeasurement(null);
+		clearRulerHistory();
 		resetAdjustments();
 		if (!mapElement.current) return;
 
@@ -356,7 +387,7 @@ function MapNode() {
 				if (cancelled || !mapElement.current) return;
 				slideMetadataRef.current = metadata;
 				const { slices: slideSlices, defaultSlice, sectionMicrons } = readSlices(metadata);
-				setSlideSize({ width: metadata.width, height: metadata.height, mppX: metadata.mppX, tileSize: metadata.tileSize });
+				setSlideSize({ width: metadata.width, height: metadata.height, mppX: metadata.mppX, mppY: metadata.mppY, tileSize: metadata.tileSize });
 				// Another slide on the map that's already there - its tiles and
 				// view change, nothing else is rebuilt. What's drawn on it follows
 				// from the stores loading the new slide's collection.
@@ -429,6 +460,18 @@ function MapNode() {
 				});
 				const roiLayer = new WebGLVectorLayer({
 					source: roiSourceRef.current,
+					style: roiBoxFlatStyle,
+					visible: cellCountVisible,
+					disableHitDetection: true,
+				});
+				const shownDotsLayer = new WebGLVectorLayer({
+					source: shownDotsSourceRef.current,
+					style: cellCountDotFlatStyle,
+					visible: cellCountVisible,
+					disableHitDetection: true,
+				});
+				const shownRoiLayer = new WebGLVectorLayer({
+					source: shownRoiSourceRef.current,
 					style: roiBoxFlatStyle,
 					visible: cellCountVisible,
 					disableHitDetection: true,
@@ -508,6 +551,8 @@ function MapNode() {
 				cellCountDotsLayerRef.current = cellCountDotsLayer;
 				roiLayerRef.current = roiLayer;
 				viewedDotsLayerRef.current = viewedDotsLayer;
+				shownDotsLayerRef.current = shownDotsLayer;
+				shownRoiLayerRef.current = shownRoiLayer;
 				viewedRoiLayerRef.current = viewedRoiLayer;
 				rulerLayerRef.current = rulerLayer;
 				const { map, tiles, overviewMap, showSlide } = OpenLayerMap(
@@ -523,6 +568,8 @@ function MapNode() {
 						drawLayer,
 						cellCountDotsLayer,
 						roiLayer,
+						shownDotsLayer,
+						shownRoiLayer,
 						viewedDotsLayer,
 						viewedRoiLayer,
 						comparisonLayer,
@@ -565,6 +612,8 @@ function MapNode() {
 								roi: roiLayer,
 								viewedDots: viewedDotsLayer,
 								viewedRoi: viewedRoiLayer,
+								shownDots: shownDotsLayer,
+								shownRoi: shownRoiLayer,
 							},
 						},
 					});
@@ -609,19 +658,9 @@ function MapNode() {
 	// leave out while it's open.
 	useEffect(() => {
 		// A 3D marker is only on the slices it spans.
-		const shown = annotations.filter((annotation) => onSlice(annotation, currentSlice, volume) && isOnTheMap(annotation));
-		annotationsSource.clear();
-		annotationsSource.addFeatures(
-			shown.map((annotation) => {
-				const feature = geoJsonToFeature(annotation.geoJson);
-				feature.setId(annotation.id);
-				feature.set("colour", annotation.colour);
-				feature.set("lineThickness", annotation.lineThickness);
-				feature.set("lineStyle", annotation.lineStyle);
-				feature.set("shape", annotation.shape);
-				setAnnotationRenderProperties(feature);
-				return feature;
-			}),
+		showAnnotations(
+			annotationsSource,
+			annotations.filter((annotation) => onSlice(annotation, currentSlice, volume) && isOnTheMap(annotation)),
 		);
 	}, [annotations, annotationsSource, isOnTheMap, currentSlice, volume]);
 
@@ -769,11 +808,13 @@ function MapNode() {
 	}, [locked, mapVersion]);
 
 	// Redraw everyone else's viewport whenever one moves, someone comes or
-	// goes, a name's pointed at, or a box is switched on or off.
+	// goes, a name's pointed at, a box is switched on or off, or Follow or
+	// Present starts or ends.
 	const large = session ? sessionSize(session.members, session.maxEditors).large : false;
 	useEffect(() => {
 		const source = remoteViewportsSourceRef.current;
 		source.clear();
+		if (viewportsHidden) return;
 		source.addFeatures(
 			others.flatMap((participant) => {
 				const display = viewportDisplay(participant.userId, pointedAt, viewportsShown, large, others);
@@ -789,7 +830,7 @@ function MapNode() {
 				return [feature];
 			}),
 		);
-	}, [others, large, pointedAt, viewportsShown, currentSlice, volume]);
+	}, [others, large, pointedAt, viewportsShown, viewportsHidden, currentSlice, volume]);
 
 	// Redraw what everyone else is mid-drawing whenever it changes.
 	useEffect(() => {
@@ -872,6 +913,8 @@ function MapNode() {
 		roiLayerRef.current?.setVisible(shown);
 		viewedDotsLayerRef.current?.setVisible(cellCountVisible);
 		viewedRoiLayerRef.current?.setVisible(cellCountVisible);
+		shownDotsLayerRef.current?.setVisible(cellCountVisible);
+		shownRoiLayerRef.current?.setVisible(cellCountVisible);
 	}, [cellCountVisible, countHere, comparisonResults, sharedCounting]);
 
 	// Same as annotations: closing the Cell Count panel takes the viewed count
@@ -880,35 +923,38 @@ function MapNode() {
 		if (!cellCountVisible) setViewedCellCountId(null);
 	}, [cellCountVisible, setViewedCellCountId]);
 
-	// Same idea again, for the ruler - and since a measurement is a one-off
-	// scratch reading rather than something saved, closing the tool clears it
-	// outright rather than just hiding it, so reopening the panel doesn't
-	// resurrect a stale distance from a previous session.
+	// Same idea again, for the ruler. Closing the tool takes the line off the
+	// map - the panel's Recent list keeps the measurement.
 	useEffect(() => {
 		rulerLayerRef.current?.setVisible(rulerVisible);
-		if (!rulerVisible) {
-			rulerSourceRef.current.clear();
-			setLastMeasurement(null);
-			if (rulerSentRef.current) {
-				rulerSentRef.current = false;
-				clearSketch("ruler");
-			}
-		}
-	}, [rulerVisible, setLastMeasurement, sendSketch]);
+		if (!rulerVisible) showMeasurement(null);
+	}, [rulerVisible, showMeasurement]);
 
-	// Explicit "Clear" button in the ruler panel - same signal-counter idiom
-	// as undoSignal/redoSignal above, since the panel has no direct handle on
-	// the map's vector source to clear it itself.
+	// Puts the shown measurement on the map, for us and everyone else. A new
+	// one is already there from the Draw; one picked from Recent is drawn here.
 	useEffect(() => {
-		if (rulerClearSignal !== lastRulerClearSignalRef.current) {
-			lastRulerClearSignalRef.current = rulerClearSignal;
-			rulerSourceRef.current.clear();
+		shownMeasurementRef.current = shownMeasurement;
+		const rulerSource = rulerSourceRef.current;
+		if (!shownMeasurement) {
+			rulerSource.clear();
 			if (rulerSentRef.current) {
 				rulerSentRef.current = false;
 				clearSketch("ruler");
 			}
+			return;
 		}
-	}, [rulerClearSignal, sendSketch]);
+		if (rulerSource.getFeatureById(shownMeasurement.id)) return;
+		rulerSource.clear();
+		const feature = new Feature(new LineString(shownMeasurement.coordinates));
+		feature.setId(shownMeasurement.id);
+		feature.set("label", measurementLabel(shownMeasurement));
+		rulerSource.addFeature(feature);
+		const sketch = rulerSketch(shownMeasurement.coordinates, true);
+		if (sketch) {
+			rulerSentRef.current = true;
+			sendSketch(sketch);
+		}
+	}, [shownMeasurement, sendSketch, clearSketch]);
 
 	// Measuring tool: a plain two-point LineString Draw, active only while the
 	// ruler panel is open. drawstart clears any previous line first, so only
@@ -932,6 +978,8 @@ function MapNode() {
 			source: rulerSourceRef.current,
 			type: "LineString",
 			maxPoints: 2,
+			geometryFunction: straightLine,
+			freehandCondition: dragDraws,
 			style: rulerSketchStyle(mppX, mppY),
 		});
 
@@ -952,14 +1000,17 @@ function MapNode() {
 		};
 
 		draw.on("drawstart", (event: DrawEvent) => {
-			rulerSourceRef.current.clear();
 			dragging = (event.feature as Feature<LineString>).getGeometry()!;
 			dragging.on("change", sendDragging);
 		});
 
+		// Let go of without a second point: everyone goes back to seeing the
+		// shown line, or none.
 		draw.on("drawabort", () => {
 			stopDragging();
-			if (rulerSentRef.current) {
+			const shown = shownMeasurementRef.current;
+			if (shown) send(shown.coordinates, true);
+			else if (rulerSentRef.current) {
 				rulerSentRef.current = false;
 				clearSketch("ruler");
 			}
@@ -976,20 +1027,31 @@ function MapNode() {
 			const pixelLength = pixelDistance(dx, dy);
 			const realDistanceMicrons = mppX !== null && mppY !== null ? physicalDistanceMicrons(dx, dy, mppX, mppY) : null;
 
-			feature.set("label", realDistanceMicrons !== null ? formatDistanceMicrons(realDistanceMicrons) : formatDistancePixels(pixelLength));
-			setLastMeasurement({ pixelDistance: pixelLength, realDistanceMicrons });
+			const measurement = {
+				id: newId(),
+				coordinates: [coords[0], coords[coords.length - 1]],
+				pixelDistance: pixelLength,
+				realDistanceMicrons,
+				at: Date.now(),
+				slice: volume ? currentSlice : null,
+			};
+			// Only one line at a time - the Draw adds this one after drawend.
+			rulerSourceRef.current.clear();
+			feature.setId(measurement.id);
+			feature.set("label", measurementLabel(measurement));
+			addMeasurement(measurement);
 			stopDragging();
 			send(coords, true);
 		});
 
-		map.addInteraction(draw);
+		map.addInteraction(oneFinger(draw, "drag"));
 
 		return () => {
 			stopDragging();
 			map.removeInteraction(draw);
 		};
 		// mapVersion so the line's label is in the slide's own microns after a move.
-	}, [rulerVisible, activeTool, counting, setLastMeasurement, sendSketch, mapVersion]);
+	}, [rulerVisible, activeTool, counting, addMeasurement, sendSketch, mapVersion, volume, currentSlice]);
 
 	useEffect(() => {
 		rotationDegreesRef.current = rotationDegrees;
@@ -1316,11 +1378,19 @@ function MapNode() {
 		// the addEventListener/removeEventListener comment below for why.
 		const handlePointerDown = (evt: unknown) => {
 			const event = evt as MapBrowserEvent;
+			const { pointerId, pointerType } = event.originalEvent as PointerEvent;
+			// A second finger moves the map instead.
+			if (pointerType === "touch" && (event.activePointers?.length ?? 0) > 1) {
+				roiDragRef.current = null;
+				return;
+			}
 			const extent = roiFeatureRef.current?.getGeometry()?.getExtent();
 			if (!extent || !containsCoordinate(extent, event.coordinate)) return;
 
-			roiDragRef.current = { last: event.coordinate };
-			event.stopPropagation();
+			roiDragRef.current = { last: event.coordinate, pointerId };
+			// DragPan only starts from the first finger, so it has to see this one
+			// to be ready for a second. handlePointerDrag holds it still till then.
+			if (pointerType !== "touch") event.stopPropagation();
 		};
 
 		const handlePointerMove = (event: MapBrowserEvent) => {
@@ -1329,12 +1399,18 @@ function MapNode() {
 			if (!drag || !feature) return;
 
 			event.stopPropagation();
+			// Another finger, which would pull the box over to itself.
+			if ((event.originalEvent as PointerEvent).pointerId !== drag.pointerId) return;
 
 			const extent = feature.getGeometry()!.getExtent();
 			const dx = event.coordinate[0] - drag.last[0];
 			const dy = event.coordinate[1] - drag.last[1];
 			feature.setGeometry(fromExtent([extent[0] + dx, extent[1] + dy, extent[2] + dx, extent[3] + dy]));
-			roiDragRef.current = { last: event.coordinate };
+			roiDragRef.current = { ...drag, last: event.coordinate };
+		};
+
+		const handlePointerDrag = (event: MapBrowserEvent) => {
+			if (roiDragRef.current) event.stopPropagation();
 		};
 
 		const handlePointerUp = () => {
@@ -1349,11 +1425,13 @@ function MapNode() {
 		// stops OL's own DragPan from also panning the map during a drag.
 		map.addEventListener("pointerdown", handlePointerDown);
 		map.on("pointermove", handlePointerMove);
+		map.on("pointerdrag", handlePointerDrag);
 		map.addEventListener("pointerup", handlePointerUp);
 
 		return () => {
 			map.removeEventListener("pointerdown", handlePointerDown);
 			map.un("pointermove", handlePointerMove);
+			map.un("pointerdrag", handlePointerDrag);
 			map.removeEventListener("pointerup", handlePointerUp);
 			roiDragRef.current = null;
 		};
@@ -1609,6 +1687,52 @@ function MapNode() {
 		});
 	}, [viewedCellCountId, cellCounts]);
 
+	// Shown groups' counts, drawn as the viewed count is but without moving
+	// the map. Only the counts that changed are rebuilt - a label edit or
+	// another group's dots arriving leaves the rest alone.
+	useEffect(() => {
+		const drawn = shownFeaturesRef.current;
+		const { gone, added } = mapChanges(
+			new globalThis.Map([...drawn].map(([id, { from }]) => [id, from])),
+			countsToDraw(cellCounts, shownGroups, viewedCellCountId, currentSlice, volume),
+		);
+		const goneDots: Feature[][] = [];
+		const goneRoi: Feature[] = [];
+		for (const id of gone) {
+			const { dots, roi } = drawn.get(id)!;
+			goneDots.push(dots);
+			if (roi) goneRoi.push(roi);
+			drawn.delete(id);
+		}
+		// Clearing is much quicker than taking tens of thousands out one by one.
+		if (gone.length > 0 && drawn.size === 0) {
+			shownDotsSourceRef.current.clear();
+			shownRoiSourceRef.current.clear();
+		} else {
+			if (goneDots.length > 0) shownDotsSourceRef.current.removeFeatures(goneDots.flat());
+			if (goneRoi.length > 0) shownRoiSourceRef.current.removeFeatures(goneRoi);
+		}
+
+		const addedDots: Feature[][] = [];
+		const addedRoi: Feature[] = [];
+		for (const count of added) {
+			const dots = parseCellCountDots(count.dots).map(({ x, y, colour }) => {
+				const feature = new Feature({ geometry: new Point([x, y]) });
+				feature.set("colour", colour);
+				feature.set("dotSize", count.dotSize);
+				return feature;
+			});
+			const roi = count.regionOfInterest ? geoJsonToFeature(count.regionOfInterest.geoJson) : null;
+			addedDots.push(dots);
+			if (roi) addedRoi.push(roi);
+			drawn.set(count.id, { from: count, dots, roi });
+		}
+		// One addFeatures for the lot - it fires one change, so the layer
+		// rebuilds its buffers once rather than per count.
+		if (addedDots.length > 0) shownDotsSourceRef.current.addFeatures(addedDots.flat());
+		if (addedRoi.length > 0) shownRoiSourceRef.current.addFeatures(addedRoi);
+	}, [cellCounts, shownGroups, viewedCellCountId, currentSlice, volume]);
+
 	// While the naming form is open, let the user drag the just-drawn shape to
 	// reposition it - Translate mutates pending.feature's geometry in place, so
 	// the eventual save picks up wherever it was last dropped.
@@ -1659,10 +1783,13 @@ function MapNode() {
 		if (!map || !activeTool || !annotationsVisible || pending) return;
 
 		const config = ShapeTools[activeTool];
+		// A polygon's corners are tapped in, so a drag still pans between them.
+		const corners = config.drawType === "Polygon";
 		const draw = new Draw({
 			source: drawSourceRef.current,
 			type: config.drawType,
 			freehand: config.freehand,
+			freehandCondition: corners ? undefined : dragDraws,
 			maxPoints: config.maxPoints,
 			geometryFunction: config.geometryFunction,
 			style: sketchStyle(activeTool, colour, lineThickness, lineStyle),
@@ -1699,19 +1826,8 @@ function MapNode() {
 			// Quick draw saves straight away and leaves the tool armed, so shapes
 			// can be drawn back to back. Draw adds the feature to the scratch
 			// source only after drawend, so drop it from there once it lands.
-			const quick = quickDrawRef.current;
-			if (quick.enabled && quick.label.trim()) {
-				addAnnotationRef.current({
-					id: newId(),
-					label: quick.label.trim(),
-					notes: quick.notes.trim(),
-					colour,
-					shape: activeTool,
-					lineStyle,
-					lineThickness,
-					geoJson: featureToGeoJson(feature),
-					created: new Date().toISOString(),
-				});
+			if (quickSaveRef.current) {
+				quickSaveRef.current({ colour, shape: activeTool, lineStyle, lineThickness, geoJson: featureToGeoJson(feature) });
 				drawSourceRef.current.once("addfeature", (e) => {
 					if (e.feature) drawSourceRef.current.removeFeature(e.feature);
 				});
@@ -1724,7 +1840,7 @@ function MapNode() {
 			setPending({ feature, shape: activeTool });
 		});
 
-		map.addInteraction(draw);
+		map.addInteraction(oneFinger(draw, corners ? "tap" : "drag"));
 
 		return () => {
 			// Switching tool or closing the panel mid-shape throws it away.
@@ -1782,6 +1898,14 @@ function MapNode() {
 	return (
 		<>
 			<div ref={mapElement} className="map-node" />
+			<AnnotationHover
+				mapRef={mapRef}
+				mapVersion={mapVersion}
+				active={annotationsVisible && !activeTool && !counting && !rulerVisible}
+				clickable={!selecting && !pending}
+				mppX={slideSize?.mppX ?? null}
+				mppY={slideSize?.mppY ?? null}
+			/>
 			{volume && depthView === "3d" && slideSize && !error && (
 				<Suspense fallback={<div className="volume-view" />}>
 					<VolumeView

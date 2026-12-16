@@ -103,8 +103,9 @@ that's gone. Middle-button pan (`useMapSelection.ts`) and left-button
 drawing, selecting and cell counting are untouched. The 3D view sits beside
 the map's element, not in it, so right-drag still moves the block there.
 
-The one other right-click in the viewer, on a map chip in Collections' On
-the map tab, is on a panel, not the map, and is left alone.
+Right-clicks in the panels - rows, gallery slides, measurements, map chips -
+open their own menus and are left alone. See
+[Right-click menus](breakdown/image-viewer.md#right-click-menus).
 
 ## Files
 

@@ -1,0 +1,39 @@
+/* Over the panels, so a docked one can't cover it, but never in the way of
+   the pointer. */
+.annotation-hover {
+	position: absolute;
+	z-index: 16;
+	width: max-content;
+	max-width: min(20em, 45vw);
+	padding: 0.7em 0.9em;
+	background: var(--panel-bg);
+	border: 1px solid var(--panel-line);
+	border-radius: 0.5em;
+	box-shadow: var(--panel-shadow);
+	color: var(--panel-text);
+	font-family: var(--sans);
+	pointer-events: none;
+}
+
+.annotation-hover-name {
+	margin: 0 0 0.5em;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.annotation-hover-colour {
+	display: inline-block;
+	width: 0.7em;
+	height: 0.7em;
+	margin-right: 0.5em;
+	border-radius: 50%;
+}
+
+/* Long notes are cut off here - the Saved tab has all of them. */
+.annotation-hover dd {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 6;
+	line-clamp: 6;
+	overflow: hidden;
+}

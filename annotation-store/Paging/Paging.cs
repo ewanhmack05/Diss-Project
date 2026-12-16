@@ -150,6 +150,9 @@ public record SavedAuthor(string Id, string Name, int Count);
 // A colour used in a collection and how often, for the colour filter.
 public record SavedColour(string Colour, int Count);
 
+// How many matches a group has. No GroupId is the ones in no group.
+public record SavedGroupCount(Guid? GroupId, int Count);
+
 // The choices the filter popout offers that depend on what's saved - who
 // saved things and, for annotations, which colours are used. Colours is
 // empty for cell counts.

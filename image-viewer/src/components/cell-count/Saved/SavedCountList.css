@@ -1,100 +1,84 @@
-.saved-cell-count-list {
-	list-style: none;
-	margin: 0;
-	padding: 0;
+/* Search and filter, or a new group's name, above the list. */
+.cc-strip {
+	flex: none;
 	display: flex;
-	flex-direction: column;
-	gap: 0.15em;
-	/* Grows to fill whatever height CellCountPanel's content area actually
-     has (see CellCountPanel.css) - the full DockEdge when docked, up to
-     70vh when floating - rather than stopping at a fixed row count
-     regardless of how much room is available, then scrolls internally past
-     that. The tabs above it never move either way. */
+	align-items: center;
+	gap: 0.5em;
+	padding: 0.6em 0.9em;
+	border-bottom: 1px solid var(--panel-line);
+}
+
+.cc-grow {
+	flex: 1;
+	min-width: 0;
+}
+
+.cc-list-scroll {
 	flex: 1;
 	min-height: 0;
 	overflow-y: auto;
 }
 
-.saved-cell-count-list-empty {
-	margin: 0;
-	font-size: 1em;
-	color: var(--chrome-text-secondary);
-}
-
-/* Rows themselves are SavedRow (see components/saved/SavedRow.css). */
-.saved-cell-count-list-swatch {
-	width: 0.9em;
-	height: 0.9em;
-	flex-shrink: 0;
-	border-radius: 50%;
-}
-
-.saved-cell-count-list-count {
-	font-weight: 700;
-}
-
-.saved-cell-count-list-search {
-	flex-shrink: 0;
-	box-sizing: border-box;
+.cc-group-pick {
 	width: 100%;
-	margin-bottom: 0.5em;
-	padding: 0.5em;
-	font-family: var(--sans);
-	font-size: 0.95em;
-	color: var(--chrome-text);
-	background: var(--white-06);
-	border: 1px solid transparent;
-	border-radius: 0.3125rem;
+	height: 2.2em;
 }
 
-.saved-cell-count-list-search:focus {
-	outline: none;
-	border-color: var(--accent);
-}
-
-.saved-count-groups {
+/* Edit and group pages - back to Saved, the page's more menu on the right. */
+.cc-back {
+	flex: none;
 	display: flex;
-	flex-direction: column;
-	gap: 0.4em;
-	margin-bottom: 0.5em;
+	align-items: center;
+	justify-content: space-between;
+	padding: 0.4em 0.5em 0.4em 0.9em;
+	border-bottom: 1px solid var(--panel-line);
 }
 
-.saved-count-groups-title {
-	margin-bottom: 0.3em;
-	cursor: pointer;
+.cc-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5em;
 }
 
-/* Under the list, away from the groups' own buttons. */
-.saved-count-groups-new {
-	margin-top: 0.3em;
+.cc-title {
+	margin: 0;
+	font-size: 1.15em;
+	font-weight: 600;
 }
 
-/* The group in a row's second line - cut short, the name's in full on the
-   Group line. */
-.saved-row-tag--group {
-	display: inline-block;
-	max-width: 8em;
-	overflow: hidden;
-	text-overflow: ellipsis;
+/* The Groups tab's bulk bar, and the group form it opens above itself. */
+.cc-picked {
+	align-items: center;
+}
+
+.cc-picked-count {
+	flex: 1;
+	font-weight: 600;
 	white-space: nowrap;
-	padding: 0 0.4em;
-	background: var(--white-08);
-	border-radius: 999px;
 }
 
-.saved-row-group {
-	box-sizing: border-box;
-	width: 100%;
-	padding: 0.3em 0.4em;
-	font-family: var(--sans);
-	font-size: 0.82em;
-	color: var(--chrome-text);
-	background: var(--white-08);
-	border: none;
-	border-radius: 0.3125rem;
+.cc-picked .pn-btn[aria-pressed="true"] {
+	color: var(--panel-accent);
+	border-color: var(--panel-accent);
 }
 
-.saved-row-group option {
-	color: var(--chrome-text);
-	background: rgb(var(--chrome-bg-rgb));
+.cc-picked-sec {
+	flex: none;
+	border-top: 1px solid var(--panel-line);
+}
+
+.cc-line {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+}
+
+.cc-line + .cc-line {
+	margin-top: 0.5em;
+}
+
+.cc-line > .pn-field {
+	flex: 1;
+	min-width: 0;
 }

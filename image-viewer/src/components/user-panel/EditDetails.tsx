@@ -31,28 +31,47 @@ function EditDetails({ onDone }: { onDone: () => void }) {
 	};
 
 	return (
-		<form className="user-panel-section" aria-labelledby="user-panel-edit-heading" onSubmit={save}>
-			<h3 id="user-panel-edit-heading" className="user-panel-name">
-				Edit details
-			</h3>
-			<label className="user-panel-field">
-				First name
-				<input value={firstName} onChange={(e) => setFirstName(e.target.value)} maxLength={255} required autoComplete="given-name" autoFocus />
-			</label>
-			<label className="user-panel-field">
-				Last name
-				<input value={lastName} onChange={(e) => setLastName(e.target.value)} maxLength={255} required autoComplete="family-name" />
-			</label>
-			{error && (
-				<p className="user-panel-error" role="alert">
-					{error}
-				</p>
-			)}
-			<div className="user-panel-buttons">
-				<button type="submit" className="user-panel-button" disabled={saving}>
+		<form className="user-panel" aria-labelledby="user-panel-edit-heading" onSubmit={save}>
+			<div className="user-panel-body">
+				<section className="pn-sec">
+					<h3 id="user-panel-edit-heading" className="pn-sec-h">
+						Edit details
+					</h3>
+					<label className="user-panel-field">
+						First name
+						<input
+							className="pn-field"
+							value={firstName}
+							onChange={(e) => setFirstName(e.target.value)}
+							maxLength={255}
+							required
+							autoComplete="given-name"
+							autoFocus
+						/>
+					</label>
+					<label className="user-panel-field">
+						Last name
+						<input
+							className="pn-field"
+							value={lastName}
+							onChange={(e) => setLastName(e.target.value)}
+							maxLength={255}
+							required
+							autoComplete="family-name"
+						/>
+					</label>
+					{error && (
+						<p className="pn-note user-panel-error" role="alert">
+							{error}
+						</p>
+					)}
+				</section>
+			</div>
+			<div className="pn-foot">
+				<button type="submit" className="pn-btn pn-btn-primary user-panel-grow" disabled={saving}>
 					{saving ? "Saving…" : "Save"}
 				</button>
-				<button type="button" className="user-panel-button" onClick={onDone} disabled={saving}>
+				<button type="button" className="pn-btn" onClick={onDone} disabled={saving}>
 					Cancel
 				</button>
 			</div>

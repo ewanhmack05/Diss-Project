@@ -1,0 +1,28 @@
+.sv-search {
+	margin: 0.75em 0.9em 0.5em;
+}
+
+.sv-search .pn-field {
+	flex: 1;
+	min-width: 0;
+}
+
+.sv-slices {
+	margin-top: 0.6em;
+}
+
+.sv-foot {
+	align-items: center;
+}
+
+.sv-saving {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.2em;
+}
+
+.sv-saving .editing-with {
+	margin: 0;
+}

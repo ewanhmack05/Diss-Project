@@ -48,9 +48,8 @@ collaboration. They aren't trying to be the same tool.
 ### Measurements
 
 - A table of measurements for every object - area, perimeter, intensity -
-  exportable as CSV. Nothing here shows an annotation's area or perimeter
-  yet. "Hover an annotation for its details" is in
-  [todo.md](todo.md#12-ideas-from-the-reading), not built.
+  exportable as CSV. Here an annotation's area and perimeter show when you
+  hover it on the map, one at a time, with no table or export.
 
 ### Annotation tools
 
@@ -183,8 +182,7 @@ collaboration. They aren't trying to be the same tool.
   neither has. The QuPath vs HALO comparison in
   [background.md](background.md#viewerwholeslide-images) shows what those
   tools are measured on - analysis accuracy - which makes the difference plain.
-- The cheapest gap to close: area and perimeter on hover or in the Saved row.
-  Already in [todo.md](todo.md#12-ideas-from-the-reading).
+- The cheapest gap, area and perimeter on hover, is closed.
 - The next cheapest: more OpenSlide formats in the tiler.
 
 ## 6. Verification log

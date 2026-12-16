@@ -28,7 +28,7 @@ function MoveGuard() {
 	const { setSelectedAnnotationId, setViewedAnnotationId } = useAnnotationStoreContext();
 	const { setViewedCellCountId } = useCellCountStoreContext();
 	const { clear: clearSelection } = useAnnotationSelectContext();
-	const { clearMeasurement } = useRulerContext();
+	const { clearHistory: clearMeasurement } = useRulerContext();
 	const { showArea } = useMessagingContext();
 	const { showDialog } = useDialogContext();
 

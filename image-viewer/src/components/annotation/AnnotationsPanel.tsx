@@ -5,6 +5,8 @@ import { useToolbarContext } from "../../context/ToolbarContext";
 import PresenterNote from "../realtime/PresenterNote";
 import { useState } from "react";
 import { savedTabLabel, type ListTotal } from "../saved/useSavedTotal";
+import { PanelActions, usePanelLayout } from "../panel/PanelContext";
+import MoreMenu from "../panel/MoreMenu";
 import FreeForm from "./FreeForm/FreeForm";
 import SavedAnnotationList from "./Saved/SavedAnnotationList";
 import SelectTab from "./Select/SelectTab";
@@ -13,69 +15,62 @@ import "./AnnotationsPanel.css";
 type AnnotationsTab = "free-form" | "select" | "saved";
 
 function AnnotationsPanel() {
-	const { total, setSelectedAnnotationId, setViewedAnnotationId } = useAnnotationStoreContext();
+	const { total, status, setSelectedAnnotationId, setViewedAnnotationId } = useAnnotationStoreContext();
 	const { canEdit } = useCollectionContext();
 	// In the toolbar's context so Present can follow the host's tab.
-	const { panelTabs, setPanelTab } = useToolbarContext();
+	const { panelTabs, setPanelTab, openTool } = useToolbarContext();
 	const tab = (panelTabs.annotations ?? "free-form") as AnnotationsTab;
-	const setTab = (next: AnnotationsTab) => setPanelTab("annotations", next);
 	const { pending } = useDrawContext();
 	// The Saved list's own count while it's open - it follows the search and
 	// filters, and takes deletes off straight away.
 	const [listTotal, setListTotal] = useState<ListTotal | null>(null);
 
-	// Viewers can't draw or pick, so they get the Saved list. Groups are on
-	// the Collections panel's On the map tab for everyone.
+	// Viewers can't draw or pick, so they get the Saved list.
 	const shownTab = canEdit ? tab : "saved";
 
-	return (
-		<div className="annotations-panel">
-			<div className="annotations-panel-tabs">
-				{canEdit && (
-					<button
-						type="button"
-						className={`annotations-panel-tab${shownTab === "free-form" ? " annotations-panel-tab--active" : ""}`}
-						onClick={() => {
-							// Selection and viewing are shared context state (so the map can
-							// pan to them), not local to the list - leaving Saved should still
-							// drop both, or coming back later reopens straight into whatever
-							// was last edited, and the halo stays on one you've left behind.
-							setSelectedAnnotationId(null);
-							setViewedAnnotationId(null);
-							setTab("free-form");
-						}}
-					>
-						Free Form
-					</button>
-				)}
-				{canEdit && (
-					<button
-						type="button"
-						className={`annotations-panel-tab${shownTab === "select" ? " annotations-panel-tab--active" : ""}`}
-						disabled={!!pending}
-						onClick={() => {
-							setSelectedAnnotationId(null);
-							setViewedAnnotationId(null);
-							setTab("select");
-						}}
-					>
-						Select
-					</button>
-				)}
-				<button
-					type="button"
-					className={`annotations-panel-tab${shownTab === "saved" ? " annotations-panel-tab--active" : ""}`}
-					disabled={!!pending}
-					onClick={() => setTab("saved")}
-				>
-					{savedTabLabel(total, shownTab === "saved" ? listTotal : null)}
-				</button>
-			</div>
+	// Selection and viewing are shared context state (so the map can pan to
+	// them) - leaving Saved for Draw or Select drops both, or coming back
+	// reopens straight into whatever was last edited, and the halo stays on
+	// one you've left behind.
+	const leaveSaved = (next: AnnotationsTab) => {
+		setSelectedAnnotationId(null);
+		setViewedAnnotationId(null);
+		setPanelTab("annotations", next);
+	};
 
-			<div className="annotations-panel-content themed-scroll">
+	// Docked along the top or bottom, the tabs sit in the header to save height.
+	const wide = usePanelLayout().startsWith("wide");
+	// Viewers only get Saved - still shown, for its count.
+	const tabs = (
+		<div className="pn-seg an-tabs" role="group" aria-label="Annotations">
+			{canEdit && (
+				<button type="button" aria-pressed={shownTab === "free-form"} onClick={() => leaveSaved("free-form")}>
+					Draw
+				</button>
+			)}
+			{canEdit && (
+				<button type="button" aria-pressed={shownTab === "select"} disabled={!!pending} onClick={() => leaveSaved("select")}>
+					Groups
+				</button>
+			)}
+			<button type="button" aria-pressed={shownTab === "saved"} disabled={!!pending} onClick={() => setPanelTab("annotations", "saved")}>
+				{savedTabLabel(total, shownTab === "saved" ? listTotal : null)}
+			</button>
+		</div>
+	);
+
+	return (
+		<div className="an-panel">
+			<PanelActions>
+				<MoreMenu label="More annotation options" items={[{ label: "Open Collections panel", onSelect: () => openTool("collections") }]} />
+			</PanelActions>
+			{wide ? <PanelActions>{tabs}</PanelActions> : tabs}
+			<div className="an-note">
 				<PresenterNote panel="annotations" />
-				{shownTab === "free-form" ? <FreeForm /> : shownTab === "select" ? <SelectTab /> : <SavedAnnotationList onTotal={setListTotal} />}
+				{/* The Saved list says so itself. */}
+				{status === "loading" && shownTab !== "saved" && <p className="pn-note">Loading saved annotations...</p>}
 			</div>
+			{shownTab === "free-form" ? <FreeForm /> : shownTab === "select" ? <SelectTab /> : <SavedAnnotationList onTotal={setListTotal} />}
 		</div>
 	);
 }

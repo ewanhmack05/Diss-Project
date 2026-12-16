@@ -13,6 +13,7 @@ using AnnotationStore.Preferences;
 using AnnotationStore.SlideTags;
 using DotNetEnv;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
@@ -33,14 +34,20 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AnnotationDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("AnnotationStore")));
 
-// Any origin, so the viewer works from other devices on the network too.
-// Needs a real origin list once deployed. Change-Set-Id is let through so
-// the viewer can read which change set a write went in.
+// Any origin unless Cors:Origins lists some, so the viewer works from other
+// devices on the network too. Deployed, it's the viewer's address (see infra/).
+// Change-Set-Id is let through so the viewer can read which change set a write
+// went in.
+var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>();
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
-        policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader().WithExposedHeaders(ChangeSetEndpoints.Header, EditConflicts.TextAtHeader));
+        (origins is null ? policy.AllowAnyOrigin() : policy.WithOrigins(origins)).AllowAnyMethod().AllowAnyHeader().WithExposedHeaders(ChangeSetEndpoints.Header, EditConflicts.TextAtHeader));
 });
+
+// A big collection's annotations are many megabytes of very repetitive JSON.
+// gzip only, at its fastest - Brotli costs more time than it saves here.
+builder.Services.AddResponseCompression(options => options.Providers.Add<GzipCompressionProvider>());
 
 builder.Services.AddOpenApi();
 
@@ -85,6 +92,7 @@ builder.Services.AddSingleton<NameCatchUp>();
 if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<SnapshotService>();
 
 var app = builder.Build();
+app.UseResponseCompression();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -296,6 +304,18 @@ app.MapGet("/cellcounts/total", async (Guid collectionId, string? search, [AsPar
         .Matching(search)
         .Filtered(filter)
         .CountAsync())).AllowGuests();
+
+// How many are in each group, with the same search and filters - the viewer
+// lists every group with a match, then pages through the ones that are opened.
+app.MapGet("/cellcounts/groups", async (Guid collectionId, string? search, [AsParameters] SavedFilter filter, ClaimsPrincipal user, AnnotationDbContext db) =>
+    await db.RequireAsync(collectionId, user, CollectionRole.Viewer)
+    ?? Results.Ok(await db.CellCounts
+        .Where(c => c.CollectionId == collectionId)
+        .Matching(search)
+        .Filtered(filter)
+        .GroupBy(c => c.GroupId)
+        .Select(g => new SavedGroupCount(g.Key, g.Count()))
+        .ToListAsync())).AllowGuests();
 
 app.MapGet("/cellcounts/facets", async (Guid collectionId, ClaimsPrincipal user, AnnotationDbContext db) =>
     await db.RequireAsync(collectionId, user, CollectionRole.Viewer)

@@ -93,7 +93,7 @@ interface SendMessage {
 		slideId?: string;
 		sourceCollectionId?: string;
 		inviteCode?: string; // invites
-		// Everything else: any JSON object, up to 5MB. Rows, or for an area where it
+		// Everything else: any JSON object. Rows, or for an area where it
 		// is - { center, resolution, rotation, extent }, or for a slide tag
 		// { tag, slideIds } (see docs/slide-tags.md). messaging doesn't read it, so
 		// whoever gets it has to check it before using it.
@@ -119,7 +119,8 @@ What can go wrong:
 - **403** - deleting a session's chat when you're not the host.
 - **404** - it doesn't exist, or you're not in it. The two aren't told apart.
 - **409** - the session's ended, so its chat is read only. Or that message `id` is someone else's.
-- **413** - the attachment's over 5MB. It says how big it was.
+- **413** - the attachment's more than Postgres can hold in one value, 256MB. It says
+  how big it was. Over 512MB the request isn't read at all.
 - **503** - session chat only, when annotation-store can't be asked whether you're in the session. Direct messages carry on.
 
 ## Live updates
@@ -292,7 +293,7 @@ One message. Who sent it comes from their token, along with their name, so a lis
 
 What was sent with a message, as it was when it was sent. It's a copy, so it stays the same if the original changes or goes, and whoever gets it doesn't need access to the original. messaging doesn't read the rows - the viewer sends them, and annotation-store checks them when they're added.
 
-**To make one:** Sent inside the message, as `attachment`. Up to 5MB.
+**To make one:** Sent inside the message, as `attachment`.
 
 | Column | Type | Key | Set by | Notes |
 |---|---|---|---|---|

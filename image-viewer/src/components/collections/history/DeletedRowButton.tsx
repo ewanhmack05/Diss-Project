@@ -5,7 +5,7 @@ import { isItemEntity, type Item } from "./itemVersions";
 // something that hasn't got one.
 function DeletedRowButton({ row, onOpenItem }: { row: DeletedRow; onOpenItem: (item: Item) => void }) {
 	const { entity, id, name } = row;
-	if (!isItemEntity(entity)) return <span className="history-deleted-row history-deleted-row--plain">{deletedRowText(row)}</span>;
+	if (!isItemEntity(entity)) return <span className="history-deleted-row plain">{deletedRowText(row)}</span>;
 	return (
 		<button type="button" className="history-deleted-row" onClick={() => onOpenItem({ entity, id, name })}>
 			{deletedRowText(row)}
