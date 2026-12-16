@@ -310,7 +310,8 @@ back, changed, gone }`, how many of each kind come back, go back how they
   changes, whatever the session's edit policy. Left out, not checked. Editors
   only (403 for a viewer, 404 for someone not in it, 409 for an ended session)
 
-- `GET /annotations?collectionId=` - every annotation in the collection,
+- `GET /annotations?collectionId=` (gzipped if the browser takes it, like
+  every JSON answer here) - every annotation in the collection,
   newest first. What the map loads
 - `GET /annotations?collectionId=&skip=&take=&search=` plus filters - one
   page of them, for the viewer's Saved list. All optional; `take` is 1-500.

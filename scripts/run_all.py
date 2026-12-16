@@ -12,8 +12,11 @@ starting them by hand (--stop-docker to stop them too). Standard library only.
     python scripts/run_all.py --only store viewer
     python scripts/run_all.py --skip hub --dashboard
     python scripts/run_all.py --docker          # backend in containers, viewer with npm
+    python scripts/run_all.py --share           # built viewer, for other machines on slow wifi
+    python scripts/run_all.py --network         # live table of ports, data in and out, and hits
 """
 import argparse
+import json
 import os
 import shutil
 import signal
@@ -113,7 +116,13 @@ def keycloak_owner():
     return (result.stdout.strip() or None) if result.returncode == 0 else None
 
 
-def plan(services, *, docker=False, http=False, root=ROOT, keycloak_from=None):
+def viewer_command(http, share):
+    if share:
+        return ["npm", "start"]  # builds, then serves it on the usual port
+    return ["npm", "run", "dev:http" if http else "dev"]
+
+
+def plan(services, *, docker=False, http=False, share=False, network=False, root=ROOT, keycloak_from=None):
     """The commands to start these services. Services already running should
     be left out before this. keycloak_from is what keycloak_owner() says."""
     steps = []
@@ -131,7 +140,8 @@ def plan(services, *, docker=False, http=False, root=ROOT, keycloak_from=None):
             steps.append(Step(service.name, ["dotnet", "run", "--urls", f"http://localhost:{service.port}"],
                               root / service.folder, [service]))
         elif service.kind == "npm":
-            steps.append(Step(service.name, ["npm", "run", "dev:http" if http else "dev"], root / service.folder, [service]))
+            steps.append(Step(service.name, viewer_command(http, share), root / service.folder, [service],
+                              env={"VIEWER_TRAFFIC": "1"} if network else {}))
     if stack:
         names = []
         for service in stack:
@@ -175,12 +185,19 @@ def is_ready(service, port_check=port_open, url_check=url_ok):
     return url_check(service.ready_url) if service.ready_url else True
 
 
-def warnings(services, *, docker, keycloak_from=None, port_check=port_open):
+def warnings(services, *, docker, share=False, network=False, keycloak_from=None, port_check=port_open):
     """Things worth saying before starting, that don't stop anything."""
     out = []
     names = {s.name for s in services}
     if names & {"store", "messaging"} and not docker and not port_check(5432):
         out.append("Nothing on port 5432 - annotation-store needs Postgres running (see SETUP.md)")
+    if share and "viewer" in names and port_check(viewer_port(False)):
+        out.append("The viewer is already running, so --share won't change it. Stop that one first")
+    viewer = next((s for s in services if s.name == "viewer"), None)
+    if network and (not viewer or port_check(viewer.port)):
+        # Every service is reached through the viewer, so that's where it's counted.
+        out.append("--network counts traffic in the viewer, so it has to start it. "
+                   + ("Stop the one that's running first" if viewer else "Don't leave it out"))
     if docker and names & {"auth", "store", "hub"} and keycloak_from == "auth":
         # The containerised store and hub find Keycloak by name inside the
         # stack, so they can't reach the auth/ one, and the stack can't start
@@ -244,6 +261,7 @@ class Runner:
         self.quiet = quiet
         self.running = {}  # step name -> (step, process)
         self.tails = {}  # step name -> last few lines, for saying why it stopped
+        self.traffic = None  # (when, totals) - the viewer's last count, see image-viewer/traffic.ts
 
     def start(self, step):
         try:
@@ -273,6 +291,9 @@ class Runner:
     def _read(self, name, process, log):
         for raw in process.stdout:
             text = raw.decode("utf-8", errors="replace").rstrip()
+            if text.startswith(TRAFFIC_MARK):
+                self.traffic = (time.monotonic(), json.loads(text[len(TRAFFIC_MARK):]))
+                continue
             tail = self.tails[name]
             tail.append(text)
             del tail[:-15]
@@ -328,6 +349,100 @@ def summary(services, state):
     return "\n".join(lines)
 
 
+# How the viewer marks its counts - TRAFFIC_MARK in image-viewer/traffic.ts.
+TRAFFIC_MARK = "@traffic "
+# A count older than this means the viewer's stopped sending them.
+STALE_SECONDS = 5
+POSTGRES = ("postgres", 5432)
+
+
+def size(count):
+    for unit in ("B", "KB", "MB"):
+        if count < 1000:
+            return f"{count:.0f} {unit}" if unit == "B" or count >= 100 else f"{count:.1f} {unit}"
+        count /= 1000
+    return f"{count:.1f} GB"
+
+
+def rates(before, now):
+    """What each service did per second between two counts, as
+    {name: {"in", "out", "hits"}}. Nothing to compare with is nothing moving."""
+    if not before or not now or now[0] <= before[0]:
+        return {}
+    seconds = now[0] - before[0]
+    return {name: {key: max(0, counts[key] - before[1].get(name, {}).get(key, 0)) / seconds for key in ("in", "out", "hits")}
+            for name, counts in now[1].items()}
+
+
+def network_table(ports, up, totals, speeds):
+    """ports: (name, port) in order. up: names answering on theirs. totals
+    and speeds are by name - a dash where nothing's counted. A * is whatever's
+    being hit right now."""
+    rows = [("", "service", "port", "state", "in/s", "out/s", "hits/s", "in", "out", "hits", "open")]
+    for name, port in ports:
+        state = "up" if name in up else "down"
+        total = totals.get(name)
+        if not total:
+            rows.append(("", name, str(port), state, *["-"] * 7))
+            continue
+        speed = speeds.get(name, {"in": 0, "out": 0, "hits": 0})
+        rows.append(("*" if any(speed.values()) else "", name, str(port), state,
+                     size(speed["in"]), size(speed["out"]), f"{speed['hits']:.0f}",
+                     size(total["in"]), size(total["out"]), str(total["hits"]), str(total["open"])))
+    widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
+    return ["  ".join(cell.ljust(w) if i in (0, 1, 3) else cell.rjust(w) for i, (cell, w) in enumerate(zip(row, widths)))
+            for row in rows]
+
+
+class NetworkView:
+    """Redraws the table in place. Redirected to a file there's no going back
+    up, so it's written out again now and then instead."""
+
+    def __init__(self, services, runner, docker):
+        self.runner = runner
+        self.ports = [(s.name, s.port) for s in services]
+        if not docker and {"store", "messaging"} & {s.name for s in services}:
+            self.ports.append(POSTGRES)
+        self.live = sys.stdout.isatty()
+        if self.live and os.name == "nt":
+            os.system("")  # lets the Windows console move the cursor
+        self.drawn = 0
+        self.up = set()
+        self.next_check = self.next_draw = 0
+        self.before = None
+        self.speeds = {}
+
+    def clear(self):
+        """Takes the table away, so something else can be printed."""
+        if self.drawn:
+            print(f"\033[{self.drawn}A\033[J", end="", flush=True)
+            self.drawn = 0
+
+    def draw(self):
+        now = time.monotonic()
+        if now < self.next_draw:
+            return
+        self.next_draw = now + (1 if self.live else 10)
+        if now >= self.next_check:
+            self.up = {name for name, port in self.ports if port_open(port)}
+            self.next_check = now + 5
+        latest = self.runner.traffic
+        if latest is not self.before:  # else it's still the last count, and the last speeds
+            self.speeds = rates(self.before, latest)
+            self.before = latest
+        speeds = self.speeds if latest and now - latest[0] < STALE_SECONDS else {}
+        lines = ["", *network_table(self.ports, self.up, latest[1] if latest else {}, speeds), "",
+                 "in and out are from the service's side. viewer is everything through it, the rest included."]
+        if self.live:
+            # A line that wraps would throw off how far up to go.
+            width = shutil.get_terminal_size().columns - 1
+            lines = [line[:width] for line in lines]
+        self.clear()
+        print("\n".join(lines), flush=True)
+        if self.live:
+            self.drawn = len(lines)
+
+
 def network_address():
     """This machine's address on the network with the default route - the one
     other machines on the LAN or VPN would use. Connecting a UDP socket sends
@@ -365,7 +480,13 @@ def parse_args(argv=None):
     parser.add_argument("--docker", action="store_true",
                         help="Keycloak, tiler, annotation-store and realtime-hub from the root docker-compose.yml "
                              "instead of dotnet - the viewer still runs with npm")
-    parser.add_argument("--http", action="store_true", help="viewer on plain http://localhost:5174 (npm run dev:http)")
+    viewer = parser.add_mutually_exclusive_group()
+    viewer.add_argument("--http", action="store_true", help="viewer on plain http://localhost:5174 (npm run dev:http)")
+    viewer.add_argument("--share", action="store_true",
+                        help="build the viewer and serve that, much quicker to open from other machines "
+                             "(npm start, no hot reload)")
+    parser.add_argument("--network", action="store_true",
+                        help="a live table instead of the services' output - each one's port, data in and out, and hits")
     parser.add_argument("--timeout", type=int, help="seconds to wait for everything to come up "
                                                     "(default 300, or 900 with --docker for the first build)")
     parser.add_argument("--logs", type=Path, metavar="DIR", help="also write each service's output to DIR/<name>.log")
@@ -398,11 +519,12 @@ def main(argv=None):
     output = Output(use_colour(args.colour), max(len("run_all"), *(len(s.name) for s in args.services)))
     if args.logs:
         args.logs.mkdir(parents=True, exist_ok=True)
-    runner = Runner(output, args.logs, args.quiet)
+    runner = Runner(output, args.logs, args.quiet or args.network)
     state = {}
 
     keycloak_from = keycloak_owner() if any(s.name == "auth" for s in args.services) or args.docker else None
-    for text in warnings(args.services, docker=args.docker, keycloak_from=keycloak_from):
+    for text in warnings(args.services, docker=args.docker, share=args.share, network=args.network,
+                         keycloak_from=keycloak_from):
         output.note(f"warning: {text}")
 
     to_start = []
@@ -413,7 +535,8 @@ def main(argv=None):
         else:
             to_start.append(s)
 
-    steps = plan(to_start, docker=args.docker, http=args.http, keycloak_from=keycloak_from)
+    steps = plan(to_start, docker=args.docker, http=args.http, share=args.share, network=args.network,
+                 keycloak_from=keycloak_from)
     started_docker = []
     try:
         for step in steps:
@@ -458,12 +581,17 @@ def main(argv=None):
             output.note("Nothing left running here.")
             return 0 if all(v in ("ready", "already running") for v in state.values()) else 1
         output.note("Ctrl+C to stop")
+        view = NetworkView(args.services, runner, args.docker) if args.network else None
         while any(p.poll() is None for step, p in runner.running.values() if not step.detached):
             for step, process in runner.running.values():
                 code = process.poll()
                 if code is not None and not step.detached and step.name not in reported_down:
                     reported_down.add(step.name)
+                    if view:
+                        view.clear()
                     output.note(f"{step.name} stopped with exit code {code}")
+            if view:
+                view.draw()
             time.sleep(0.5)
         output.note("everything here has stopped")
         return 1

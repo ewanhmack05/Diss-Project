@@ -361,6 +361,14 @@ function pickedBoxes(saved: string | null): Record<string, boolean> {
 	}
 }
 
+// In Follow and Present everyone's looking at the same place, so the boxes
+// (and cameras, in 3D) would just sit on top of it. The host has no leader to
+// follow but is leading. Break away from Follow and they come back, since
+// you're looking round on your own again.
+function viewportsHidden(mode: NavigationMode, host: boolean, following: boolean): boolean {
+	return following || (host && mode !== "free");
+}
+
 // How someone's box is drawn. Pointing at a name shows that person's box
 // picked out - even if it's off - and fades everyone else's. Pointing at
 // someone with no box on the map (gone since, or not sent one yet) changes
@@ -642,6 +650,7 @@ export {
 	viewportRing,
 	viewportShown,
 	pickedBoxes,
+	viewportsHidden,
 	viewportDisplay,
 	viewportFrom,
 	watchView,

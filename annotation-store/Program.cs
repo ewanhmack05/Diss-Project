@@ -13,6 +13,7 @@ using AnnotationStore.Preferences;
 using AnnotationStore.SlideTags;
 using DotNetEnv;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
@@ -41,6 +42,10 @@ builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy =>
         policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader().WithExposedHeaders(ChangeSetEndpoints.Header, EditConflicts.TextAtHeader));
 });
+
+// A big collection's annotations are many megabytes of very repetitive JSON.
+// gzip only, at its fastest - Brotli costs more time than it saves here.
+builder.Services.AddResponseCompression(options => options.Providers.Add<GzipCompressionProvider>());
 
 builder.Services.AddOpenApi();
 
@@ -85,6 +90,7 @@ builder.Services.AddSingleton<NameCatchUp>();
 if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<SnapshotService>();
 
 var app = builder.Build();
+app.UseResponseCompression();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();

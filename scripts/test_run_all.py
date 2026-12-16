@@ -6,18 +6,26 @@ import json
 import os
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 
 from run_all import (
     SERVICES,
+    TRAFFIC_MARK,
+    Output,
+    Runner,
+    Step,
     choose,
     is_ready,
     lookup,
     network_address,
+    network_table,
     parse_args,
     plan,
+    rates,
     share_line,
+    size,
     summary,
     warnings,
     with_ports,
@@ -126,6 +134,20 @@ class Planning(unittest.TestCase):
         self.assertEqual("http://localhost:5174", services[0].url)
         self.assertEqual(["npm", "run", "dev:http"], plan(services, http=True, root=ROOT)[0].command)
 
+    def test_share_serves_the_built_viewer_on_the_usual_port(self):
+        args = parse_args(["--share", "--only", "viewer"])
+        step = plan(args.services, share=args.share, root=ROOT)[0]
+        self.assertEqual(["npm", "start"], step.command)
+        self.assertEqual(ROOT / "image-viewer", step.cwd)
+        self.assertEqual(5173, args.services[0].port)
+        config = (Path(__file__).resolve().parent.parent / "image-viewer" / "vite.config.ts").read_text(encoding="utf-8")
+        self.assertIn("preview: { proxy, port: 5173, strictPort: true }", config)
+
+    def test_share_and_http_dont_go_together(self):
+        # --http is localhost only, so there'd be nobody to share it with.
+        with self.assertRaises(SystemExit):
+            parse_args(["--share", "--http"])
+
     def test_with_ports_leaves_the_rest_alone(self):
         self.assertEqual([s.port for s in SERVICES], [s.port for s in with_ports(SERVICES, http=False)])
 
@@ -194,6 +216,13 @@ class Warnings(unittest.TestCase):
     def test_auth_stack_keycloak_is_fine_without_docker(self):
         self.assertEqual([], warnings(choose(), docker=False, keycloak_from="auth", port_check=lambda p: True))
 
+    def test_share_with_a_viewer_already_up(self):
+        found = warnings(choose(), docker=False, share=True, port_check=lambda p: True)
+        self.assertEqual(1, len(found))
+        self.assertIn("--share", found[0])
+        self.assertEqual([], warnings(choose(), docker=False, share=True, port_check=lambda p: p != 5173))
+        self.assertEqual([], warnings(choose(skip=["viewer"]), docker=False, share=True, port_check=lambda p: True))
+
     def test_nothing_to_say(self):
         self.assertEqual([], warnings(choose(), docker=False, port_check=lambda p: True))
 
@@ -208,6 +237,69 @@ class Summary(unittest.TestCase):
         self.assertIn("waiting", lines[1])
         self.assertIn("https://localhost:5173", lines[1])
 
+
+
+class Network(unittest.TestCase):
+    def test_only_the_viewer_is_told_to_count(self):
+        steps = {s.name: s for s in plan(choose(), network=True, root=ROOT)}
+        self.assertEqual({"VIEWER_TRAFFIC": "1"}, steps["viewer"].env)
+        self.assertEqual({}, steps["tiler"].env)
+        self.assertEqual({}, plan([lookup("viewer")], root=ROOT)[0].env)
+
+    def test_viewer_has_to_be_started_here(self):
+        def found(services, up):
+            return warnings(services, docker=False, network=True, port_check=lambda p: p in up)
+        self.assertEqual([], found(choose(), {5432}))
+        self.assertIn("running first", found(choose(), {5432, 5173})[0])
+        self.assertIn("Don't leave it out", found(choose(skip=["viewer"]), {5432})[0])
+
+    def test_sizes(self):
+        self.assertEqual(["0 B", "999 B", "1.0 KB", "250 KB", "17.1 MB", "3.2 GB"],
+                         [size(n) for n in (0, 999, 1000, 250_000, 17_050_000, 3_200_000_000)])
+
+    def test_rates_are_per_second_between_two_counts(self):
+        before = (10.0, {"tiler": {"in": 100, "out": 1000, "hits": 5, "open": 1}})
+        now = (12.0, {"tiler": {"in": 300, "out": 9000, "hits": 15, "open": 1}, "hub": {"in": 50, "out": 0, "hits": 1, "open": 1}})
+        found = rates(before, now)
+        self.assertEqual({"in": 100, "out": 4000, "hits": 5}, found["tiler"])
+        self.assertEqual(25, found["hub"]["in"])
+
+    def test_rates_with_nothing_to_compare_or_a_restarted_viewer(self):
+        count = (10.0, {"tiler": {"in": 100, "out": 1000, "hits": 5, "open": 1}})
+        self.assertEqual({}, rates(None, count))
+        self.assertEqual({}, rates(count, count))
+        fewer = (11.0, {"tiler": {"in": 1, "out": 1, "hits": 1, "open": 0}})
+        self.assertEqual({"in": 0, "out": 0, "hits": 0}, rates(count, fewer)["tiler"])
+
+    def test_table_marks_whats_being_hit(self):
+        totals = {"tiler": {"in": 100, "out": 2_000_000, "hits": 40, "open": 2}, "store": {"in": 5, "out": 5, "hits": 1, "open": 0}}
+        lines = network_table([("tiler", 5095), ("store", 5252), ("postgres", 5432)], {"tiler", "store"}, totals,
+                              {"tiler": {"in": 10, "out": 50_000, "hits": 12}})
+        self.assertEqual(["*", "tiler", "5095", "up", "10", "B", "50.0", "KB", "12", "100", "B", "2.0", "MB", "40", "2"], lines[1].split())
+        self.assertFalse(lines[2].startswith("*"))
+        self.assertEqual(["postgres", "5432", "down", *["-"] * 7], lines[3].split())
+        self.assertEqual(1, len({len(line) for line in lines}))
+
+    def test_counts_are_kept_out_of_the_output(self):
+        counts = json.dumps({"tiler": {"in": 1, "out": 2, "hits": 3, "open": 4}})
+        runner = Runner(Output(False, 7), quiet=True)
+        command = [sys.executable, "-c", f"print({TRAFFIC_MARK + counts!r}); print('hello')"]
+        runner.start(Step("viewer", command, Path(__file__).resolve().parent, []))
+        runner.running["viewer"][1].wait()
+        for _ in range(100):
+            if runner.tails["viewer"]:
+                break
+            time.sleep(0.02)
+        runner.running["viewer"][1].stdout.close()
+        self.assertEqual(["hello"], runner.tails["viewer"])
+        self.assertEqual(3, runner.traffic[1]["tiler"]["hits"])
+
+    def test_both_sides_use_the_same_mark_and_names(self):
+        viewer = Path(__file__).resolve().parent.parent / "image-viewer"
+        self.assertIn(f'const TRAFFIC_MARK = "{TRAFFIC_MARK}";', (viewer / "traffic.ts").read_text(encoding="utf-8"))
+        config = (viewer / "vite.config.ts").read_text(encoding="utf-8")
+        for service in choose(skip=["viewer"]):
+            self.assertIn(f'"/{service.name}": ', config)
 
 
 class Sharing(unittest.TestCase):

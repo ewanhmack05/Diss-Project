@@ -5,7 +5,7 @@ import { useEmitEvent } from "../../context/EventContext";
 import { pointerProps, useViewportsContext } from "../../context/ViewportsContext";
 import { useCollectionContext } from "../../context/CollectionContext";
 import { sessionSize } from "../realtime/sessionSize";
-import { splitChips } from "./chips";
+import { HIDDEN_TITLE, splitChips } from "./chips";
 import MorePeople from "./MorePeople";
 import { inThreeD, sketchFor, viewportShown } from "../realtime/realtime";
 import "./PresenceList.css";
@@ -76,6 +76,7 @@ function NavigationChip() {
 function PresenceList() {
 	const { status, me, others } = useRealtimeContext();
 	const { pointedAt, pointAt, shown, setShown } = useViewportsContext();
+	const { viewportsHidden } = useNavigationContext();
 	const { session } = useCollectionContext();
 	const large = session ? sessionSize(session.members, session.maxEditors).large : false;
 	// Someone leaving while their name's under the pointer never gets a
@@ -97,15 +98,16 @@ function PresenceList() {
 				</span>
 			)}
 			{visible.map((participant) => {
-				const on = viewportShown(participant.userId, shown, large);
+				const on = !viewportsHidden && viewportShown(participant.userId, shown, large);
 				return (
 					<button
 						type="button"
 						key={participant.connectionId}
 						className={`presence-chip presence-chip--other${on ? "" : " presence-chip--off"}${pointedAt === participant.userId ? " presence-chip--pointed" : ""}`}
-						title={on ? `Hide where ${participant.displayName} is looking` : `Show where ${participant.displayName} is looking`}
+						title={viewportsHidden ? HIDDEN_TITLE : on ? `Hide where ${participant.displayName} is looking` : `Show where ${participant.displayName} is looking`}
 						aria-pressed={on}
-						onClick={() => setShown(participant.userId, !on)}
+						aria-disabled={viewportsHidden}
+						onClick={() => !viewportsHidden && setShown(participant.userId, !on)}
 						{...pointerProps(participant.userId, pointAt)}
 					>
 						<span className="presence-dot presence-dot--toggle" style={{ color: participant.colour }} />

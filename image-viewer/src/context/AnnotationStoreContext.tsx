@@ -10,6 +10,7 @@ import { applyOp, isRollbackOp, type AnnotationOp } from "../components/realtime
 import { deleteStillThere, failedStatus, undoOp } from "../components/realtime/failedSave";
 import { useSavedTotalAt } from "../components/saved/useSavedTotal";
 import type { SavedFilters } from "../components/saved/filters";
+import { changedSince, mergeLoad } from "../components/annotation/freshLoad";
 import { changeSetHeaders, deleteAsOneChange, inBatches, jsonHeaders, newChangeSet } from "../components/annotation/bulk";
 import { useToastContext } from "./ToastContext";
 import { TextEdit, idsOf, readBehind, saveText, type SaveOptions, type When } from "../components/realtime/ownText";
@@ -129,7 +130,7 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 	const { source } = useImageViewerContext();
 	const { slideId } = source;
 	const emit = useEmitEvent();
-	const { collectionId, status: collectionStatus, canEdit, editPolicy, reopened } = useCollectionContext();
+	const { collectionId, personalCollectionId, status: collectionStatus, canEdit, editPolicy, reopened } = useCollectionContext();
 	const { sendOp, onOp } = useRealtimeContext();
 	const { authFetch, user } = useAuthContext();
 	const { addToast } = useToastContext();
@@ -209,6 +210,12 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 		if (reopened) reload();
 	}, [reopened, reload]);
 
+	// Which collection's annotations are in state, and your own ones from when
+	// you went into a session. Coming back shows those straight away - 20,000
+	// take the best part of a minute to load again over slow wifi.
+	const loadedIdRef = useRef<string | null>(null);
+	const ownRef = useRef<{ collectionId: string; annotations: Annotation[] } | null>(null);
+
 	// Load whatever's already saved for this slide - the reason to have a
 	// backend at all is that this survives a reload, unlike plain React state.
 	useEffect(() => {
@@ -217,10 +224,27 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 		if (collectionId === null) {
 			setStatus(collectionStatus === "error" ? "error" : "loading");
 			setAnnotations([]);
+			loadedIdRef.current = null;
 			return;
 		}
 
-		setStatus("loading");
+		// What's on screen until it's loaded: the same ones when it's the same
+		// collection again, your own from before, or nothing.
+		let started = annotationsRef.current;
+		let shown = false;
+		if (loadedIdRef.current !== collectionId) {
+			const own = ownRef.current?.collectionId === collectionId ? ownRef.current.annotations : null;
+			started = own ?? [];
+			shown = own !== null;
+			loadedIdRef.current = null;
+			storedRef.current.clear();
+			remember(started);
+			// Not left to the next render - moving again before it would keep the
+			// last collection's as this one's.
+			annotationsRef.current = started;
+			setAnnotations(started);
+		}
+		setStatus(shown ? "ready" : "loading");
 
 		authFetch(`${baseUrl}/annotations?collectionId=${encodeURIComponent(collectionId)}`)
 			.then((response) => {
@@ -229,9 +253,11 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 			})
 			.then((data) => {
 				if (cancelled) return;
-				storedRef.current.clear();
-				remember(data);
-				setAnnotations(data);
+				const changed = changedSince(started, annotationsRef.current);
+				for (const id of [...storedRef.current.keys()]) if (!changed.has(id)) storedRef.current.delete(id);
+				remember(data.filter((a) => !changed.has(a.id)));
+				setAnnotations((current) => mergeLoad(data, started, current));
+				loadedIdRef.current = collectionId;
 				setStatus("ready");
 			})
 			.catch(() => {
@@ -243,8 +269,11 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 
 		return () => {
 			cancelled = true;
+			if (collectionId === personalCollectionId && (shown || loadedIdRef.current === collectionId)) {
+				ownRef.current = { collectionId, annotations: annotationsRef.current };
+			}
 		};
-	}, [baseUrl, slideId, collectionId, collectionStatus, emit, authFetch, remember, reloads]);
+	}, [baseUrl, slideId, collectionId, personalCollectionId, collectionStatus, emit, authFetch, remember, reloads]);
 
 	// Someone else's change, already saved by them - just mirror it locally.
 	// No toast/emit here, those are for your own actions.

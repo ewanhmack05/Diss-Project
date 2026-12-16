@@ -15,7 +15,7 @@ import "./AnnotationsPanel.css";
 type AnnotationsTab = "free-form" | "select" | "saved";
 
 function AnnotationsPanel() {
-	const { total, setSelectedAnnotationId, setViewedAnnotationId } = useAnnotationStoreContext();
+	const { total, status, setSelectedAnnotationId, setViewedAnnotationId } = useAnnotationStoreContext();
 	const { canEdit } = useCollectionContext();
 	// In the toolbar's context so Present can follow the host's tab.
 	const { panelTabs, setPanelTab, openTool } = useToolbarContext();
@@ -67,6 +67,8 @@ function AnnotationsPanel() {
 			{wide ? <PanelActions>{tabs}</PanelActions> : tabs}
 			<div className="an-note">
 				<PresenterNote panel="annotations" />
+				{/* The Saved list says so itself. */}
+				{status === "loading" && shownTab !== "saved" && <p className="pn-note">Loading saved annotations...</p>}
 			</div>
 			{shownTab === "free-form" ? <FreeForm /> : shownTab === "select" ? <SelectTab /> : <SavedAnnotationList onTotal={setListTotal} />}
 		</div>

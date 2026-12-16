@@ -237,6 +237,7 @@ the slide's own tile route, the same URLs as before volumes.
 ```bash
 npm install
 npm run dev     # http://localhost:5173 - passes --host, so it's also reachable on your LAN IP
+npm start       # builds it and serves that on the same address - quicker from other machines, no hot reload
 npm test        # vitest
 npm run lint    # oxlint
 ```

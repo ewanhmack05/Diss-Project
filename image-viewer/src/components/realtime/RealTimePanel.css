@@ -5,6 +5,7 @@
 	flex-direction: column;
 	flex: 1;
 	min-height: 0;
+	container-type: inline-size;
 }
 
 /* Only under the header - in it, the header spaces it. */
@@ -18,6 +19,19 @@
 	align-items: center;
 	justify-content: center;
 	gap: 0.4em;
+}
+
+/* All four tabs only fit on a narrow panel without their counts - the
+   header and the tabs' own lists still say how many. */
+@container (max-width: 25em) {
+	.rt-tabs:has(button:nth-child(4)) .pn-count {
+		display: none;
+	}
+
+	.rt-tabs:has(button:nth-child(4)) button {
+		flex: 1 1 auto;
+		padding: 0 0.4em;
+	}
 }
 
 .rt-cols {
@@ -111,11 +125,11 @@
 	border-color: var(--panel-warn);
 }
 
-.rt-danger {
+.pn-btn.rt-danger {
 	color: var(--panel-danger);
 }
 
-.rt-danger:hover:not(:disabled) {
+.pn-btn.rt-danger:hover:not(:disabled) {
 	border-color: var(--panel-danger);
 }
 

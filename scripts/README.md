@@ -40,6 +40,8 @@ python scripts/run_all.py --dashboard              # and Grafana on :3000
 python scripts/run_all.py --only store viewer      # just these
 python scripts/run_all.py --skip hub               # everything but these
 python scripts/run_all.py --http                   # viewer on http://localhost:5174 instead
+python scripts/run_all.py --share                  # built viewer, quicker to open from other machines
+python scripts/run_all.py --network                # live table of ports, data in and out, and hits
 python scripts/run_all.py --docker                 # backend from the root docker-compose.yml, viewer with npm
 python scripts/run_all.py --quiet --logs logs      # just when they're up, output to logs/<name>.log
 python scripts/run_all.py --list                   # the names it takes
@@ -49,6 +51,12 @@ Names are `auth`, `dashboard`, `tiler`, `store`, `hub` and `viewer`; the
 folder names (`annotation-store`, `realtime-hub`, `image-viewer`) and
 `keycloak` work too.
 
+- **`--share` is for other machines, mostly on wifi.** The dev server sends
+  the viewer as about 440 separate files, 17 MB, uncompressed. `--share`
+  runs `npm start` instead, which builds it and serves 4 files, 0.5 MB
+  gzipped, on the same address. There's no hot reload, so start it again to
+  pick up a change. If the viewer is already running it says so and leaves
+  it - stop that one first.
 - **Something already on a port is left alone** and shown as already
   running - a `dotnet run` in another terminal, or the Docker stack. So it's
   safe to run with half of it up already.
@@ -70,6 +78,35 @@ folder names (`annotation-store`, `realtime-hub`, `image-viewer`) and
   first build), `--timeout` to change it.
 - realtime-hub takes about 7 seconds to stop after Ctrl+C. Anything still
   going after 20 seconds is killed.
+
+### What's going over the network
+
+`--network` swaps the services' output for a table that updates every second:
+
+```text
+   service    port  state    in/s   out/s  hits/s       in      out  hits  open
+   auth       8080  up        0 B     0 B       0  37.4 KB   4.1 MB    36     0
+*  tiler      5095  up     7.6 KB  176 KB      11   155 KB   2.8 MB   261     3
+   store      5252  up        0 B     0 B       0   122 KB  27.8 KB    59     0
+*  hub        5180  up     2.6 KB  3.1 KB       0  56.4 KB  48.0 KB    10     4
+   messaging  5260  up        0 B     0 B       0  12.2 KB   1.5 KB     6     0
+*  viewer     5173  up     3.3 KB  177 KB      11   237 KB  41.1 MB  1950     8
+   postgres   5432  up          -       -       -        -        -     -     -
+```
+
+- **in** and **out** are from the service's side, per second then in total.
+  `*` is whatever's being hit right now.
+- **open** is connections open now. A live session holds one to the hub the
+  whole time, so panning shows up there as data rather than hits.
+- **viewer** is everything that goes through 5173, the other rows included -
+  so it's what crosses the wifi. Its in can be less than the others added up,
+  since browsers shrink their request headers on the way here.
+- It's counted in the viewer ([traffic.ts](../image-viewer/traffic.ts)),
+  since every browser goes through it. One service calling another, anything
+  sent straight to a port, and Postgres aren't in the numbers - Postgres only
+  says whether it's up. Grafana (`--dashboard`) has timings and errors.
+- It has to start the viewer itself, and warns if one's already running.
+- It goes with `--share`. Add `--logs DIR` to keep the output it hides.
 
 ## Stress-test data
 

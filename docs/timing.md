@@ -84,12 +84,15 @@ viewer wouldn't go through Vite.
    the store rounds anything else on save (an import, a script), and
    `dotnet run --project annotation-store -- round-geojson` rounds what was
    saved before. Re-run `time_api.py` after that to get the new sizes.
-3. **Compression, for the VPN.** gzip takes the three big answers to about a
+3. **Compression, for the VPN - done 16 Dec.** gzip takes the three big answers to about a
    third (map 10.2 -> 3.75 MB, export 14.0 -> 4.5 MB, a count's dots
    3.1 -> 0.6 MB) but costs about 230ms of CPU on the map at the fastest
    level - slower than not compressing on localhost, much faster over a
-   slow link. Worth it once anyone uses it remotely, at the fastest level,
-   and only above a size.
+   slow link. annotation-store now does it for any browser that asks, at the
+   fastest level. 20,002 made-up annotations: 19.0 -> 4.5 MB, 334 -> 509ms on
+   this laptop. The viewer also keeps your own annotations while you're in a
+   session, so coming back shows them straight away and loads again behind -
+   it was an empty map for 41 seconds on an imitated 6 Mbps wifi.
 4. **Load the map by what's in view** - the zoomed-out half is done (see
    [rendering.md](rendering.md#less-detail-zoomed-out---2026-10-25)); loading
    by extent is still open, and in

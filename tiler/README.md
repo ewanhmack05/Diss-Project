@@ -284,7 +284,10 @@ default; `?slide=<id>` overrides it per-request.
   dynamically; `z` is the zoom tier (0 = single tile covering the whole
   slide, increasing tiers double resolution up to native), `x`/`y` are the
   tile's column/row within that tier. From the default slice, so a viewer
-  that doesn't know about slices still works.
+  that doesn't know about slices still works. Same cache header as the
+  thumbnail, so a slide file swapped for another under the same id can show
+  old tiles for up to a day. Chrome ignores it on an https page whose
+  certificate it doesn't trust, which the viewer's self-signed one is.
 - `GET /slides/{id}/slice/{slice}/TileGroup{n}/{z}-{x}-{y}.jpg` - the same
   tile from one slice. Every slice is on the same grid, so the same
   `z-x-y` is the same place on each. 404 for a slice that isn't there; a flat

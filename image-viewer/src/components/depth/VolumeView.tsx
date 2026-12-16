@@ -171,7 +171,7 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 	const livePulse = pulse && pulse.id !== endedPulse ? pulse : null;
 	const pulseRef = useRef<HTMLDivElement | null>(null);
 	const pulseWorldRef = useRef<Vec3 | null>(null);
-	const { mode, leader, following, breakAway } = useNavigationContext();
+	const { mode, leader, following, viewportsHidden, breakAway } = useNavigationContext();
 	// In Present the host turns the block for everyone - your controls are off.
 	const locked = following && mode === "present";
 	// Read by the controls' listeners, set up once with the scene.
@@ -497,7 +497,8 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 
 	// Everyone else in the block: a camera for each person in 3D (with their
 	// cut, if they have one), their 2D view box on its slice otherwise. See
-	// cameras.ts for the shapes and who's left out when there are many.
+	// cameras.ts for the shapes and who's left out when there are many. None of
+	// it in Follow or Present, the same as the map.
 	useEffect(() => {
 		const scene = sceneRef.current;
 		if (!scene || !volume) return;
@@ -519,7 +520,8 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 			scene.people.add(loop ? new THREE.LineLoop(geometry, material) : new THREE.LineSegments(geometry, material));
 		};
 
-		const inBlock = others.filter((p) => inThreeD(p) && p.viewport?.camera);
+		const shown = viewportsHidden ? [] : others;
+		const inBlock = shown.filter((p) => inThreeD(p) && p.viewport?.camera);
 		for (const person of camerasToDraw(inBlock, movedAt, now)) {
 			const { position, target } = cameraFromBlock(person.viewport!.camera!, size);
 			const faded = isStill(movedAt.get(person.connectionId), now);
@@ -529,7 +531,7 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 			if (cut && cut.cut !== "none") line(cutOutline(cut.cut, cut.cutPosition, size).slice(0, -1), person.colour, FADED, true);
 			drawn.push({ connectionId: person.connectionId, name: person.displayName, colour: person.colour, kind: "camera", anchor: position, faded });
 		}
-		for (const person of others) {
+		for (const person of shown) {
 			const viewport = person.viewport;
 			if (inThreeD(person) || !viewport || typeof viewport.z !== "number") continue;
 			const layer = volume.layerSlice.indexOf(viewport.z);
@@ -541,7 +543,7 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 		peopleRef.current = drawn;
 		setPeople(drawn);
 		scene.render();
-	}, [others, volume, size, slideWidth, slideHeight, tick]);
+	}, [others, viewportsHidden, volume, size, slideWidth, slideHeight, tick]);
 
 	// Following: your camera eases to the host's, while they're in 3D. In
 	// block units, so it's the same place against the tissue at your depth.
@@ -596,16 +598,12 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 	}, [people]);
 
 	// Go there: someone in 3D - your camera to theirs; someone in 2D - their
-	// slice and place, in 2D.
+	// slice and place, in 2D. Names only show when you aren't following, so
+	// there's nothing to break away from.
 	const goTo = (person: Person) => {
 		const scene = sceneRef.current;
 		const them = others.find((p) => p.connectionId === person.connectionId);
-		if (!scene || !them?.viewport || locked) return;
-		// Going somewhere else yourself is breaking away.
-		if (following && mode === "follow") {
-			goalRef.current = null;
-			breakAway();
-		}
+		if (!scene || !them?.viewport) return;
 		if (person.kind === "camera" && them.viewport.camera) {
 			const { position, target } = cameraFromBlock(them.viewport.camera, size);
 			scene.camera.position.set(...position);
@@ -974,14 +972,7 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 					}}
 					className={`volume-view-label${person.faded ? " volume-view-label--faded" : ""}`}
 					style={{ background: person.colour }}
-					disabled={locked}
-					title={
-						locked
-							? `${person.name} - the presenter is moving the block`
-							: person.kind === "camera"
-								? `Go to where ${person.name} is looking`
-								: `Open ${person.name}'s view in 2D`
-					}
+					title={person.kind === "camera" ? `Go to where ${person.name} is looking` : `Open ${person.name}'s view in 2D`}
 					onClick={() => goTo(person)}
 				>
 					{person.name}

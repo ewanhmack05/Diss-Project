@@ -2,6 +2,7 @@
 import react from "@vitejs/plugin-react";
 import basicSsl from "@vitejs/plugin-basic-ssl";
 import { defineConfig, type ProxyOptions } from "vite";
+import { countProxy, Traffic, trafficPlugin } from "./traffic.ts";
 
 // Every backend goes through this server, so other machines (e.g. over the
 // VPN) only need to reach port 5173. The services themselves can stay on
@@ -28,6 +29,10 @@ const proxy: Record<string, ProxyOptions> = {
 	"/auth": { target: "http://localhost:8080", changeOrigin: false, xfwd: true },
 };
 
+// Set by run_all.py --network, which shows what goes through here.
+const traffic = process.env.VIEWER_TRAFFIC ? new Traffic() : null;
+if (traffic) for (const [prefix, options] of Object.entries(proxy)) options.configure = countProxy(traffic, prefix.slice(1));
+
 // https://vite.dev/config/
 // HTTPS (a self-signed certificate - the browser warns once) because
 // sign-in uses the browser's crypto, which only works on https or
@@ -35,9 +40,10 @@ const proxy: Record<string, ProxyOptions> = {
 // `npm run dev:http` (mode "http") skips it, for localhost only - no
 // certificate warning, and for browsers that won't accept one at all.
 export default defineConfig(({ mode }) => ({
-	plugins: mode === "http" ? [react()] : [react(), basicSsl()],
+	plugins: [react(), mode !== "http" && basicSsl(), traffic && trafficPlugin(traffic)],
 	server: { proxy },
-	preview: { proxy },
+	// The same address as the dev server, so links and bookmarks work on both.
+	preview: { proxy, port: 5173, strictPort: true },
 	// Vitest hands back an empty string for CSS it isn't told to process, ?raw
 	// too. Only the ?raw imports are, so a test can read a stylesheet's rules.
 	test: { css: { include: [/\.css\?raw$/] } },

@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
 using AnnotationStore.Annotations;
@@ -33,6 +34,25 @@ public class PagingTests : IClassFixture<CellCountApiFactory>
         LineThickness = 2,
         GeoJson = """{"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[0,0]]]},"properties":{}}""",
     };
+
+    [Fact]
+    public async Task A_big_answer_is_gzipped_when_the_browser_takes_it()
+    {
+        var (client, collectionId) = await AnnotationsAsync(30);
+        var url = $"/annotations?collectionId={collectionId}";
+        var plain = await client.GetByteArrayAsync(url);
+
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Add("Accept-Encoding", "gzip, br");
+        var response = await client.SendAsync(request);
+        var zipped = await response.Content.ReadAsByteArrayAsync();
+
+        Assert.Equal("gzip", Assert.Single(response.Content.Headers.ContentEncoding));
+        Assert.True(zipped.Length < plain.Length / 2, $"{zipped.Length} of {plain.Length} bytes");
+        using var unzipped = new MemoryStream();
+        await new GZipStream(new MemoryStream(zipped), CompressionMode.Decompress).CopyToAsync(unzipped);
+        Assert.Equal(plain, unzipped.ToArray());
+    }
 
     private static CellCount NewCellCount(Guid collectionId, string label, string notes = "", RegionOfInterest? roi = null) => new()
     {

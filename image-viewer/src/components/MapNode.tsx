@@ -222,7 +222,7 @@ function MapNode() {
 	const { me, others, sendViewport, sendSketch, clearSketch, addSharedDot, removeSharedDot } = useRealtimeContext();
 	const { pointedAt, shown: viewportsShown } = useViewportsContext();
 	const { session } = useCollectionContext();
-	const { following, leader, mode: navigationMode, breakAway, lookAt } = useNavigationContext();
+	const { following, leader, mode: navigationMode, viewportsHidden, breakAway, lookAt } = useNavigationContext();
 	const { shownArea } = useMessagingContext();
 	const {
 		stage: comparisonStage,
@@ -815,11 +815,13 @@ function MapNode() {
 	}, [locked, mapVersion]);
 
 	// Redraw everyone else's viewport whenever one moves, someone comes or
-	// goes, a name's pointed at, or a box is switched on or off.
+	// goes, a name's pointed at, a box is switched on or off, or Follow or
+	// Present starts or ends.
 	const large = session ? sessionSize(session.members, session.maxEditors).large : false;
 	useEffect(() => {
 		const source = remoteViewportsSourceRef.current;
 		source.clear();
+		if (viewportsHidden) return;
 		source.addFeatures(
 			others.flatMap((participant) => {
 				const display = viewportDisplay(participant.userId, pointedAt, viewportsShown, large, others);
@@ -835,7 +837,7 @@ function MapNode() {
 				return [feature];
 			}),
 		);
-	}, [others, large, pointedAt, viewportsShown, currentSlice, volume]);
+	}, [others, large, pointedAt, viewportsShown, viewportsHidden, currentSlice, volume]);
 
 	// Redraw what everyone else is mid-drawing whenever it changes.
 	useEffect(() => {

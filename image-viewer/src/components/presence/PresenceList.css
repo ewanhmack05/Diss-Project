@@ -49,6 +49,16 @@
 	background: currentColor;
 }
 
+/* Follow or Present - nobody's box shows, so there's nothing to switch. */
+.presence-list [aria-disabled="true"],
+.presence-more-action:disabled {
+	cursor: default;
+}
+
+.presence-more-action:disabled {
+	opacity: 0.5;
+}
+
 /* Their box is off - the dot goes hollow. */
 .presence-chip--off {
 	color: var(--chrome-text-secondary);

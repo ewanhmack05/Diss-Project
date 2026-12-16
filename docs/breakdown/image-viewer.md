@@ -904,6 +904,10 @@ The other tabs:
   Your own adjustments come back when it ends. Panels and tabs you're busy
   in (part way through drawing or counting) catch up once you're done.
 
+Nobody's viewport box is drawn in Follow or Present, for the host either -
+everyone's in the same place. The same goes for cameras, cuts and boxes in
+the 3D view. Break away from Follow and they come back.
+
 The host can also **ask** everyone, or one person, to look where they are or
 open a panel. It comes up as a toast with Go / Not now.
 
@@ -1074,7 +1078,8 @@ build on every push that touches the viewer.
 
 ## 16. Known gaps
 
-- **The map loads every annotation.** Zoomed out it now draws a simplified
+- **The map loads every annotation.** Your own are kept while you're in a
+  session, so only the first load is a wait. Zoomed out it now draws a simplified
   copy, which cuts what the GPU draws at the fitted view to about a fifth,
   but the whole collection is still loaded and held. Loading by extent is
   the rest - see [rendering.md](../rendering.md#what-would-move-the-limits).

@@ -622,9 +622,18 @@ function NavigationNote() {
 	);
 }
 
-// Asking before ending, and whether ending it deletes it as nothing's in it
-// (null while asking). Kept by the panel so the header menu can start it.
-function useEndFlow(session: Collection | null) {
+interface HostingProps {
+	session: Collection;
+	inv: SessionInviteState;
+	compact: boolean;
+	renaming: boolean;
+	setRenaming: (on: boolean) => void;
+	openSettings: () => void;
+}
+
+// Ending the session, asking first - and saying so if it'll be deleted
+// because nothing's in it (drops, null while it's being checked).
+function EndSession({ session }: { session: Collection }) {
 	const { endSession } = useCollectionContext();
 	const emit = useEmitEvent();
 	const tellEveryone = useTellEveryone();
@@ -633,7 +642,6 @@ function useEndFlow(session: Collection | null) {
 	const [drops, setDrops] = useState<boolean | null>(null);
 
 	const ask = () => {
-		if (!session) return;
 		setConfirming(true);
 		setDrops(null);
 		wouldDrop(session.collectionId)
@@ -644,7 +652,6 @@ function useEndFlow(session: Collection | null) {
 	// Tell the room before the list loads again - once it shows as ended, the
 	// room closes.
 	const end = () => {
-		if (!session) return;
 		setConfirming(false);
 		endSession()
 			.then(() => {
@@ -654,44 +661,39 @@ function useEndFlow(session: Collection | null) {
 			.catch(() => emit("session:error"));
 	};
 
-	return { confirming, drops, ask, end, cancel: () => setConfirming(false) };
+	return (
+		<section className="pn-sec">
+			{confirming ? (
+				<div className="rt-confirm">
+					<p className="pn-note rt-wrap">
+						{drops ? "End it? It's empty, so it won't be kept." : "End it for everyone? The link stops working and it becomes read-only."}
+					</p>
+					<div className="rt-line">
+						{/* Focusing it also scrolls it into view when the panel's short. */}
+						<button type="button" className="pn-btn rt-grow" autoFocus onClick={() => setConfirming(false)}>
+							Keep going
+						</button>
+						<button type="button" className="pn-btn rt-danger rt-grow" onClick={end}>
+							End session
+						</button>
+					</div>
+				</div>
+			) : (
+				<div className="rt-line">
+					<button type="button" className="pn-btn rt-danger rt-grow" onClick={ask}>
+						End session
+					</button>
+				</div>
+			)}
+		</section>
+	);
 }
 
-type EndFlow = ReturnType<typeof useEndFlow>;
-
-interface HostingProps {
-	session: Collection;
-	inv: SessionInviteState;
-	compact: boolean;
-	ending: EndFlow;
-	renaming: boolean;
-	setRenaming: (on: boolean) => void;
-	openSettings: () => void;
-}
-
-// The host's quick controls - the link and navigation. Who the link lets
-// in and the session's rules are in Settings, people in Active, ending it
-// in the header menu.
-function Hosting({ session, inv, compact, ending, renaming, setRenaming, openSettings }: HostingProps) {
+// The host's quick controls - the link, navigation and ending it. Who the
+// link lets in and the session's rules are in Settings, people in Active.
+function Hosting({ session, inv, compact, renaming, setRenaming, openSettings }: HostingProps) {
 	return (
 		<ViewBody>
-			{ending.confirming && (
-				<section className="pn-sec">
-					<div className="rt-confirm">
-						<p className="pn-note rt-wrap">
-							{ending.drops ? "End it? It's empty, so it won't be kept." : "End it for everyone? The link stops working and it becomes read-only."}
-						</p>
-						<div className="rt-line">
-							<button type="button" className="pn-btn rt-grow" onClick={ending.cancel}>
-								Keep going
-							</button>
-							<button type="button" className="pn-btn rt-danger rt-grow" onClick={ending.end}>
-								End session
-							</button>
-						</div>
-					</div>
-				</section>
-			)}
 			<section className="pn-sec">
 				<SessionTitle session={session} editable renaming={renaming} setRenaming={setRenaming} />
 				<LiveLine text={`Live · you're hosting · slide ${session.slideId}`} />
@@ -699,6 +701,7 @@ function Hosting({ session, inv, compact, ending, renaming, setRenaming, openSet
 			<InviteLink inv={inv} compact={compact} onChange={openSettings} />
 			<CountActivity />
 			<NavigationControls />
+			<EndSession session={session} />
 		</ViewBody>
 	);
 }
@@ -835,7 +838,6 @@ function RealTimePanel() {
 	const activeCount = inSession ? activeUsers(me, others).length : 0;
 	const hosting = inSession && !!session && session.myRole === "owner" && !session.ended && !dormant;
 	const inv = useSessionInvite(hosting);
-	const ending = useEndFlow(hosting ? session : null);
 	const tallCompact = layout === "tall-compact";
 	const wideCompact = layout === "wide-compact";
 
@@ -890,14 +892,6 @@ function RealTimePanel() {
 		}
 		if (tallCompact) menu.push({ label: inv.invite ? "Make a new link" : "Make a link", disabled: inv.busy, onSelect: inv.make });
 		if (inv.invite) menu.push({ label: "Stop this link", danger: true, onSelect: inv.stop });
-		menu.push({
-			label: "End session",
-			danger: true,
-			onSelect: () => {
-				setPicked("session");
-				ending.ask();
-			},
-		});
 	}
 
 	const view = (option: RealTimeTab) => {
@@ -930,7 +924,6 @@ function RealTimePanel() {
 					session={session}
 					inv={inv}
 					compact={tallCompact}
-					ending={ending}
 					renaming={renaming}
 					setRenaming={setRenaming}
 					openSettings={() => setPicked("settings")}
