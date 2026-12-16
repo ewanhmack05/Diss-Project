@@ -9,6 +9,23 @@
 	border-top: 1px solid var(--panel-line);
 }
 
+/* Stays put while its rows scroll, so a long group can still be folded. */
+.gl-group-h {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	background: var(--panel-bg);
+}
+
+/* Clear of that header when a row's scrolled to. */
+.gl-row {
+	scroll-margin-top: 2.8em;
+}
+
+.gl-empty {
+	padding: 0.5em 0.9em 0.8em 2.2em;
+}
+
 .gl-group-h .pn-row-main {
 	gap: 0.5em;
 	padding-left: 0.6em;

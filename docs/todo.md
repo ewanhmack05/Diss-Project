@@ -7,6 +7,13 @@ afternoon, medium a few days, large a week or more.
 
 ## Done
 
+- **The Saved lists show every group**, annotations and cell counts - folded, with its full count and 50
+  a page of its own, so an older group isn't cut short or pages away. See
+  [image-viewer.md](breakdown/image-viewer.md#11-the-saved-lists)
+- **Hover an annotation for its details** - area and perimeter (length for a
+  line), its group, and everything its Saved row shows, in a small box by the
+  pointer. A click opens it on the Saved tab. See
+  [image-viewer.md](breakdown/image-viewer.md#hovering-an-annotation)
 - **Right-click menus** - on saved annotations and cell counts (Edit, Add to
   group, History, Send, Delete), groups, collections, gallery slides (tags,
   Select, Copy link) and ruler measurements, which can be converted to an
@@ -456,11 +463,9 @@ Not being done for this project - left for the write up as what comes next. See
 ## 12. Ideas from the reading
 
 From the four viewers read so far - Cytomine 2013, xOpat, PIMIP and CytoBrowser,
-written up in [background.md](background.md#read-and-noted). None built yet.
+written up in [background.md](background.md#read-and-noted).
 
-- **Hover an annotation for its details** (Cytomine) - area, perimeter, term,
-  who drew it, in a small box over the map. The map has no hover on
-  annotations today, only on people's names. Good to add, small
+- ~~**Hover an annotation for its details**~~ (Cytomine) - done, see Done
 - ~~**A layer per person**~~ (Cytomine) - done, in a joint collection: People
   chips on the Collections panel's On the map tab. See [layers.md](layers.md).
   Other people's personal collections as layers on top of yours is still open

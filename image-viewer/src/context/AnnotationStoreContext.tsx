@@ -53,26 +53,23 @@ interface AnnotationStoreContextValue {
 	annotations: Annotation[];
 	status: Status;
 	// Goes up each time a create or delete settles - yours once annotation-store
-	// has answered, someone else's when it arrives. The Saved list refetches
-	// its page on it.
+	// has answered, someone else's when it arrives. Lists that
+	// fetch refetch on it.
 	revision: number;
 	// How many annotations the collection has, from annotation-store - null until
 	// it's known. For the Saved tab's label. Takes off a bulk delete straight
 	// away, before annotation-store has answered.
 	total: number | null;
-	// The Saved list's own unfiltered /total, so the label keeps up with
-	// anything that wrote to annotation-store without telling realtime.
-	seenTotal: (total: number, at: number, asked: number) => void;
-	// Deleted here but not yet out of a fetch made at revision `at` - for the
-	// Saved list, which fetches separately, to take off its own count.
-	pendingRemoved: (at: number) => Annotation[];
 	mapFilter: MapFilter | null;
 	setMapFilter: (filter: MapFilter | null) => void;
 	// Asks the open Saved list to clear its search and filters - the On the
 	// map tab's Show all. Goes up by one each time; the list watches it.
 	savedClears: number;
 	clearSaved: () => void;
-	wasDeleted: (id: string) => boolean;
+	// Asks the Saved list to open this one's row, on whatever page it's on. A
+	// new object each time, so asking for the same one again counts.
+	savedGoTo: { id: string } | null;
+	goToSaved: (id: string | null) => void;
 	// annotation-store's address, for the Saved list's own paged reads.
 	baseUrl: string;
 	selectedAnnotationId: string | null;
@@ -143,6 +140,8 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 	const [mapFilter, setMapFilter] = useState<MapFilter | null>(null);
 	const [savedClears, setSavedClears] = useState(0);
 	const clearSaved = useCallback(() => setSavedClears((current) => current + 1), []);
+	const [savedGoTo, setSavedGoTo] = useState<{ id: string } | null>(null);
+	const goToSaved = useCallback((id: string | null) => setSavedGoTo(id === null ? null : { id }), []);
 	// Read straight after a bump, to know which revision a delete settled at.
 	const revisionRef = useRef(0);
 	const bumpRevision = useCallback(() => {
@@ -152,13 +151,9 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 	// Bulk deletes - from when they're made until a fetch after they're saved.
 	// settledAt is the revision they were saved at, null until then.
 	const [removals, setRemovals] = useState<{ key: number; items: Annotation[]; settledAt: number | null }[]>([]);
-	const pendingRemoved = useCallback(
-		(at: number) => removals.filter((r) => r.settledAt === null || r.settledAt > at).flatMap((r) => r.items),
-		[removals],
-	);
+	const pendingRemoved = (at: number) => removals.filter((r) => r.settledAt === null || r.settledAt > at).flatMap((r) => r.items);
 	const fetchedTotal = useSavedTotalAt(baseUrl, "annotations", collectionId, revision);
 	const total = fetchedTotal.total === null ? null : Math.max(0, fetchedTotal.total - pendingRemoved(fetchedTotal.at).length);
-	const wasDeleted = useCallback((id: string) => deletedIdsRef.current.has(id), []);
 	const nextRemovalRef = useRef(0);
 	const annotationsSourceRef = useRef(new VectorSource());
 	// Anything deleted, by you or anyone else. An edit form that closes
@@ -679,14 +674,13 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 				annotations,
 				status,
 				revision,
-				wasDeleted,
 				baseUrl,
 				total,
-				seenTotal: fetchedTotal.seen,
-				pendingRemoved,
 				mapFilter,
 				savedClears,
 				clearSaved,
+				savedGoTo,
+				goToSaved,
 				setMapFilter,
 				selectedAnnotationId,
 				viewedAnnotationId,

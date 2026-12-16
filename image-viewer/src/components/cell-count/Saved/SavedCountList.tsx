@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useCellCountStoreContext } from "../../../context/CellCountStoreContext";
 import type { CellCount } from "../../../interfaces/CellCount";
 import { countSummary } from "../CellCountDots";
@@ -9,12 +9,9 @@ import SavedCountEdit from "./SavedCountEdit";
 import ItemHistory from "../../collections/history/ItemHistory";
 import { countSliceText } from "../../depth/markers";
 import { formatLongDate, formatShortDate } from "../../saved/savedDates";
-import { SAVED_PAGE_SIZE, clampPage, isFiltered, mergePage } from "../../saved/paging";
 import { NO_FILTERS, NO_GROUP, type SavedFilters } from "../../saved/filters";
 import SavedFilterMenu from "../../saved/SavedFilterMenu";
 import { useSavedFacets } from "../../saved/useSavedFacets";
-import useSavedPage from "../../saved/useSavedPage";
-import SavedPager from "../../saved/SavedPager";
 import { savedBy } from "../../saved/savedBy";
 import { useAuthContext } from "../../../context/AuthContext";
 import { useCollectionContext } from "../../../context/CollectionContext";
@@ -24,13 +21,15 @@ import { useMessagingContext } from "../../../context/MessagingContext";
 import { CountGroupPage, NewGroupForm } from "./CountGroups";
 import { useDeleteGroup, useSendGroup } from "./useCountGroups";
 import { countMeta, currentPicks, mainColour, savedGroups } from "./savedGroups";
-import { GroupedList, ListDetails, ListRow, SplitDetails, type ListGroup } from "../../panel/GroupedList";
+import { GroupedList, ListDetails, ListRow, SplitDetails, type ListGroup, type OpenGroups } from "../../panel/GroupedList";
 import { mostUsedColour } from "../../panel/grouping";
 import type { MenuItem } from "../../panel/MoreMenu";
 import MoreMenu from "../../panel/MoreMenu";
 import { groupMenuItems } from "../../panel/menuItems";
 import { PanelActions } from "../../panel/PanelContext";
 import type { ListTotal } from "../../saved/useSavedTotal";
+import CountGroupRows from "./CountGroupRows";
+import useGroupCounts from "./useGroupCounts";
 import CountPickedActions from "./CountPickedActions";
 import type { CountPicks } from "./useCountPicks";
 import "./SavedCountList.css";
@@ -186,7 +185,6 @@ function SavedCountList({ onTotal, picks }: { onTotal?: (total: ListTotal | null
 		revision,
 		wasDeleted,
 		baseUrl,
-		rememberCellCounts,
 		selectedCellCountId,
 		setSelectedCellCountId,
 		seenTotal,
@@ -209,49 +207,28 @@ function SavedCountList({ onTotal, picks }: { onTotal?: (total: ListTotal | null
 	const [filters, setFilters] = useState<SavedFilters>(NO_FILTERS);
 	// One open at a time. Kept through an edit too, so Back lands on it.
 	const [openId, setOpenId] = useState<string | null>(null);
+	const [openGroups, setOpenGroups] = useState<OpenGroups>(new Map());
 	// The one whose timeline is showing, in place of the list.
 	const [historyOf, setHistoryOf] = useState<{
 		id: string;
 		name: string;
 	} | null>(null);
-	// Kept through an edit too, and reset to the first page by a new search.
-	const [page, setPage] = useState(0);
-	// A page at a time from annotation-store, searched there too - all of
-	// them at once meant every count's dots, which ran to tens of megabytes.
-	const savedPage = useSavedPage<CellCount>({
-		baseUrl,
-		path: "cellcounts",
-		collectionId,
-		page,
-		pageSize: SAVED_PAGE_SIZE,
-		search,
-		filters,
-		revision,
-	});
+	// Kept through an edit too. Each group has its own page, all back to the
+	// first by a new search.
+	const [pages, setPages] = useState<ReadonlyMap<string | null, number>>(new Map());
+	// What each open group has on its page, for Pick these.
+	const shownRef = useRef(new Map<string | null, CellCount[]>());
+	const inGroups = useGroupCounts(baseUrl, collectionId, search, filters, revision);
+	const total = inGroups.counts.reduce((sum, group) => sum + group.count, 0);
 	const facets = useSavedFacets(baseUrl, "cellcounts", collectionId, revision);
-	// An unfiltered page knows the whole collection's total - pass it on, so
-	// the tab still says it once the list's closed.
+	// Unfiltered, that's the whole collection's total - pass it on, so the tab
+	// still says it once the list's closed.
 	useEffect(() => {
-		if (savedPage.status === "ready" && !savedPage.filtered) seenTotal(savedPage.total, savedPage.at, savedPage.asked);
-	}, [savedPage.status, savedPage.filtered, savedPage.total, savedPage.at, savedPage.asked, seenTotal]);
-	// So View and Edit find a count from this page in the store.
-	useEffect(() => {
-		rememberCellCounts(savedPage.fetched);
-	}, [savedPage.fetched, rememberCellCounts]);
+		if (inGroups.status === "ready" && !inGroups.filtered) seenTotal(total, inGroups.at, inGroups.asked);
+	}, [inGroups.status, inGroups.filtered, inGroups.at, inGroups.asked, total, seenTotal]);
 
-	// Worked out before anything's shown, so the tab has it during an edit too.
-	const { items, total } = mergePage({
-		fetched: savedPage.fetched,
-		total: savedPage.total,
-		live: cellCounts,
-		isDeleted: wasDeleted,
-		page,
-		search,
-		filters,
-		pageSize: SAVED_PAGE_SIZE,
-	});
-	const ready = status === "ready" && savedPage.status === "ready";
-	const filtered = isFiltered(search, filters);
+	const ready = status === "ready" && inGroups.status === "ready";
+	const filtered = inGroups.filtered;
 	useEffect(() => {
 		onTotal?.(ready ? { total, filtered } : null);
 	}, [onTotal, ready, total, filtered]);
@@ -270,7 +247,9 @@ function SavedCountList({ onTotal, picks }: { onTotal?: (total: ListTotal | null
 	const showGroup = (id: string) => {
 		setFilters({ ...NO_FILTERS, groups: [id] });
 		setSearch("");
-		setPage(0);
+		setPages(new Map());
+		// Even if it was folded.
+		setOpenGroups(new Map(openGroups).set(id === NO_GROUP ? null : id, true));
 		setOpenGroupId(null);
 	};
 
@@ -294,7 +273,7 @@ function SavedCountList({ onTotal, picks }: { onTotal?: (total: ListTotal | null
 	);
 	const newGroup = adding && <NewGroupForm onDone={() => setAdding(false)} />;
 
-	if (status === "loading" || savedPage.status === "loading") {
+	if (status === "loading" || inGroups.status === "loading") {
 		return (
 			<>
 				{actions}
@@ -304,7 +283,7 @@ function SavedCountList({ onTotal, picks }: { onTotal?: (total: ListTotal | null
 		);
 	}
 
-	if (status === "error" || savedPage.status === "error") {
+	if (status === "error" || inGroups.status === "error") {
 		return (
 			<>
 				{actions}
@@ -312,10 +291,6 @@ function SavedCountList({ onTotal, picks }: { onTotal?: (total: ListTotal | null
 			</>
 		);
 	}
-
-	// A delete can leave this page past the end - step back to the last one.
-	const shownPage = clampPage(page, total, SAVED_PAGE_SIZE);
-	if (shownPage !== page) setPage(shownPage);
 
 	const row = (cellCount: CellCount) => (
 		<SavedCountRow
@@ -329,11 +304,17 @@ function SavedCountList({ onTotal, picks }: { onTotal?: (total: ListTotal | null
 		/>
 	);
 
-	const listGroups: ListGroup[] = savedGroups(items, (c) => c.groupId, groups, looseCount, filtered).map((listed) => {
+	const sections = savedGroups(inGroups.counts, groups, filtered);
+	// Folded, so every group's in sight - unless there's only one, or it's been
+	// searched, when the matches are what's wanted.
+	const startOpen = filtered || sections.length === 1;
+	const listGroups: ListGroup[] = sections.map((listed) => {
+		const open = openGroups.get(listed.id) ?? startOpen;
+		const pickThese = picks && open && listed.count > 0 ? [{ label: "Pick these", onSelect: () => picks.addAll(shownRef.current.get(listed.id) ?? []) }] : [];
 		const group = groups.find((g) => g.id === listed.id);
 		const menu: MenuItem[] = group
 			? [
-					...(picks && listed.items.length > 0 ? [{ label: "Pick these", onSelect: () => picks.addAll(listed.items) }] : []),
+					...pickThese,
 					{ label: "Open group", onSelect: () => setOpenGroupId(group.id) },
 					{
 						label: "Show in the list",
@@ -360,25 +341,34 @@ function SavedCountList({ onTotal, picks }: { onTotal?: (total: ListTotal | null
 						: []),
 				]
 			: [
-					...(picks && listed.items.length > 0 ? [{ label: "Pick these", onSelect: () => picks.addAll(listed.items) }] : []),
-					{ label: "Show in the list", onSelect: () => showGroup(NO_GROUP) },
+					...pickThese,
+					{ label: "Show in the list", onSelect: () => showGroup(listed.id ?? NO_GROUP) },
 				];
 		return {
 			id: listed.id,
 			name: listed.name,
-			colour: mostUsedColour(listed.items, (c) => mainColour(countSummary(c).colours)),
+			// From the ones loaded so far.
+			colour: mostUsedColour(
+				cellCounts.filter((c) => (c.groupId ?? null) === listed.id),
+				(c) => mainColour(countSummary(c).colours),
+			),
 			count: listed.count,
 			menu,
-			rows:
-				listed.items.length > 0 ? (
-					listed.items.map(row)
-				) : (
-					<li className="pn-meta cc-group-empty">{listed.count === 0 ? "Nothing in it yet" : "None on this page"}</li>
-				),
+			rows: () => (
+				<CountGroupRows
+					groupId={listed.id}
+					search={search}
+					filters={filters}
+					page={pages.get(listed.id) ?? 0}
+					onPage={(next) => setPages(new Map(pages).set(listed.id, next))}
+					row={row}
+					onShown={(cellCounts) => shownRef.current.set(listed.id, cellCounts)}
+				/>
+			),
 		};
 	});
 
-	const empty = total === 0 && !filtered;
+	const empty = total === 0 && groups.length === 0 && !filtered;
 	// The latest copy of each, so a move made by anyone shows; deleted ones drop out.
 	const pickedNow = picks ? currentPicks(picks.picked.values(), cellCounts, wasDeleted) : [];
 	return (
@@ -396,14 +386,14 @@ function SavedCountList({ onTotal, picks }: { onTotal?: (total: ListTotal | null
 							placeholder="Search"
 							onChange={(e) => {
 								setSearch(e.target.value);
-								setPage(0);
+								setPages(new Map());
 							}}
 						/>
 						<SavedFilterMenu
 							filters={filters}
 							onChange={(next) => {
 								setFilters(next);
-								setPage(0);
+								setPages(new Map());
 							}}
 							facets={facets}
 							myId={user.id}
@@ -413,14 +403,13 @@ function SavedCountList({ onTotal, picks }: { onTotal?: (total: ListTotal | null
 					</div>
 				)}
 				<div className="cc-list-scroll themed-scroll">
-					{listGroups.length > 0 && <GroupedList groups={listGroups} label="Saved cell counts" />}
+					{listGroups.length > 0 && <GroupedList groups={listGroups} label="Saved cell counts" openGroups={openGroups} onOpenGroups={setOpenGroups} startOpen={startOpen} />}
 					{empty ? (
 						<p className="pn-empty">Nothing saved yet</p>
 					) : (
-						items.length === 0 && <p className="pn-empty">{savedPage.loadingMore ? "Searching..." : "No matches"}</p>
+						listGroups.length === 0 && <p className="pn-empty">{inGroups.loadingMore ? "Searching..." : "No matches"}</p>
 					)}
 				</div>
-				<SavedPager page={page} total={total} pageSize={SAVED_PAGE_SIZE} loading={savedPage.loadingMore} onPage={setPage} />
 			</SplitDetails>
 			{picks && pickedNow.length > 0 && <CountPickedActions picked={pickedNow} onClear={picks.clear} />}
 		</>

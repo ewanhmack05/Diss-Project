@@ -20,9 +20,10 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<MessagingDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Messaging")));
 
-// Any origin, so the viewer works from other devices on the network too.
-// Needs a real origin list once deployed.
-builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader()));
+// Any origin unless Cors:Origins lists some, so the viewer works from other
+// devices on the network too. Deployed, it's the viewer's address (see infra/).
+var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>();
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => (origins is null ? policy.AllowAnyOrigin() : policy.WithOrigins(origins)).AllowAnyMethod().AllowAnyHeader()));
 
 builder.Services.AddOpenApi();
 builder.Services.AddSingleton<NameCatchUp>();

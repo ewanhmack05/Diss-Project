@@ -35,6 +35,9 @@ any edge of the screen - two panels on the same edge split it evenly.
   - Annotations can be drawn anywhere, including outside the slide's border
   - Other people's shapes show while they draw them, and while they sit
     waiting to be named, tagged with their name in their presence colour
+  - Hovering a saved annotation on the map shows its details in a small box -
+    area and perimeter (length for a line), group, and what its Saved row has.
+    With no tool on, clicking one opens its row on the **Saved** tab
   - **Saved** lists the slide's annotations; opening one shows an edit form
     for its label, notes and colour, with Delete. Label and notes are shared
     live with anyone else who has the same annotation open - a
@@ -42,9 +45,10 @@ any edge of the screen - two panels on the same edge split it evenly.
     box both keep their text (`src/components/realtime/sharedFields.ts`).
     Everything saves as it changes, each person saving only what they typed
     (`src/components/realtime/ownText.ts`); the form lists who else is editing
-  - **Saved** shows 50 a page, newest first, with search done by
-    annotation-store across all of them. The map still loads every
-    annotation - only the list pages. The page size is `SAVED_PAGE_SIZE` in
+  - **Saved** lists every group, folded, with how many are in it. Opening one
+    shows everything in it, newest first, 50 a page with a pager of its own,
+    so a big group never pushes the others out of sight. A search or filter
+    opens the groups with matches. The page size is `SAVED_PAGE_SIZE` in
     `src/components/saved/paging.ts`, shared with saved cell counts
   - **Saved**'s Filter narrows by who saved it, shape, colour, group, notes
     and date. While it's open the map only draws what the search and
@@ -61,7 +65,7 @@ any edge of the screen - two panels on the same edge split it evenly.
   with a running tally, dot size and colour options, and an optional region
   of interest box. Saved counts can be reopened and viewed on the slide.
   A saved count's label and notes are shared live and autosave, the same
-  as annotations. Saved counts page and search the same way. A count's dots
+  as annotations. Saved counts are listed, paged and searched the same way. A count's dots
   load only when it's viewed on the map - the list and the edit form use
   the colour and placed-by summary annotation-store sends instead
 - **Gallery** - every slide the tiler has, as cards (size, zoom, real size,

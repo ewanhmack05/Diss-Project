@@ -28,6 +28,15 @@ function formatDistancePixels(pixels: number): string {
 	return `${Math.round(pixels)} px`;
 }
 
+function formatAreaMicrons(squareMicrons: number): string {
+	if (squareMicrons >= 1_000_000) return `${roundTiered(squareMicrons / 1_000_000).toLocaleString("en-GB")} mm²`;
+	return `${roundTiered(squareMicrons).toLocaleString("en-GB")} µm²`;
+}
+
+function formatAreaPixels(squarePixels: number): string {
+	return `${Math.round(squarePixels).toLocaleString("en-GB")} px²`;
+}
+
 interface Measurement {
 	id: string;
 	// Slide pixels, start and end.
@@ -52,5 +61,15 @@ function measurementLabel(measurement: Measurement): string {
 		: formatDistancePixels(measurement.pixelDistance);
 }
 
-export { pixelDistance, physicalDistanceMicrons, formatDistanceMicrons, formatDistancePixels, addToHistory, measurementLabel, HISTORY_LIMIT };
+export {
+	pixelDistance,
+	physicalDistanceMicrons,
+	formatDistanceMicrons,
+	formatDistancePixels,
+	formatAreaMicrons,
+	formatAreaPixels,
+	addToHistory,
+	measurementLabel,
+	HISTORY_LIMIT,
+};
 export type { Measurement };

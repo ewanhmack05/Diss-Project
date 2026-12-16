@@ -1,26 +1,30 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Annotation } from "../../../interfaces/Annotation";
 import { useAnnotationStoreContext } from "../../../context/AnnotationStoreContext";
 import { ShapeOrder, ShapeTools } from "../Tools";
 import { LinePreview, ShapeGlyph } from "../ShapeGlyph";
+import { annotationFacts } from "../annotationFacts";
+import Icon from "../../../icons/Icon";
+import eyeSvg from "../../../icons/eye.svg?raw";
+import eyeOffSvg from "../../../icons/eye-off.svg?raw";
 import SavedAnnotationEdit from "./SavedAnnotationEdit";
+import { newestFirst, placeOf, savedSections } from "./sections";
 import ItemHistory from "../../collections/history/ItemHistory";
-import { GroupedList, ListDetails, ListRow, SplitDetails, type ListGroup } from "../../panel/GroupedList";
-import { groupItems, mostUsedColour } from "../../panel/grouping";
+import { GroupedList, ListDetails, ListRow, SplitDetails, type ListGroup, type OpenGroups } from "../../panel/GroupedList";
+import { mostUsedColour } from "../../panel/grouping";
 import { useAnnotationSelectContext } from "../../../context/AnnotationSelectContext";
 import { useLayersContext } from "../../../context/LayersContext";
-import { UNGROUPED } from "../../collections/map/layers";
+import { UNGROUPED, toggledAll } from "../../collections/map/layers";
 import GroupPage from "../Select/GroupPage";
 import PickedActions from "../Select/PickedActions";
 import { useDeleteAnnotations } from "../Select/useDeleteAnnotations";
 import { groupMenuItems } from "../../panel/menuItems";
-import { formatLongDate, formatShortDate } from "../../saved/savedDates";
-import { sliceRangeText, sliceTagText } from "../../depth/markers";
-import { SAVED_PAGE_SIZE, clampPage, isFiltered, mergePage } from "../../saved/paging";
+import { formatShortDate } from "../../saved/savedDates";
+import { sliceTagText } from "../../depth/markers";
+import { SAVED_PAGE_SIZE, clampPage, isFiltered } from "../../saved/paging";
 import { NO_FILTERS, NO_GROUP, type SavedFilters } from "../../saved/filters";
 import { useAnnotationGroupContext } from "../../../context/AnnotationGroupContext";
-import useSavedPage from "../../saved/useSavedPage";
-import SavedPager from "../../saved/SavedPager";
+import GroupPager from "../../saved/GroupPager";
 import SavedFilterMenu from "../../saved/SavedFilterMenu";
 import { useSavedFacets } from "../../saved/useSavedFacets";
 import { savedBy } from "../../saved/savedBy";
@@ -46,17 +50,16 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 		annotations,
 		status,
 		revision,
-		wasDeleted,
 		baseUrl,
 		selectedAnnotationId,
 		setSelectedAnnotationId,
 		viewedAnnotationId,
 		setViewedAnnotationId,
-		pendingRemoved,
 		setMapFilter,
 		updateMany,
 		savedClears,
-		seenTotal,
+		savedGoTo,
+		goToSaved,
 	} = useAnnotationStoreContext();
 	const { canEdit, collectionId } = useCollectionContext();
 	const { status: messaging, sendToSomeone } = useMessagingContext();
@@ -73,14 +76,16 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 	// The group whose page is showing, in place of the list.
 	const [groupOf, setGroupOf] = useState<string | null>(null);
 	const { selectedIds, toggle } = useAnnotationSelectContext();
-	const { hidden, toggle: toggleLayer } = useLayersContext();
+	const { hidden, toggle: toggleLayer, setRow } = useLayersContext();
 	// The one whose timeline is showing, in place of the list.
 	const [historyOf, setHistoryOf] = useState<{
 		id: string;
 		name: string;
 	} | null>(null);
-	// Kept through an edit too, and reset to the first page by a new search.
-	const [page, setPage] = useState(0);
+	// Kept through an edit too. Each group has its own page, all back to the
+	// first by a new search.
+	const [pages, setPages] = useState<ReadonlyMap<string | null, number>>(new Map());
+	const [openGroups, setOpenGroups] = useState<OpenGroups>(new Map());
 	// The On the map tab's Show all clears them. Reset while rendering, so the
 	// list and the map never show the old filters for a render.
 	const [clearsSeen, setClearsSeen] = useState(savedClears);
@@ -88,27 +93,27 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 		setClearsSeen(savedClears);
 		setSearch("");
 		setFilters(NO_FILTERS);
-		setPage(0);
+		setPages(new Map());
 	}
-	// A page at a time from annotation-store, searched there too. The map
-	// still has every annotation (the store's `annotations`); this list only
-	// shows SAVED_PAGE_SIZE of them.
-	const savedPage = useSavedPage<Annotation>({
-		baseUrl,
-		path: "annotations",
-		collectionId,
-		page,
-		pageSize: SAVED_PAGE_SIZE,
-		search,
-		filters,
-		revision,
-	});
+	// Every annotation's already here for the map, so the list is made from those.
+	const sorted = useMemo(() => newestFirst(annotations), [annotations]);
+	const sections = useMemo(() => savedSections(sorted, search, filters, groups), [sorted, search, filters, groups]);
+	// One clicked on the map - its group open on its page, with its row open.
+	const [goneTo, setGoneTo] = useState<{ id: string } | null>(null);
+	if (savedGoTo && goneTo !== savedGoTo) {
+		setGoneTo(savedGoTo);
+		const place = placeOf(sections, savedGoTo.id, SAVED_PAGE_SIZE);
+		if (place) {
+			setOpenGroups(new Map(openGroups).set(place.groupId, true));
+			setPages(new Map(pages).set(place.groupId, place.page));
+			setOpenId(savedGoTo.id);
+			setHistoryOf(null);
+			setGroupOf(null);
+		}
+	}
+	// Forgotten once the list closes, so it doesn't go there again next time.
+	useEffect(() => () => goToSaved(null), [goToSaved]);
 	const facets = useSavedFacets(baseUrl, "annotations", collectionId, revision);
-	// An unfiltered page knows the whole collection's total - pass it on, so
-	// the tab still says it once the list's closed.
-	useEffect(() => {
-		if (savedPage.status === "ready" && !savedPage.filtered) seenTotal(savedPage.total, savedPage.at, savedPage.asked);
-	}, [savedPage.status, savedPage.filtered, savedPage.total, savedPage.at, savedPage.asked, seenTotal]);
 	// Counted from the map's copy, which has every annotation. A group picked
 	// and then deleted is still listed, so it can be unpicked.
 	const inGroup = new Map<string, number>();
@@ -131,19 +136,8 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 		{ id: NO_GROUP, name: "No group", count: inGroup.get(NO_GROUP) ?? 0 },
 	];
 
-	// Worked out before anything's shown, so the tab has it during an edit too.
-	const { items, total } = mergePage({
-		fetched: savedPage.fetched,
-		total: savedPage.total,
-		live: annotations,
-		isDeleted: wasDeleted,
-		pendingRemoved: pendingRemoved(savedPage.at),
-		page,
-		search,
-		filters,
-		pageSize: SAVED_PAGE_SIZE,
-	});
-	const ready = status === "ready" && savedPage.status === "ready";
+	const total = sections.reduce((sum, section) => sum + section.items.length, 0);
+	const ready = status === "ready";
 	const filtered = isFiltered(search, filters);
 	useEffect(() => {
 		onTotal?.(ready ? { total, filtered } : null);
@@ -183,24 +177,19 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 		);
 	}
 
-	if (status === "loading" || savedPage.status === "loading") {
+	if (status === "loading") {
 		return <p className="pn-empty">Loading...</p>;
 	}
 
-	if (status === "error" || savedPage.status === "error") {
+	if (status === "error") {
 		return <p className="pn-empty">Couldn't reach the annotation store.</p>;
 	}
 
-	// A delete can leave this page past the end - step back to the last one.
-	const shownPage = clampPage(page, total, SAVED_PAGE_SIZE);
-	if (shownPage !== page) setPage(shownPage);
-
-	if (total === 0 && !isFiltered(search, filters)) {
+	if (total === 0 && groups.length === 0 && !filtered) {
 		return <p className="pn-empty">Nothing saved yet.</p>;
 	}
 
 	const row = (annotation: Annotation) => {
-		const shape = ShapeTools[annotation.shape].label;
 		const line = `${annotation.lineThickness}px ${annotation.lineStyle}`;
 		const by = savedBy(annotation, user.id);
 		const isViewing = viewedAnnotationId === annotation.id;
@@ -224,6 +213,7 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 						{[line, sliceTagText(annotation), by, formatShortDate(annotation.created)].filter(Boolean).join(" · ")}
 					</>
 				}
+				reveal={goneTo?.id === annotation.id && openId === annotation.id ? goneTo : undefined}
 				open={openId === annotation.id}
 				onOpen={() => setOpenId((current) => (current === annotation.id ? null : annotation.id))}
 				picked={canEdit ? selectedIds.has(annotation.id) : undefined}
@@ -251,14 +241,7 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 				]}
 			>
 				<ListDetails
-					facts={[
-						["Shape", shape],
-						["Line", line],
-						...(sliceRangeText(annotation) ? [["Slices", sliceRangeText(annotation)!] as [string, string]] : []),
-						...(annotation.notes ? [["Notes", annotation.notes] as [string, string]] : []),
-						...(by ? [["Saved by", by] as [string, string]] : []),
-						["Saved", formatLongDate(annotation.created)],
-					]}
+					facts={annotationFacts(annotation, user.id)}
 					actions={
 						<>
 							<button type="button" className="pn-btn" onClick={view}>
@@ -282,7 +265,13 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 		);
 	};
 
-	const listGroups: ListGroup[] = groupItems(items, (a) => a.groupId, groups).map((group) => {
+	// The eye beside the search works on the groups listed, so a search narrows it too.
+	const layerKeys = sections.map((group) => group.id ?? UNGROUPED);
+	const anyShown = layerKeys.some((key) => !hidden.groups.has(key));
+	const toggleAllLabel = `${anyShown ? "Hide" : "Show"} all ${filtered ? "listed " : ""}groups on the map`;
+
+	const listGroups: ListGroup[] = sections.map((group) => {
+		const page = clampPage(pages.get(group.id) ?? 0, group.items.length, SAVED_PAGE_SIZE);
 		const layerKey = group.id ?? UNGROUPED;
 		const shown = !hidden.groups.has(layerKey);
 		const id = group.id;
@@ -290,7 +279,7 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 			id,
 			name: group.name,
 			colour: mostUsedColour(membersOf.get(id ?? NO_GROUP) ?? [], (a) => a.colour),
-			count: inGroup.get(id ?? NO_GROUP) ?? 0,
+			count: group.items.length,
 			eye: {
 				on: shown,
 				onToggle: () => toggleLayer("groups", layerKey),
@@ -314,7 +303,15 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 									]
 								: []),
 						],
-			rows: group.items.map(row),
+			rows: () =>
+				group.items.length === 0 ? (
+					<li className="pn-meta gl-empty">Nothing in it yet</li>
+				) : (
+					<>
+						{group.items.slice(page * SAVED_PAGE_SIZE, (page + 1) * SAVED_PAGE_SIZE).map(row)}
+						<GroupPager page={page} total={group.items.length} onPage={(next) => setPages(new Map(pages).set(id, next))} />
+					</>
+				),
 		};
 	});
 
@@ -331,14 +328,24 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 							aria-label="Search saved annotations"
 							onChange={(e) => {
 								setSearch(e.target.value);
-								setPage(0);
+								setPages(new Map());
 							}}
 						/>
+						<button
+							type="button"
+							className={`pn-ib${anyShown ? " on" : ""}`}
+							aria-label={toggleAllLabel}
+							title={toggleAllLabel}
+							disabled={layerKeys.length === 0}
+							onClick={() => setRow("groups", (current) => toggledAll(current, layerKeys))}
+						>
+							<Icon svg={anyShown ? eyeSvg : eyeOffSvg} size={16} />
+						</button>
 						<SavedFilterMenu
 							filters={filters}
 							onChange={(next) => {
 								setFilters(next);
-								setPage(0);
+								setPages(new Map());
 							}}
 							facets={facets}
 							myId={user.id}
@@ -347,14 +354,19 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 							groups={groupChoices}
 						/>
 					</div>
-					{items.length === 0 ? (
-						<p className="pn-empty">{savedPage.loadingMore ? "Searching..." : "No matches."}</p>
+					{listGroups.length === 0 ? (
+						<p className="pn-empty">No matches.</p>
 					) : (
-						<GroupedList groups={listGroups} label="Saved annotations" />
+						<GroupedList
+							groups={listGroups}
+							label="Saved annotations"
+							openGroups={openGroups}
+							onOpenGroups={setOpenGroups}
+							// Folded, so every group's in sight - unless there's only one, or
+							// it's been searched, when the matches are what's wanted.
+							startOpen={filtered || listGroups.length === 1}
+						/>
 					)}
-					<div className="sv-pager">
-						<SavedPager page={page} total={total} pageSize={SAVED_PAGE_SIZE} loading={savedPage.loadingMore} onPage={setPage} />
-					</div>
 				</div>
 			</SplitDetails>
 			{canEdit && selectedIds.size > 0 && <PickedActions />}

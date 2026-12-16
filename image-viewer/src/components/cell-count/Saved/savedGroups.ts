@@ -1,38 +1,28 @@
-import { groupItems } from "../../panel/grouping";
-
-interface CountGroupMeta {
-	id: string;
-	name: string;
+interface GroupCount {
+	// null for the counts in no group.
+	groupId: string | null;
 	count: number;
 }
 
-interface SavedGroup<T> {
-	// null for the counts in no group.
+interface SavedGroup {
 	id: string | null;
 	name: string;
-	// The group's own count, not how many are on this page.
 	count: number;
-	items: T[];
 }
 
-// The Saved list's groups, in the collection's order, Ungrouped last.
-// Unfiltered, every group is listed - even one with nothing on this page -
-// so it can still be opened, sent or deleted. Filtered, only those with a match.
-function savedGroups<T>(
-	items: readonly T[],
-	groupOf: (item: T) => string | null | undefined,
-	groups: readonly CountGroupMeta[],
-	looseCount: number,
-	filtered: boolean,
-): SavedGroup<T>[] {
-	const grouped = groupItems(items, groupOf, groups);
-	const byId = new Map(grouped.map((group) => [group.id, group.items]));
-	const listed: SavedGroup<T>[] = groups
-		.filter((group) => !filtered || byId.has(group.id))
-		.map((group) => ({ id: group.id, name: group.name, count: group.count, items: byId.get(group.id) ?? [] }));
-	const loose = byId.get(null);
-	if (loose) listed.push({ id: null, name: "Ungrouped", count: Math.max(looseCount, loose.length), items: loose });
-	return listed;
+// The Saved list's groups, in the collection's order, Ungrouped last, with how
+// many the store found in each. Unfiltered, every group is listed - even an
+// empty one - so it can still be opened, sent or deleted. Filtered, only those
+// with a match. One whose name hasn't loaded is listed too, not lost.
+function savedGroups(counts: readonly GroupCount[], groups: readonly { id: string; name: string }[], filtered: boolean): SavedGroup[] {
+	const countOf = new Map(counts.map(({ groupId, count }) => [groupId, count]));
+	const unnamed = counts.filter(({ groupId }) => groupId !== null && !groups.some((g) => g.id === groupId));
+	const loose = countOf.get(null);
+	return [
+		...groups.filter((g) => !filtered || countOf.has(g.id)).map((g) => ({ id: g.id, name: g.name, count: countOf.get(g.id) ?? 0 })),
+		...unnamed.map(({ groupId, count }) => ({ id: groupId, name: "Unnamed group", count })),
+		...(loose ? [{ id: null, name: "Ungrouped", count: loose }] : []),
+	];
 }
 
 // A saved count's line under its label - short, and only what it has.
@@ -65,4 +55,4 @@ function currentPicks<T extends { id: string }>(picked: Iterable<T>, live: reado
 }
 
 export { savedGroups, countMeta, mainColour, currentPicks };
-export type { SavedGroup };
+export type { GroupCount, SavedGroup };

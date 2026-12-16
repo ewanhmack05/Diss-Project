@@ -125,7 +125,7 @@ A guest token only works on these, and is a 401 everywhere else:
 - `GET /collections/{id}/membership` - `role: viewer` for their session
 - `GET /annotations`, `/annotations/total`, `/annotations/facets`
 - `GET /cellcounts`, `/cellcounts/total`, `/cellcounts/facets`,
-  `/cellcounts/{id}`
+  `/cellcounts/groups`, `/cellcounts/{id}`
 - `GET /annotationgroups`
 
 On those a guest is a viewer of their own session (ended or not) and gets a
@@ -391,6 +391,9 @@ Endpoints and rules are in [docs/slide-tags.md](../docs/slide-tags.md).
   it's saved and kept on the row (`CellCounts/CellCountSummary.cs`). Counts
   from before that get them the first time they're listed
 - `GET /cellcounts/total?collectionId=&search=` plus filters - same as annotations
+- `GET /cellcounts/groups?collectionId=&search=` plus filters - how many match
+  in each group, `[{ groupId, count }]`, with `groupId` null for the ones in
+  no group. Groups with no match are left out
 - `GET /cellcounts/facets?collectionId=` - same as annotations, with
   `colours` always empty
 - `GET /cellcounts/{id}` - one count, dots and ROI box included

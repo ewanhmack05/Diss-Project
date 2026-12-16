@@ -148,12 +148,17 @@ does.
 
 ```bash
 python scripts/seed_stress.py      # 2000 annotations + counts of 1k, 10k and 50k dots
+python scripts/seed_stress.py --annotations 20000 --groups 12 --dots   # no counts, in 12 groups
 python scripts/clean_stress.py     # remove them again
 ```
 
 Everything added has its notes set to `stress-test` - that's how
 `clean_stress.py` tells it apart from real annotations. Labels start with
 "Stress".
+
+`--groups` makes that many annotation groups, some big and some small, and
+leaves about 1 in 20 annotations out of them. `clean_stress.py` removes them
+too, unless something else has been put in one.
 
 `clean_stress.py` deletes through the API, and annotation-store keeps a
 whole copy of every deleted row in its history, so they stay in Postgres. To

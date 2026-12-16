@@ -13,11 +13,9 @@ import type { Annotation } from "../../../interfaces/Annotation";
 import { useAnnotationSelectContext } from "../../../context/AnnotationSelectContext";
 import { lassoStyle, selectedAnnotationStyle } from "../../open-layers/Styles";
 import { oneFinger } from "../../open-layers/OneFinger";
-import { featureAt, idsInside, isPanKey, isTyping } from "./selection";
+import { CLICK_TOLERANCE_PX, featureAt, idsInside, isPanKey, isTyping } from "./selection";
 import "./Select.css";
 
-// How close a click has to be to a line to pick it, in screen pixels.
-const CLICK_TOLERANCE_PX = 6;
 // A lasso smaller than this (screen pixels, squared) was a click, not a lasso.
 const MIN_LASSO_AREA_PX = 64;
 

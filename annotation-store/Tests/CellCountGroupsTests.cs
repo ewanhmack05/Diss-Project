@@ -4,6 +4,7 @@ using AnnotationStore.Annotations;
 using AnnotationStore.CellCounts;
 using AnnotationStore.Collections;
 using AnnotationStore.History;
+using AnnotationStore.Paging;
 
 namespace AnnotationStore.Tests;
 
@@ -66,6 +67,26 @@ public class CellCountGroupsTests : IClassFixture<CellCountApiFactory>
         Assert.Equal(2, group.Count);
         Assert.Equal(group.Id, await GroupOfAsync(alice, a));
         Assert.Null(await GroupOfAsync(alice, c));
+    }
+
+    [Fact]
+    public async Task HowManyAreInEach_FollowsTheSearchAndFilters()
+    {
+        var alice = As("alice");
+        var id = await OwnAsync(alice);
+        var (a, b) = (await CountAsync(alice, id, "Mitoses 1"), await CountAsync(alice, id, "Other"));
+        await CountAsync(alice, id, "Mitoses 2");
+        var group = await GroupAsync(alice, id, "Hotspot", a, b);
+        await GroupAsync(alice, id, "Empty");
+        async Task<HashSet<SavedGroupCount>> Counts(string query = "") =>
+            (await alice.GetFromJsonAsync<HashSet<SavedGroupCount>>($"/cellcounts/groups?collectionId={id}{query}", Json))!;
+
+        Assert.Equal([new(group.Id, 2), new(null, 1)], await Counts());
+        Assert.Equal([new(group.Id, 1), new(null, 1)], await Counts("&search=mitoses"));
+        Assert.Equal([new(group.Id, 1)], await Counts("&search=other"));
+        Assert.Equal([new(null, 1)], await Counts("&group=none"));
+        Assert.Empty(await Counts("&createdBy=bob"));
+        Assert.Equal(HttpStatusCode.NotFound, (await As("stranger").GetAsync($"/cellcounts/groups?collectionId={id}")).StatusCode);
     }
 
     [Theory]

@@ -20,7 +20,9 @@ function groupItems<T>(items: readonly T[], groupOf: (item: T) => string | null 
 	for (const item of items) {
 		const id = groupOf(item);
 		const key = id && known.has(id) ? id : null;
-		byGroup.set(key, [...(byGroup.get(key) ?? []), item]);
+		const inGroup = byGroup.get(key);
+		if (inGroup) inGroup.push(item);
+		else byGroup.set(key, [item]);
 	}
 	const grouped: Grouped<T>[] = groups.filter((group) => byGroup.has(group.id)).map((group) => ({ id: group.id, name: group.name, items: byGroup.get(group.id)! }));
 	const loose = byGroup.get(null);

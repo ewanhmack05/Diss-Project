@@ -33,13 +33,15 @@ builder.Services.AddHttpClient<IGuestInvites, AnnotationStoreGuestInvites>(clien
 builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 1024 * 1024)
     .AddJsonProtocol(options => HubJson.Configure(options.PayloadSerializerOptions));
 
-// Any origin, so the viewer works from other devices on the network too.
-// SignalR sends credentials, and AllowAnyOrigin can't be combined with
-// that, hence the always-true check. Needs a real origin list once deployed.
+// Any origin unless Cors:Origins lists some, so the viewer works from other
+// devices on the network too. Deployed, it's the viewer's address (see infra/).
+// SignalR sends credentials, and AllowAnyOrigin can't be combined with that,
+// hence the check.
+var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>();
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
-        policy.SetIsOriginAllowed(_ => true).AllowAnyMethod().AllowAnyHeader().AllowCredentials());
+        policy.SetIsOriginAllowed(origin => origins?.Contains(origin) ?? true).AllowAnyMethod().AllowAnyHeader().AllowCredentials());
 });
 
 // Same enum strings on the /rooms endpoints as over the hub.

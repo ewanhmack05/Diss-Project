@@ -73,7 +73,7 @@ No name claim, ever. A token is for one session only.
   - `GET /collections/{id}/membership` - `role: viewer` for their session
   - `GET /annotations`, `/annotations/total`, `/annotations/facets`
   - `GET /cellcounts`, `/cellcounts/total`, `/cellcounts/facets`,
-    `/cellcounts/{id}`
+    `/cellcounts/groups`, `/cellcounts/{id}`
   - `GET /annotationgroups`
 - On those, a guest is Viewer on their own session, while it's a session, and
   404 on anything else. Every other endpoint is 401 for a guest token.

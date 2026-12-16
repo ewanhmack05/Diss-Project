@@ -130,8 +130,8 @@ export class LessDetail {
 		this.source.dispose();
 	}
 
-	// MapNode refills the whole source on every change, a feature at a time -
-	// copy once, after the last of them.
+	// Hiding a group takes off thousands at once, a feature at a time - copy
+	// once, after the last of them.
 	private queue(feature: Feature | undefined): void {
 		if (feature) this.changed.add(feature);
 		this.schedule();

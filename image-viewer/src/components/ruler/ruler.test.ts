@@ -4,6 +4,7 @@ import {
 	physicalDistanceMicrons,
 	formatDistanceMicrons,
 	formatDistancePixels,
+	formatAreaMicrons,
 	addToHistory,
 	measurementLabel,
 	HISTORY_LIMIT,
@@ -36,6 +37,14 @@ describe("physicalDistanceMicrons", () => {
 	it("combines both axes independently for non-square pixels", () => {
 		// dx*mppX = 3, dy*mppY = 4 -> 3-4-5 triangle
 		expect(physicalDistanceMicrons(6, 16, 0.5, 0.25)).toBe(5);
+	});
+});
+
+describe("formatAreaMicrons", () => {
+	it("changes to mm² at a square millimetre", () => {
+		expect(formatAreaMicrons(3.456)).toBe("3.5 µm²");
+		expect(formatAreaMicrons(999_000)).toBe("999,000 µm²");
+		expect(formatAreaMicrons(1_250_000)).toBe("1.3 mm²");
 	});
 });
 

@@ -67,3 +67,12 @@
 	background: var(--panel-raised);
 	cursor: not-allowed;
 }
+
+/* A group's own, under its rows - see GroupPager. */
+.group-pager {
+	padding: 0 0.9em 0.75em;
+}
+
+.group-pager:empty {
+	display: none;
+}

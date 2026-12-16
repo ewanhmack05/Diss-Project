@@ -245,6 +245,23 @@ gets OpenLayers' layer, which manages on WebGL1
   a new level never freezes the page - shapes come in over a few frames
   instead. A chunk being rebuilt keeps drawing its old buffers until the
   new ones are ready.
+- **A group's shapes share chunks**, and only shapes that changed are touched
+  (`showAnnotations` in annotationFeatures.ts). Hiding a group frees its
+  chunks and builds nothing; showing it builds only its own. Before this
+  every toggle emptied the map, read all the GeoJSON again and rebuilt every
+  chunk. Measured 2026-12-16 with 20,000 annotations in 12 groups, dev
+  server, times in ms from one or two runs each:
+
+  | Toggle               | Shapes rebuilt   | Page blocked  |
+  | -------------------- | ---------------- | ------------- |
+  | Hide 594             | 19,406, now 0    | 948, now 160  |
+  | Show 594             | 20,000, now 594  | 945, now 105  |
+  | Hide 6,006           | 13,994, now 0    | 637, now 180-250 |
+  | Show 6,006           | 20,000, now 6,006 | 843, now 150-292 |
+
+  Past 64 groups they share, so thousands of tiny ones don't each cost a
+  chunk. That's 47 chunks here rather than 40. Groups now stack in a fixed
+  order where shapes overlap.
 - **Two LessDetail levels kept per chunk** - the one it's drawing and the
   one before, built from the saved shapes. Zooming back a step costs
   nothing; going further back builds that level again, a few frames at a

@@ -25,7 +25,6 @@ import {
 	annotationFlatStyle,
 	annotationArrowHeadStyle,
 	viewedAnnotationStyle,
-	setAnnotationRenderProperties,
 	sketchStyle,
 	cellCountDotFlatStyle,
 	roiBoxFlatStyle,
@@ -41,12 +40,14 @@ import {
 	sentAreaStyle,
 } from "./open-layers/Styles";
 import { featureToGeoJson, geoJsonToFeature } from "./open-layers/GeoJSON";
+import { showAnnotations } from "./open-layers/annotationFeatures";
 import AnnotationLayer from "./open-layers/AnnotationLayer";
 import { LessDetail } from "./open-layers/LessDetail";
 import { dragDraws, oneFinger } from "./open-layers/OneFinger";
 import { translatePending } from "./open-layers/TranslatePending";
 import { annotationRenderer, hasWebGL2 } from "./open-layers/renderer";
 import { useMapSelection } from "./annotation/Select/useMapSelection";
+import AnnotationHover from "./annotation/AnnotationHover";
 import { useOnTheMap } from "./collections/map/useOnTheMap";
 import { degreesToRadians, radiansToDegrees } from "./rotation/rotation";
 import { pixelDistance, physicalDistanceMicrons, measurementLabel } from "./ruler/ruler";
@@ -75,6 +76,7 @@ import {
 } from "./realtime/sketch";
 import { useImageViewerContext } from "../context/ImageViewerContext";
 import { useAnnotationGroupContext } from "../context/AnnotationGroupContext";
+import { useAnnotationSelectContext } from "../context/AnnotationSelectContext";
 import { useAnnotationStoreContext } from "../context/AnnotationStoreContext";
 import { useDrawContext } from "../context/DrawContext";
 import { useRotationContext } from "../context/RotationContext";
@@ -188,8 +190,8 @@ function MapNode() {
 		cameraNow,
 		onCamera,
 	} = useSliceContext();
-	// The slide's size, for the 3D view - set with each slide.
-	const [slideSize, setSlideSize] = useState<{ width: number; height: number; mppX: number | null; tileSize: number } | null>(null);
+	// The slide's size, for the 3D view and measuring - set with each slide.
+	const [slideSize, setSlideSize] = useState<{ width: number; height: number; mppX: number | null; mppY: number | null; tileSize: number } | null>(null);
 	const { shown: shownMeasurement, addMeasurement, showMeasurement, clearHistory: clearRulerHistory } = useRulerContext();
 	const { values: adjustmentValues, resetValues: resetAdjustments } = useAdjustmentsContext();
 	const {
@@ -218,6 +220,7 @@ function MapNode() {
 	const mySlice = volume ? currentSlice : null;
 	const { cellCounts, viewedCellCountId, setViewedCellCountId, shownGroups } = useCellCountStoreContext();
 	const { activeTools } = useToolbarContext();
+	const { selecting } = useAnnotationSelectContext();
 	const isOnTheMap = useOnTheMap();
 	const { me, others, sendViewport, sendSketch, clearSketch, addSharedDot, removeSharedDot } = useRealtimeContext();
 	const { pointedAt, shown: viewportsShown } = useViewportsContext();
@@ -384,7 +387,7 @@ function MapNode() {
 				if (cancelled || !mapElement.current) return;
 				slideMetadataRef.current = metadata;
 				const { slices: slideSlices, defaultSlice, sectionMicrons } = readSlices(metadata);
-				setSlideSize({ width: metadata.width, height: metadata.height, mppX: metadata.mppX, tileSize: metadata.tileSize });
+				setSlideSize({ width: metadata.width, height: metadata.height, mppX: metadata.mppX, mppY: metadata.mppY, tileSize: metadata.tileSize });
 				// Another slide on the map that's already there - its tiles and
 				// view change, nothing else is rebuilt. What's drawn on it follows
 				// from the stores loading the new slide's collection.
@@ -655,19 +658,9 @@ function MapNode() {
 	// leave out while it's open.
 	useEffect(() => {
 		// A 3D marker is only on the slices it spans.
-		const shown = annotations.filter((annotation) => onSlice(annotation, currentSlice, volume) && isOnTheMap(annotation));
-		annotationsSource.clear();
-		annotationsSource.addFeatures(
-			shown.map((annotation) => {
-				const feature = geoJsonToFeature(annotation.geoJson);
-				feature.setId(annotation.id);
-				feature.set("colour", annotation.colour);
-				feature.set("lineThickness", annotation.lineThickness);
-				feature.set("lineStyle", annotation.lineStyle);
-				feature.set("shape", annotation.shape);
-				setAnnotationRenderProperties(feature);
-				return feature;
-			}),
+		showAnnotations(
+			annotationsSource,
+			annotations.filter((annotation) => onSlice(annotation, currentSlice, volume) && isOnTheMap(annotation)),
 		);
 	}, [annotations, annotationsSource, isOnTheMap, currentSlice, volume]);
 
@@ -1905,6 +1898,14 @@ function MapNode() {
 	return (
 		<>
 			<div ref={mapElement} className="map-node" />
+			<AnnotationHover
+				mapRef={mapRef}
+				mapVersion={mapVersion}
+				active={annotationsVisible && !activeTool && !counting && !rulerVisible}
+				clickable={!selecting && !pending}
+				mppX={slideSize?.mppX ?? null}
+				mppY={slideSize?.mppY ?? null}
+			/>
 			{volume && depthView === "3d" && slideSize && !error && (
 				<Suspense fallback={<div className="volume-view" />}>
 					<VolumeView

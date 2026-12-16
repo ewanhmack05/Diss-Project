@@ -7,14 +7,6 @@
 	min-width: 0;
 }
 
-.sv-pager {
-	padding: 0 0.9em 0.75em;
-}
-
-.sv-pager:empty {
-	display: none;
-}
-
 .sv-slices {
 	margin-top: 0.6em;
 }

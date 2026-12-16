@@ -1,5 +1,5 @@
-"""Removes everything seed_stress.py added - annotations and cell counts
-whose notes are "stress-test" - from the user's own collection for a slide.
+"""Removes everything seed_stress.py added - annotations, cell counts and
+annotation groups whose notes are "stress-test" - from the user's own collection for a slide.
 Anything else in the collection is left alone.
 
 Needs annotation-store and Keycloak (auth/) running. Signs in as the same
@@ -50,7 +50,13 @@ def main():
         if kind == "annotations":
             kept = len(items) - len(stress)
 
-    print(f"Removed {removed['annotations']} annotations and {removed['cellcounts']} cell counts "
+    # Only empty ones - someone may have put their own annotations in since.
+    groups = [g["id"] for g in call(args.store, token, f"/annotationgroups?collectionId={collection_id}")
+              if g["notes"] == TAG and g["count"] == 0]
+    for group_id in groups:
+        call(args.store, token, f"/annotationgroups/{group_id}", "DELETE")
+
+    print(f"Removed {removed['annotations']} annotations, {removed['cellcounts']} cell counts and {len(groups)} groups "
           f"from {args.username}'s collection on slide {args.slide}. {kept} other annotations left untouched.")
 
 

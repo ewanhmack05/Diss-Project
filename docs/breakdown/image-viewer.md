@@ -502,6 +502,30 @@ reopening.
 The measured limits (smooth to ~10k annotations, dots fine to 450k+) and
 why are in [rendering.md](../rendering.md).
 
+The annotations layer is kept in step by `showAnnotations`
+([annotationFeatures.ts](../../image-viewer/src/components/open-layers/annotationFeatures.ts)),
+which adds and removes only what's different, so hiding a group, searching or
+someone else's edit leaves everything else as it was. See
+[rendering.md](../rendering.md#our-own-webgl-layer---2026-12-09).
+
+### Hovering an annotation
+
+[AnnotationHover.tsx](../../image-viewer/src/components/annotation/AnnotationHover.tsx)
+shows a box by the pointer with the annotation's label, area and perimeter
+(length for a line), group, and the same details as its open Saved row - both
+come from `annotationFacts`. Sizes are in microns, or pixels when the slide
+doesn't give a pixel size. Where shapes overlap the smallest wins, the same as
+a click on the Select tab.
+
+It shows whenever saved annotations do, but not while a shape tool or the Ruler
+is on, during a cell count, while the map's moving, or on touch. Notes past six
+lines are cut off - the Saved tab has all of them.
+
+With no tool on, a click goes to the annotation on the Saved tab - its group
+opened on the right page (`placeOf`), its row open and scrolled to - opening
+the panel if it's shut. On the Groups tab a click still picks, and while a new
+shape is waiting for its name it does nothing.
+
 ### Coordinates and GeoJSON
 
 [GeoJSON.ts](../../image-viewer/src/components/open-layers/GeoJSON.ts)
@@ -763,9 +787,30 @@ from `getRandomValues` where it doesn't (plain http from another machine).
 
 ## 11. The Saved lists
 
-Both Saved tabs (annotations and cell counts) page through annotation-store
-rather than loading everything. The shared code is in
+The annotations list is made from the map's copy, which has every annotation.
+Cell counts aren't all loaded, so theirs comes from annotation-store. The
+shared code is in
 [components/saved/](../../image-viewer/src/components/saved).
+
+Both used to fetch the newest 50 and then group those, so an older group of
+132 could show one row, or be pages away. Now:
+
+- **Every group is listed**, empty ones too, folded to begin with and with its
+  full count. Ungrouped is last. With only one to show, it starts open.
+- **Each group has its own pages** of 50 (`SAVED_PAGE_SIZE`), so opening one
+  shows everything in it and nothing moves to another page.
+- **A group's name stays at the top** while its rows scroll, so a long one can
+  be folded from anywhere in it.
+- **A search or filter** leaves only the groups with matches, opens them, and
+  their counts become the number of matches.
+- What's open and which page each is on are kept through Edit and History.
+
+Annotations are grouped by `savedSections` in
+[sections.ts](../../image-viewer/src/components/annotation/Saved/sections.ts).
+For cell counts, `GET /cellcounts/groups` says how many match in each group
+(`useGroupCounts`), and each open group fetches its own page
+([CountGroupRows.tsx](../../image-viewer/src/components/cell-count/Saved/CountGroupRows.tsx)).
+A folded group fetches nothing.
 
 - **Grouped the same way** with
   [GroupedList.tsx](../../image-viewer/src/components/panel/GroupedList.tsx):
@@ -774,13 +819,16 @@ rather than loading everything. The shared code is in
   group has the same two slots, an eye and a more menu, so they line up. An
   annotation group's eye hides it on the map (the same as its chip on the On
   the map tab); a row's crosshair views it. A count's eye shows it on the map,
-  one at a time, so count groups have none.
+  one at a time, so count groups have none. The eye beside the annotations
+  search hides every group in the list, or shows them all again once none are
+  on - searched or filtered, just the groups still listed (`toggledAll` in
+  `layers.ts`). Viewing or editing one in a hidden group shows just that one,
+  and it goes again once you stop.
 - **Right-click a row** for the same menu as its more button, at the pointer:
   Edit, Add to group (or Move to another group and Take out), History, Send
   and Delete. See [Right-click menus](#right-click-menus).
-- **50 a page**, newest first (`SAVED_PAGE_SIZE` in `paging.ts`).
-- **Search and filters run on the server**, across every row, not just the
-  page. Typing waits 250ms after the last key before asking.
+- **Cell count search and filters run on the server**, across every row, not
+  just the page. Typing waits 250ms after the last key before asking.
 - **Filters** - who saved it, shape, colour (palette colours or Custom),
   group (or No group), has notes, has an ROI, date range. The Filter button
   shows how many are on.
@@ -792,24 +840,23 @@ rather than loading everything. The shared code is in
   the map only draws what its search and filters let through
   (`mapFilter` in `AnnotationStoreContext`, checked with the same `passes`
   and `matchesSearch`). Leaving the tab draws everything again.
-- **Live changes merge into the page** (`mergePage`) until the next fetch:
+- **Live changes merge into a page of cell counts** (`mergePage`) until the next fetch:
   an edit shows straight away, a delete drops out, and something new goes to
   the top of page 1 if it passes the filters (and there's no search, since
   whether that matches is the server's call).
 - **Refetch on `revision`.** The stores bump it each time a create or delete
   settles, and a burst of them turns into one refetch.
-- **Deletes come off the counts straight away.** Each fetch remembers the
-  revision it was made at. A bulk delete that hasn't been sent yet (or was
-  sent after that fetch) is taken off its count, if it would have matched
-  the search and filters, until a fetch arrives that already leaves it out -
-  so nothing's taken off twice.
-- **Page kept in range.** Deleting the last row on the last page moves you
+- **Deletes come off the tab's count straight away.** Each fetched total
+  remembers the revision it was made at. A bulk annotation delete that was
+  sent after that is taken off until a fetch arrives that already leaves it
+  out - so nothing's taken off twice.
+- **Page kept in range.** Deleting the last row on a group's last page moves you
   back a page rather than leaving you on an empty one.
 
 ### Annotations vs cell counts
 
-The map still loads **every annotation**, so all of them can be drawn - only
-the list pages. Cell counts aren't drawn unless you View one, so
+The map loads **every annotation**, so all of them can be drawn, and the list
+uses the same copy. Cell counts aren't drawn unless you View one, so
 `CellCountStoreContext` only loads the newest (for the counter's "Recent"
 card) plus whatever pages you go through. List rows come **without dots**,
 with a colour and placed-by summary instead. Dots load only for the count on
@@ -1066,7 +1113,7 @@ a live map.
 | open-layers | OpenLayers, Styles, GeoJSON                                                                                  | Zoom ladder, styles, GeoJSON round trips                                                                                                                                                                           |
 | realtime    | realtime, sharedFields, ownText, sharedTyping, textMerge, storedText, putText, textSaves, sketch, editPolicy | `applyOp`, caret moves, Yjs merges, sketch simplifying; which of a shared box is yours to save and when, simulated with people, a store and a hub; reading a 409, the conflict card's wording, saves one at a time |
 | cell-count  | CellCountDots, CellCountView, compare, sharedCount                                                           | Dot parsing, view extent, comparison matching, double counts                                                                                                                                                       |
-| saved       | paging, filters, savedBy, savedDates, sheetPlacement, useSavedTotal                                          | Page maths, `mergePage` (pending deletes too), filter query strings, live filtering, search matching, the tab label, History's day headings and times                                                              |
+| saved       | paging, filters, savedBy, savedDates, sheetPlacement, useSavedTotal                                          | Page maths, `mergePage`, filter query strings, live filtering, search matching, the tab label, History's day headings and times                                                              |
 | annotation  | selection, bulk                                                                                              | Fully inside a box or lasso, which shape a click is on; batches and one change set per bulk change                                                                                                                 |
 | collections | collectionGeoJson, history                                                                                   | Export and import, y flipping, QuPath-style files, groups, what's skipped; History labels, icons, initials, what's still deleted, day headings, who can put back, the ops sent                                     |
 | toolbar     | dock, focusOrder, panelPlacement                                                                             | Docking, splitting, stacking, placing                                                                                                                                                                              |

@@ -7,7 +7,7 @@ import random
 import unittest
 
 import seed_stress
-from seed_stress import MAX_DOTS, STORE_LIMIT_BYTES, dots_problem
+from seed_stress import MAX_DOTS, STORE_LIMIT_BYTES, dots_problem, group_names, pick_group
 
 
 class DotsProblem(unittest.TestCase):
@@ -40,6 +40,28 @@ class DotsProblem(unittest.TestCase):
         estimate = small + per_dot * (MAX_DOTS - 1_000)
         # 10% spare for longer coordinates on a bigger slide.
         self.assertLess(estimate * 1.1, STORE_LIMIT_BYTES)
+
+
+class Groups(unittest.TestCase):
+    def test_every_name_is_different_even_past_the_named_ones(self):
+        self.assertEqual(len(set(group_names(30))), 30)
+        self.assertEqual(group_names(0), [])
+
+    def test_no_groups_means_no_group_and_the_same_shapes_as_before(self):
+        rng = random.Random(1)
+        before = rng.getstate()
+        self.assertIsNone(pick_group([], rng))
+        self.assertEqual(rng.getstate(), before)
+
+    def test_annotations_go_in_every_group_and_some_in_none(self):
+        rng = random.Random(42)
+        groups = group_names(12)
+        picked = [pick_group(groups, rng) for _ in range(20_000)]
+        sizes = [picked.count(group) for group in groups]
+        self.assertGreater(min(sizes), 50)
+        self.assertGreater(sizes[0], sizes[-1] * 5)
+        self.assertAlmostEqual(picked.count(None) / 20_000, 0.05, delta=0.01)
+
 
 if __name__ == "__main__":
     unittest.main()

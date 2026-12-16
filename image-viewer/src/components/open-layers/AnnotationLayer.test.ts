@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildOrder, type ChunkState, drawLevel, levelsToFree, viewUniforms } from "./AnnotationLayer";
+import Feature from "ol/Feature";
+import { BucketCount, buildOrder, Chunks, ChunkSize, type ChunkState, drawLevel, levelsToFree, viewUniforms } from "./AnnotationLayer";
 
 const chunk = (levels: number[], shown: number | null, dirty = false): ChunkState => ({ levels: new Set(levels), shown, dirty });
 
@@ -94,5 +95,66 @@ describe("viewUniforms", () => {
 		const s = 0.5;
 		const transform = [s * Math.cos(angle), s * Math.sin(angle), s * Math.sin(angle), -s * Math.cos(angle), 10, 20];
 		expect(viewUniforms(transform, [0, 0]).scale).toBeCloseTo(0.5, 12);
+	});
+});
+
+describe("Chunks", () => {
+	const some = (n: number, groupId: string | null) => Array.from({ length: n }, () => new Feature({ groupId }));
+	const load = (...features: Feature[]) => {
+		const chunks = new Chunks();
+		for (const feature of features) chunks.add(feature);
+		return chunks;
+	};
+	// As if every one had been drawn.
+	const settle = (chunks: Chunks) => {
+		for (const chunk of chunks.list) chunk.dirty = false;
+	};
+	const dirty = (chunks: Chunks) => chunks.list.filter((c) => c.dirty);
+
+	it("hides a group without touching another's chunks, however mixed up they loaded", () => {
+		const [a, b] = [some(1200, "a"), some(1200, null)];
+		const chunks = load(...a.flatMap((feature, i) => [feature, b[i]]));
+		settle(chunks);
+		for (const feature of a) chunks.remove(feature);
+		expect(chunks.takeEmpty()).toHaveLength(Math.ceil(1200 / ChunkSize));
+		expect(dirty(chunks)).toEqual([]);
+
+		for (const feature of a) chunks.add(feature);
+		expect(dirty(chunks).flatMap((c) => [...c.features]).every((f) => f.get("groupId") === "a")).toBe(true);
+	});
+
+	it("puts a group that's shown again back where it was in the order", () => {
+		const [a, b] = [some(3, "a"), some(3, "b")];
+		const chunks = load(...a, ...b);
+		for (const feature of a) chunks.remove(feature);
+		chunks.takeEmpty();
+		for (const feature of a) chunks.add(feature);
+		expect(chunks.list.map((c) => [...c.features][0].get("groupId"))).toEqual(["a", "b"]);
+	});
+
+	it("fills gaps before making more, so filtering over and over doesn't add chunks", () => {
+		const features = some(5 * ChunkSize, null);
+		const chunks = load(...features);
+		for (let turn = 2; turn < 8; turn++) {
+			const out = features.filter((_, i) => i % turn === 0);
+			for (const feature of out) chunks.remove(feature);
+			chunks.takeEmpty();
+			for (const feature of out) chunks.add(feature);
+			expect(chunks.list).toHaveLength(5);
+		}
+		expect(chunks.list.reduce((sum, c) => sum + c.features.size, 0)).toBe(features.length);
+	});
+
+	it("doesn't give thousands of tiny groups a chunk each", () => {
+		const chunks = load(...Array.from({ length: 3000 }, (_, i) => new Feature({ groupId: `g${i}` })));
+		expect(chunks.list.length).toBeLessThanOrEqual(BucketCount);
+	});
+
+	it("only marks an edited one's chunk", () => {
+		const features = some(3 * ChunkSize, null);
+		const chunks = load(...features);
+		settle(chunks);
+		chunks.touch(features[ChunkSize + 1]);
+		expect(dirty(chunks)).toEqual([chunks.list[1]]);
 	});
 });

@@ -126,8 +126,10 @@ scripts get a token exactly like the viewer's - same audience, same `sub`.
    land on the slide.
 3. Signs in and calls `POST /collections/ensure` for the user's own
    collection.
-4. Posts the annotations, 8 at a time.
-5. Posts one cell count per `--dots` value, one at a time.
+4. Makes the groups, if `--groups` asks for any.
+   Earlier ones get more annotations, so some are big and some small.
+5. Posts the annotations, 8 at a time.
+6. Posts one cell count per `--dots` value, one at a time.
 
 ### What it makes
 
@@ -230,7 +232,7 @@ python -m unittest discover -s scripts
 | File                     | Covers                                                                                                                            |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
 | `test_keycloak_login.py` | Finding the login form's action in Keycloak's HTML (either attribute order, HTML-escaped), and reading the code from the redirect |
-| `test_seed_stress.py`    | The dot limit - what's refused, the message, and that a million-dot count fits under 80 MiB                                       |
+| `test_seed_stress.py`    | The dot limit - what's refused, the message, and that a million-dot count fits under 80 MiB. How annotations are split over groups                                       |
 
 Nothing that needs a running service is tested here. CI
 ([scripts.yml](../../.github/workflows/scripts.yml)) runs these and lints

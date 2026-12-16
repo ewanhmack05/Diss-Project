@@ -15,6 +15,7 @@ import {
 	personKey,
 	reasons,
 	tally,
+	toggledAll,
 	type Drawn,
 	type Hidden,
 } from "./layers";
@@ -155,6 +156,16 @@ describe("onTheMap", () => {
 		expect(onTheMap(drawn("bob", "Bob", "g1"), NONE_HIDDEN, onlyAnn)).toBe(false);
 		expect(onTheMap(drawn("ann", "Ann", "g1"), hiding(["ann"]), onlyAnn)).toBe(false);
 	});
+
+	it("lets through the one being looked at whatever's hidden, and only that one", () => {
+		const [viewed, other] = [drawn("bob", "Bob", "g1"), drawn("bob", "Bob", "g1")];
+		const lookingAt = (a: Drawn) => a === viewed;
+		const none = () => false;
+		expect(onTheMap(viewed, hiding(["bob"], ["g1"]), none, lookingAt)).toBe(true);
+		expect(onTheMap(other, hiding([], ["g1"]), undefined, lookingAt)).toBe(false);
+		// And the count of what's off agrees.
+		expect(tally([viewed, other], hiding([], ["g1"]), undefined, lookingAt)).toMatchObject({ shown: 1, byGroups: 1 });
+	});
 });
 
 describe("shownInGroup", () => {
@@ -203,6 +214,27 @@ describe("onlyShowing and isOnlyShown", () => {
 	it("works the same for a row of groups", () => {
 		const groups = groupsIn([drawn("a", "A", "g1"), drawn("a", "A", null)], [{ id: "g1", name: "Margin" }]);
 		expect(onlyShowing(groups, "g1")).toEqual(new Set([UNGROUPED]));
+	});
+});
+
+describe("toggledAll", () => {
+	const keys = ["g1", "g2", UNGROUPED];
+
+	it("turns them all off if any are on, and back on once they're all off", () => {
+		expect(toggledAll(new Set(), keys)).toEqual(new Set(keys));
+		expect(toggledAll(new Set(["g1"]), keys)).toEqual(new Set(keys));
+		expect(toggledAll(new Set(keys), keys)).toEqual(new Set());
+	});
+
+	it("leaves groups that aren't listed as they were", () => {
+		expect(toggledAll(new Set(["g9"]), keys)).toEqual(new Set(["g9", ...keys]));
+		expect(toggledAll(new Set(["g9", ...keys]), keys)).toEqual(new Set(["g9"]));
+	});
+
+	it("doesn't change the set it's given", () => {
+		const hidden = new Set(["g1"]);
+		toggledAll(hidden, keys);
+		expect(hidden).toEqual(new Set(["g1"]));
 	});
 });
 

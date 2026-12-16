@@ -5,6 +5,9 @@ import SimpleGeometry from "ol/geom/SimpleGeometry";
 import type { Coordinate } from "ol/coordinate";
 import { containsExtent } from "ol/extent";
 
+// How close the pointer has to be to a line to be on it, in screen pixels.
+const CLICK_TOLERANCE_PX = 6;
+
 const TYPING_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
 function isTyping(tagName: string | undefined): boolean {
@@ -71,4 +74,4 @@ function featureAt(features: Feature<Geometry>[], coordinate: Coordinate, tolera
 	return best;
 }
 
-export { isInside, idsInside, featureAt, isTyping, isPanKey };
+export { CLICK_TOLERANCE_PX, isInside, idsInside, featureAt, isTyping, isPanKey };

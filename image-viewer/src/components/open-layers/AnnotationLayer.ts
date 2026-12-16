@@ -14,7 +14,8 @@ import { detailLevel } from "./LessDetail";
 // shape's buffers are built once, in slide coordinates, and the view is a
 // uniform - so moving the view never rebuilds anything.
 //
-// Annotations go into chunks of ChunkSize. An edit rebuilds only its chunk.
+// Annotations go into chunks of ChunkSize, a group's together (see Chunks), so
+// an edit rebuilds only its chunk and hiding a group leaves the others alone.
 // Each chunk keeps the LessDetail level it's drawing and the one before, so
 // zooming back a step is free and GPU memory stays at about two levels however
 // much someone zooms about. Building is spread across frames, BuildBudgetMs at
@@ -22,6 +23,9 @@ import { detailLevel } from "./LessDetail";
 
 export const ChunkSize = 512;
 export const BuildBudgetMs = 6;
+// Groups share this many sets of chunks, so thousands of tiny groups don't
+// each cost a chunk of their own to draw.
+export const BucketCount = 64;
 
 // Which of a chunk's built levels to free once it's drawing `level`, having
 // drawn `previous` before - all but those two.
@@ -84,12 +88,92 @@ export function viewUniforms(transform: readonly number[], origin: readonly [num
 }
 
 class Chunk implements ChunkState {
+	readonly bucket: number;
 	features = new Set<Feature>();
 	dirty = true;
 	built = new Map<number, Gpu>();
 	shown: number | null = null;
+	constructor(bucket: number) {
+		this.bucket = bucket;
+	}
 	get levels(): { has(level: number): boolean } {
 		return this.built;
+	}
+}
+
+// Which chunk each annotation's in. A group only shares chunks with another
+// once there are more than BucketCount of them.
+export class Chunks {
+	list: Chunk[] = [];
+	private chunkOf = new Map<Feature, Chunk>();
+	private buckets = new Map<unknown, number>();
+	// The one each bucket's filling.
+	private open = new Map<number, Chunk>();
+
+	add(feature: Feature): void {
+		if (this.chunkOf.has(feature)) return;
+		const chunk = this.withRoom(this.bucketOf(feature.get("groupId") ?? null));
+		chunk.features.add(feature);
+		chunk.dirty = true;
+		this.chunkOf.set(feature, chunk);
+	}
+
+	remove(feature: Feature): boolean {
+		const chunk = this.chunkOf.get(feature);
+		if (!chunk) return false;
+		chunk.features.delete(feature);
+		chunk.dirty = true;
+		this.chunkOf.delete(feature);
+		return true;
+	}
+
+	touch(feature: Feature): boolean {
+		const chunk = this.chunkOf.get(feature);
+		if (chunk) chunk.dirty = true;
+		return chunk !== undefined;
+	}
+
+	// Takes out the ones emptied by removals.
+	takeEmpty(): Chunk[] {
+		const empty = this.list.filter((c) => c.features.size === 0);
+		if (empty.length > 0) {
+			this.list = this.list.filter((c) => c.features.size > 0);
+			for (const chunk of empty) if (this.open.get(chunk.bucket) === chunk) this.open.delete(chunk.bucket);
+		}
+		return empty;
+	}
+
+	takeAll(): Chunk[] {
+		const all = this.list;
+		this.list = [];
+		this.chunkOf.clear();
+		this.open.clear();
+		return all;
+	}
+
+	private bucketOf(groupId: unknown): number {
+		let bucket = this.buckets.get(groupId);
+		if (bucket === undefined) {
+			bucket = this.buckets.size % BucketCount;
+			this.buckets.set(groupId, bucket);
+		}
+		return bucket;
+	}
+
+	// Gaps left by removals are filled before there's a new chunk, so they
+	// don't pile up. Kept in bucket order, so a group that's hidden and shown
+	// again goes back where it was in front of or behind the others.
+	private withRoom(bucket: number): Chunk {
+		const open = this.open.get(bucket);
+		if (open && open.features.size < ChunkSize) return open;
+		let chunk = this.list.find((c) => c.bucket === bucket && c.features.size < ChunkSize);
+		if (!chunk) {
+			chunk = new Chunk(bucket);
+			const after = this.list.findIndex((c) => c.bucket > bucket);
+			this.list.splice(after < 0 ? this.list.length : after, 0, chunk);
+		}
+		this.open.set(bucket, chunk);
+		return chunk;
 	}
 }
 
@@ -299,9 +383,7 @@ export class AnnotationGL {
 	private gl: WebGL2RenderingContext | null;
 	private programs: { segment: Program; circle: Program; fill: Program; arrow: Program } | null = null;
 	private corners: WebGLBuffer | null = null;
-	private chunks: Chunk[] = [];
-	private chunkOf = new Map<Feature, Chunk>();
-	private open: Chunk | null = null;
+	private chunks = new Chunks();
 	private keys: EventsKey[];
 	private lost = false;
 
@@ -318,7 +400,7 @@ export class AnnotationGL {
 		this.canvas.addEventListener("webglcontextrestored", () => {
 			this.lost = false;
 			this.setUp();
-			for (const chunk of this.chunks) {
+			for (const chunk of this.chunks.list) {
 				chunk.built.clear();
 				chunk.shown = null;
 				chunk.dirty = true;
@@ -340,14 +422,14 @@ export class AnnotationGL {
 		let segments = 0;
 		let circles = 0;
 		let arrows = 0;
-		for (const chunk of this.chunks) {
+		for (const chunk of this.chunks.list) {
 			for (const gpu of chunk.built.values()) bytes += gpu.bytes;
 			const shown = chunk.shown === null ? undefined : chunk.built.get(chunk.shown);
 			segments += shown?.segmentCount ?? 0;
 			circles += shown?.circleCount ?? 0;
 			arrows += shown?.arrowCount ?? 0;
 		}
-		return { chunks: this.chunks.length, segments, circles, arrows, gpuMegabytes: +(bytes / 2 ** 20).toFixed(1) };
+		return { chunks: this.chunks.list.length, segments, circles, arrows, gpuMegabytes: +(bytes / 2 ** 20).toFixed(1) };
 	}
 
 	dispose(): void {
@@ -372,37 +454,20 @@ export class AnnotationGL {
 	}
 
 	private add(feature: Feature): void {
-		if (this.chunkOf.has(feature)) return;
-		if (!this.open || this.open.features.size >= ChunkSize) {
-			this.open = new Chunk();
-			this.chunks.push(this.open);
-		}
-		this.open.features.add(feature);
-		this.chunkOf.set(feature, this.open);
-		this.touch(feature);
+		this.chunks.add(feature);
+		this.onChange();
 	}
 
 	private remove(feature: Feature): void {
-		const chunk = this.chunkOf.get(feature);
-		if (!chunk) return;
-		chunk.features.delete(feature);
-		this.chunkOf.delete(feature);
-		chunk.dirty = true;
-		this.onChange();
+		if (this.chunks.remove(feature)) this.onChange();
 	}
 
 	private touch(feature: Feature): void {
-		const chunk = this.chunkOf.get(feature);
-		if (!chunk) return;
-		chunk.dirty = true;
-		this.onChange();
+		if (this.chunks.touch(feature)) this.onChange();
 	}
 
 	private reset(): void {
-		for (const chunk of this.chunks) this.free(chunk.built.values());
-		this.chunks = [];
-		this.chunkOf.clear();
-		this.open = null;
+		for (const chunk of this.chunks.takeAll()) this.free(chunk.built.values());
 		this.onChange();
 	}
 
@@ -518,21 +583,16 @@ export class AnnotationGL {
 		if (!gl || !this.programs || this.lost) return this.canvas;
 
 		// Chunks emptied by removals go, buffers and all.
-		const emptied = this.chunks.filter((c) => c.features.size === 0);
-		if (emptied.length) {
-			for (const chunk of emptied) this.free(chunk.built.values());
-			this.chunks = this.chunks.filter((c) => c.features.size > 0);
-			if (this.open && this.open.features.size === 0) this.open = null;
-		}
+		for (const chunk of this.chunks.takeEmpty()) this.free(chunk.built.values());
 
 		const target = detailLevel(frameState.viewState.resolution);
 		const settled = !frameState.viewHints[ViewHint.ANIMATING] && !frameState.viewHints[ViewHint.INTERACTING];
-		const order = buildOrder(this.chunks, target, settled);
+		const order = buildOrder(this.chunks.list, target, settled);
 		const start = performance.now();
 		let built = 0;
 		for (const i of order) {
 			if (built > 0 && performance.now() - start > BuildBudgetMs) break;
-			this.build(this.chunks[i], target);
+			this.build(this.chunks.list[i], target);
 			built++;
 		}
 		if (built < order.length) this.onChange();
@@ -553,7 +613,7 @@ export class AnnotationGL {
 		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
 		const drawn: Gpu[] = [];
-		for (const chunk of this.chunks) {
+		for (const chunk of this.chunks.list) {
 			const level = drawLevel(chunk, target);
 			const gpu = level === null ? undefined : chunk.built.get(level);
 			if (!gpu) continue;

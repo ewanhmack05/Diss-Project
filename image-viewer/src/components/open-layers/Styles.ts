@@ -572,6 +572,7 @@ export {
 	selectedAnnotationStyle,
 	lassoStyle,
 	setAnnotationRenderProperties,
+	geometryLength,
 	sketchStyle,
 	cellCountDotStyle,
 	cellCountDotFlatStyle,

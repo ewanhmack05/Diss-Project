@@ -2,42 +2,39 @@ import { describe, expect, it } from "vitest";
 import { countMeta, currentPicks, mainColour, savedGroups } from "./savedGroups";
 
 const groups = [
-	{ id: "a", name: "Hotspot", count: 5 },
-	{ id: "b", name: "Edge", count: 0 },
-	{ id: "c", name: "Tumour", count: 2 },
+	{ id: "a", name: "Hotspot" },
+	{ id: "b", name: "Edge" },
+	{ id: "c", name: "Tumour" },
 ];
-const counts = [
-	{ id: "1", groupId: "c" },
-	{ id: "2", groupId: null },
-	{ id: "3", groupId: "a" },
-	{ id: "4", groupId: "gone" },
-];
-const groupOf = (c: { groupId: string | null }) => c.groupId;
 
 describe("savedGroups", () => {
-	it("lists every group in order, Ungrouped last, when nothing's filtered", () => {
-		const listed = savedGroups(counts, groupOf, groups, 9, false);
-		expect(listed.map((g) => g.id)).toEqual(["a", "b", "c", null]);
-		expect(listed.map((g) => g.items.map((c) => c.id))).toEqual([["3"], [], ["1"], ["2", "4"]]);
-	});
+	// In whatever order the store gives them.
+	const counts = [
+		{ groupId: null, count: 900 },
+		{ groupId: "c", count: 2 },
+		{ groupId: "a", count: 132 },
+	];
 
-	it("keeps each group's own count, not the page's", () => {
-		const listed = savedGroups(counts, groupOf, groups, 9, false);
-		expect(listed.map((g) => g.count)).toEqual([5, 0, 2, 9]);
+	it("lists every group in order with its count, Ungrouped last, when nothing's filtered", () => {
+		expect(savedGroups(counts, groups, false).map((g) => [g.name, g.count])).toEqual([
+			["Hotspot", 132],
+			["Edge", 0],
+			["Tumour", 2],
+			["Ungrouped", 900],
+		]);
 	});
 
 	it("only lists groups with a match when filtered", () => {
-		const listed = savedGroups([counts[0]], groupOf, groups, 9, true);
-		expect(listed.map((g) => g.id)).toEqual(["c"]);
-	});
-
-	it("never says Ungrouped has fewer than it's showing", () => {
-		const listed = savedGroups(counts, groupOf, groups, 0, false);
-		expect(listed.at(-1)).toMatchObject({ id: null, count: 2 });
+		expect(savedGroups([{ groupId: "c", count: 1 }], groups, true)).toEqual([{ id: "c", name: "Tumour", count: 1 }]);
+		expect(savedGroups([], groups, true)).toEqual([]);
 	});
 
 	it("leaves Ungrouped out with nothing in it", () => {
-		expect(savedGroups([counts[0]], groupOf, groups, 4, false).some((g) => g.id === null)).toBe(false);
+		expect(savedGroups([], groups, false).some((g) => g.id === null)).toBe(false);
+	});
+
+	it("still lists a group whose name hasn't loaded", () => {
+		expect(savedGroups([{ groupId: "new", count: 4 }], [], false)).toEqual([{ id: "new", name: "Unnamed group", count: 4 }]);
 	});
 });
 

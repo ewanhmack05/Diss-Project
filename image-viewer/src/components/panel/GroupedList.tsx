@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { usePanelLayout } from "./PanelContext";
 import MoreMenu, { type MenuItem } from "./MoreMenu";
@@ -52,7 +52,8 @@ interface ListGroup {
 	count: number;
 	eye?: Eye;
 	menu?: MenuItem[];
-	rows: ReactNode;
+	// Only asked for while it's open.
+	rows: () => ReactNode;
 }
 
 // The eye and more buttons sit in fixed slots, so they line up down the
@@ -82,25 +83,28 @@ function Slots({ eye, menu, menuLabel }: { eye?: Eye; menu?: MenuItem[]; menuLab
 
 // A list's items under their groups, each group folding away. Shared by the
 // saved annotations and saved cell counts, so both read the same.
-function GroupedList({ groups, label }: { groups: ListGroup[]; label: string }) {
-	const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
-	const keyOf = (group: ListGroup) => group.id ?? "";
-	const fold = (key: string) =>
-		setFolded((current) => {
-			const next = new Set(current);
-			if (!next.delete(key)) next.add(key);
-			return next;
-		});
+// What someone's opened or folded themselves, by group id. Kept by the list
+// rather than in here, so it's the same after an edit form has been in its place.
+type OpenGroups = ReadonlyMap<string | null, boolean>;
 
+interface GroupedListProps {
+	groups: ListGroup[];
+	label: string;
+	openGroups: OpenGroups;
+	onOpenGroups: (openGroups: OpenGroups) => void;
+	// How a group starts, before anyone's touched it.
+	startOpen: boolean;
+}
+
+function GroupedList({ groups, label, openGroups, onOpenGroups, startOpen }: GroupedListProps) {
 	return (
 		<ul className="gl" aria-label={label}>
 			{groups.map((group) => {
-				const key = keyOf(group);
-				const open = !folded.has(key);
+				const open = openGroups.get(group.id) ?? startOpen;
 				return (
-					<li key={key} className="gl-group">
+					<li key={group.id ?? ""} className="gl-group">
 						<RightClickRow label={`Options for ${group.name}`} items={group.menu} className="pn-row gl-group-h">
-							<button type="button" className="pn-row-main" aria-expanded={open} onClick={() => fold(key)}>
+							<button type="button" className="pn-row-main" aria-expanded={open} onClick={() => onOpenGroups(new Map(openGroups).set(group.id, !open))}>
 								<Icon svg={open ? chevronDownSvg : chevronRightSvg} size={10} className="gl-chevron" />
 								<span className={`gl-swatch${group.id === null ? " loose" : ""}`} style={group.colour ? { background: group.colour } : undefined} />
 								<span className="gl-group-name">{group.name}</span>
@@ -108,7 +112,7 @@ function GroupedList({ groups, label }: { groups: ListGroup[]; label: string }) 
 							</button>
 							<Slots eye={group.eye} menu={group.menu} menuLabel={`More options for ${group.name}`} />
 						</RightClickRow>
-						{open && <ul className="gl-rows">{group.rows}</ul>}
+						{open && <ul className="gl-rows">{group.rows()}</ul>}
 					</li>
 				);
 			})}
@@ -130,9 +134,15 @@ interface ListRowProps {
 	menu?: MenuItem[];
 	// Shown under the row while it's open - see ListDetails.
 	children?: ReactNode;
+	// Scrolls to the row, once for each new object.
+	reveal?: object;
 }
 
-function ListRow({ glyph, name, meta, open, onOpen, picked, onPick, eye, menu, children }: ListRowProps) {
+function ListRow({ glyph, name, meta, open, onOpen, picked, onPick, eye, menu, children, reveal }: ListRowProps) {
+	const rowRef = useRef<HTMLLIElement | null>(null);
+	useEffect(() => {
+		if (reveal) rowRef.current?.scrollIntoView({ block: "nearest" });
+	}, [reveal]);
 	const detailsId = useId();
 	const slot = useContext(DetailsSlot);
 	const details = open && children && (
@@ -142,7 +152,7 @@ function ListRow({ glyph, name, meta, open, onOpen, picked, onPick, eye, menu, c
 		</div>
 	);
 	return (
-		<li className={`gl-row${open ? " open" : ""}`}>
+		<li ref={rowRef} className={`gl-row${open ? " open" : ""}`}>
 			<RightClickRow label={`Options for ${name}`} items={menu} className={`pn-row${picked || open ? " sel" : ""}`}>
 				{onPick && <input type="checkbox" className="gl-pick" checked={!!picked} onChange={onPick} aria-label={`Pick ${name}`} />}
 				<button type="button" className={`pn-row-main${onPick ? " picks" : ""}`} aria-expanded={open} aria-controls={detailsId} onClick={onOpen}>
@@ -177,4 +187,4 @@ function ListDetails({ facts, actions }: { facts: [string, ReactNode][]; actions
 }
 
 export { GroupedList, ListRow, ListDetails, SplitDetails };
-export type { ListGroup, Eye };
+export type { ListGroup, OpenGroups, Eye };
