@@ -16,7 +16,7 @@ function FreeForm() {
 	// save form closes, which kept snapping the tool back to Line. A shape
 	// already picked on the way in (the shortcut wheel) is kept - held from the
 	// first render, since StrictMode's extra cleanup has cleared it by the rerun.
-	const [startTool] = useState(() => activeTool ?? "line");
+	const [startTool] = useState(() => activeTool ?? null);
 	useEffect(() => {
 		if (!counting) setActiveTool(startTool);
 		return () => setActiveTool(null);

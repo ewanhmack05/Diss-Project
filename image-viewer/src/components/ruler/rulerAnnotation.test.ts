@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Measurement } from "./ruler";
-import { measurementAnnotation, measurementsGroup } from "./rulerAnnotation";
+import { measurementAnnotation } from "./rulerAnnotation";
 
 const measurement: Measurement = {
 	id: "m",
@@ -35,16 +35,5 @@ describe("measurementAnnotation", () => {
 	it("goes on the slice it was measured on, or no slice on a flat slide", () => {
 		expect(measurementAnnotation({ ...measurement, slice: 0 }, look, "n", null)).toMatchObject({ sliceFrom: 0, sliceTo: 0 });
 		expect(measurementAnnotation(measurement, look, "n", null)).not.toHaveProperty("sliceFrom");
-	});
-});
-
-describe("measurementsGroup", () => {
-	it("finds it however it's typed", () => {
-		const groups = [{ name: "Margins" }, { name: "measurements " }];
-		expect(measurementsGroup(groups)).toBe(groups[1]);
-	});
-
-	it("doesn't take one that only mentions it", () => {
-		expect(measurementsGroup([{ name: "Old measurements" }])).toBeUndefined();
 	});
 });

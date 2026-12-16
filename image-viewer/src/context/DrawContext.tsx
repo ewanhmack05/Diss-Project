@@ -9,10 +9,12 @@ interface PendingAnnotation {
 }
 
 // Quick draw skips the naming form - every shape drawn while it's on is
-// saved straight away with this label/notes.
+// saved straight away with this label/notes, in the group with this name
+// (none if it's empty).
 interface QuickDraw {
 	enabled: boolean;
 	label: string;
+	group: string;
 	notes: string;
 }
 
@@ -39,7 +41,7 @@ function DrawContextProvider({ children }: { children: ReactNode }) {
 	const [lineThickness, setLineThickness] = useState(2);
 	const [lineStyle, setLineStyle] = useState<LineStyleName>("solid");
 	const [pending, setPending] = useState<PendingAnnotation | null>(null);
-	const [quickDraw, setQuickDraw] = useState<QuickDraw>({ enabled: false, label: "", notes: "" });
+	const [quickDraw, setQuickDraw] = useState<QuickDraw>({ enabled: false, label: "", group: "", notes: "" });
 
 	return (
 		<DrawContext.Provider

@@ -538,11 +538,24 @@ sequenceDiagram
 - **Six shapes** - line, freehand, polygon, arrow, rectangle, circle - each
   an OpenLayers `Draw` interaction, with thickness, solid or dashed, and a
   colour from the palette or a custom one.
+- **Fingers and pens.** One finger or a pen draws every shape but the polygon
+  in a single drag; a polygon's corners are tapped in and a drag pans. Two
+  fingers pan and zoom, whatever tool's on - a second one landing part way
+  through a shape throws the shape away and moves the map. While a pen's down
+  other touches are palms and ignored, and it takes over from one that landed
+  first
+  ([OneFinger.ts](../../image-viewer/src/components/open-layers/OneFinger.ts)).
+  It's round the ruler, the box and lasso, and moving an unnamed shape too.
+  A mouse still clicks twice for a two-point shape, or drags with Shift.
 - **The arrowhead follows the sketch** while drawing, not just when done.
 - **Naming.** Finishing opens a label and colour form. While it's open the
   shape can be dragged to move it before saving.
 - **Quick draw** skips the form - every shape drawn while it's on saves
-  straight away with a set label and notes.
+  straight away with a set label, notes and group. The group box suggests the
+  ones there are; a name that isn't one yet is made with the next shape
+  ([groupNamed.ts](../../image-viewer/src/components/annotation/groupNamed.ts)),
+  once, however fast they're drawn. If it can't be made the shape still saves,
+  in no group. On a volume they go on the slice they're drawn on.
 - **Drawing is paused** while the Annotations panel is closed, while a shape
   waits to be named, and while you're counting cells, so one click only
   ever means one thing.

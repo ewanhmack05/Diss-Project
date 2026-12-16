@@ -7,6 +7,7 @@ using Messaging.Auth;
 using Messaging.Sessions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Messaging.Conversations;
 
@@ -31,10 +32,10 @@ public static partial class Endpoints
     public const int MaxInviteCodeLength = 64;
     public const int MaxTake = 100;
     public const int DefaultTake = 50;
-    // A message isn't the place for a big collection - a session is. 5,000
-    // annotations is about this much. A starting guess, worth changing once
-    // it's been used.
-    public const int MaxPayloadBytes = 5 * 1024 * 1024;
+    // Postgres can't hold more than 256MB in one jsonb value, and JSON at its
+    // most escaped is twice what it's stored as - so nothing bigger than this
+    // could ever be saved.
+    public const long MaxRequestBytes = 512L * 1024 * 1024;
 
     public const string MeterName = "Messaging";
     private static readonly Meter Meter = new(MeterName);
@@ -54,9 +55,7 @@ public static partial class Endpoints
         app.MapGet("/conversations/{id:guid}/messages", MessagesAsync);
         app.MapPost("/conversations/{id:guid}/read", ReadAsync);
         app.MapDelete("/conversations/{id:guid}", DeleteAsync);
-        // Room for a full attachment, with its JSON escaped and the rest of the
-        // message round it. What's over the limit itself gets told how big it was.
-        app.MapPost("/messages", SendAsync).WithMetadata(new RequestSizeLimitAttribute(MaxPayloadBytes * 2L));
+        app.MapPost("/messages", SendAsync).WithMetadata(new RequestSizeLimitAttribute(MaxRequestBytes));
         app.MapGet("/messages/{id:guid}/attachment", AttachmentAsync);
         app.MapPost("/messages/{id:guid}/added", AddedAsync);
     }
@@ -152,13 +151,7 @@ public static partial class Endpoints
         if (string.IsNullOrWhiteSpace(request.ToUserId) && request.SessionId is null) return Results.BadRequest("toUserId can't be empty");
 
         var payload = request.Attachment?.Payload?.GetRawText();
-        if (request.Attachment is { } attachment)
-        {
-            var bytes = Encoding.UTF8.GetByteCount(payload ?? "");
-            if (bytes > MaxPayloadBytes)
-                return Results.Json($"That's {bytes / 1024.0 / 1024.0:N1}MB, and a message can carry up to {MaxPayloadBytes / 1024 / 1024}MB", statusCode: StatusCodes.Status413PayloadTooLarge);
-            if (Invalid(attachment) is { } problem) return Results.BadRequest(problem);
-        }
+        if (request.Attachment is { } attachment && Invalid(attachment) is { } problem) return Results.BadRequest(problem);
 
         var existing = await db.Messages.AsNoTracking().Include(m => m.Attachment).FirstOrDefaultAsync(m => m.Id == request.Id, cancellationToken);
         if (existing is not null)
@@ -212,6 +205,11 @@ public static partial class Endpoints
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException failed) when (failed.InnerException is PostgresException { SqlState: PostgresErrorCodes.ProgramLimitExceeded })
+        {
+            return Results.Json($"That's {message.Attachment!.Bytes / 1024.0 / 1024.0:N1}MB, more than one message can hold - send it in parts",
+                statusCode: StatusCodes.Status413PayloadTooLarge);
         }
         catch (DbUpdateException)
         {

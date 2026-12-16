@@ -12,6 +12,7 @@ import { always, mouseActionButton } from "ol/events/condition";
 import type { Annotation } from "../../../interfaces/Annotation";
 import { useAnnotationSelectContext } from "../../../context/AnnotationSelectContext";
 import { lassoStyle, selectedAnnotationStyle } from "../../open-layers/Styles";
+import { oneFinger } from "../../open-layers/OneFinger";
 import { featureAt, idsInside, isPanKey, isTyping } from "./selection";
 import "./Select.css";
 
@@ -159,7 +160,7 @@ function useMapSelection(
 		if (mode === "box") {
 			const box = new DragBox({ condition: mouseActionButton, className: "select-dragbox" });
 			box.on("boxend", (e) => pick(box.getGeometry(), (e.mapBrowserEvent.originalEvent as PointerEvent).shiftKey));
-			interaction = box;
+			interaction = oneFinger(box, "drag");
 		} else {
 			const lasso = new Draw({ type: "Polygon", freehand: true, condition: always, style: lassoStyle });
 			lasso.on("drawend", (e) => {
@@ -168,7 +169,7 @@ function useMapSelection(
 				if (area.getArea() < MIN_LASSO_AREA_PX * resolution * resolution) return;
 				pick(area, shiftHeld);
 			});
-			interaction = lasso;
+			interaction = oneFinger(lasso, "drag");
 		}
 		map.addInteraction(interaction);
 		map.addInteraction(middlePan);

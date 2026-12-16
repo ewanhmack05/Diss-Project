@@ -124,7 +124,7 @@ afternoon, medium a few days, large a week or more.
   tool is an inbox, with a list that folds down to a rail. See [messaging.md](messaging.md)
 - **Sending things** - **Send** on saved annotations and counts, both kinds of group,
   what's picked on the Select tab and collections. **Attach** sends the area you're
-  looking at, or an invite to your session. What's sent is a copy, up to 5MB
+  looking at, or an invite to your session. What's sent is a copy, however big
 - **Looking at what's sent** - a preview on each card and **View** on the map, in
   its own colours, without keeping anything. **Add to my collection** adds it as new rows
 - **Where something came from** - adding something sent records who sent it, the

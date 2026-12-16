@@ -27,6 +27,7 @@ any edge of the screen - two panels on the same edge split it evenly.
 - **Annotations** - **Free Form**, **Select** and **Saved** tabs
   - Six shape tools: line, freehand, polygon, arrow, rectangle, circle, plus
     line thickness, line style (solid/dashed) and a colour palette
+  - On a tablet one finger or a pen draws, and two fingers pan and zoom
   - Finishing a shape opens a label + colour form. While it's open, the shape
     can be dragged to reposition it before saving (an OL `Translate`
     interaction)

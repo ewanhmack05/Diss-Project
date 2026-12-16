@@ -7,12 +7,8 @@ import { measurementLabel, type Measurement } from "./ruler";
 
 type LineLook = Pick<Annotation, "colour" | "lineStyle" | "lineThickness">;
 
+// The group converted measurements go in.
 const MEASUREMENTS = "Measurements";
-
-// The group converted measurements go in, however its name's typed.
-function measurementsGroup<T extends { name: string }>(groups: readonly T[]): T | undefined {
-	return groups.find((group) => group.name.trim().toLowerCase() === MEASUREMENTS.toLowerCase());
-}
 
 // A measurement as a line annotation, named with its length and on the slice
 // it was measured on.
@@ -30,4 +26,4 @@ function measurementAnnotation(measurement: Measurement, look: LineLook, id: str
 	};
 }
 
-export { MEASUREMENTS, measurementAnnotation, measurementsGroup };
+export { MEASUREMENTS, measurementAnnotation };

@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import { useRulerContext } from "../../context/RulerContext";
 import { useDrawContext } from "../../context/DrawContext";
 import { useCellCountDrawContext } from "../../context/CellCountDrawContext";
@@ -10,7 +9,7 @@ import { useAnnotationStoreContext } from "../../context/AnnotationStoreContext"
 import { useCollectionContext } from "../../context/CollectionContext";
 import { useToolbarContext } from "../../context/ToolbarContext";
 import { newId } from "../../newId";
-import { MEASUREMENTS, measurementAnnotation, measurementsGroup } from "./rulerAnnotation";
+import { MEASUREMENTS, measurementAnnotation } from "./rulerAnnotation";
 import Icon from "../../icons/Icon";
 import eyeSvg from "../../icons/eye.svg?raw";
 import eyeOffSvg from "../../icons/eye-off.svg?raw";
@@ -34,9 +33,7 @@ function RulerPanel() {
 	const { activeTool, pending, colour, lineStyle, lineThickness } = useDrawContext();
 	const { raiseTool, setPanelTab } = useToolbarContext();
 	const { addAnnotation } = useAnnotationStoreContext();
-	const { groups, createGroup } = useAnnotationGroupContext();
-	// The group being made, so converting two quickly doesn't make two.
-	const making = useRef<Promise<string | null> | null>(null);
+	const { groupNamed } = useAnnotationGroupContext();
 	const { canEdit, collectionId } = useCollectionContext();
 	const { counting } = useCellCountDrawContext();
 	const layout = usePanelLayout();
@@ -47,23 +44,10 @@ function RulerPanel() {
 	const listed = layout === "tall-compact" ? history.slice(0, COMPACT_RECENT) : history;
 	const older = history.length - listed.length;
 
-	// Null if it couldn't be made - the measurement's still worth saving.
-	const groupId = async (): Promise<string | null> => {
-		const there = measurementsGroup(groups);
-		if (there) return there.id;
-		making.current ??= createGroup(MEASUREMENTS, [])
-			.then((group) => group.id)
-			.catch(() => null)
-			.finally(() => {
-				making.current = null;
-			});
-		return making.current;
-	};
-
 	// In the colour and line new annotations get. The annotation draws the same
 	// line, so the measurement goes - and they only show with Annotations open.
 	const convert = (measurement: Measurement) => {
-		void groupId().then((id) => addAnnotation(measurementAnnotation(measurement, { colour, lineStyle, lineThickness }, newId(), id)));
+		void groupNamed(MEASUREMENTS).then((id) => addAnnotation(measurementAnnotation(measurement, { colour, lineStyle, lineThickness }, newId(), id)));
 		removeMeasurement(measurement.id);
 		// A shape waiting for its name keeps the Draw tab until it has one.
 		if (!pending) setPanelTab("annotations", "saved");

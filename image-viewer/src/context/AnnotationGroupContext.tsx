@@ -6,6 +6,7 @@ import { useCollectionContext } from "./CollectionContext";
 import { useEmitEvent } from "./EventContext";
 import { useRealtimeContext } from "./RealtimeContext";
 import { useAnnotationStoreContext } from "./AnnotationStoreContext";
+import { groupNamed } from "../components/annotation/groupNamed";
 import { changeSetHeaders, inBatches, jsonHeaders, newChangeSet } from "../components/annotation/bulk";
 import { useToastContext } from "./ToastContext";
 import { conflictMessage, oneAtATime, readConflict } from "../components/realtime/editPolicy";
@@ -17,6 +18,9 @@ interface AnnotationGroupContextValue {
 	// These reject if annotation-store says no. createGroup puts annotationIds
 	// straight into it.
 	createGroup: (name: string, annotationIds: string[]) => Promise<AnnotationGroup>;
+	// The id of the group with this name, made if there isn't one. Null for no
+	// name, or if it couldn't be made.
+	groupNamed: (name: string) => Promise<string | null>;
 	// Name, notes, or both.
 	// changeSet keeps every save of the notes as one change - see GroupPage.
 	updateGroup: (groupId: string, patch: Partial<Pick<AnnotationGroup, "name" | "notes">>, changeSet?: string) => Promise<void>;
@@ -54,6 +58,10 @@ function AnnotationGroupContextProvider({ baseUrl, children }: { baseUrl: string
 		groupsRef.current = groups;
 	});
 	const queueRef = useRef(oneAtATime());
+	// Waited for before making a group by name - one that's only not loaded yet
+	// would be made twice.
+	const loadRef = useRef<Promise<void>>(Promise.resolve());
+	const makingRef = useRef(new Map<string, Promise<string | null>>());
 	// Same as AnnotationStoreContext - the whole collection was put back.
 	const [reloads, setReloads] = useState(0);
 	const reload = useCallback(() => setReloads((current) => current + 1), []);
@@ -67,13 +75,16 @@ function AnnotationGroupContextProvider({ baseUrl, children }: { baseUrl: string
 		let cancelled = false;
 		setGroups([]);
 		if (collectionId === null) return;
-		authFetch(`${baseUrl}/annotationgroups?collectionId=${encodeURIComponent(collectionId)}`)
+		makingRef.current = new Map();
+		loadRef.current = authFetch(`${baseUrl}/annotationgroups?collectionId=${encodeURIComponent(collectionId)}`)
 			.then((response) => {
 				if (!response.ok) throw new Error(String(response.status));
 				return response.json() as Promise<AnnotationGroup[]>;
 			})
 			.then((loaded) => {
-				if (!cancelled) setGroups(loaded);
+				if (cancelled) return;
+				groupsRef.current = loaded;
+				setGroups(loaded);
 			})
 			.catch(() => {
 				// Groups just don't show - the annotations themselves still load.
@@ -120,6 +131,7 @@ function AnnotationGroupContextProvider({ baseUrl, children }: { baseUrl: string
 		const response = await send("/annotationgroups", "POST", { collectionId, name, annotationIds: first }, changeSet);
 		const { count: _count, ...group } = (await response.json()) as AnnotationGroup & { count: number };
 		group.notes ??= "";
+		groupsRef.current = [...groupsRef.current, group];
 		setGroups((current) => [...current, group].sort(byName));
 		sendOp({ kind: "create", entity: "annotationGroup", id: group.id, data: group });
 		markGrouped(first, group.id);
@@ -217,6 +229,12 @@ function AnnotationGroupContextProvider({ baseUrl, children }: { baseUrl: string
 		setGroups((current) => [...current.map((g) => byId.get(g.id) ?? g), ...tidy.filter((g) => !current.some((c) => c.id === g.id))].sort(byName));
 	};
 
+	const createReported = (name: string, ids: string[]) =>
+		createGroup(name, ids).catch((error: unknown) => {
+			emit("annotationgroup:error");
+			throw error;
+		});
+
 	return (
 		<AnnotationGroupContext.Provider
 			value={{
@@ -224,11 +242,12 @@ function AnnotationGroupContextProvider({ baseUrl, children }: { baseUrl: string
 				addImported,
 				addRestored,
 				reload,
-				createGroup: (name, ids) =>
-					createGroup(name, ids).catch((error: unknown) => {
-						emit("annotationgroup:error");
-						throw error;
-					}),
+				createGroup: createReported,
+				groupNamed: async (name) => {
+					await loadRef.current;
+					const here = groupsRef.current.filter((g) => g.collectionId === collectionId);
+					return groupNamed(name, here, makingRef.current, (fresh) => createReported(fresh, []));
+				},
 				updateGroup: (id, patch, changeSet) =>
 					updateGroup(id, patch, changeSet).catch((error: unknown) => {
 						emit("annotationgroup:error");

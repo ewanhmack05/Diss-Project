@@ -3,14 +3,12 @@ import type { Annotation } from "../../interfaces/Annotation";
 import type { CellCount } from "../../interfaces/CellCount";
 import type { FullCollection } from "../collections/collectionGeoJson";
 import {
-	MAX_PAYLOAD_BYTES,
 	addRequest,
 	buildPayload,
 	conversationName,
 	deactivatedName,
 	formatBytes,
 	mergeMessages,
-	overLimit,
 	previewOf,
 	problemText,
 	readSentSlideTag,
@@ -294,22 +292,6 @@ describe("buildPayload", () => {
 	});
 });
 
-describe("overLimit", () => {
-	it("is nothing under the limit", () => {
-		expect(overLimit({ annotations: [annotation("a")], cellCounts: [], groups: [] })).toBeNull();
-	});
-
-	it("says how big when it is over", () => {
-		const big = { annotations: [annotation("a", { geoJson: "x".repeat(MAX_PAYLOAD_BYTES) })], cellCounts: [], groups: [] };
-		expect(overLimit(big)).toBeGreaterThan(MAX_PAYLOAD_BYTES);
-	});
-
-	it("counts bytes rather than characters", () => {
-		const big = { annotations: [annotation("a", { geoJson: "é".repeat(MAX_PAYLOAD_BYTES / 2 + 10) })], cellCounts: [], groups: [] };
-		expect(overLimit(big)).not.toBeNull();
-	});
-});
-
 describe("formatBytes", () => {
 	it("reads as a person would say it", () => {
 		expect(formatBytes(500)).toBe("500 bytes");
@@ -418,7 +400,7 @@ describe("startsRun", () => {
 
 describe("problemText", () => {
 	it("passes on what messaging said about size and ended sessions", () => {
-		expect(problemText(413, "That is 6.0MB, and the limit is 5MB")).toBe("That is 6.0MB, and the limit is 5MB");
+		expect(problemText(413, "That's 300.0MB, more than one message can hold")).toBe("That's 300.0MB, more than one message can hold");
 		expect(problemText(409, "Ended")).toBe("Ended");
 	});
 

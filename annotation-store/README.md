@@ -927,7 +927,7 @@ One of a person's own viewer settings, like the shortcut wheel's slots, so it fo
 | Column | Type | Key | Set by | Notes |
 |---|---|---|---|---|
 | `UserId` | text | PK | server | Whose it is, from their token - never sent by the client |
-| `Key` | text | PK | client | Which setting, from the URL. Only ones the store knows - `shortcut-wheel`, `galleryView`, `messagesView`, `theme` |
+| `Key` | text | PK | client | Which setting, from the URL. Only ones the store knows - `shortcut-wheel` for now |
 | `Value` | text |  | client | The setting as JSON, up to 4096 characters. What's in it is the viewer's business |
 | `Updated` | timestamp with time zone |  | server | When it was last saved |
 

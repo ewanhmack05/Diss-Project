@@ -147,6 +147,8 @@ public static class CollectionEndpoints
         return null;
     }
 
+    // As much as messaging takes in one message, so whatever's sent can be added.
+    public const long MaxImportBytes = 512L * 1024 * 1024;
     public const int MaxInviteHours = 24 * 7;
 
     public static void MapCollectionEndpoints(this WebApplication app)
@@ -359,7 +361,7 @@ public static class CollectionEndpoints
 
         // Editors and the owner. Saves everything from a GeoJSON import in
         // one go, stamped the same way POST /annotations and /cellcounts are.
-        app.MapPost("/collections/{id:guid}/import", [RequestSizeLimit(CellCountLimits.MaxRequestBytes)] async (Guid id, ImportRequest request, HttpContext http, ClaimsPrincipal user, AnnotationDbContext db) =>
+        app.MapPost("/collections/{id:guid}/import", [RequestSizeLimit(MaxImportBytes)] async (Guid id, ImportRequest request, HttpContext http, ClaimsPrincipal user, AnnotationDbContext db) =>
         {
             if (await db.RequireAsync(id, user, CollectionRole.Editor) is { } denied) return denied;
             if (request.Source is { } source && SourceProblem(source, request) is { } invalid) return Results.BadRequest(invalid);

@@ -382,4 +382,15 @@ public class PagingTests : IClassFixture<CellCountApiFactory>
         Assert.Equal(CellCountLimits.MaxRequestBytes, post.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize);
         Assert.True(CellCountLimits.MaxRequestBytes > 1_000_000 * 70L, "under 70 bytes a dot for a million dots");
     }
+
+    // The same as messaging's POST /messages, or something could be sent that
+    // nobody could add.
+    [Fact]
+    public void Import_TakesAsMuchAsAMessage()
+    {
+        var import = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Single(e => e.RoutePattern.RawText == "/collections/{id:guid}/import");
+
+        Assert.Equal(512L * 1024 * 1024, import.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize);
+    }
 }

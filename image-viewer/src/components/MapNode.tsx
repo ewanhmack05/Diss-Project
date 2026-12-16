@@ -43,6 +43,7 @@ import {
 import { featureToGeoJson, geoJsonToFeature } from "./open-layers/GeoJSON";
 import AnnotationLayer from "./open-layers/AnnotationLayer";
 import { LessDetail } from "./open-layers/LessDetail";
+import { dragDraws, oneFinger } from "./open-layers/OneFinger";
 import { translatePending } from "./open-layers/TranslatePending";
 import { annotationRenderer, hasWebGL2 } from "./open-layers/renderer";
 import { useMapSelection } from "./annotation/Select/useMapSelection";
@@ -73,6 +74,7 @@ import {
 	type SketchLook,
 } from "./realtime/sketch";
 import { useImageViewerContext } from "../context/ImageViewerContext";
+import { useAnnotationGroupContext } from "../context/AnnotationGroupContext";
 import { useAnnotationStoreContext } from "../context/AnnotationStoreContext";
 import { useDrawContext } from "../context/DrawContext";
 import { useRotationContext } from "../context/RotationContext";
@@ -89,13 +91,14 @@ import { useNavigationContext } from "../context/NavigationContext";
 import { useComparisonContext } from "../context/ComparisonContext";
 import { useMessagingContext } from "../context/MessagingContext";
 import { useSharedCountContext } from "../context/SharedCountContext";
+import type { Annotation } from "../interfaces/Annotation";
 import type { SharedDot } from "./realtime/realtime";
 import { useEmitEvent } from "../context/EventContext";
-import { ShapeTools } from "./annotation/Tools";
+import { ShapeTools, straightLine } from "./annotation/Tools";
 import "./MapNode.css";
 import { newId } from "../newId";
 import { useSliceContext } from "../context/SliceContext";
-import { countOnSlice, onSlice } from "./depth/markers";
+import { countOnSlice, onSlice, sliceOf } from "./depth/markers";
 import { countsToDraw, mapChanges, type DrawnFrom } from "./cell-count-map/shownCounts";
 import { isVolume, keyStep, readSlices, sliceLabel, sliceWindow, wheelStepper, type Slice } from "./depth/slices";
 import { isTypingTarget } from "../typing";
@@ -125,6 +128,7 @@ interface SlideMetadata {
 // move's delta.
 interface RoiDrag {
 	last: Coordinate;
+	pointerId: number;
 }
 
 // A rotation round-tripped through radians won't come back bit-for-bit
@@ -169,6 +173,7 @@ function MapNode() {
 	const { source } = useImageViewerContext();
 	const { annotations, selectedAnnotationId, viewedAnnotationId, setViewedAnnotationId, annotationsSource, addAnnotation } =
 		useAnnotationStoreContext();
+	const { groupNamed } = useAnnotationGroupContext();
 	const { activeTool, colour, lineThickness, lineStyle, pending, setPending, quickDraw } = useDrawContext();
 	const { rotationDegrees, setRotationDegrees, resetRotation } = useRotationContext();
 	const {
@@ -256,13 +261,26 @@ function MapNode() {
 	const showSlideRef = useRef<ShowSlide | null>(null);
 	const lessDetailRef = useRef<LessDetail | null>(null);
 	const drawSourceRef = useRef(new VectorSource());
-	// Read inside the drawend handler - refs so typing a quick draw label
+	// Read inside the drawend handler - a ref so typing a quick draw label
 	// doesn't tear down and rebuild the Draw interaction on every keystroke.
-	const quickDrawRef = useRef(quickDraw);
-	const addAnnotationRef = useRef(addAnnotation);
+	// Null when quick draw's off, or has no label yet.
+	const quickSave =
+		quickDraw.enabled && quickDraw.label.trim()
+			? (shape: Pick<Annotation, "colour" | "shape" | "lineStyle" | "lineThickness" | "geoJson">) => {
+					const annotation = {
+						...shape,
+						id: newId(),
+						label: quickDraw.label.trim(),
+						notes: quickDraw.notes.trim(),
+						created: new Date().toISOString(),
+						...sliceOf(volume, currentSlice, false),
+					};
+					void groupNamed(quickDraw.group).then((groupId) => addAnnotation({ ...annotation, groupId }));
+				}
+			: null;
+	const quickSaveRef = useRef(quickSave);
 	useEffect(() => {
-		quickDrawRef.current = quickDraw;
-		addAnnotationRef.current = addAnnotation;
+		quickSaveRef.current = quickSave;
 	});
 	const cellCountDotsSourceRef = useRef(new VectorSource());
 	const roiSourceRef = useRef(new VectorSource());
@@ -965,6 +983,8 @@ function MapNode() {
 			source: rulerSourceRef.current,
 			type: "LineString",
 			maxPoints: 2,
+			geometryFunction: straightLine,
+			freehandCondition: dragDraws,
 			style: rulerSketchStyle(mppX, mppY),
 		});
 
@@ -1029,7 +1049,7 @@ function MapNode() {
 			send(coords, true);
 		});
 
-		map.addInteraction(draw);
+		map.addInteraction(oneFinger(draw, "drag"));
 
 		return () => {
 			stopDragging();
@@ -1363,11 +1383,19 @@ function MapNode() {
 		// the addEventListener/removeEventListener comment below for why.
 		const handlePointerDown = (evt: unknown) => {
 			const event = evt as MapBrowserEvent;
+			const { pointerId, pointerType } = event.originalEvent as PointerEvent;
+			// A second finger moves the map instead.
+			if (pointerType === "touch" && (event.activePointers?.length ?? 0) > 1) {
+				roiDragRef.current = null;
+				return;
+			}
 			const extent = roiFeatureRef.current?.getGeometry()?.getExtent();
 			if (!extent || !containsCoordinate(extent, event.coordinate)) return;
 
-			roiDragRef.current = { last: event.coordinate };
-			event.stopPropagation();
+			roiDragRef.current = { last: event.coordinate, pointerId };
+			// DragPan only starts from the first finger, so it has to see this one
+			// to be ready for a second. handlePointerDrag holds it still till then.
+			if (pointerType !== "touch") event.stopPropagation();
 		};
 
 		const handlePointerMove = (event: MapBrowserEvent) => {
@@ -1376,12 +1404,18 @@ function MapNode() {
 			if (!drag || !feature) return;
 
 			event.stopPropagation();
+			// Another finger, which would pull the box over to itself.
+			if ((event.originalEvent as PointerEvent).pointerId !== drag.pointerId) return;
 
 			const extent = feature.getGeometry()!.getExtent();
 			const dx = event.coordinate[0] - drag.last[0];
 			const dy = event.coordinate[1] - drag.last[1];
 			feature.setGeometry(fromExtent([extent[0] + dx, extent[1] + dy, extent[2] + dx, extent[3] + dy]));
-			roiDragRef.current = { last: event.coordinate };
+			roiDragRef.current = { ...drag, last: event.coordinate };
+		};
+
+		const handlePointerDrag = (event: MapBrowserEvent) => {
+			if (roiDragRef.current) event.stopPropagation();
 		};
 
 		const handlePointerUp = () => {
@@ -1396,11 +1430,13 @@ function MapNode() {
 		// stops OL's own DragPan from also panning the map during a drag.
 		map.addEventListener("pointerdown", handlePointerDown);
 		map.on("pointermove", handlePointerMove);
+		map.on("pointerdrag", handlePointerDrag);
 		map.addEventListener("pointerup", handlePointerUp);
 
 		return () => {
 			map.removeEventListener("pointerdown", handlePointerDown);
 			map.un("pointermove", handlePointerMove);
+			map.un("pointerdrag", handlePointerDrag);
 			map.removeEventListener("pointerup", handlePointerUp);
 			roiDragRef.current = null;
 		};
@@ -1752,10 +1788,13 @@ function MapNode() {
 		if (!map || !activeTool || !annotationsVisible || pending) return;
 
 		const config = ShapeTools[activeTool];
+		// A polygon's corners are tapped in, so a drag still pans between them.
+		const corners = config.drawType === "Polygon";
 		const draw = new Draw({
 			source: drawSourceRef.current,
 			type: config.drawType,
 			freehand: config.freehand,
+			freehandCondition: corners ? undefined : dragDraws,
 			maxPoints: config.maxPoints,
 			geometryFunction: config.geometryFunction,
 			style: sketchStyle(activeTool, colour, lineThickness, lineStyle),
@@ -1792,19 +1831,8 @@ function MapNode() {
 			// Quick draw saves straight away and leaves the tool armed, so shapes
 			// can be drawn back to back. Draw adds the feature to the scratch
 			// source only after drawend, so drop it from there once it lands.
-			const quick = quickDrawRef.current;
-			if (quick.enabled && quick.label.trim()) {
-				addAnnotationRef.current({
-					id: newId(),
-					label: quick.label.trim(),
-					notes: quick.notes.trim(),
-					colour,
-					shape: activeTool,
-					lineStyle,
-					lineThickness,
-					geoJson: featureToGeoJson(feature),
-					created: new Date().toISOString(),
-				});
+			if (quickSaveRef.current) {
+				quickSaveRef.current({ colour, shape: activeTool, lineStyle, lineThickness, geoJson: featureToGeoJson(feature) });
 				drawSourceRef.current.once("addfeature", (e) => {
 					if (e.feature) drawSourceRef.current.removeFeature(e.feature);
 				});
@@ -1817,7 +1845,7 @@ function MapNode() {
 			setPending({ feature, shape: activeTool });
 		});
 
-		map.addInteraction(draw);
+		map.addInteraction(oneFinger(draw, corners ? "tap" : "drag"));
 
 		return () => {
 			// Switching tool or closing the panel mid-shape throws it away.

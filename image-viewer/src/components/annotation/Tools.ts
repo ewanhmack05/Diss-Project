@@ -1,3 +1,4 @@
+import LineString from "ol/geom/LineString";
 import { createBox, createRegularPolygon } from "ol/interaction/Draw";
 import type { Options as DrawOptions } from "ol/interaction/Draw";
 
@@ -12,9 +13,19 @@ interface ShapeToolConfig {
 	geometryFunction?: DrawOptions["geometryFunction"];
 }
 
+// First point to last, however many Draw collected on the way - a dragged line
+// stays straight. Finishing a drag takes the last point off, which would leave
+// only one, so the line's left as it was.
+const straightLine: NonNullable<DrawOptions["geometryFunction"]> = (coordinates, geometry) => {
+	const points = coordinates as number[][];
+	const line = (geometry as LineString | undefined) ?? new LineString([]);
+	if (points.length > 1) line.setCoordinates([points[0], points[points.length - 1]]);
+	return line;
+};
+
 const ShapeTools: Record<ShapeTool, ShapeToolConfig> = {
-	line: { label: "Line", drawType: "LineString", maxPoints: 2 },
-	arrow: { label: "Arrow", drawType: "LineString", maxPoints: 2 },
+	line: { label: "Line", drawType: "LineString", maxPoints: 2, geometryFunction: straightLine },
+	arrow: { label: "Arrow", drawType: "LineString", maxPoints: 2, geometryFunction: straightLine },
 	freehand: { label: "Freehand", drawType: "LineString", freehand: true },
 	polygon: { label: "Polygon", drawType: "Polygon" },
 	rectangle: { label: "Rectangle", drawType: "Circle", geometryFunction: createBox() },
@@ -32,5 +43,5 @@ const DefaultColour = "#F9E006";
 
 const LineThicknessOptions = [1, 2, 3, 4, 5, 6];
 
-export { ShapeTools, ShapeOrder, PreDefinedColours, DefaultColour, LineThicknessOptions };
+export { straightLine, ShapeTools, ShapeOrder, PreDefinedColours, DefaultColour, LineThicknessOptions };
 export type { ShapeTool, LineStyleName, ShapeToolConfig };

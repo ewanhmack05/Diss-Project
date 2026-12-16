@@ -4,6 +4,12 @@
 	background: var(--canvas-bg);
 }
 
+/* Every touch on the map is the map's. Left to OL's own pan-x pan-y, the
+   browser can take a stroke over to scroll the page. */
+.map-node .ol-viewport {
+	touch-action: none;
+}
+
 /* Takes focus so the arrow and +/- keys work. A ring only for someone who got
    here with the keyboard - not on every click. */
 .map-node:focus {

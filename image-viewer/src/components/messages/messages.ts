@@ -39,7 +39,7 @@ interface Conversation {
 }
 
 // What's kept in a message: the rows themselves, shaped so adding them is an
-// import. Only messaging's size limit applies - it doesn't read them.
+// import. messaging doesn't read them.
 interface SentRows {
 	annotations: Annotation[];
 	cellCounts: CellCount[];
@@ -89,7 +89,6 @@ type ChatTarget = { kind: "direct"; userId: string } | { kind: "session"; sessio
 // What messaging's limits are - it checks them too.
 const MAX_BODY = 4000;
 const MAX_NAME = 200;
-const MAX_PAYLOAD_BYTES = 5 * 1024 * 1024;
 // The body's counter only shows once it's getting close.
 const BODY_COUNT_FROM = 3500;
 
@@ -196,12 +195,6 @@ function buildPayload(full: FullCollection, pick: SendPick): { name: string; pay
 		name: name.slice(0, MAX_NAME),
 		payload: { annotations, cellCounts, groups: groupsFor(full, annotations), cellCountGroups: countGroupsFor(full, cellCounts) },
 	};
-}
-
-// Its size if it's over the limit, so it can be turned down before the upload.
-function overLimit(payload: SentRows): number | null {
-	const bytes = new TextEncoder().encode(JSON.stringify(payload)).length;
-	return bytes > MAX_PAYLOAD_BYTES ? bytes : null;
 }
 
 function formatBytes(bytes: number): string {
@@ -315,7 +308,6 @@ function problemText(status: number, detail: string): string {
 export {
 	BODY_COUNT_FROM,
 	MAX_BODY,
-	MAX_PAYLOAD_BYTES,
 	addRequest,
 	attachmentNoun,
 	buildPayload,
@@ -323,7 +315,6 @@ export {
 	deactivatedName,
 	formatBytes,
 	mergeMessages,
-	overLimit,
 	previewOf,
 	problemText,
 	readSentSlideTag,
