@@ -12,6 +12,7 @@ import {
 	pixelsText,
 	positionText,
 	scannerText,
+	slideCredit,
 	slideName,
 	sortSlides,
 	thumbnailRetryDelay,
@@ -239,6 +240,20 @@ describe("a thumbnail that doesn't load", () => {
 	it("asks again with a different address, so the browser doesn't hand back the failure", () => {
 		expect(thumbnailUrl("/tiler", "a")).not.toContain("try=");
 		expect(thumbnailUrl("/tiler", "a", 2)).toBe("/tiler/slides/a/thumbnail.jpg?width=192&square=true&try=2");
+	});
+});
+
+describe("slideCredit", () => {
+	it("credits both z-stacks with their licence and where they're from", () => {
+		for (const id of ["liver", "kliver"]) {
+			expect(slideCredit(id)?.text).toContain("CC BY 4.0");
+			expect(slideCredit(id)?.url).toMatch(/^https:/);
+		}
+	});
+
+	it("credits the OpenSlide ones that aren't CC0", () => {
+		expect(slideCredit("003")?.text).toContain("Yves Sucaet");
+		expect(slideCredit("000")).toBeNull();
 	});
 });
 

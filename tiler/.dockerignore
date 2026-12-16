@@ -4,7 +4,5 @@ Tests/
 *.log
 Properties/
 appsettings.Development.json
-# Only slide 003 goes in the image.
-data/*
-!data/003.mrxs
-!data/003/
+# The slides are mounted, not copied in.
+data/

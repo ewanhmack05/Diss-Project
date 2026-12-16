@@ -1,0 +1,43 @@
+name: infra
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - infra/**
+      - .github/workflows/infra.yml
+      # The deployed realm and secrets are worked out from these.
+      - auth/realm/**
+      - realtime-hub/appsettings.json
+      - image-viewer/src/index.tsx
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Format, validate, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v3
+
+      # No sign-in to Azure - the tests use made-up resources.
+      - run: terraform -chdir=infra init -input=false
+      - run: terraform -chdir=infra fmt -check -recursive
+      - run: terraform -chdir=infra validate
+      - run: terraform -chdir=infra test
+
+      - name: Lint (ruff)
+        uses: astral-sh/ruff-action@v4.1.0
+        with:
+          src: infra
+
+      - run: python3 -m unittest discover -s infra -v

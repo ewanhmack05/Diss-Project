@@ -109,6 +109,8 @@ services:
     container_name: diss-tiler
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://host.docker.internal:4317
+    volumes:
+      - ./tiler/data:/app/data:ro
     ports:
       - "${TILER_PORT:-5095}:8080"
     extra_hosts:

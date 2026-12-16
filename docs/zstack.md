@@ -529,7 +529,7 @@ round trip.
   Settled: the slice you drew on, with **On every slice** in the add form for
   the other. A shape that marks the slide as a whole is the exception.
 - Where does volume data get hosted for the Azure deploy
-  ([azure.md](azure.md))? The tiler image is already 3.1 GB with one slide.
+  ([azure.md](azure.md))? Answered: on an Azure Files share, mounted by the tiler.
 
 ## 11. Verification log
 

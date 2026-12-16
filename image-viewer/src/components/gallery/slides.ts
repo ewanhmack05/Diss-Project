@@ -116,6 +116,30 @@ function scannerText(slide: Pick<GallerySlide, "objectiveName" | "camera">): str
 	return parts.length > 0 ? parts.join(" · ") : null;
 }
 
+// Who to credit for a slide. The z-stacks are CC BY, which also asks for a link
+// and to say what was changed. 000 is CC0, so it needs nobody.
+const OPENSLIDE = { text: "Yves Sucaet · OpenSlide test data", url: "https://openslide.cs.cmu.edu/download/openslide-testdata/Mirax/" };
+const CREDITS = new Map([
+	["001", OPENSLIDE],
+	["002", OPENSLIDE],
+	["003", OPENSLIDE],
+	[
+		"liver",
+		{ text: "Hautier et al., EPFL · CC BY 4.0 · sections lined up here", url: "https://doi.org/10.5281/zenodo.12072433" },
+	],
+	[
+		"kliver",
+		{
+			text: "Kartasalo et al., Tampere University · CC BY 4.0 · sections lined up here",
+			url: "https://etsin.fairdata.fi/dataset/c76335fa-cdcf-4ddc-ab1c-1882bad82861",
+		},
+	],
+]);
+
+function slideCredit(slideId: string): { text: string; url: string } | null {
+	return CREDITS.get(slideId) ?? null;
+}
+
 function plural(count: number, one: string, many: string): string {
 	return `${whole.format(count)} ${count === 1 ? one : many}`;
 }
@@ -195,6 +219,7 @@ export {
 	pixelsText,
 	positionText,
 	scannerText,
+	slideCredit,
 	slideName,
 	sortSlides,
 	thumbnailRetryDelay,

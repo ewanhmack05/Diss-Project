@@ -14,10 +14,12 @@ interface SlideMenu {
 	onTag: (tag: string) => void;
 	onUntag: (tag: string) => void;
 	onCopyLink: () => void;
+	// Null for a slide with nobody to credit - see slideCredit.
+	onSource: (() => void) | null;
 }
 
 // A slide's right-click menu, on its card or in the filmstrip.
-function slideMenuItems({ isOpen, picked, tags, allTags, onOpen, onPick, onTag, onUntag, onCopyLink }: SlideMenu): MenuItem[] {
+function slideMenuItems({ isOpen, picked, tags, allTags, onOpen, onPick, onTag, onUntag, onCopyLink, onSource }: SlideMenu): MenuItem[] {
 	const untag = (tag: string, label: string): MenuItem => ({ label, onSelect: () => onUntag(tag) });
 	return [
 		{ label: isOpen ? "Open now" : "Open", disabled: isOpen, onSelect: onOpen },
@@ -36,6 +38,7 @@ function slideMenuItems({ isOpen, picked, tags, allTags, onOpen, onPick, onTag, 
 		...(allTags && tags.length > 1 ? [{ label: "Take off a tag", items: tags.map((tag) => untag(tag, tag)) }] : []),
 		...(onPick ? [{ label: picked ? "Unselect" : "Select", onSelect: onPick }] : []),
 		{ label: "Copy link", onSelect: onCopyLink },
+		...(onSource ? [{ label: "Source and licence", onSelect: onSource }] : []),
 	];
 }
 

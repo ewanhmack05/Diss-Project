@@ -14,6 +14,7 @@ dashboard/          Grafana (Docker) - load, timing and error stats for the serv
 scripts/            Dev scripts - stress-test data, SQL. See scripts/README.md
 playback/           Records the viewer being used and saves the videos as MP4s. See playback/README.md
 volume-prep/        Turns serial sections into one lined-up stack for the 3D view. See volume-prep/README.md
+infra/              Terraform for Azure, and the script that deploys to it. See infra/README.md
 docs/               Planning notes - auth, Azure, real-time libraries, sessions, rendering
 ```
 
@@ -26,7 +27,7 @@ the workflow itself). They can also be run by hand from the Actions tab.
 | Workflow                                                                                                                                                     | Runs                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
 | [annotation-store](.github/workflows/annotation-store.yml), [realtime-hub](.github/workflows/realtime-hub.yml), [messaging](.github/workflows/messaging.yml) | `dotnet format` check, build with warnings as errors, xUnit tests, Docker build         |
-| [tiler](.github/workflows/tiler.yml)                                                                                                                         | the same, with OpenSlide. No LFS, so real-slide tests skip and slide 003 is pointers    |
+| [tiler](.github/workflows/tiler.yml)                                                                                                                         | the same, with OpenSlide. No LFS, so real-slide tests skip                              |
 | [image-viewer](.github/workflows/image-viewer.yml)                                                                                                           | `npm ci`, oxlint, vitest, `tsc -b` + Vite build                                         |
 | [auth](.github/workflows/auth.yml)                                                                                                                           | shellcheck, compose check, realm has its clients, Keycloak starts and imports the realm |
 | [dashboard](.github/workflows/dashboard.yml)                                                                                                                 | compose check, provisioning YAML and dashboard JSON parse                               |
@@ -34,6 +35,7 @@ the workflow itself). They can also be run by hand from the Actions tab.
 | [playback](.github/workflows/playback.yml)                                                                                                                   | `npm ci`, the recorder's tests. Recording itself stays local                            |
 | [volume-prep](.github/workflows/volume-prep.yml)                                                                                                             | ruff, the tests. Converting and registering stay local                                  |
 | [stack](.github/workflows/stack.yml)                                                                                                                         | root `docker-compose.yml` is valid                                                      |
+| [infra](.github/workflows/infra.yml)                                                                                                                         | terraform format, validate and tests, ruff. Never touches Azure                         |
 
 The three .NET workflows share their steps through
 [dotnet.yml](.github/workflows/dotnet.yml), a reusable workflow that
@@ -43,7 +45,8 @@ is build only. Pushing images is the deploy workflow's job.
 [deploy-azure.yml](.github/workflows/deploy-azure.yml) is a skeleton for
 Option A in [docs/azure.md](docs/azure.md): images to GHCR, Container Apps
 for the backend, Static Web Apps for the viewer. Manual trigger only, with
-what still needs filling in listed at the top.
+what still needs filling in listed at the top. Deploying for now is
+`python infra/deploy.py` - see [infra/README.md](infra/README.md).
 
 [![image-viewer](https://github.com/ewanhmack05/Diss-Project/actions/workflows/image-viewer.yml/badge.svg)](https://github.com/ewanhmack05/Diss-Project/actions/workflows/image-viewer.yml)
 [![tiler](https://github.com/ewanhmack05/Diss-Project/actions/workflows/tiler.yml/badge.svg)](https://github.com/ewanhmack05/Diss-Project/actions/workflows/tiler.yml)
@@ -56,6 +59,7 @@ what still needs filling in listed at the top.
 [![playback](https://github.com/ewanhmack05/Diss-Project/actions/workflows/playback.yml/badge.svg)](https://github.com/ewanhmack05/Diss-Project/actions/workflows/playback.yml)
 [![volume-prep](https://github.com/ewanhmack05/Diss-Project/actions/workflows/volume-prep.yml/badge.svg)](https://github.com/ewanhmack05/Diss-Project/actions/workflows/volume-prep.yml)
 [![stack](https://github.com/ewanhmack05/Diss-Project/actions/workflows/stack.yml/badge.svg)](https://github.com/ewanhmack05/Diss-Project/actions/workflows/stack.yml)
+[![infra](https://github.com/ewanhmack05/Diss-Project/actions/workflows/infra.yml/badge.svg)](https://github.com/ewanhmack05/Diss-Project/actions/workflows/infra.yml)
 [![deploy-azure](https://github.com/ewanhmack05/Diss-Project/actions/workflows/deploy-azure.yml/badge.svg)](https://github.com/ewanhmack05/Diss-Project/actions/workflows/deploy-azure.yml)
 
 ## Prerequisites
@@ -114,7 +118,7 @@ it. See [auth/README.md](auth/README.md#adding-the-realtime-hub-client).
 ### Or with Docker - 2 terminals
 
 Everything behind the viewer runs in containers from the root
-`docker-compose.yml` - Keycloak, the tiler (slide 003 only), annotation-store
+`docker-compose.yml` - Keycloak, the tiler, annotation-store
 with its own Postgres, and the realtime hub - on the same ports as above, so
 the viewer doesn't know the difference:
 

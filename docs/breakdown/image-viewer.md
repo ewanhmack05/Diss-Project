@@ -1053,7 +1053,7 @@ same list of `MenuItem`s, so neither can fall behind the other.
 | --- | --- |
 | Saved annotation or cell count | Edit, Add to group, Take out of the group, History, Send, Delete. An annotation is deleted straight away with an Undo on the toast; a count asks first, and can be put back from History |
 | A group, a collection, a slide tag | What its more button has |
-| Gallery slide, card or filmstrip | Open, Add tag, Take off a tag, Select (floating only), Copy link. Tagging works docked too |
+| Gallery slide, card or filmstrip | Open, Add tag, Take off a tag, Select (floating only), Copy link, Source and licence (where there's someone to credit). Tagging works docked too |
 | Ruler measurement, or the distance showing | Convert to annotation, Remove |
 | A chip on the On the map tab | Only this one, Show all, Open group |
 

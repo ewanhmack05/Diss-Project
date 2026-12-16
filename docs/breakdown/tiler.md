@@ -61,7 +61,7 @@ they line up with the tiles no matter what zoom either is at.
 | [Slides/SlideHandlePool.cs](../../tiler/Slides/SlideHandlePool.cs) | Up to 8 open OpenSlide handles per slide, each used by one thread at a time (see [section 6](#6-reading-in-parallel)).                                                                     |
 | [Slides/ZoomifyTiling.cs](../../tiler/Slides/ZoomifyTiling.cs)     | The maths. Works out the tier ladder the same way OpenLayers does, and turns a `(z, x, y)` tile into "read this box from this OpenSlide level, resize to this".                            |
 | [Slides/OpenSlideNative.cs](../../tiler/Slides/OpenSlideNative.cs) | Points OpenSlideSharp at the right native library on Linux (see [section 7](#7-windows-and-linux)).                                                                                        |
-| [Dockerfile](../../tiler/Dockerfile)                               | Linux image with slide 003 built in - what's deployed (see [azure.md](../azure.md)).                                                                                                       |
+| [Dockerfile](../../tiler/Dockerfile)                               | Linux image, what's deployed. The slides are mounted, not in it (see [azure.md](../azure.md)).                                                                                             |
 | [Tests/](../../tiler/Tests)                                        | xUnit. The pure functions on their own, then the real API against the four sample slides.                                                                                                  |
 
 `dotnet test tiler/Tests -c Release`. The metadata tidying, thumbnail sizes
@@ -88,7 +88,7 @@ it available - no config.
 | `000` | CMU-1, 1/16 downsample | H&E brightfield, 7436x15494, 6 levels                                                                                                   |
 | `001` | Mirax2-Fluorescence-1  | 3-channel fluorescence                                                                                                                  |
 | `002` | Mirax2-Fluorescence-2  | 3-channel fluorescence                                                                                                                  |
-| `003` | HPS stain              | Brightfield, 101832x219976, ~2.9GB on disk. The viewer's default, and the one baked into the Docker image and deployed. Kept in Git LFS |
+| `003` | HPS stain              | Brightfield, 101832x219976, ~2.9GB on disk. The viewer's default. Kept in Git LFS |
 
 `GET /slides/{id}` returns the size, tile size (256) and, where the scanner
 recorded them, objective power and microns per pixel (`mppX`, `mppY`). The

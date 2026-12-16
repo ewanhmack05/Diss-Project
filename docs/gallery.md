@@ -10,7 +10,7 @@ A toolbar button, second after fullscreen, opens a panel like any other.
 
 | Where the panel is      | What it shows                                                                                                           |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Floating, cards         | A card per slide - picture, name, size in pixels, max zoom and µm per pixel, real size, kind and channels, file size, collections, live sessions, who's on it now. 24 to a page |
+| Floating, cards         | A card per slide - picture, name, size in pixels, max zoom and µm per pixel, real size, kind and channels, file size, who to credit, collections, live sessions, who's on it now. 24 to a page |
 | Floating, filmstrip     | Pictures only in a long row (the panel is 44em, or the window less 2em), with the name in a bar under each             |
 | Docked left or right    | Cards in one column, picture on top, or a filmstrip, running down the edge                                               |
 | Docked top or bottom    | Cards in one row (21em each, scrolling sideways), or a filmstrip, running along the edge, with search and Filter down its left |

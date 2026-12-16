@@ -43,17 +43,18 @@ over the locked dll.
 
 ### On Linux (Docker)
 
-The same tiler as a Linux container, with slide 003 built in - what gets
-deployed to Azure (see `docs/azure.md`). From the repo root:
+The same tiler as a Linux container - what gets deployed to Azure (see
+`docs/azure.md`). The slides aren't in the image, they're mounted. From the
+repo root:
 
 ```bash
 docker build -t diss-tiler tiler
-docker run --rm -p 5095:8080 diss-tiler
+docker run --rm -p 5095:8080 -v ./tiler/data:/app/data:ro diss-tiler
 ```
 
-The image is about 3.1 GB, nearly all of it the slide. The first build
-takes a few minutes sending the slide to Docker; after that a code change
-only rebuilds the small app layer.
+Deployed, the mount is an Azure file share. Against a local SMB share with 4 ms
+of delay added, 40 full-resolution tiles took 0.2-0.9s, the same as reading
+straight from disk.
 
 ### Windows vs Linux
 
@@ -214,7 +215,9 @@ section that was left out; slices are numbered 0 up in that order, and the
 links and default slice count the same way. Two sections with the same
 number stop it starting.
 
-Included samples, all from [OpenSlide's public test data](https://openslide.org/):
+Included samples, all from [OpenSlide's public test data](https://openslide.cs.cmu.edu/download/openslide-testdata/Mirax/).
+`000` is CC0, the others are "distributable" and credited to Yves Sucaet. The
+credits on the gallery's cards are in `image-viewer/src/components/gallery/slides.ts`:
 
 | id    | source file             | notes                                          |
 | ----- | ----------------------- | ---------------------------------------------- |
@@ -228,6 +231,11 @@ intestine from [EPFL BIOP on Zenodo](https://zenodo.org/records/12072433)
 (CC BY 4.0), converted and registered by `volume-prep` onto one
 40288x45104px canvas, 1.9 GB. Sections 0-9 and 10-14 are two separate runs,
 so slice 10 has a gap before it. See [docs/zstack.md](../docs/zstack.md).
+
+And `kliver` - 47 serial H&E sections of mouse liver from Kartasalo et al.,
+"Comparative analysis of tissue reconstruction algorithms for 3D histology",
+Bioinformatics 2018 ([Fairdata](https://etsin.fairdata.fi/dataset/c76335fa-cdcf-4ddc-ab1c-1882bad82861),
+CC BY 4.0), converted and registered the same way, 2.2 GB.
 
 `image-viewer/src/index.tsx`'s `DEFAULT_SLIDE_ID` picks which one loads by
 default; `?slide=<id>` overrides it per-request.

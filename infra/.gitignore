@@ -1,0 +1,6 @@
+.terraform/
+# State has every password in it.
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars

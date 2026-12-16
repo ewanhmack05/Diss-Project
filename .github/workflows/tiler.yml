@@ -1,9 +1,7 @@
 # Format, build, tests and the Docker build. The checkout skips LFS, so
 # the slides are pointer files: the tests that read a real slide skip
-# themselves and the rest run. The Docker build copies slide 003's pointer
-# files rather than the 2.9 GB slide - enough to prove the Dockerfile
-# works, but that image won't serve tiles. The deploy workflow pulls the
-# real slide.
+# themselves and the rest run. The Docker image has no slides in it - they're
+# mounted when it runs.
 
 name: tiler
 

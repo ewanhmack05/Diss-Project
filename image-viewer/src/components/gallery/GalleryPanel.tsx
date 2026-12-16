@@ -18,6 +18,7 @@ import {
 	pixelsText,
 	positionText,
 	scannerText,
+	slideCredit,
 	slideName,
 	thumbnailRetryDelay,
 	thumbnailUrl,
@@ -108,6 +109,7 @@ interface ItemProps {
 function SlideAbout({ slide, gallery, tags, current }: { slide: GallerySlide; gallery: Gallery; tags: string[]; current: boolean }) {
 	const summary = gallery.summaries.get(slide.id);
 	const lines = [pixelsText(slide), zoomText(slide), physicalText(slide), kindText(slide), fileText(slide)].filter(Boolean);
+	const credit = slideCredit(slide.id);
 	const live = liveText(summary);
 	const people = peopleText(gallery.people.get(slide.id) ?? 0);
 	return (
@@ -119,6 +121,7 @@ function SlideAbout({ slide, gallery, tags, current }: { slide: GallerySlide; ga
 					{line}
 				</span>
 			))}
+			{credit && <span className="gallery-card-line">{credit.text}</span>}
 			<span className="gallery-card-line gallery-card-line--work">
 				{gallery.summaryFailed ? "Couldn't load collections" : collectionsText(summary)}
 			</span>
@@ -172,7 +175,7 @@ function Tile({ slide, current, gallery, onOpen, picked, tags, menu }: ItemProps
 				aria-current={current ? "true" : undefined}
 				aria-pressed={picked ?? undefined}
 				aria-label={picked !== null ? `Pick ${name}` : current ? `${name}, open now` : `Open ${name}`}
-				title={[name, pixelsText(slide), zoomText(slide), tags.join(", ")].filter(Boolean).join("\n")}
+				title={[name, pixelsText(slide), zoomText(slide), slideCredit(slide.id)?.text, tags.join(", ")].filter(Boolean).join("\n")}
 				onClick={() => onOpen(slide)}
 			>
 				<Thumbnail tilerUrl={source.tilerUrl} slide={slide} />
@@ -289,8 +292,9 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 			.catch(() => false)
 			.then((copied) => addToast(copied ? `Copied the link to ${slideName(slide)}` : "Couldn't copy the link", copied ? "success" : "error"));
 	};
-	const menuFor = (slide: GallerySlide) =>
-		slideMenuItems({
+	const menuFor = (slide: GallerySlide) => {
+		const credit = slideCredit(slide.id);
+		return slideMenuItems({
 			isOpen: slide.id === current,
 			picked: pickedOf(slide),
 			tags: slideTags.bySlide.get(slide.id) ?? [],
@@ -306,7 +310,9 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 			onTag: (tag) => void slideTags.add([slide.id], tag).then((added) => added && addToast(`Tagged ${slideName(slide)} ${tag}`, "success")),
 			onUntag: (tag) => void slideTags.remove([slide.id], tag),
 			onCopyLink: () => copyLink(slide),
+			onSource: credit && (() => window.open(credit.url, "_blank", "noopener")),
 		});
+	};
 	const narrow = (next: { search?: string; filters?: GalleryFilters }) => {
 		if (next.search !== undefined) setSearch(next.search);
 		if (next.filters) setFilters(next.filters);

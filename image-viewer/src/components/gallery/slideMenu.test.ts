@@ -12,6 +12,7 @@ const menu = (over: Partial<SlideMenu> = {}) =>
 		onTag: vi.fn(),
 		onUntag: vi.fn(),
 		onCopyLink: vi.fn(),
+		onSource: null,
 		...over,
 	});
 const labels = (items: { label: string }[] = []) => items.map((item) => item.label);
@@ -33,6 +34,12 @@ describe("slideMenuItems", () => {
 
 	it("has no tags for a guest, and no selecting when docked", () => {
 		expect(labels(menu({ tags: ["H&E"], allTags: null, onPick: null }))).toEqual(["Open", "Copy link"]);
+	});
+
+	it("links to where a credited slide's from", () => {
+		const onSource = vi.fn();
+		menu({ onSource }).find((item) => item.label === "Source and licence")!.onSelect!();
+		expect(onSource).toHaveBeenCalled();
 	});
 
 	it("can't open the open one, and unselects a selected one", () => {

@@ -1,6 +1,8 @@
 # Deploy to Azure - bare bones, follows Option A in docs/azure.md:
 # backend images on GHCR, run as Container Apps, viewer on Static Web Apps.
-# Run by hand from the Actions tab until it's filled in.
+# Run by hand from the Actions tab until it's filled in. infra/deploy.py is
+# what deploys for now: the app registration below needs Contributor on the
+# resource group, which takes an owner to give.
 #
 # Needs, in a "production" environment on the repo (Settings > Environments):
 #   vars.AZURE_CLIENT_ID        app registration with a federated credential
@@ -10,15 +12,10 @@
 #   secrets.AZURE_STATIC_WEB_APPS_API_TOKEN
 #
 # TODO:
-#   - Container Apps need registry credentials to pull from GHCR, or make
-#     the packages public, or switch REGISTRY to an ACR
-#   - Keycloak and Postgres aren't here - Keycloak is the stock image plus
-#     the realm, Postgres is Flexible Server. Set them up once by hand or IaC
-#   - The viewer still assumes services on its own host (docs/azure.md,
-#     "To handle" item 3) - pass the real URLs to the build once that's done
-#   - The diss-messaging app needs ConnectionStrings__Messaging,
-#     Auth__MetadataAddress and AnnotationStore__BaseUrl (docs/azure.md,
-#     "To handle" item 7)
+#   - Switch REGISTRY to the registry infra/ makes, which is the one the
+#     apps can pull from
+#   - Pass the services' addresses to the viewer's build, the way
+#     infra/deploy.py does (VITE_*)
 #   - Gate on the CI workflows passing before switching on the push trigger
 
 name: Deploy to Azure
@@ -54,13 +51,6 @@ jobs:
         service: [annotation-store, realtime-hub, messaging, tiler]
     steps:
       - uses: actions/checkout@v7
-
-      # The tiler image has slide 003 built in. Only pull that slide, not
-      # all of them - it's still ~2.9 GB of LFS bandwidth per deploy, so
-      # watch the quota. Azure Files is the fallback (docs/azure.md, item 6).
-      - name: Pull slide 003
-        if: matrix.service == 'tiler'
-        run: git lfs pull --include "tiler/data/003.mrxs,tiler/data/003/**"
 
       - uses: docker/setup-buildx-action@v4
 

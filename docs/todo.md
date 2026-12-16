@@ -400,11 +400,9 @@ The per-person on/off is done (see Done). Still open:
   others asked whether to follow - a `CollectionSlides` join table, reads by
   slide, a "moved slide" hub message. Large. Written up in
   [gallery.md](gallery.md#whats-next---sessions-across-slides)
-- **Azure** - two options costed in [azure.md](azure.md), nothing deployed
-  yet. Tiler runs on linux now, so it isn't blocked. The deploy workflow has
-  messaging in it, but has never run, and separate apps need the viewer's service
-  addresses made configurable first. Only slide 003 is in the tiler image, so
-  where the volumes are hosted isn't decided
+- **Azure** - separate apps, as Terraform in [infra/](../infra/README.md).
+  Deployed with `python infra/deploy.py`, with the four slides and both
+  z-stacks on a file share
 
 ## 7. Messaging - what's left
 
@@ -551,8 +549,8 @@ are.
 
 - Sessions across slides (see [gallery.md](gallery.md#whats-next---sessions-across-slides))
   - a group is the natural thing for a session to span: "review patient 12"
-  rather than one slide. Worth deciding together, since both turn slides into
-  sets
+    rather than one slide. Worth deciding together, since both turn slides into
+    sets
 - The arrows step within a group, and the address could carry it
   (`?slide=hcrc-012&group=patient-12`)
 - Ethics - patient ids are personal data. TCIA's are pseudonymised; an NHS
@@ -631,8 +629,6 @@ the write up, from the [viewer](breakdown/image-viewer.md#16-known-gaps),
 - **Transparent corners are black on tiles**
 - **The tiler has no sign in** - fine for public slides only
 - **No component tests** in the viewer
-- **Before anything's deployed** - any origin is allowed, and the guest signing
-  key is a dev one. See [azure.md](azure.md#before-anything-is-public)
 
 ## Suggested order
 

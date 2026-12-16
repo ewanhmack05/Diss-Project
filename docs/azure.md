@@ -1,6 +1,7 @@
 # Azure hosting
 
-Something to discuss in future.
+Option A is written up as Terraform in [infra/](../infra/README.md). It's
+deployed, with `infra/deploy.py`.
 
 - Most likely set up in a container stack on a VM - saves having to think too much about the architecture of it, also saves pricing wise
 - May be better setting up separate services
@@ -15,7 +16,7 @@ Rough price idea:
 | Piece            | Azure service                                                              | Settings                                                                                 | Rough cost/month |
 | ---------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------- |
 | image-viewer     | **Static Web Apps**                                                        | free tier, HTTPS and CDN included                                                        | £0               |
-| tiler            | **Container Apps**                                                         | scales to zero, slide 003 built into the image (~3.2 GB), cold start ~1–3 min            | ~£0–5            |
+| tiler            | **Container Apps**                                                         | scales to zero, slides mounted from Azure Files (~7 GB, ~£1)                             | ~£0–5            |
 | annotation-store | **Container Apps**                                                         | scales to zero                                                                           | ~£0–10           |
 | Keycloak         | **Container Apps**                                                         | **always 1 copy running** (Java, 512 MB–1 GB), optimised image, realm imported from JSON | ~£15–30          |
 | Real-time hub    | **Container Apps**                                                         | exactly 1 copy, WebSockets                                                               | ~£0–10           |
@@ -80,22 +81,27 @@ auto-shutdown. Dropping Grafana for Application Insights could fit a B2s
 
 - Container Apps rather than a Windows App Service plan - the tiler runs on Linux now
 - Tiler scales to zero - slow first start is fine to save cost
-- Only slide 003 goes into the tiler image
+- Slides on an Azure Files share, mounted read only - not in the tiler image. All six are ~7 GB, and Container Apps stops at 8 for an image and its logs
 - Keycloak for auth, not Entra
+- Separate apps, with the VNet - in Terraform, so there's a dry run before anything's made or billed
+- Azure Container Registry rather than GHCR (the diagram still says GHCR) - no GitHub token to make and keep renewing, and it's next to the apps, which helps the tiler's cold start
+- Deployed from a machine with `infra/deploy.py`, not GitHub Actions - that needs a role assignment, which Contributor can't make
 
 ## To handle either way
 
-1. ~~**Tiler only runs on Windows today**~~ - done. `tiler/Dockerfile` builds a Linux image with slide 003 in it (~3.1 GB), using Ubuntu's OpenSlide 3.4. Tiles match the Windows tiler byte for byte, same speed (see `tiler/README.md`)
+1. ~~**Tiler only runs on Windows today**~~ - done. `tiler/Dockerfile` builds a Linux image, using Ubuntu's OpenSlide 3.4. Tiles match the Windows tiler byte for byte, same speed (see `tiler/README.md`)
 2. ~~Dockerfiles for tiler and annotation-store, plus one local compose file~~ - done. The realtime hub and messaging have one too, and the root `docker-compose.yml` runs all of them with Keycloak (see the root README). annotation-store and messaging create their tables on start up in the container (`Database__MigrateOnStartup`)
-3. Configurable service URLs in the viewer, instead of "same host, fixed port" - ~2 hours
+3. ~~Configurable service URLs in the viewer, instead of "same host, fixed port"~~ - done, `VITE_*` in `image-viewer/src/index.tsx`, set by `infra/deploy.py`
 4. "Tile server is starting" state in the viewer instead of the connection error, for the cold start - ~1 hour
 5. Deploy workflow - skeleton in `.github/workflows/deploy-azure.yml` (images to GHCR, `az containerapp update`, Static Web Apps upload). Needs the Azure resources, an OIDC app registration and the GHCR pull credentials before it'll run
-6. Container Apps ephemeral storage limit - check the ~3.1 GB image fits. Fallback: mount the slide from Azure Files and point `Slides__DataPath` at it.
-7. Settings for messaging - `ConnectionStrings__Messaging`, `Auth__MetadataAddress` and `AnnotationStore__BaseUrl`, which it uses to ask who's in a session. Without the last one session chat fails, while direct messages carry on. See `docker-compose.yml`
+6. ~~Container Apps ephemeral storage limit~~ - done, the slides are mounted from Azure Files
+7. ~~Settings for messaging~~ - done, in `infra/apps.tf`. `ConnectionStrings__Messaging`, `Auth__MetadataAddress` and `AnnotationStore__BaseUrl`, which it uses to ask who's in a session. Without the last one session chat fails, while direct messages carry on. See `docker-compose.yml`
 
 ## Before anything is public
 
-- CORS currently accepts any origin, on every service - needs a real list
+- ~~CORS currently accepts any origin, on every service - needs a real list~~ - done, `Cors:Origins` on each service. Unset is still any origin, for dev
+- ~~Anyone who finds the address can sign up~~ - off in the deployed realm, accounts are made in the admin console
+- Keycloak's admin console is public too, behind a long random password
 - Messages are kept until someone deletes them, and a sent copy outlives losing access to the original - needs a retention rule before any real data goes on it (see [ethics.md](ethics.md#retention))
 - Grafana is anonymous admin - put it behind a login or SSH tunnel
 - Port 4317 (telemetry) must stay internal
