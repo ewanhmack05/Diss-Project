@@ -7,7 +7,13 @@ import random
 import unittest
 
 import seed_stress
-from seed_stress import MAX_DOTS, STORE_LIMIT_BYTES, dots_problem, group_names, pick_group
+from seed_stress import (
+    MAX_DOTS,
+    STORE_LIMIT_BYTES,
+    dots_problem,
+    group_names,
+    pick_group,
+)
 
 
 class DotsProblem(unittest.TestCase):
