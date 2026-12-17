@@ -1,0 +1,24 @@
+{
+  "measured": "2026-12-17",
+  "how": "curl, first request to the service while it had no copy running, then one more straight after",
+  "first_request_s": {
+    "annotation-store": [
+      23.2,
+      19.2
+    ],
+    "tiler": [
+      53.0,
+      39.8
+    ],
+    "messaging": [
+      15.0,
+      24.9
+    ]
+  },
+  "next_request_s": {
+    "annotation-store": 0.24,
+    "tiler": 0.17,
+    "messaging": 0.23
+  },
+  "notes": "The first of each pair was the morning's first probe, before any test. annotation-store's /health and messaging's answer 401 without a token - it's still a full start. The tiler was asked for /slides."
+}

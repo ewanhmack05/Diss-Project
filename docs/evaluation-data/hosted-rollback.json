@@ -1,0 +1,61 @@
+{
+  "rows": 5000,
+  "comparison": {
+    "from_now_entries": 35000,
+    "from_snapshot_entries": 5000,
+    "from_now_ms": 1190.732000002754,
+    "from_snapshot_ms": 666.474500001641,
+    "times_faster": 1.786612991194445
+  },
+  "rollbacks": [
+    {
+      "rows": 1,
+      "what": "recolour",
+      "ms": 767.3135000077309,
+      "fastest": 577.5279000081355,
+      "slowest": 1159.979599993676,
+      "runs": 5
+    },
+    {
+      "rows": 1,
+      "what": "delete",
+      "ms": 612.480299998424,
+      "fastest": 419.7072999959346,
+      "slowest": 649.3267999903765,
+      "runs": 5
+    },
+    {
+      "rows": 1000,
+      "what": "recolour",
+      "ms": 801.8411000084598,
+      "fastest": 539.0476000029594,
+      "slowest": 917.7390999975614,
+      "runs": 5
+    },
+    {
+      "rows": 1000,
+      "what": "delete",
+      "ms": 5017.031600000337,
+      "fastest": 3409.1588000010233,
+      "slowest": 6393.116799998097,
+      "runs": 5
+    },
+    {
+      "rows": 5000,
+      "what": "recolour",
+      "ms": 1351.9661000027554,
+      "fastest": 1164.008500010823,
+      "slowest": 1538.7341000023298,
+      "runs": 5
+    },
+    {
+      "rows": 5000,
+      "what": "delete",
+      "ms": 16526.79829999397,
+      "fastest": 15998.025900000357,
+      "slowest": 17167.71319998952,
+      "runs": 5
+    }
+  ],
+  "failed": null
+}

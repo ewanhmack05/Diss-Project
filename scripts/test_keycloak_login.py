@@ -6,7 +6,7 @@ redirect. Run from the repo root:
 """
 import unittest
 
-from keycloak_login import code_from_redirect, login_form_action
+from keycloak_login import code_from_redirect, login_form_action, redirect_uri_for
 
 
 class LoginFormAction(unittest.TestCase):
@@ -47,3 +47,11 @@ class CodeFromRedirect(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RedirectUri(unittest.TestCase):
+    def test_keycloaks_own_address_locally(self):
+        self.assertEqual(redirect_uri_for("http://localhost:8080/auth/"), "http://localhost:8080/auth/scripts-callback")
+
+    def test_the_viewer_when_hosted(self):
+        self.assertEqual(redirect_uri_for("https://kc/auth", "https://viewer.example/"), "https://viewer.example/scripts-callback")

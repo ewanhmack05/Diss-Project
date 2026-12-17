@@ -14,6 +14,7 @@ import argparse
 import itertools
 import json
 import statistics
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -80,11 +81,13 @@ def rollback_rows(times):
     """Median and range for each size and kind, from every timed rollback."""
     rows = []
     for (size, what), ms in times.items():
+        if not ms:
+            continue
         rows.append({"rows": size, "what": what, "ms": statistics.median(ms), "fastest": min(ms), "slowest": max(ms), "runs": len(ms)})
     return rows
 
 
-def report(comparison, rollbacks):
+def report(comparison, rollbacks, failed=None):
     lines = [
         f"Working it out, from what's there now: {comparison['from_now_ms']:.0f} ms, undoing {comparison['from_now_entries']:,} entries",
         f"Working it out, from a snapshot:       {comparison['from_snapshot_ms']:.0f} ms, undoing {comparison['from_snapshot_entries']:,} entries",
@@ -92,14 +95,34 @@ def report(comparison, rollbacks):
         f"{'rows':>8}  {'what':<8}  {'median':>10}  {'fastest':>10}  {'slowest':>10}  runs",
     ]
     lines += [f"{r['rows']:>8,}  {r['what']:<8}  {r['ms']:>7.0f} ms  {r['fastest']:>7.0f} ms  {r['slowest']:>7.0f} ms  {r['runs']}" for r in rollbacks]
+    if failed:
+        lines.append(f"{failed['rows']:>8,}  {failed['what']:<8}  failed with {failed['status']} after {failed['after_ms']:.0f} ms - stopped there")
     return "\n".join(lines)
 
 
+class RollbackFailed(Exception):
+    pass
+
+
+# Tokens last 15 minutes, and filling 20,000 rows over the internet takes longer.
+REFRESH_AFTER = 600
+
+
 class Store:
-    def __init__(self, url, token):
-        self.url, self.token = url.rstrip("/"), token
+    def __init__(self, url, login):
+        self.url, self.login = url.rstrip("/"), login
+        # Rows go in 16 at a time, and 16 sign-ins at once fail on a small Keycloak.
+        self.lock = threading.Lock()
+        self.refresh()
+
+    def refresh(self):
+        self.token, self.signed_in = self.login(), time.monotonic()
 
     def call(self, method, path, body=None):
+        if time.monotonic() - self.signed_in > REFRESH_AFTER:
+            with self.lock:
+                if time.monotonic() - self.signed_in > REFRESH_AFTER:
+                    self.refresh()
         request = urllib.request.Request(self.url + path, method=method, data=None if body is None else json.dumps(body).encode(),
                                          headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"})
         with urllib.request.urlopen(request) as response:
@@ -119,7 +142,10 @@ class Store:
 
     def rollback(self, change_set):
         started = time.perf_counter()
-        self.call("POST", f"/changesets/{change_set}/rollback")
+        try:
+            self.call("POST", f"/changesets/{change_set}/rollback")
+        except urllib.error.HTTPError as error:
+            raise RollbackFailed({"status": error.code, "after_ms": ms_since(started)}) from None
         return ms_since(started)
 
     def timed_previews(self, change_set, snapshots, runs):
@@ -129,7 +155,7 @@ class Store:
 
 def main(argv=None):
     args = parse_args(argv)
-    store = Store(args.store, access_token(args.keycloak, args.realm, args.username, args.password))
+    store = Store(args.store, lambda: access_token(args.keycloak, args.realm, args.username, args.password))
     collection, _ = store.call("POST", "/collections/ensure", {"slideId": f"rollback-bench-{int(time.time())}"})
     collection_id = collection["collectionId"]
 
@@ -160,26 +186,37 @@ def main(argv=None):
 
     comparison = compare(store.timed_previews(point, False, args.runs), store.timed_previews(point, True, args.runs))
 
-    times = {}
+    times, failed = {}, None
     steps = itertools.count()
     # Round the sizes in turn rather than all of one size together, so anything that
     # changes over a run, like the history getting longer, doesn't favour one size.
     for _, size in itertools.product(range(args.repeats), args.sizes):
+        # Here rather than mid-rollback, so signing in is never part of a timing.
+        store.refresh()
         some = ids[:size]
-        before = store.recolour(collection_id, ids[:1], unique_colour(next(steps)))
-        store.recolour(collection_id, some, unique_colour(next(steps)))
-        times.setdefault((size, "recolour"), []).append(store.rollback(before))
-        before = store.recolour(collection_id, ids[:1], unique_colour(next(steps)))
-        for batch in batches(some):
-            store.call("POST", "/annotations/bulk-delete", {"collectionId": collection_id, "ids": batch})
-        times.setdefault((size, "delete"), []).append(store.rollback(before))
+        what = "recolour"
+        try:
+            before = store.recolour(collection_id, ids[:1], unique_colour(next(steps)))
+            store.recolour(collection_id, some, unique_colour(next(steps)))
+            took = store.rollback(before)
+            times.setdefault((size, what), []).append(took)
+            what = "delete"
+            before = store.recolour(collection_id, ids[:1], unique_colour(next(steps)))
+            for batch in batches(some):
+                store.call("POST", "/annotations/bulk-delete", {"collectionId": collection_id, "ids": batch})
+            took = store.rollback(before)
+            times.setdefault((size, what), []).append(took)
+        except RollbackFailed as failure:
+            # A failed rollback leaves the rows as they were, so nothing after it would be timing the same thing.
+            failed = {"rows": size, "what": what, **failure.args[0]}
+            break
     rollbacks = rollback_rows(times)
 
     print()
-    print(report(comparison, rollbacks))
+    print(report(comparison, rollbacks, failed))
     if args.json:
         with open(args.json, "w", encoding="utf-8") as file:
-            json.dump({"rows": args.rows, "comparison": comparison, "rollbacks": rollbacks}, file, indent=2)
+            json.dump({"rows": args.rows, "comparison": comparison, "rollbacks": rollbacks, "failed": failed}, file, indent=2)
 
 
 if __name__ == "__main__":

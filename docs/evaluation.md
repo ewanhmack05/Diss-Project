@@ -8,7 +8,9 @@ Measured on 5 November 2026 on a Lenovo laptop (Intel Core Ultra 7 155H, 31GB, I
 integrated graphics) with everything local: annotation-store and realtime-hub as Release
 builds in Production mode, Postgres 17 in Docker, and a database made for this and
 nothing else. Sign-in was real Keycloak. **There's no real network in any of this**, so
-times are what the software adds, and a real connection adds to them.
+times are what the software adds, and a real connection adds to them. What a real
+connection adds is in [Hosted on Azure](#hosted-on-azure): the same scripts against the
+deployed site, from the same laptop over home broadband.
 
 ## What it shows
 
@@ -31,6 +33,13 @@ times are what the software adds, and a real connection adds to them.
    work out a rollback at this size, at 820KB against 25MB for whole rows.
 7. **WebGL is what makes the map usable at this load.** About 15 times quicker than canvas
    while moving at 25,000 annotations, though neither is smooth on integrated graphics.
+8. **Hosted, the network is most of the wait, and the findings above hold.** On Azure a
+   change reaches everyone in about 27ms, of which 24ms is the network, and a save takes
+   about 130ms against 70ms locally. Collision rates came out the same as locally, to
+   within how much runs vary. Two things are new. The first visit after a quiet spell
+   waits tens of seconds, since the store and tiler scale to zero. And the small database
+   is the limit for big rollbacks: undoing a delete of 10,000 rows ran past the store's
+   30-second database timeout and failed, where locally 20,000 took 7 seconds.
 
 ## Two people changing the same thing
 
@@ -367,6 +376,194 @@ the two `-no-annotations` files.
 - The viewer could say so: a browser reporting SwiftShader as its WebGL renderer could be
   told the slide will be slow. Not built.
 
+## Hosted on Azure
+
+The same scripts against the deployed site ([infra](../infra/README.md)), run on 17 December
+2026 from the same laptop over home broadband to UK South. Everything at the sizes Terraform
+gives it: annotation-store and realtime-hub with a quarter of a CPU and 0.5GB each, one copy
+of each, Postgres on a B1ms (one burstable core, 2GB) with 5 connections per service, Keycloak
+on half a CPU. annotation-store, messaging and the tiler scale to zero when nobody's using them. The
+simulated people were Keycloak users made for this and removed after, and nobody else was
+using the site. Data in [evaluation-data](evaluation-data), the `hosted-*.json` files.
+
+### The network on its own
+
+50 requests to the hub's `/health` over one kept-alive connection, so it's the round trip and
+almost nothing else, in `hosted-network.json`:
+
+| | Median | Fastest | 95% |
+| --- | --- | --- | --- |
+| A request and its answer | 24.0ms | 22.7ms | 27.1ms |
+
+A new connection costs more before the first request: 136ms to finish TLS. Browsers keep
+connections open, so that's paid once per service.
+
+### How long a change takes to reach everyone
+
+| People | Viewports moving | Median to each person | 95% | 99% | Median to whole room | 95% whole room | Ops missing |
+| ------ | ---------------- | --------------------- | ------ | ------- | -------------------- | -------------- | ----------- |
+| 2 | None | 25.8ms | 35.6ms | 49.9ms | 25.8ms | 35.6ms | 0 |
+| 6 | None | 27.5ms | 46.2ms | 70.9ms | 28.5ms | 47.1ms | 0 |
+| 12 | None | 26.8ms | 35.5ms | 41.0ms | 27.6ms | 36.6ms | 0 |
+| 25 | None | 27.0ms | 37.9ms | 75.1ms | 28.3ms | 40.9ms | 0 |
+| 50 | None | 28.6ms | 36.2ms | 41.9ms | 30.5ms | 37.6ms | 0 |
+| 2 | 2/s each | 26.7ms | 36.8ms | 56.8ms | 26.7ms | 36.8ms | 0 |
+| 6 | 2/s each | 25.7ms | 35.3ms | 67.9ms | 26.2ms | 37.9ms | 0 |
+| 12 | 2/s each | 25.4ms | 32.0ms | 42.3ms | 26.0ms | 33.0ms | 0 |
+| 25 | 2/s each | 26.4ms | 39.4ms | 66.8ms | 27.5ms | 42.3ms | 0 |
+| 50 | 2/s each | 33.6ms | 99.5ms | 123.0ms | 46.1ms | 227.2ms | 0 |
+
+- **The hub adds what it did locally, 2-4ms on top of the network.** The sender and everyone
+  receiving are on this laptop, so an op goes to UK South and back - one round trip, 24ms -
+  and the rest is the hub. Two people in different places would each have their own half.
+- **No op was lost**, 54,000 deliveries again.
+- **50 people with viewports moving is where the small hub shows.** The slowest 5% went from
+  under 40ms to 100ms, and 2,362 of 377,300 viewport updates (0.6%) never arrived, where
+  locally every one did. Azure's figures put the hub at 68 of its 250 millicores at most in
+  any minute, so it wasn't flat out on average; a minute's average hides bursts, and this
+  laptop's one Node process holding 50 TLS connections could be as much to blame. Ops,
+  which are what change annotations, all arrived. A viewport is redrawn by the next one
+  half a second later, so a lost one is a box that skips.
+
+### Two people changing the same thing
+
+The same grid as [above](#two-people-changing-the-same-thing), 54 runs, side by side with the
+local numbers:
+
+| Policy | People | Notice | Collided, local | Collided, hosted | Median save, local | Median save, hosted |
+| --- | --- | --- | --- | --- | --- | --- |
+| Last change wins | 2 | 0.5s | 5.2% | 2.5% | 74ms | 137ms |
+| Last change wins | 2 | 2s | 13.4% | 13.7% | 72ms | 132ms |
+| Last change wins | 2 | 5s | 27.8% | 20.6% | 73ms | 134ms |
+| Last change wins | 6 | 0.5s | 17.4% | 19.2% | 70ms | 136ms |
+| Last change wins | 6 | 2s | 51.0% | 48.8% | 70ms | 131ms |
+| Last change wins | 6 | 5s | 66.1% | 65.6% | 70ms | 133ms |
+| Last change wins | 12 | 0.5s | 33.2% | 36.7% | 79ms | 131ms |
+| Last change wins | 12 | 2s | 67.4% | 72.1% | 78ms | 137ms |
+| Last change wins | 12 | 5s | 73.0% | 77.1% | 72ms | 136ms |
+| First change wins | 2 | 0.5s | 2.4% | 7.9% | 72ms | 135ms |
+| First change wins | 2 | 2s | 14.1% | 16.6% | 71ms | 134ms |
+| First change wins | 2 | 5s | 23.7% | 26.5% | 69ms | 127ms |
+| First change wins | 6 | 0.5s | 17.9% | 16.7% | 74ms | 130ms |
+| First change wins | 6 | 2s | 35.7% | 34.6% | 64ms | 122ms |
+| First change wins | 6 | 5s | 47.0% | 47.7% | 28ms | 115ms |
+| First change wins | 12 | 0.5s | 26.5% | 32.0% | 68ms | 124ms |
+| First change wins | 12 | 2s | 47.3% | 47.3% | 45ms | 119ms |
+| First change wins | 12 | 5s | 53.5% | 55.8% | 32ms | 123ms |
+
+- **The finding is the same.** Last change wins silently lost up to 77% of saves; first
+  change wins lost none across 3,158, turning down 1,261 (597 put theirs over it, 638 kept
+  the other person's, the rest turned down again on the way).
+- **Collisions are within noise of local**, with the ± between runs as wide as 9 points at
+  2 people. The one consistent gap is 12 people at 0.5s, 4-6 points higher under both
+  policies. That's where a save taking 60ms longer is the largest share of the notice
+  delay, so it's the cell you'd expect to move.
+- **A save takes about 130ms**, 24ms of it the network. The rest is the store and Postgres
+  on a quarter of a CPU and a burstable core, about 35ms more than the laptop. Turned-down
+  saves don't drop to 28ms here, since the round trip is a floor under every answer.
+- **The history agrees again**, run by run, once it's counted the way it now works. Since
+  these were first measured, making an invite and each person joining are kept in the
+  history too, so every run has the saves, the 3 annotations, the invite and one entry per
+  person, less anything turned down - in all 54.
+
+### Loading a slide
+
+What the viewer reads from annotation-store when it opens a slide, from
+[time_api.py](../scripts/time_api.py), against the same kind of collection as
+[timing.md](timing.md): 5,000 stress-test annotations and a 50,000-dot cell count, from
+`seed_stress.py`. 2 warm-up calls, then 10 timed, in `hosted-reads.json`:
+
+| Endpoint | Local ([timing.md](timing.md)) | Hosted | Hosted 95% | Answer, hosted |
+| --- | --- | --- | --- | --- |
+| Export, own collection | 232ms | 1,467ms | 1,937ms | 9.4MB |
+| All annotations - the map's load | 220ms | 825ms | 1,408ms | 5.9MB |
+| Biggest cell count, with its dots | 49ms | 466ms | 846ms | 2.9MB |
+| Everything else, 33 calls | 4-18ms | 30-71ms, median 37ms | | under 100KB |
+
+- **Small reads are the round trip plus a little.** About 37ms each, so the History tab and
+  the Saved lists, which make several, are a few hundred milliseconds hosted.
+- **Big answers are limited by the download.** The map's 5.9MB takes 0.8 seconds.
+- **A browser gets these gzipped, and time_api.py doesn't ask for it.** Azure's ingress
+  compresses when asked. The map's load, 10 timed each way: 1,007ms for 5.9MB plain against
+  654ms for 2.3MB gzipped. So a person's viewer loads it in about two thirds of a second.
+- Answers are smaller than in timing.md (5.9MB against 9.8MB for the map) because the store
+  has rounded coordinates since, not because of anything hosted.
+
+Tiles, from [time_tiles.py](../scripts/time_tiles.py): a screenful at full zoom - 40 tiles,
+8 by 5, for a 1600x900 screen - six at a time over kept-alive connections, as a browser
+fetches them. Each screen is on tissue nobody had loaded, found from the biggest tiles at
+1/64 zoom, then loaded again. 5 screens on slide 003, in `hosted-tiles.json`:
+
+| | Whole screen, median | Slowest screen | Tile median | Tile 95% |
+| --- | --- | --- | --- | --- |
+| First time | 567ms | 729ms | 32ms | 263ms |
+| Again | 224ms | 236ms | 29ms | 40ms |
+
+- **About half a second for a new screen, a quarter for one seen before**, at 766KB a screen.
+- **Most tiles are quick either way**; the first time, a few take a quarter of a second,
+  reading the slide off the Azure file share, and the screen waits for the slowest.
+- **Blank glass is far cheaper.** A first attempt put the screens down the middle of the
+  slide, which is empty: 26KB a screen. Hence finding the tissue first.
+
+### Rolling back
+
+[time_rollback.py](../scripts/time_rollback.py) at 20,000 rows, as locally, didn't finish on
+the B1ms - see below - so these are a 5,000-row collection, 5 runs of each, in
+`hosted-rollback.json`:
+
+| Rows changed | Change undone | Median | Fastest | Slowest |
+| --- | --- | --- | --- | --- |
+| 1 | Recolour undone | 767ms | 578ms | 1,160ms |
+| 1 | Delete undone | 612ms | 420ms | 649ms |
+| 1,000 | Recolour undone | 802ms | 539ms | 918ms |
+| 1,000 | Delete undone | 5,017ms | 3,409ms | 6,393ms |
+| 5,000 | Recolour undone | 1,352ms | 1,164ms | 1,539ms |
+| 5,000 | Delete undone | 16,527ms | 15,998ms | 17,168ms |
+
+Working it out took 1,191ms from what's there now (35,000 entries) and 666ms from a snapshot
+(5,000).
+
+- **Undoing a delete is what doesn't scale here.** Putting 5,000 whole rows back took 16.5
+  seconds, against 7.2 for 20,000 locally - about 3.3ms a row.
+- **Past about 9,000 deleted rows, undoing it can fail.** The restore is one statement under
+  the store's 30-second database timeout, so at 3.3ms a row it runs out at about 9,000 -
+  with Postgres as loaded as it was here (see the next point).
+  Undoing deletes of 10,000 and 20,000 rows both came back as a 500 - the second about 40
+  seconds after the request - in runs that had to be stopped. Nothing's half done, since
+  the transaction rolls back, but the rows stay deleted and the person only sees an error.
+  The viewer sends up to 20,000 rows in one go (`MAX_BULK_IDS`), so this can be reached
+  from the app.
+- **The same restore was 5 times quicker earlier in the day.** In a run at 13:01 the
+  history has 5,000 deleted rows put back in about 3 seconds; by the run above Postgres was
+  using all its disk reads. These runs had added about 1.2GB of history to a server with
+  2GB of memory, and Azure's figures put it at 100% of its disk IOPS from 13:00. Working
+  out a rollback over 140,000 entries, 953ms locally, timed out at 30 seconds then. So on
+  this tier a rollback's time depends on what else has filled the database, and the
+  numbers above are from a server under that load.
+
+Data on the failures, with the times from the store's history and log, is in
+`hosted-rollback-limits.json`.
+
+### Starting from cold
+
+annotation-store, messaging and the tiler scale to zero when nobody's used them for a few
+minutes, and start again on the next request. The first request after that, twice each,
+with `curl`, in `hosted-cold-starts.json`:
+
+| Service | First request | Next |
+| --- | --- | --- |
+| annotation-store | 23.2s and 19.2s | 0.24s |
+| tiler | 53.0s and 39.8s | 0.17s |
+| messaging | 15.0s and 24.9s | 0.23s |
+
+- **The first person in after a quiet spell waits for all of them.** The viewer asks the
+  store and tiler at once, so it's the slowest, the tiler - most of a minute of an empty
+  map and no slide list.
+- Keycloak and realtime-hub keep one copy running (`min = 1` in `infra/apps.tf`), so
+  signing in and live updates don't have this.
+- Setting `min = 1` on the store and tiler would remove it, for what one copy of each costs
+  running all the time.
+
 ## Running these again
 
 Point them at a throwaway database, since they leave sessions and collections behind. They need Keycloak, the tiler,
@@ -413,6 +610,31 @@ node --experimental-websocket scripts/map_bench_headless.mjs --gpu software --co
 The conflict grid takes over an hour, the renderer benchmark about 25 minutes a tier (longer on software), and the rest
 a few minutes each. The simulated people are the Keycloak test users
 `sim1` and up, made the first time they're needed, and `scripts/teardown_users.py` removes them.
+
+### Against the hosted site
+
+The addresses come from `terraform -chdir=infra output service_urls` and `viewer_url`.
+Hosted Keycloak only sends sign-in back to the viewer, so the scripts need `VIEWER_URL` set
+to sign in. There's no alice, so make `sim0` with the password `password` in the admin
+console first (`<keycloak>/auth/admin`, realm `diss`, Users) - with an email, first and last
+name, or Keycloak stops sign-in to ask for them. The scripts make `sim1` and up with the admin password from `terraform -chdir=infra output -raw keycloak_admin_password`.
+In PowerShell, with `$kc`, `$store`, `$hub`, `$tiler` and `$admin` set from those:
+
+```powershell
+$env:VIEWER_URL = terraform -chdir=infra output -raw viewer_url
+python scripts/eval_latency.py --store $store --hub "$hub/hubs/slides" --keycloak "$kc/auth" --username sim0 --admin-password $admin --out hosted-latency.json
+python scripts/eval_conflicts.py --store $store --hub "$hub/hubs/slides" --tiler $tiler --keycloak "$kc/auth" --username sim0 --admin-password $admin --out hosted-conflicts.json
+python scripts/seed_stress.py --store $store --tiler $tiler --keycloak "$kc/auth" --username sim0 --annotations 5000
+python scripts/time_api.py --store $store --keycloak "$kc/auth" --username sim0 --json hosted-reads.json
+python scripts/time_tiles.py --tiler $tiler --skip 5 --json hosted-tiles.json
+python scripts/time_rollback.py --store $store --keycloak "$kc/auth" --username sim0 --rows 5000 --sizes 1 1000 5000 --repeats 5 --wait 300 --json hosted-rollback.json
+```
+
+Each run of `time_tiles.py` should `--skip` the screens earlier runs loaded, or the first
+load isn't one. Deleting a collection keeps its history, so every rollback run leaves its
+history in the database for good - these added about 1.2GB. Afterwards `teardown_users.py --sim-only --delete --delete-owned --yes`
+with the same addresses takes the users and their sessions away. It only finds collections
+on real slides, so the rollback collections, on made-up ones, are deleted by hand.
 
 Still not measured: real people. Everything here is simulated, so a session with real users, if [ethics](ethics.md) allow it, is what
 would say how often this happens in practice.

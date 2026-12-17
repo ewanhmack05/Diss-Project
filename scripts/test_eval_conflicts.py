@@ -81,11 +81,16 @@ class Table(unittest.TestCase):
 
 
 class Command(unittest.TestCase):
+    def test_hosted_admin_password_goes_through(self):
+        args = parse_args(["--admin-password", "hosted"])
+        command = conflict_command(args, "CODE", {"people": 2, "notice": 2, "seed": 0}, "out.json")
+        self.assertEqual("hosted", command[command.index("--admin-password") + 1])
+
     def test_passes_the_settings_on(self):
-        args = parse_args(["--store", "http://s", "--hub", "http://h", "--seconds", "5"])
+        args = parse_args(["--store", "http://s", "--hub", "http://h", "--tiler", "http://t", "--seconds", "5"])
         command = conflict_command(args, "CODE", {"people": 6, "notice": 0.5, "seed": 2}, "out.json")
         self.assertEqual("CODE", command[2])
-        for flag, value in (("--people", "6"), ("--notice", "0.5"), ("--seed", "2"), ("--store", "http://s"), ("--hub", "http://h"), ("--seconds", "5.0"), ("--json", "out.json")):
+        for flag, value in (("--people", "6"), ("--notice", "0.5"), ("--seed", "2"), ("--store", "http://s"), ("--hub", "http://h"), ("--tiler", "http://t"), ("--seconds", "5.0"), ("--json", "out.json"), ("--admin-password", "admin")):
             self.assertEqual(value, command[command.index(flag) + 1])
 
 

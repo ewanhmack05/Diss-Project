@@ -163,6 +163,8 @@ def main():
             except urllib.error.URLError as problem:
                 raise SystemExit(f"Couldn't reach annotation-store or tiler ({problem.reason}) - "
                                  "start them, or use --keycloak-only") from None
+        # Admin tokens last a minute, and leaving a lot of sessions takes longer.
+        admin = admin_token(keycloak, args.admin_user, args.admin_password)
         deleted = delete_user(keycloak, args.realm, admin, user["id"])
         print(f"  {user['username']:<10} {'removed' if deleted else 'already gone'}{' - ' + note if note else ''}")
 

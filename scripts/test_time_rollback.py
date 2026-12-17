@@ -2,8 +2,14 @@
 
     python -m unittest discover -s scripts
 """
+import io
 import json
+import urllib.error
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from unittest import mock
+
+import time_rollback
 
 from time_rollback import (
     batches,
@@ -66,6 +72,11 @@ class RollbackRows(unittest.TestCase):
         self.assertEqual((5, 5, 5, 1), (rows[1]["ms"], rows[1]["fastest"], rows[1]["slowest"], rows[1]["runs"]))
 
 
+class RollbackRowsEmpty(unittest.TestCase):
+    def test_a_size_with_nothing_timed_is_left_out(self):
+        self.assertEqual([1], [r["rows"] for r in rollback_rows({(1, "delete"): [5], (20_000, "delete"): []})])
+
+
 class Report(unittest.TestCase):
     def test_reads_both_ways_and_each_rollback(self):
         text = report({"from_now_ms": 812.4, "from_now_entries": 30_000, "from_snapshot_ms": 95.1, "from_snapshot_entries": 5000},
@@ -75,11 +86,52 @@ class Report(unittest.TestCase):
         self.assertIn("1,000  delete", text)
         self.assertIn("420 ms", text)
 
+    def test_says_where_it_stopped(self):
+        text = report({"from_now_ms": 1, "from_now_entries": 1, "from_snapshot_ms": 1, "from_snapshot_entries": 1}, [],
+                      {"rows": 20_000, "what": "delete", "status": 500, "after_ms": 30_412.0})
+        self.assertIn("20,000  delete    failed with 500 after 30412 ms", text)
+
+
+class FailedRollback(unittest.TestCase):
+    def test_a_refused_rollback_says_how_long_it_took(self):
+        store = time_rollback.Store("http://store", lambda: "token")
+        refused = urllib.error.HTTPError("http://store", 500, "", {}, io.BytesIO(b""))
+        with mock.patch("time_rollback.urllib.request.urlopen", side_effect=refused):
+            with self.assertRaises(time_rollback.RollbackFailed) as raised:
+                store.rollback("cs")
+        self.assertEqual(500, raised.exception.args[0]["status"])
+
 
 class Args(unittest.TestCase):
     def test_defaults_to_a_small_run_on_the_store(self):
         args = parse_args([])
         self.assertEqual(("http://localhost:5252", 5000, [1, 1000, 5000]), (args.store, args.rows, args.sizes))
+
+
+class SignIn(unittest.TestCase):
+    def test_signs_in_again_before_the_token_runs_out(self):
+        logins = []
+        store = time_rollback.Store("http://store", lambda: logins.append(1) or f"token{len(logins)}")
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = b""
+        with mock.patch("time_rollback.urllib.request.urlopen", return_value=response) as urlopen:
+            store.call("GET", "/x")
+            self.assertEqual(1, len(logins))
+            store.signed_in -= time_rollback.REFRESH_AFTER + 1
+            store.call("GET", "/x")
+        self.assertEqual(2, len(logins))
+        self.assertEqual("Bearer token2", urlopen.call_args[0][0].get_header("Authorization"))
+
+    def test_threads_share_one_sign_in(self):
+        logins = []
+        store = time_rollback.Store("http://store", lambda: logins.append(1) or "token")
+        store.signed_in -= time_rollback.REFRESH_AFTER + 1
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = b""
+        with mock.patch("time_rollback.urllib.request.urlopen", return_value=response):
+            with ThreadPoolExecutor(16) as pool:
+                list(pool.map(lambda _: store.call("GET", "/x"), range(64)))
+        self.assertEqual(2, len(logins))
 
 
 if __name__ == "__main__":

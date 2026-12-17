@@ -1,0 +1,64 @@
+{
+  "what": "Rollbacks that failed on the hosted store, from three time_rollback.py runs on a 20,000-row collection that each stopped part way. Times are from the store's history and its log.",
+  "measured": "2026-12-17",
+  "failures": [
+    {
+      "rows": 20000,
+      "what": "delete undone",
+      "deleted_at": "12:43:59.9Z",
+      "failed_at": "12:44:39.4Z",
+      "error": "500 - Npgsql TimeoutException, 'Timeout during reading attempt', after the 30s command timeout",
+      "left": "collection empty - the restore's transaction rolled back, so the delete stood"
+    },
+    {
+      "rows": 10000,
+      "what": "delete undone",
+      "deleted_at": "13:02:16Z",
+      "error": "500, the same timeout",
+      "left": "10,000 of 20,000 rows"
+    },
+    {
+      "rows": 20000,
+      "what": "working out a rollback from what's there now, 140,000 entries",
+      "at": "13:16:48Z-13:17:18Z",
+      "error": "500 - query timeout, with Postgres at 100% of its disk IOPS",
+      "left": "nothing changed, it only reads"
+    }
+  ],
+  "worked_in_the_same_runs": [
+    {
+      "rows": 5000,
+      "what": "delete undone",
+      "about_s": 3,
+      "from": "history, 13:01:51 delete to 13:01:54 restore"
+    },
+    {
+      "rows": 10000,
+      "what": "recolour undone",
+      "about_s": 3,
+      "from": "history, 13:02:11 to 13:02:14"
+    },
+    {
+      "rows": 20000,
+      "what": "recolour undone",
+      "from": "history, 12:43:51 recolour to 12:43:56 restore",
+      "about_s": 5
+    }
+  ],
+  "postgres": {
+    "tier": "B1ms",
+    "memory_gb": 2,
+    "storage_gb": 32,
+    "disk_iops_consumed_percentage_max_5min": {
+      "12:40": 42,
+      "12:55": 43,
+      "13:00": 100,
+      "13:05": 51,
+      "13:15": 100
+    },
+    "storage_used_gb": {
+      "11:45": 4.43,
+      "13:15": 5.63
+    }
+  }
+}

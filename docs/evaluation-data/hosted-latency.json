@@ -1,0 +1,417 @@
+{
+  "settings": {
+    "store": "https://diss-annotation-store.calmplant-f4e6f9b2.uksouth.azurecontainerapps.io",
+    "hub": "https://diss-realtime-hub.calmplant-f4e6f9b2.uksouth.azurecontainerapps.io/hubs/slides",
+    "slide": "003",
+    "people": [
+      2,
+      6,
+      12,
+      25,
+      50
+    ],
+    "ops": 300,
+    "ops_per_second": 5,
+    "viewports": [
+      0,
+      2
+    ],
+    "out": "../docs/evaluation-data/hosted-latency.json",
+    "keycloak": "https://diss-keycloak.calmplant-f4e6f9b2.uksouth.azurecontainerapps.io/auth",
+    "realm": "diss",
+    "username": "sim0",
+    "admin_user": "admin"
+  },
+  "results": [
+    {
+      "people": 2,
+      "viewportsPerSecond": 0,
+      "ops": 300,
+      "received": 300,
+      "expected": 300,
+      "opsNotReachingEveryone": 0,
+      "viewportsSent": 0,
+      "viewportsReceived": 0,
+      "viewportErrors": 0,
+      "toEveryone": {
+        "count": 300,
+        "median": 25.82039999999688,
+        "p95": 35.557500000009895,
+        "p99": 49.85049999999683,
+        "max": 289.16389999999956
+      },
+      "wholeRoom": {
+        "count": 300,
+        "median": 25.82039999999688,
+        "p95": 35.557500000009895,
+        "p99": 49.85049999999683,
+        "max": 289.16389999999956
+      },
+      "toHub": {
+        "count": 300,
+        "median": -721,
+        "p95": -716,
+        "p99": -712,
+        "max": -696
+      },
+      "fromHub": {
+        "count": 300,
+        "median": 747,
+        "p95": 755,
+        "p99": 763,
+        "max": 1010
+      }
+    },
+    {
+      "people": 6,
+      "viewportsPerSecond": 0,
+      "ops": 300,
+      "received": 1500,
+      "expected": 1500,
+      "opsNotReachingEveryone": 0,
+      "viewportsSent": 0,
+      "viewportsReceived": 0,
+      "viewportErrors": 0,
+      "toEveryone": {
+        "count": 1500,
+        "median": 27.541000000001077,
+        "p95": 46.20599999999831,
+        "p99": 70.91200000000026,
+        "max": 119.53310000000056
+      },
+      "wholeRoom": {
+        "count": 300,
+        "median": 28.521899999999732,
+        "p95": 47.11729999999807,
+        "p99": 70.91200000000026,
+        "max": 119.53310000000056
+      },
+      "toHub": {
+        "count": 300,
+        "median": -725,
+        "p95": -717,
+        "p99": -683,
+        "max": -679
+      },
+      "fromHub": {
+        "count": 1500,
+        "median": 752,
+        "p95": 760,
+        "p99": 791,
+        "max": 825
+      }
+    },
+    {
+      "people": 12,
+      "viewportsPerSecond": 0,
+      "ops": 300,
+      "received": 3300,
+      "expected": 3300,
+      "opsNotReachingEveryone": 0,
+      "viewportsSent": 0,
+      "viewportsReceived": 0,
+      "viewportErrors": 0,
+      "toEveryone": {
+        "count": 3300,
+        "median": 26.779799999996612,
+        "p95": 35.49289999999746,
+        "p99": 40.971300000001065,
+        "max": 49.15320000000065
+      },
+      "wholeRoom": {
+        "count": 300,
+        "median": 27.64760000000024,
+        "p95": 36.61359999999695,
+        "p99": 41.97100000000137,
+        "max": 49.15320000000065
+      },
+      "toHub": {
+        "count": 300,
+        "median": -727,
+        "p95": -721,
+        "p99": -718,
+        "max": -705
+      },
+      "fromHub": {
+        "count": 3300,
+        "median": 753,
+        "p95": 758,
+        "p99": 763,
+        "max": 769
+      }
+    },
+    {
+      "people": 25,
+      "viewportsPerSecond": 0,
+      "ops": 300,
+      "received": 7200,
+      "expected": 7200,
+      "opsNotReachingEveryone": 0,
+      "viewportsSent": 0,
+      "viewportsReceived": 0,
+      "viewportErrors": 0,
+      "toEveryone": {
+        "count": 7200,
+        "median": 26.978900000001886,
+        "p95": 37.919199999996636,
+        "p99": 75.10519999999815,
+        "max": 306.27560000000085
+      },
+      "wholeRoom": {
+        "count": 300,
+        "median": 28.26079999999638,
+        "p95": 40.87970000000496,
+        "p99": 77.78009999999631,
+        "max": 306.27560000000085
+      },
+      "toHub": {
+        "count": 300,
+        "median": -729,
+        "p95": -722,
+        "p99": -699,
+        "max": -653
+      },
+      "fromHub": {
+        "count": 7200,
+        "median": 755,
+        "p95": 761,
+        "p99": 790,
+        "max": 1035
+      }
+    },
+    {
+      "people": 50,
+      "viewportsPerSecond": 0,
+      "ops": 300,
+      "received": 14700,
+      "expected": 14700,
+      "opsNotReachingEveryone": 0,
+      "viewportsSent": 0,
+      "viewportsReceived": 0,
+      "viewportErrors": 0,
+      "toEveryone": {
+        "count": 14700,
+        "median": 28.575699999999415,
+        "p95": 36.17460000000574,
+        "p99": 41.853900000001886,
+        "max": 55.794200000000274
+      },
+      "wholeRoom": {
+        "count": 300,
+        "median": 30.5398000000132,
+        "p95": 37.631900000000314,
+        "p99": 44.32440000000133,
+        "max": 55.794200000000274
+      },
+      "toHub": {
+        "count": 300,
+        "median": -722,
+        "p95": -716,
+        "p99": -715,
+        "max": -710
+      },
+      "fromHub": {
+        "count": 14700,
+        "median": 750,
+        "p95": 758,
+        "p99": 762,
+        "max": 776
+      }
+    },
+    {
+      "people": 2,
+      "viewportsPerSecond": 2,
+      "ops": 300,
+      "received": 300,
+      "expected": 300,
+      "opsNotReachingEveryone": 0,
+      "viewportsSent": 290,
+      "viewportsReceived": 290,
+      "viewportErrors": 0,
+      "toEveryone": {
+        "count": 300,
+        "median": 26.710500000001048,
+        "p95": 36.84379999999874,
+        "p99": 56.837100000000646,
+        "max": 125.86850000000413
+      },
+      "wholeRoom": {
+        "count": 300,
+        "median": 26.710500000001048,
+        "p95": 36.84379999999874,
+        "p99": 56.837100000000646,
+        "max": 125.86850000000413
+      },
+      "toHub": {
+        "count": 300,
+        "median": -728,
+        "p95": -721,
+        "p99": -715,
+        "max": -694
+      },
+      "fromHub": {
+        "count": 300,
+        "median": 753,
+        "p95": 759,
+        "p99": 774,
+        "max": 851
+      }
+    },
+    {
+      "people": 6,
+      "viewportsPerSecond": 2,
+      "ops": 300,
+      "received": 1500,
+      "expected": 1500,
+      "opsNotReachingEveryone": 0,
+      "viewportsSent": 864,
+      "viewportsReceived": 4320,
+      "viewportErrors": 0,
+      "toEveryone": {
+        "count": 1500,
+        "median": 25.658599999995204,
+        "p95": 35.345399999998335,
+        "p99": 67.91299999999319,
+        "max": 142.6748000000007
+      },
+      "wholeRoom": {
+        "count": 300,
+        "median": 26.21430000000055,
+        "p95": 37.927800000004936,
+        "p99": 67.91299999999319,
+        "max": 142.6748000000007
+      },
+      "toHub": {
+        "count": 300,
+        "median": -729,
+        "p95": -723,
+        "p99": -690,
+        "max": -612
+      },
+      "fromHub": {
+        "count": 1500,
+        "median": 754,
+        "p95": 760,
+        "p99": 774,
+        "max": 850
+      }
+    },
+    {
+      "people": 12,
+      "viewportsPerSecond": 2,
+      "ops": 300,
+      "received": 3300,
+      "expected": 3300,
+      "opsNotReachingEveryone": 0,
+      "viewportsSent": 1716,
+      "viewportsReceived": 18876,
+      "viewportErrors": 0,
+      "toEveryone": {
+        "count": 3300,
+        "median": 25.434000000001106,
+        "p95": 32.0067999999992,
+        "p99": 42.31629999999859,
+        "max": 75.19709999999759
+      },
+      "wholeRoom": {
+        "count": 300,
+        "median": 26.031000000002678,
+        "p95": 33.016200000001845,
+        "p99": 50.58179999999993,
+        "max": 75.19709999999759
+      },
+      "toHub": {
+        "count": 300,
+        "median": -727,
+        "p95": -721,
+        "p99": -720,
+        "max": -708
+      },
+      "fromHub": {
+        "count": 3300,
+        "median": 752,
+        "p95": 757,
+        "p99": 768,
+        "max": 805
+      }
+    },
+    {
+      "people": 25,
+      "viewportsPerSecond": 2,
+      "ops": 300,
+      "received": 7200,
+      "expected": 7200,
+      "opsNotReachingEveryone": 0,
+      "viewportsSent": 3600,
+      "viewportsReceived": 86400,
+      "viewportErrors": 0,
+      "toEveryone": {
+        "count": 7200,
+        "median": 26.408799999997427,
+        "p95": 39.422200000000885,
+        "p99": 66.80749999999898,
+        "max": 85.28600000000006
+      },
+      "wholeRoom": {
+        "count": 300,
+        "median": 27.489999999990687,
+        "p95": 42.34449999999924,
+        "p99": 67.89880000000085,
+        "max": 85.28600000000006
+      },
+      "toHub": {
+        "count": 300,
+        "median": -724,
+        "p95": -717,
+        "p99": -707,
+        "max": -682
+      },
+      "fromHub": {
+        "count": 7200,
+        "median": 750,
+        "p95": 761,
+        "p99": 789,
+        "max": 793
+      }
+    },
+    {
+      "people": 50,
+      "viewportsPerSecond": 2,
+      "ops": 300,
+      "received": 14700,
+      "expected": 14700,
+      "opsNotReachingEveryone": 0,
+      "viewportsSent": 7700,
+      "viewportsReceived": 374938,
+      "viewportErrors": 0,
+      "toEveryone": {
+        "count": 14700,
+        "median": 33.62630000000354,
+        "p95": 99.45000000000073,
+        "p99": 123.0138999999981,
+        "max": 559.4120000000039
+      },
+      "wholeRoom": {
+        "count": 300,
+        "median": 46.068999999999505,
+        "p95": 227.2373000000007,
+        "p99": 373.6825000000008,
+        "max": 559.4120000000039
+      },
+      "toHub": {
+        "count": 300,
+        "median": -725,
+        "p95": -678,
+        "p99": -658,
+        "max": -654
+      },
+      "fromHub": {
+        "count": 14700,
+        "median": 758,
+        "p95": 798,
+        "p99": 843,
+        "max": 1252
+      }
+    }
+  ]
+}

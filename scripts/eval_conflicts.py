@@ -20,6 +20,7 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
+from keycloak_admin import add_admin_args
 from keycloak_login import access_token
 
 HERE = Path(__file__).resolve().parent
@@ -31,6 +32,7 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--store", default="http://localhost:5252", help="annotation-store URL (default: %(default)s)")
     parser.add_argument("--hub", default="http://localhost:5180/hubs/slides", help="realtime-hub's session hub (default: %(default)s)")
+    parser.add_argument("--tiler", default="http://localhost:5095", help="tiler URL, for the slide's size (default: %(default)s)")
     parser.add_argument("--slide", default="003", help="slide id (default: %(default)s)")
     parser.add_argument("--people", type=int, nargs="+", default=[2, 6, 12], help="how many people edit (default: %(default)s)")
     parser.add_argument("--notice", type=float, nargs="+", default=[0.5, 2, 5], help="seconds before someone sees a change (default: %(default)s)")
@@ -44,6 +46,7 @@ def parse_args(argv=None):
     parser.add_argument("--realm", default="diss", help="Keycloak realm (default: %(default)s)")
     parser.add_argument("--username", default="alice", help="who starts the sessions (default: %(default)s)")
     parser.add_argument("--password", default="password", help="their password (default: %(default)s)")
+    add_admin_args(parser)
     return parser.parse_args(argv)
 
 
@@ -111,8 +114,9 @@ def conflict_command(args, code, run, out):
     return [sys.executable, str(HERE / "simulate_conflicts.py"), code,
             "--people", str(run["people"]), "--notice", str(run["notice"]), "--seconds", str(args.seconds),
             "--seed", str(run["seed"]), "--targets", str(args.targets), "--change-every", str(args.change_every),
-            "--use-mine", str(args.use_mine), "--store", args.store, "--hub", args.hub,
-            "--keycloak", args.keycloak, "--realm", args.realm, "--json", str(out)]
+            "--use-mine", str(args.use_mine), "--store", args.store, "--hub", args.hub, "--tiler", args.tiler,
+            "--keycloak", args.keycloak, "--realm", args.realm, "--json", str(out),
+            "--admin-user", args.admin_user, "--admin-password", args.admin_password]
 
 
 class Store:
@@ -156,7 +160,7 @@ def main(argv=None):
         last = runs[-1]
         print(f"  {last['saves']} saves, {last['collided']} collided, {last['overwrote']} overwrote, {last['refused']} turned down", flush=True)
         if args.out:
-            Path(args.out).write_text(json.dumps({"settings": {k: v for k, v in vars(args).items() if k != "password"}, "runs": runs, "summary": summarise(runs, args.seconds)}, indent=2), encoding="utf-8")
+            Path(args.out).write_text(json.dumps({"settings": {k: v for k, v in vars(args).items() if "password" not in k}, "runs": runs, "summary": summarise(runs, args.seconds)}, indent=2), encoding="utf-8")
     print()
     print(table(summarise(runs, args.seconds)))
 

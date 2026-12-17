@@ -7,6 +7,7 @@ username and password to the login form, catch the redirect carrying the
 code, and swap the code for tokens. Standard library only.
 """
 import base64
+import os
 import hashlib
 import html
 import http.cookiejar
@@ -48,11 +49,18 @@ def code_from_redirect(location):
     return query["code"][0]
 
 
+def redirect_uri_for(keycloak, viewer=None):
+    """Where Keycloak is told to send the code. Locally the client's relative
+    "/*" resolves against Keycloak's own address, so any path on it works.
+    Hosted, only the viewer's address is allowed. Nothing ever loads it: the
+    redirect is caught before it's followed."""
+    return f"{(viewer or keycloak).rstrip('/')}/scripts-callback"
+
+
 def access_token(keycloak, realm, username, password):
     base = f"{keycloak.rstrip('/')}/realms/{realm}/protocol/openid-connect"
-    # Keycloak resolves the client's relative redirect URI ("/*") against
-    # its own address, so any path on it is accepted.
-    redirect_uri = f"{keycloak.rstrip('/')}/scripts-callback"
+    # An env var rather than a flag so every script, and the ones they start, pick it up.
+    redirect_uri = redirect_uri_for(keycloak, os.environ.get("VIEWER_URL"))
     verifier, challenge = _pkce()
 
     jar = http.cookiejar.CookieJar()
