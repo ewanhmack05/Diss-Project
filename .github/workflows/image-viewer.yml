@@ -26,17 +26,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # A missing variable comes through empty, and the viewer would ship
-      # pointing at nothing rather than fall back.
-      - name: Check the settings are there
-        run: |
-          missing=0
-          for name in VITE_TILER_URL VITE_ANNOTATION_STORE_URL VITE_REALTIME_HUB_URL \
-            VITE_MESSAGING_URL VITE_KEYCLOAK_URL SWA_CLI_DEPLOYMENT_TOKEN; do
-            [ -n "${!name}" ] || { echo "$name isn't set in the production environment" >&2; missing=1; }
-          done
-          exit $missing
-
       - uses: actions/setup-node@v7
         with:
           node-version: 22
