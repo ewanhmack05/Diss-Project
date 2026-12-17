@@ -85,7 +85,7 @@ auto-shutdown. Dropping Grafana for Application Insights could fit a B2s
 - Keycloak for auth, not Entra
 - Separate apps, with the VNet - in Terraform, so there's a dry run before anything's made or billed
 - Azure Container Registry rather than GHCR (the diagram still says GHCR) - no GitHub token to make and keep renewing, and it's next to the apps, which helps the tiler's cold start
-- Deployed from a machine with `infra/deploy.py`, not GitHub Actions - that needs a role assignment, which Contributor can't make
+- Made with `infra/deploy.py` from a machine. After that, services deploy from their own GitHub workflows, once an owner has given the identity its roles (Contributor can't)
 
 ## To handle either way
 
@@ -93,7 +93,7 @@ auto-shutdown. Dropping Grafana for Application Insights could fit a B2s
 2. ~~Dockerfiles for tiler and annotation-store, plus one local compose file~~ - done. The realtime hub and messaging have one too, and the root `docker-compose.yml` runs all of them with Keycloak (see the root README). annotation-store and messaging create their tables on start up in the container (`Database__MigrateOnStartup`)
 3. ~~Configurable service URLs in the viewer, instead of "same host, fixed port"~~ - done, `VITE_*` in `image-viewer/src/index.tsx`, set by `infra/deploy.py`
 4. "Tile server is starting" state in the viewer instead of the connection error, for the cold start - ~1 hour
-5. Deploy workflow - skeleton in `.github/workflows/deploy-azure.yml` (images to GHCR, `az containerapp update`, Static Web Apps upload). Needs the Azure resources, an OIDC app registration and the GHCR pull credentials before it'll run
+5. Deploy from GitHub - each service's workflow deploys it on master once its tests pass (`az containerapp update` for the four backends, Static Web Apps upload for the viewer). Waiting on an owner to give the managed identity its two roles, see `infra/README.md`
 6. ~~Container Apps ephemeral storage limit~~ - done, the slides are mounted from Azure Files
 7. ~~Settings for messaging~~ - done, in `infra/apps.tf`. `ConnectionStrings__Messaging`, `Auth__MetadataAddress` and `AnnotationStore__BaseUrl`, which it uses to ask who's in a session. Without the last one session chat fails, while direct messages carry on. See `docker-compose.yml`
 

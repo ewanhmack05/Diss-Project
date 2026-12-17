@@ -78,8 +78,44 @@ Contributor on the resource group is enough for all of this, but it can't
 assign roles. So:
 
 - The apps pull images with the registry's admin login, not a managed identity
-- [deploy-azure.yml](../.github/workflows/deploy-azure.yml) can't sign in until
-  an owner gives its app registration Contributor on the group
+- The deploy jobs can't sign in until an owner gives their identity roles -
+  see below
+
+## Deploying from GitHub
+
+Each service's workflow deploys it on a push to master once its tests pass.
+annotation-store, realtime-hub, messaging and tiler push an image tagged
+with the commit and point their Container App at it. image-viewer builds
+with the services' addresses and uploads to Static Web Apps. Terraform
+still owns everything else, Keycloak included.
+
+It signs in as a managed identity, with no stored password:
+
+1. Make `id-diss-github` in the resource group, with a federated credential
+   for `repo:<owner>/<repo>:environment:production`
+2. An owner gives it **Container Apps Contributor** on the resource group and
+   **AcrPush** on the registry (or Contributor on the group for both)
+3. Make a `production` environment in the repo's settings, with these
+   variables:
+
+| Variable | Value |
+|---|---|
+| `AZURE_CLIENT_ID` | `az identity show -n id-diss-github -g rg-uni-project-emk --query clientId -o tsv` |
+| `AZURE_TENANT_ID` | `az account show --query tenantId -o tsv` |
+| `AZURE_SUBSCRIPTION_ID` | `az account show --query id -o tsv` |
+| `AZURE_RESOURCE_GROUP` | `rg-uni-project-emk` |
+| `AZURE_REGISTRY` | `terraform output -raw registry` |
+| `VITE_TILER_URL`, `VITE_ANNOTATION_STORE_URL`, `VITE_REALTIME_HUB_URL`, `VITE_MESSAGING_URL` | each one's address from `terraform output service_urls` |
+| `VITE_KEYCLOAK_URL` | Keycloak's address from `service_urls`, with `/auth` on the end |
+
+And one secret, `AZURE_STATIC_WEB_APPS_API_TOKEN`, from
+`terraform output -raw viewer_deploy_token`. The viewer job needs only
+these, not the identity. It stops if any are missing, since the viewer would
+otherwise ship pointing at nothing. The addresses only change if the
+Container Apps environment is made again.
+
+`deploy.py` builds every image again from your checkout, so run it from an
+up to date master or it'll put older code back.
 
 ## Tests
 

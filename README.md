@@ -39,13 +39,13 @@ the workflow itself). They can also be run by hand from the Actions tab.
 
 The three .NET workflows share their steps through
 [dotnet.yml](.github/workflows/dotnet.yml), a reusable workflow that
-never runs on its own, so it has no badge. Each Docker build
-is build only. Pushing images is the deploy workflow's job.
+never runs on its own, so it has no badge. The Docker build in
+the test jobs is build only.
 
-[deploy-azure.yml](.github/workflows/deploy-azure.yml) is a skeleton for
-Option A in [docs/azure.md](docs/azure.md): images to GHCR, Container Apps
-for the backend, Static Web Apps for the viewer. Manual trigger only, with
-what still needs filling in listed at the top. Deploying for now is
+On master, once its tests pass, each service's workflow deploys it to
+Azure: the four backends push an image and move their Container App to
+it, and the viewer builds with the live addresses and uploads to Static
+Web Apps. Keycloak and everything else Terraform makes are deployed with
 `python infra/deploy.py` - see [infra/README.md](infra/README.md).
 
 [![image-viewer](https://github.com/ewanhmack05/Diss-Project/actions/workflows/image-viewer.yml/badge.svg)](https://github.com/ewanhmack05/Diss-Project/actions/workflows/image-viewer.yml)
@@ -60,7 +60,6 @@ what still needs filling in listed at the top. Deploying for now is
 [![volume-prep](https://github.com/ewanhmack05/Diss-Project/actions/workflows/volume-prep.yml/badge.svg)](https://github.com/ewanhmack05/Diss-Project/actions/workflows/volume-prep.yml)
 [![stack](https://github.com/ewanhmack05/Diss-Project/actions/workflows/stack.yml/badge.svg)](https://github.com/ewanhmack05/Diss-Project/actions/workflows/stack.yml)
 [![infra](https://github.com/ewanhmack05/Diss-Project/actions/workflows/infra.yml/badge.svg)](https://github.com/ewanhmack05/Diss-Project/actions/workflows/infra.yml)
-[![deploy-azure](https://github.com/ewanhmack05/Diss-Project/actions/workflows/deploy-azure.yml/badge.svg)](https://github.com/ewanhmack05/Diss-Project/actions/workflows/deploy-azure.yml)
 
 ## Prerequisites
 
@@ -174,7 +173,7 @@ Todos and notes, split by area, in [docs/](docs):
 | [Ethics](docs/ethics.md)                   | what's needed before real data or real people - approval, retention, what's personal                                                                     |
 | [Rendering](docs/rendering.md)             | WebGPU question, what's on WebGL now, what the panning delay turned out to be                                                                            |
 | [Timing](docs/timing.md)                   | what annotation-store's reads take, the 40ms the dev proxy adds, what would help                                                                         |
-| [Comparison](docs/comparison.md)           | against QuPath and HALO - what they have that this doesn't, and what this has that they don't                                                           |
+| [Comparison](docs/comparison.md)           | against QuPath and HALO - what they have that this doesn't, and what this has that they don't                                                            |
 | [Breakdowns](docs/breakdown)               | how each service works, plus [version control](docs/breakdown/version-control.md) across all of them - change sets, putting things back, the History tab |
 
 ### Data
