@@ -43,6 +43,31 @@ public static class CollectionRollback
         "annotation_store.rollback_duration", unit: "ms", description: "How long putting a whole collection back took");
     private static readonly Histogram<long> Walked = Meter.CreateHistogram<long>(
         "annotation_store.rollback_entries", description: "How many entries working out a rollback had to undo");
+    private static readonly Counter<long> TimedOuts = Meter.CreateCounter<long>(
+        "annotation_store.rollback_timeouts", description: "Rollbacks that gave up because the database took too long");
+
+    // Npgsql's default is 30s per command. On the hosted B1ms putting back
+    // 20,000 deleted rows takes about a minute in one statement, and working
+    // one out from 140,000 entries took over 30s. Container Apps' ingress
+    // drops the request at 240s, so the default stays under that.
+    public const string TimeoutSetting = "Rollback:CommandTimeoutSeconds";
+
+    private static void AllowLonger(AnnotationDbContext db, IConfiguration config) =>
+        db.Database.SetCommandTimeout(config.GetValue(TimeoutSetting, 200));
+
+    private static bool TimedOut(Exception e)
+    {
+        for (Exception? inner = e; inner is not null; inner = inner.InnerException)
+            if (inner is TimeoutException) return true;
+        return false;
+    }
+
+    // The transaction's rolled back, so nothing's changed. Not a bare 500.
+    private static IResult TooSlow(string step)
+    {
+        TimedOuts.Add(1, new KeyValuePair<string, object?>("step", step));
+        return Results.Problem("The database took too long, so nothing's changed - try again in a minute", statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
 
     public record Plan(
         Dictionary<(string Entity, Guid Id), RowState> Add,
@@ -185,19 +210,27 @@ public static class CollectionRollback
         // What it would do, changing nothing. Anyone in it can look. snapshots=false
         // works it out from what's there now even if there's a snapshot to start
         // from, for timing the two against each other (scripts/time_rollback.py).
-        app.MapGet("/changesets/{id:guid}/rollback", async (Guid id, bool? snapshots, ClaimsPrincipal user, AnnotationDbContext db) =>
+        app.MapGet("/changesets/{id:guid}/rollback", async (Guid id, bool? snapshots, ClaimsPrincipal user, AnnotationDbContext db, IConfiguration config) =>
         {
             var changeSet = await db.ChangeSets.FirstOrDefaultAsync(c => c.Id == id);
             if (changeSet is null) return Results.NotFound();
             if (await db.RequireAsync(changeSet.CollectionId, user, CollectionRole.Viewer) is { } denied) return denied;
             if (await PointAsync(db, id) is not { } point) return Results.Conflict("Nothing was recorded for this change");
-            return Results.Ok(View(await PlanAsync(db, changeSet.CollectionId, point, snapshots ?? true), await LatestAsync(db, changeSet.CollectionId)));
+            AllowLonger(db, config);
+            try
+            {
+                return Results.Ok(View(await PlanAsync(db, changeSet.CollectionId, point, snapshots ?? true), await LatestAsync(db, changeSet.CollectionId)));
+            }
+            catch (Exception e) when (TimedOut(e))
+            {
+                return TooSlow("preview");
+            }
         }).AllowGuests();
 
         // Any editor, the same as putting a change back. latest is the newest
         // entry the person saw - if there's a newer one it's a 409, since this
         // would undo it without them knowing. Left out, it isn't checked.
-        app.MapPost("/changesets/{id:guid}/rollback", async (Guid id, long? latest, HttpContext http, ClaimsPrincipal user, AnnotationDbContext db) =>
+        app.MapPost("/changesets/{id:guid}/rollback", async (Guid id, long? latest, HttpContext http, ClaimsPrincipal user, AnnotationDbContext db, IConfiguration config) =>
         {
             var changeSet = await db.ChangeSets.FirstOrDefaultAsync(c => c.Id == id);
             if (changeSet is null) return Results.NotFound();
@@ -205,31 +238,44 @@ public static class CollectionRollback
             if (await db.RequireAsync(collectionId, user, CollectionRole.Editor) is { } denied) return denied;
             if (await PointAsync(db, id) is not { } point) return Results.Conflict("Nothing was recorded for this change");
 
-            var timer = Stopwatch.StartNew();
-            await using var transaction = await db.Database.BeginTransactionAsync();
-            // Waits for anything that's part way through, and any new change
-            // waits for this - every change set and row points at the
-            // collection, and adding one needs this row left alone.
-            if (HistoryLog.IsPostgres(db))
-                await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Collections" WHERE "CollectionId" = {collectionId} FOR UPDATE""");
-            if (latest is { } seen && await LatestAsync(db, collectionId) != seen)
-                return Results.Conflict("It's changed since you opened it");
-
-            var plan = await PlanAsync(db, collectionId, point);
-            // Already how it was, so it isn't a change.
-            if (plan.Add.Count + plan.Change.Count + plan.Remove.Count == 0)
-                return Results.Ok(View(plan, await LatestAsync(db, collectionId)));
-
-            if ((await db.ChangeSetAsync(http, collectionId, user, "restore collection")).Problem is { } problem) return problem;
-            await ApplyAsync(db, collectionId, plan);
-            var now = await LatestAsync(db, collectionId);
-            await transaction.CommitAsync();
-
-            var fromSnapshot = new KeyValuePair<string, object?>("from_snapshot", plan.FromSnapshot);
-            Durations.Record(timer.Elapsed.TotalMilliseconds, fromSnapshot);
-            Walked.Record(plan.EntriesWalked, fromSnapshot);
-            return Results.Ok(View(plan, now));
+            AllowLonger(db, config);
+            try
+            {
+                return await RollBackAsync(db, http, user, collectionId, point, latest);
+            }
+            catch (Exception e) when (TimedOut(e))
+            {
+                return TooSlow("rollback");
+            }
         });
+    }
+
+    private static async Task<IResult> RollBackAsync(AnnotationDbContext db, HttpContext http, ClaimsPrincipal user, Guid collectionId, long point, long? latest)
+    {
+        var timer = Stopwatch.StartNew();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        // Waits for anything that's part way through, and any new change
+        // waits for this - every change set and row points at the
+        // collection, and adding one needs this row left alone.
+        if (HistoryLog.IsPostgres(db))
+            await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Collections" WHERE "CollectionId" = {collectionId} FOR UPDATE""");
+        if (latest is { } seen && await LatestAsync(db, collectionId) != seen)
+            return Results.Conflict("It's changed since you opened it");
+
+        var plan = await PlanAsync(db, collectionId, point);
+        // Already how it was, so it isn't a change.
+        if (plan.Add.Count + plan.Change.Count + plan.Remove.Count == 0)
+            return Results.Ok(View(plan, await LatestAsync(db, collectionId)));
+
+        if ((await db.ChangeSetAsync(http, collectionId, user, "restore collection")).Problem is { } problem) return problem;
+        await ApplyAsync(db, collectionId, plan);
+        var now = await LatestAsync(db, collectionId);
+        await transaction.CommitAsync();
+
+        var fromSnapshot = new KeyValuePair<string, object?>("from_snapshot", plan.FromSnapshot);
+        Durations.Record(timer.Elapsed.TotalMilliseconds, fromSnapshot);
+        Walked.Record(plan.EntriesWalked, fromSnapshot);
+        return Results.Ok(View(plan, now));
     }
 
     // Groups first so what's in them has somewhere to go, and taken out last

@@ -5,6 +5,7 @@ using AnnotationStore.Annotations;
 using AnnotationStore.CellCounts;
 using AnnotationStore.Collections;
 using AnnotationStore.History;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -586,5 +587,40 @@ public class CollectionRollbackTests : IClassFixture<CellCountApiFactory>
         Assert.Single(responses, r => r.StatusCode == HttpStatusCode.OK);
         Assert.All(responses.Where(r => r.StatusCode != HttpStatusCode.OK), r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode));
         Assert.Single(await WithDbAsync(db => db.ChangeSets.Where(c => c.CollectionId == id && c.What == "restore collection").ToListAsync()));
+    }
+
+    // A rollback can't finish under the database's default 30s on slow
+    // hardware, so it gets longer - and if it still runs out, it's a 503 that
+    // says nothing changed, not a 500. Held up here by someone else holding
+    // the collection, with the time it gets cut to a second.
+    [PostgresFact]
+    public async Task ARollbackThatRunsOutOfTime_SaysSo_AndChangesNothing()
+    {
+        using var impatient = _factory.WithWebHostBuilder(builder => builder.UseSetting(CollectionRollback.TimeoutSetting, "1"));
+        var alice = TestAuthHandler.As(impatient.CreateClient(), "alice", "User alice");
+        var id = await OwnAsync(alice);
+        var (a, add) = await AddAsync(alice, id, "a");
+        ChangeSetOf(await alice.DeleteAsync($"/annotations/{a.Id}"));
+
+        using var scope = _factory.Services.CreateScope();
+        var holder = scope.ServiceProvider.GetRequiredService<AnnotationDbContext>();
+        await using (var held = await holder.Database.BeginTransactionAsync())
+        {
+            await holder.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Collections" WHERE "CollectionId" = {id} FOR UPDATE""");
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            var response = await RollBackAsync(alice, add);
+
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            Assert.Contains("nothing's changed", await response.Content.ReadAsStringAsync());
+            Assert.InRange(timer.Elapsed.TotalSeconds, 0.5, 20);
+            await held.RollbackAsync();
+        }
+
+        Assert.Empty(await WithDbAsync(db => db.Annotations.Where(r => r.CollectionId == id).ToListAsync()));
+        Assert.Empty(await WithDbAsync(db => db.ChangeSets.Where(c => c.CollectionId == id && c.What == "restore collection").ToListAsync()));
+
+        // Nothing's left stuck - trying again once it's free works.
+        Assert.Equal(HttpStatusCode.OK, (await RollBackAsync(alice, add)).StatusCode);
+        Assert.Single(await WithDbAsync(db => db.Annotations.Where(r => r.CollectionId == id).ToListAsync()));
     }
 }

@@ -27,56 +27,58 @@ jobs:
   # Only from master, and only once the tests pass. Terraform made the
   # app; this just moves it to a new image. Needs the production environment
   # set up - see infra/README.md.
-  deploy:
-    name: Deploy to Azure
-    needs: [dotnet]
-    if: github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment: production
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      APP: diss-realtime-hub
-      IMAGE: ${{ vars.AZURE_REGISTRY }}.azurecr.io/diss-realtime-hub:${{ github.sha }}
-    steps:
-      - uses: actions/checkout@v7
 
-      - uses: azure/login@v3
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  # Commented until permissions are set up for azure
+  # deploy:
+  #   name: Deploy to Azure
+  #   needs: [dotnet]
+  #   if: github.ref == 'refs/heads/master'
+  #   runs-on: ubuntu-latest
+  #   timeout-minutes: 20
+  #   environment: production
+  #   permissions:
+  #     contents: read
+  #     id-token: write
+  #   env:
+  #     APP: diss-realtime-hub
+  #     IMAGE: ${{ vars.AZURE_REGISTRY }}.azurecr.io/diss-realtime-hub:${{ github.sha }}
+  #   steps:
+  #     - uses: actions/checkout@v7
 
-      - run: az acr login --name ${{ vars.AZURE_REGISTRY }}
+  #     - uses: azure/login@v3
+  #       with:
+  #         client-id: ${{ vars.AZURE_CLIENT_ID }}
+  #         tenant-id: ${{ vars.AZURE_TENANT_ID }}
+  #         subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      - uses: docker/setup-buildx-action@v4
+  #     - run: az acr login --name ${{ vars.AZURE_REGISTRY }}
 
-      - uses: docker/build-push-action@v7
-        with:
-          context: realtime-hub
-          push: true
-          tags: ${{ env.IMAGE }}
-          cache-from: type=gha,scope=deploy-realtime-hub
-          cache-to: type=gha,mode=max,scope=deploy-realtime-hub
+  #     - uses: docker/setup-buildx-action@v4
 
-      - name: Point the app at the new image
-        run: |
-          az config set extension.use_dynamic_install=yes_without_prompt
-          az containerapp update --name "$APP" \
-            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --image "$IMAGE"
+  #     - uses: docker/build-push-action@v7
+  #       with:
+  #         context: realtime-hub
+  #         push: true
+  #         tags: ${{ env.IMAGE }}
+  #         cache-from: type=gha,scope=deploy-realtime-hub
+  #         cache-to: type=gha,mode=max,scope=deploy-realtime-hub
 
-      # A revision that won't start leaves the old one serving, so the job
-      # has to check rather than trust the update.
-      - name: Wait for the new revision
-        run: |
-          for _ in $(seq 30); do
-            read -r latest ready < <(az containerapp show --name "$APP" \
-              --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
-              --query "[properties.latestRevisionName, properties.latestReadyRevisionName]" -o tsv)
-            [ "$latest" = "$ready" ] && echo "Live: $IMAGE" && exit 0
-            sleep 10
-          done
-          echo "New revision isn't ready after 5 minutes" >&2
-          exit 1
+  #     - name: Point the app at the new image
+  #       run: |
+  #         az config set extension.use_dynamic_install=yes_without_prompt
+  #         az containerapp update --name "$APP" \
+  #           --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --image "$IMAGE"
+
+  #     # A revision that won't start leaves the old one serving, so the job
+  #     # has to check rather than trust the update.
+  #     - name: Wait for the new revision
+  #       run: |
+  #         for _ in $(seq 30); do
+  #           read -r latest ready < <(az containerapp show --name "$APP" \
+  #             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+  #             --query "[properties.latestRevisionName, properties.latestReadyRevisionName]" -o tsv)
+  #           [ "$latest" = "$ready" ] && echo "Live: $IMAGE" && exit 0
+  #           sleep 10
+  #         done
+  #         echo "New revision isn't ready after 5 minutes" >&2
+  #         exit 1

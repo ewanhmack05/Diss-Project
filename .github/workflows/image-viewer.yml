@@ -26,17 +26,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # A missing variable comes through empty, and the viewer would ship
-      # pointing at nothing rather than fall back.
-      - name: Check the settings are there
-        run: |
-          missing=0
-          for name in VITE_TILER_URL VITE_ANNOTATION_STORE_URL VITE_REALTIME_HUB_URL \
-            VITE_MESSAGING_URL VITE_KEYCLOAK_URL SWA_CLI_DEPLOYMENT_TOKEN; do
-            [ -n "${!name}" ] || { echo "$name isn't set in the production environment" >&2; missing=1; }
-          done
-          exit $missing
-
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -59,45 +48,47 @@ jobs:
   # Only from master, once the checks pass. Builds with the live services'
   # addresses, the way infra/deploy.py does, and uploads to Static Web Apps.
   # Needs the production environment set up - see infra/README.md.
-  deploy:
-    name: Deploy to Azure
-    needs: [check]
-    if: github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: production
-    env:
-      VITE_TILER_URL: ${{ vars.VITE_TILER_URL }}
-      VITE_ANNOTATION_STORE_URL: ${{ vars.VITE_ANNOTATION_STORE_URL }}
-      VITE_REALTIME_HUB_URL: ${{ vars.VITE_REALTIME_HUB_URL }}
-      VITE_MESSAGING_URL: ${{ vars.VITE_MESSAGING_URL }}
-      VITE_KEYCLOAK_URL: ${{ vars.VITE_KEYCLOAK_URL }}
-      SWA_CLI_DEPLOYMENT_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
-    defaults:
-      run:
-        working-directory: image-viewer
-    steps:
-      - uses: actions/checkout@v7
 
-      # A missing variable comes through empty, and the viewer would ship
-      # pointing at nothing rather than fall back.
-      - name: Check the settings are there
-        run: |
-          missing=0
-          for name in VITE_TILER_URL VITE_ANNOTATION_STORE_URL VITE_REALTIME_HUB_URL \
-            VITE_MESSAGING_URL VITE_KEYCLOAK_URL SWA_CLI_DEPLOYMENT_TOKEN; do
-            [ -n "${!name}" ] || { echo "$name isn't set in the production environment" >&2; missing=1; }
-          done
-          exit $missing
+  # Commented until permissions are set up for azure
+  # deploy:
+  #   name: Deploy to Azure
+  #   needs: [check]
+  #   if: github.ref == 'refs/heads/master'
+  #   runs-on: ubuntu-latest
+  #   timeout-minutes: 15
+  #   environment: production
+  #   env:
+  #     VITE_TILER_URL: ${{ vars.VITE_TILER_URL }}
+  #     VITE_ANNOTATION_STORE_URL: ${{ vars.VITE_ANNOTATION_STORE_URL }}
+  #     VITE_REALTIME_HUB_URL: ${{ vars.VITE_REALTIME_HUB_URL }}
+  #     VITE_MESSAGING_URL: ${{ vars.VITE_MESSAGING_URL }}
+  #     VITE_KEYCLOAK_URL: ${{ vars.VITE_KEYCLOAK_URL }}
+  #     SWA_CLI_DEPLOYMENT_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+  #   defaults:
+  #     run:
+  #       working-directory: image-viewer
+  #   steps:
+  #     - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: image-viewer/package-lock.json
+  #     # A missing variable comes through empty, and the viewer would ship
+  #     # pointing at nothing rather than fall back.
+  #     - name: Check the settings are there
+  #       run: |
+  #         missing=0
+  #         for name in VITE_TILER_URL VITE_ANNOTATION_STORE_URL VITE_REALTIME_HUB_URL \
+  #           VITE_MESSAGING_URL VITE_KEYCLOAK_URL SWA_CLI_DEPLOYMENT_TOKEN; do
+  #           [ -n "${!name}" ] || { echo "$name isn't set in the production environment" >&2; missing=1; }
+  #         done
+  #         exit $missing
 
-      - run: npm ci --no-audit --no-fund
+  #     - uses: actions/setup-node@v7
+  #       with:
+  #         node-version: 22
+  #         cache: npm
+  #         cache-dependency-path: image-viewer/package-lock.json
 
-      - run: npm run build
+  #     - run: npm ci --no-audit --no-fund
 
-      - run: npx --yes @azure/static-web-apps-cli deploy dist --env production
+  #     - run: npm run build
+
+  #     - run: npx --yes @azure/static-web-apps-cli deploy dist --env production
