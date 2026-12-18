@@ -1,6 +1,12 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
-type ToolId = "annotations" | "cellcount" | "rotate" | "depth" | "ruler" | "adjustments" | "realtime" | "collections" | "messages" | "gallery" | "user";
+type ToolId = "annotations" | "cellcount" | "rotate" | "depth" | "ruler" | "adjustments" | "realtime" | "collections" | "messages" | "gallery" | "ai" | "user";
+
+// A panel with groups another panel can ask to open one of.
+type GroupTool = "annotations" | "cellcount";
+
+// The tab each one lists its groups on.
+const GROUPS_TAB: Record<GroupTool, string> = { annotations: "select", cellcount: "groups" };
 
 // What each panel is called, for anything that has to name one.
 const TOOL_NAMES: Record<ToolId, string> = {
@@ -14,6 +20,7 @@ const TOOL_NAMES: Record<ToolId, string> = {
 	collections: "Collections",
 	messages: "Messages",
 	gallery: "Gallery",
+	ai: "AI",
 	user: "User",
 };
 
@@ -33,6 +40,11 @@ interface ToolbarContextValue {
 	// rather than in the panel so Present can follow the host's.
 	panelTabs: Partial<Record<ToolId, string>>;
 	setPanelTab: (id: ToolId, tab: string) => void;
+	// Brings the panel forward on its Groups tab, with that group open.
+	openGroup: (tool: GroupTool, groupId: string) => void;
+	// The group a panel's been asked to open, until it takes it.
+	groupRequest: { tool: GroupTool; groupId: string } | null;
+	takeGroupRequest: () => void;
 }
 
 const ToolbarContext = createContext<ToolbarContextValue | null>(null);
@@ -41,6 +53,7 @@ function ToolbarContextProvider({ children }: { children: ReactNode }) {
 	const [activeTools, setActiveTools] = useState<ToolId[]>([]);
 	const [panelTabs, setPanelTabs] = useState<Partial<Record<ToolId, string>>>({});
 	const [raised, setRaised] = useState<{ id: ToolId; count: number } | null>(null);
+	const [groupRequest, setGroupRequest] = useState<{ tool: GroupTool; groupId: string } | null>(null);
 
 	// A panel opens on its first tab again after being closed.
 	const forgetTab = useCallback((id: ToolId) => {
@@ -81,8 +94,20 @@ function ToolbarContextProvider({ children }: { children: ReactNode }) {
 		setPanelTabs((current) => (current[id] === tab ? current : { ...current, [id]: tab }));
 	}, []);
 
+	const openGroup = useCallback(
+		(tool: GroupTool, groupId: string) => {
+			setPanelTab(tool, GROUPS_TAB[tool]);
+			setGroupRequest({ tool, groupId });
+			raiseTool(tool);
+		},
+		[setPanelTab, raiseTool],
+	);
+	const takeGroupRequest = useCallback(() => setGroupRequest(null), []);
+
 	return (
-		<ToolbarContext.Provider value={{ activeTools, toggleTool, openTool, closeTool, raiseTool, raised, panelTabs, setPanelTab }}>
+		<ToolbarContext.Provider
+			value={{ activeTools, toggleTool, openTool, closeTool, raiseTool, raised, panelTabs, setPanelTab, openGroup, groupRequest, takeGroupRequest }}
+		>
 			{children}
 		</ToolbarContext.Provider>
 	);
@@ -96,5 +121,15 @@ function useToolbarContext(): ToolbarContextValue {
 	return context;
 }
 
-export { ToolbarContextProvider, useToolbarContext, TOOL_NAMES };
-export type { ToolId };
+// For a Groups tab: opens the group another panel asked for, once.
+function useGroupRequest(tool: GroupTool, open: (groupId: string) => void) {
+	const { groupRequest, takeGroupRequest } = useToolbarContext();
+	useEffect(() => {
+		if (groupRequest?.tool !== tool) return;
+		open(groupRequest.groupId);
+		takeGroupRequest();
+	}, [groupRequest, tool, open, takeGroupRequest]);
+}
+
+export { ToolbarContextProvider, useToolbarContext, useGroupRequest, TOOL_NAMES };
+export type { GroupTool, ToolId };

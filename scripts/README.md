@@ -539,3 +539,14 @@ it'll ask for the postgres password (the one in `annotation-store/.env`):
 ```bash
 "/c/Program Files/PostgreSQL/18/bin/psql.exe" -h localhost -U postgres -d annotationtest -f scripts/sql/counts.sql
 ```
+
+## Cell detection with CellViT++
+
+`cellvit/detect.sh` runs CellViT++ on a slide on the AMD card, in WSL, and
+`cellvit_to_app.py` turns its GeoJSON into a file the viewer imports as cell
+counts. Setup, results and why each patch is needed are in
+[cellvit/README.md](cellvit/README.md).
+
+```bash
+wsl -d Ubuntu-24.04 -- bash scripts/cellvit/detect.sh ~/slides/002.mrxs
+```

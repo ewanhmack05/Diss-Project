@@ -1,0 +1,465 @@
+diff --git a/cellvit/inference/inference_disk.py b/cellvit/inference/inference_disk.py
+index fdcab97..300b4cb 100644
+--- a/cellvit/inference/inference_disk.py
++++ b/cellvit/inference/inference_disk.py
+@@ -50,6 +50,12 @@ from cellvit.utils.logger import Logger
+ from cellvit.utils.tools import unflatten_dict
+ from cellvit.models.classifier.linear_classifier import LinearClassifier
+ 
++try:
++    # Live detection, from scripts/cellvit in the viewer's repo (detect.sh puts it on the path).
++    from live_output import LiveOutput
++except ImportError:
++    LiveOutput = None
++
+ # get the project root:
+ current_dir = os.path.dirname(os.path.abspath(__file__))
+ project_root = os.path.dirname(current_dir)
+@@ -377,7 +383,8 @@ class CellViTInference:
+                 "PYTHONPATH": project_root
+             }
+         }
+-        ray.init(num_cpus=os.cpu_count() - 2, runtime_env=runtime_env)
++        # Ray can't find GPUs that only reach WSL through DXG, so give it torch's count.
++        ray.init(num_cpus=os.cpu_count() - 2, num_gpus=torch.cuda.device_count(), runtime_env=runtime_env)
+         # workers for loading data
+         num_workers = int(3 / 4 * os.cpu_count())
+         if num_workers is None:
+@@ -385,6 +392,9 @@ class CellViTInference:
+         num_workers = int(np.clip(num_workers, 1, 4 * self.batch_size))
+         self.num_workers = num_workers
+         self.ray_actors = int(np.clip(1 / 2 * self.batch_size, 4, 8))
++        # Each actor asks Ray for 8 CPUs, so with fewer than 8 per actor only some ever start
++        # and the batches sent to the rest wait forever. Split what this machine has instead.
++        self.actor_cpus = max(1, (os.cpu_count() - 2) // self.ray_actors)
+         self.logger.info(f"Using {self.ray_actors} ray-workers")
+ 
+     def process_wsi(
+@@ -429,10 +439,33 @@ class CellViTInference:
+ 
+         # create ray actors for batch-wise postprocessing
+         batch_pooling_actors = [
+-            BatchPoolingActor.remote(postprocessor, self.run_conf)
++            BatchPoolingActor.options(num_cpus=self.actor_cpus).remote(postprocessor, self.run_conf)
+             for i in range(self.ray_actors)
+         ]
+-        call_ids = []
++        batches = 0
++
++        # Same condition as the grid realignment below, so live contours match the final ones.
++        rescale = 1.0
++        if not wsi.metadata["base_mpp"] - 0.035 <= wsi.metadata["target_patch_mpp"] <= wsi.metadata["base_mpp"] + 0.035:
++            rescale = wsi.metadata["target_patch_mpp"] / wsi.metadata["base_mpp"]
++        live = LiveOutput and LiveOutput.from_env(len(wsi_inference_dataloader), self.label_map, COLOR_DICT_CELLS, rescale)
++        results, pending = {}, {}
++
++        def harvest(wait_all=False):
++            # Takes whatever batches the actors have finished, in the order they finish.
++            while pending:
++                ready, _ = ray.wait(list(pending), num_returns=1 if wait_all else len(pending), timeout=None if wait_all else 0)
++                if not ready:
++                    return
++                for ref in ready:
++                    index = pending.pop(ref)
++                    complete, detection, tokens, positions = ray.get(ref)
++                    if not self.graph:
++                        # A token per cell, needed only for the graph file: most of the memory.
++                        tokens, positions = [], []
++                    results[index] = (complete, detection, tokens, positions)
++                    if live:
++                        live.batch(index, results[index][0])
+ 
+         with torch.no_grad():
+             pbar = tqdm.tqdm(
+@@ -452,11 +485,16 @@ class CellViTInference:
+                 call_id = batch_actor.convert_batch_to_graph_nodes.remote(
+                     predictions, metadata
+                 )
+-                call_ids.append(call_id)
++                # Collected as each finishes, and the reference dropped, so Ray's
++                # object store frees it instead of holding every batch to the end.
++                pending[call_id] = batch_num
++                batches += 1
++                harvest()
+                 pbar.update(1)
+ 
+             self.logger.info("Waiting for final batches to be processed...")
+-            inference_results = [ray.get(call_id) for call_id in call_ids]
++            harvest(wait_all=True)
++            inference_results = [results.pop(i) for i in range(batches)]
+         del pbar
+         [ray.kill(batch_actor) for batch_actor in batch_pooling_actors]
+ 
+@@ -490,11 +528,14 @@ class CellViTInference:
+         keep_idx = self._post_process_edge_cells(cell_list=cell_dict_wsi)
+         cell_dict_wsi = [cell_dict_wsi[idx_c] for idx_c in keep_idx]
+         cell_dict_detection = [cell_dict_detection[idx_c] for idx_c in keep_idx]
+-        graph_data["cell_tokens"] = [
+-            graph_data["cell_tokens"][idx_c] for idx_c in keep_idx
+-        ]
+-        graph_data["positions"] = [graph_data["positions"][idx_c] for idx_c in keep_idx]
++        if self.graph:
++            graph_data["cell_tokens"] = [
++                graph_data["cell_tokens"][idx_c] for idx_c in keep_idx
++            ]
++            graph_data["positions"] = [graph_data["positions"][idx_c] for idx_c in keep_idx]
+         self.logger.info(f"Detected cells after cleaning: {len(keep_idx)}")
++        if live:
++            live.finish(cells=len(keep_idx))
+ 
+         # reallign grid if interpolation was used (including target_mpp_tolerance)
+         if (
+@@ -636,10 +677,13 @@ class CellViTInference:
+             cell["bbox"][1][1] = cell["bbox"][1][1] * rescaling_factor
+             cell["centroid"][0] = cell["centroid"][0] * rescaling_factor
+             cell["centroid"][1] = cell["centroid"][1] * rescaling_factor
+-            cell["contour"] = [
+-                [round(c[0] * rescaling_factor), round(c[1] * rescaling_factor)]
+-                for c in cell["contour"]
+-            ]
++            if isinstance(cell["contour"], np.ndarray):
++                cell["contour"] = np.rint(cell["contour"] * rescaling_factor).astype(np.int32)
++            else:
++                cell["contour"] = [
++                    [round(c[0] * rescaling_factor), round(c[1] * rescaling_factor)]
++                    for c in cell["contour"]
++                ]
+         return cell_dict_wsi, cell_dict_detection
+ 
+     def _convert_json_geojson(
+diff --git a/cellvit/inference/inference_memory.py b/cellvit/inference/inference_memory.py
+index a411724..4abcc08 100644
+--- a/cellvit/inference/inference_memory.py
++++ b/cellvit/inference/inference_memory.py
+@@ -33,6 +33,53 @@ from pathopatch.patch_extraction.dataset import (
+ )
+ import snappy
+ from cellvit.inference.wsi_meta import load_wsi_meta
++from cellvit.config.config import COLOR_DICT_CELLS
++from cellvit.config.templates import get_template_segmentation
++import numpy as np
++import uuid
++
++
++def _contour_list(contour):
++    return contour.tolist() if hasattr(contour, "tolist") else contour
++
++
++# A whole slide is millions of cells: one ujson string of them all, and every
++# contour as Python lists, ran out of memory. These write a cell at a time.
++def _write_cells_json(path, header, cells):
++    with open(path, "w") as out:
++        out.write(ujson.dumps(header)[:-1] + ',"cells":[')
++        for i, cell in enumerate(cells):
++            if i:
++                out.write(",")
++            out.write(ujson.dumps({**cell, "contour": _contour_list(cell["contour"])}))
++        out.write("]}")
++
++
++def _write_cells_geojson(path, cells, label_map):
++    by_type = {}
++    for cell in cells:
++        by_type.setdefault(cell["type"], []).append(cell["contour"])
++    with open(path, "w") as out:
++        out.write("[")
++        for n, cell_type in enumerate(sorted(by_type)):
++            feature = get_template_segmentation()
++            feature["id"] = str(uuid.uuid4())
++            feature["geometry"]["coordinates"] = "@coordinates@"
++            feature["properties"]["classification"]["name"] = label_map[cell_type]
++            feature["properties"]["classification"]["color"] = COLOR_DICT_CELLS[cell_type]
++            head, tail = ujson.dumps(feature).split('"@coordinates@"')
++            out.write(("," if n else "") + head + "[")
++            for i, contour in enumerate(by_type[cell_type]):
++                ring = _contour_list(contour)
++                ring.append(ring[0])
++                out.write(("," if i else "") + ujson.dumps([ring]))
++            out.write("]" + tail)
++        out.write("]")
++
++try:
++    from live_output import LiveOutput
++except ImportError:
++    LiveOutput = None
+ 
+ 
+ class CellViTInferenceMemory(CellViTInference):
+@@ -136,11 +183,38 @@ class CellViTInferenceMemory(CellViTInference):
+ 
+         # create ray actors for batch-wise postprocessing
+         batch_pooling_actors = [
+-            BatchPoolingActor.remote(postprocessor, self.run_conf)
++            BatchPoolingActor.options(num_cpus=self.actor_cpus).remote(postprocessor, self.run_conf)
+             for i in range(self.ray_actors)
+         ]
+ 
+-        call_ids = []
++        batches = 0
++
++        # Same condition as the grid realignment below, so live contours match the final ones.
++        rescale = 1.0
++        if not wsi.metadata["base_mpp"] - 0.035 <= wsi.metadata["target_patch_mpp"] <= wsi.metadata["base_mpp"] + 0.035:
++            rescale = wsi.metadata["target_patch_mpp"] / wsi.metadata["base_mpp"]
++        live = LiveOutput and LiveOutput.from_env(len(wsi_inference_dataloader), self.label_map, COLOR_DICT_CELLS, rescale)
++        results, pending = {}, {}
++
++        def harvest(wait_all=False):
++            # Takes whatever batches the actors have finished, in the order they finish,
++            # and drops each reference so Ray's object store frees it.
++            while pending:
++                ready, _ = ray.wait(list(pending), num_returns=1 if wait_all else len(pending), timeout=None if wait_all else 0)
++                if not ready:
++                    return
++                for ref in ready:
++                    index = pending.pop(ref)
++                    complete, detection, tokens, positions = ray.get(ref)
++                    if not self.graph:
++                        # A token per cell, needed only for the graph file: most of the memory.
++                        tokens, positions = [], []
++                    for cell in complete:
++                        # A few hundred bytes as int32, where the lists of Python ints were ~4 KB.
++                        cell["contour"] = np.asarray(cell["contour"], dtype=np.int32)
++                    results[index] = (complete, detection, tokens, positions)
++                    if live:
++                        live.batch(index, complete)
+ 
+         self.logger.info("Extracting cells using CellViT...")
+         with torch.no_grad():
+@@ -161,12 +235,15 @@ class CellViTInferenceMemory(CellViTInference):
+                 call_id = batch_actor.convert_batch_to_graph_nodes.remote(
+                     predictions, metadata
+                 )
+-                call_ids.append(call_id)
++                pending[call_id] = batch_num
++                batches += 1
++                harvest()
+                 pbar.update(1)
+                 pbar.total = len(wsi_inference_dataloader)
+ 
+             self.logger.info("Waiting for final batches to be processed...")
+-            inference_results = [ray.get(call_id) for call_id in call_ids]
++            harvest(wait_all=True)
++            inference_results = [results.pop(i) for i in range(batches)]
+         del pbar
+         [ray.kill(batch_actor) for batch_actor in batch_pooling_actors]
+ 
+@@ -199,15 +276,20 @@ class CellViTInferenceMemory(CellViTInference):
+         # cleaning overlapping cells
+         if len(cell_dict_wsi) == 0:
+             self.logger.warning("No cells have been extracted")
++            if live:
++                live.finish(cells=0)
+             return
+         keep_idx = self._post_process_edge_cells(cell_list=cell_dict_wsi)
+         cell_dict_wsi = [cell_dict_wsi[idx_c] for idx_c in keep_idx]
+         cell_dict_detection = [cell_dict_detection[idx_c] for idx_c in keep_idx]
+-        graph_data["cell_tokens"] = [
+-            graph_data["cell_tokens"][idx_c] for idx_c in keep_idx
+-        ]
+-        graph_data["positions"] = [graph_data["positions"][idx_c] for idx_c in keep_idx]
++        if self.graph:
++            graph_data["cell_tokens"] = [
++                graph_data["cell_tokens"][idx_c] for idx_c in keep_idx
++            ]
++            graph_data["positions"] = [graph_data["positions"][idx_c] for idx_c in keep_idx]
+         self.logger.info(f"Detected cells after cleaning: {len(keep_idx)}")
++        if live:
++            live.finish(cells=len(keep_idx))
+ 
+         # reallign grid if interpolation was used (including target_mpp_tolerance)
+         if (
+@@ -230,21 +312,26 @@ class CellViTInferenceMemory(CellViTInference):
+             "cells": cell_dict_wsi,
+         }
+         if self.compression:
++            for cell in cell_dict_wsi["cells"]:
++                cell["contour"] = _contour_list(cell["contour"])
+             with open(
+                 str(self.outdir / f"{output_wsi_name}_cells.json.snappy"), "wb"
+             ) as outfile:
+                 compressed_data = snappy.compress(ujson.dumps(cell_dict_wsi, outfile))
+                 outfile.write(compressed_data)
+         else:
+-            with open(
+-                str(self.outdir / f"{output_wsi_name}_cells.json"), "w"
+-            ) as outfile:
+-                ujson.dump(cell_dict_wsi, outfile)
++            _write_cells_json(
++                str(self.outdir / f"{output_wsi_name}_cells.json"),
++                {k: v for k, v in cell_dict_wsi.items() if k != "cells"},
++                cell_dict_wsi["cells"],
++            )
+ 
+         if self.geojson:
+             self.logger.info("Converting segmentation to geojson")
+-            geojson_list = self._convert_json_geojson(cell_dict_wsi["cells"], True)
+             if self.compression:
++                for cell in cell_dict_wsi["cells"]:
++                    cell["contour"] = _contour_list(cell["contour"])
++                geojson_list = self._convert_json_geojson(cell_dict_wsi["cells"], True)
+                 with open(
+                     str(self.outdir / f"{output_wsi_name}_cells.geojson.snappy"), "wb"
+                 ) as outfile:
+@@ -253,10 +340,11 @@ class CellViTInferenceMemory(CellViTInference):
+                     )
+                     outfile.write(compressed_data)
+             else:
+-                with open(
+-                    str(str(self.outdir / f"{output_wsi_name}_cells.geojson")), "w"
+-                ) as outfile:
+-                    ujson.dump(geojson_list, outfile)
++                _write_cells_geojson(
++                    str(self.outdir / f"{output_wsi_name}_cells.geojson"),
++                    cell_dict_wsi["cells"],
++                    self.label_map,
++                )
+ 
+         cell_dict_detection = {
+             "wsi_metadata": wsi.metadata,
+diff --git a/cellvit/inference/postprocessing_cupy.py b/cellvit/inference/postprocessing_cupy.py
+index 9f8efa1..5c3c850 100644
+--- a/cellvit/inference/postprocessing_cupy.py
++++ b/cellvit/inference/postprocessing_cupy.py
+@@ -7,13 +7,12 @@
+ 
+ from typing import List, Tuple, Union
+ from torch import nn
+-import cupy as cp
+ import cv2
+ import numpy as np
+ import ray
+ import torch
+ import torch.nn.functional as F
+-from cupyx.scipy.ndimage import label
++from cellvit.utils.array_backend import cp, from_torch, label, to_numpy
+ from einops import rearrange
+ from scipy.ndimage import binary_fill_holes
+ from skimage.segmentation import watershed
+@@ -174,9 +173,9 @@ class DetectionCellPostProcessorCupy:
+                     * channel 3: Horizontal-Vertical nuclei mapping (Y)
+         """
+         predictions = predictions_.copy()
+-        predictions["nuclei_type_map"] = cp.asarray(predictions["nuclei_type_map"])
+-        predictions["nuclei_binary_map"] = cp.asarray(predictions["nuclei_binary_map"])
+-        predictions["hv_map"] = cp.asarray(predictions["hv_map"])
++        predictions["nuclei_type_map"] = from_torch(predictions["nuclei_type_map"])
++        predictions["nuclei_binary_map"] = from_torch(predictions["nuclei_binary_map"])
++        predictions["hv_map"] = from_torch(predictions["hv_map"])
+ 
+         return self._stack_pred_maps(
+             predictions["nuclei_type_map"],
+@@ -269,7 +268,7 @@ class DetectionCellPostProcessorCupy:
+         pred_inst = remap_label(self._proc_np_hv(pred_inst))
+ 
+         # return as numpy array
+-        return pred_inst, pred_type.squeeze().get()
++        return pred_inst, to_numpy(pred_type.squeeze())
+ 
+     def _proc_np_hv(
+         self, pred_inst: cp.ndarray, object_size: int = 10, ksize: int = 21
+@@ -304,8 +303,8 @@ class DetectionCellPostProcessorCupy:
+         # ensure dtype and extract individual channels
+         pred = cp.array(pred_inst, dtype=cp.float32)
+         blb_raw = pred[..., 0]
+-        h_dir_raw = pred[..., 1].get()
+-        v_dir_raw = pred[..., 2].get()
++        h_dir_raw = to_numpy(pred[..., 1])
++        v_dir_raw = to_numpy(pred[..., 2])
+ 
+         blb = cp.array(blb_raw >= 0.5, dtype=cp.int32)
+         blb = label(blb)[0]
+@@ -361,21 +360,21 @@ class DetectionCellPostProcessorCupy:
+ 
+         # Create distance map
+         dist = (1.0 - overall) * blb
+-        dist = -cv2.GaussianBlur(dist.get(), (3, 3), 0)
++        dist = -cv2.GaussianBlur(to_numpy(dist), (3, 3), 0)
+ 
+         overall = cp.array(overall >= 0.4, dtype=cp.int32)
+         marker = blb - overall
+         marker[marker < 0] = 0
+ 
+         # Apply all
+-        marker = binary_fill_holes(marker.get()).astype("uint8")
++        marker = binary_fill_holes(to_numpy(marker)).astype("uint8")
+         kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+         marker = cv2.morphologyEx(marker, cv2.MORPH_OPEN, kernel)
+         marker = label(cp.asarray(marker))[0]
+-        marker = remove_small_objects_cp(marker, min_size=object_size).get()
++        marker = to_numpy(remove_small_objects_cp(marker, min_size=object_size))
+ 
+         # Separate instances
+-        proced_pred = watershed(dist, markers=marker, mask=blb.get())
++        proced_pred = watershed(dist, markers=marker, mask=to_numpy(blb))
+ 
+         return proced_pred
+ 
+@@ -661,7 +660,8 @@ class BatchPoolingActor:
+             batch_cell_tokens = batch_cell_tokens + patch_cell_tokens
+             batch_cell_positions = batch_cell_positions + patch_cell_positions
+ 
+-        if self.detection_cell_postprocessor.classifier is not None:
++        # A batch of background patches has no cells to classify.
++        if self.detection_cell_postprocessor.classifier is not None and batch_cell_tokens:
+             batch_cell_tokens_pt = torch.stack(batch_cell_tokens)
+             updated_preds = self.detection_cell_postprocessor.classifier(
+                 batch_cell_tokens_pt
+diff --git a/cellvit/utils/array_backend.py b/cellvit/utils/array_backend.py
+new file mode 100644
+index 0000000..170cfd5
+--- /dev/null
++++ b/cellvit/utils/array_backend.py
+@@ -0,0 +1,35 @@
++# -*- coding: utf-8 -*-
++# CuPy when it imports, otherwise numpy and scipy.
++#
++# CuPy's ROCm 7 wheels need numpy 2 and this environment is pinned to numpy 1,
++# so on ROCm post-processing runs on the CPU. The model itself stays on the GPU.
++
++import numpy as np
++import torch
++
++try:
++    import cupy as cp
++    from cupyx.scipy import ndimage as ndimage_cp
++
++    def to_numpy(array):
++        return cp.asnumpy(array)
++
++    def from_torch(tensor):
++        return cp.asarray(tensor)
++
++    ON_GPU = True
++except ImportError:
++    import numpy as cp
++    from scipy import ndimage as ndimage_cp
++
++    def to_numpy(array):
++        return np.asarray(array)
++
++    def from_torch(tensor):
++        if isinstance(tensor, torch.Tensor):
++            return tensor.detach().float().cpu().numpy()
++        return np.asarray(tensor)
++
++    ON_GPU = False
++
++label = ndimage_cp.label
+diff --git a/cellvit/utils/tools.py b/cellvit/utils/tools.py
+index caee7e5..5328c4c 100644
+--- a/cellvit/utils/tools.py
++++ b/cellvit/utils/tools.py
+@@ -11,11 +11,10 @@ import sys
+ from pathlib import Path
+ from typing import List, Union
+ 
+-import cupy as cp
+ import numpy as np
+ import pandas as pd
+ 
+-from cupyx.scipy import ndimage as ndimage_cp
++from cellvit.utils.array_backend import cp, ndimage_cp
+ from scipy import ndimage
+ 
+ 

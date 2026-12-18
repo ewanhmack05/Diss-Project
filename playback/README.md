@@ -73,6 +73,18 @@ sharp for 10 slice steps, then the 3D view's frame rate still and with the cut
 moving. The arithmetic is in `lib/measure.js`, tested. Results are in
 [zstack.md](../docs/zstack.md#9-phases).
 
+## Measuring AI outlines
+
+```bash
+node measure-ai.js PATH/TO/003_cells_for_app.geojson
+node measure-ai.js FILE --url http://localhost:5174 --slide 003 --at 61598,-94502
+```
+
+Loads a whole run into the AI panel as Sam, then prints the time until drawn
+for zoom steps and pans, the frame rate while dragging zoomed in and out, and
+the memory used. Results are in
+[live-detection.md](../docs/live-detection.md#in-the-viewer).
+
 ## What "everything" means
 
 [`lib/coverage.js`](lib/coverage.js) lists every feature, from reading the

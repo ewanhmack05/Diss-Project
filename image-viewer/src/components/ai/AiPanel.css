@@ -1,0 +1,169 @@
+.ai-panel {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+}
+
+.ai-head {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.6em;
+	padding: 0.75em 0.9em;
+	border-bottom: 1px solid var(--panel-line);
+}
+
+.ai-head .pn-meta {
+	white-space: normal;
+}
+
+.ai-runs {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.ai-run {
+	display: flex;
+	flex-direction: column;
+	gap: 0.45em;
+	padding: 0.6em 0.9em 0.8em 0.5em;
+	border-bottom: 1px solid var(--panel-line);
+}
+
+/* Off runs fade back, so what's on the slide stands out. */
+.ai-run:not(.on) > :not(.ai-run-top) {
+	opacity: 0.6;
+}
+
+.ai-run-top {
+	display: flex;
+	align-items: center;
+	gap: 0.3em;
+}
+
+.ai-run-name {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: baseline;
+	gap: 0.6em;
+}
+
+.ai-status {
+	font-size: 0.85em;
+	color: var(--panel-text-3);
+}
+
+.ai-status-running {
+	color: var(--panel-accent);
+}
+
+.ai-status-failed {
+	color: var(--panel-danger, #e5484d);
+}
+
+.ai-facts {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 0.15em 0.8em;
+	margin: 0 0 0 0.4em;
+	font-size: 0.9em;
+}
+
+.ai-facts dt {
+	color: var(--panel-text-3);
+}
+
+.ai-facts dd {
+	min-width: 0;
+	margin: 0;
+	color: var(--panel-text-2);
+}
+
+.ai-file {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.ai-progress {
+	height: 0.35em;
+	margin-left: 0.4em;
+	overflow: hidden;
+	background: var(--panel-raised);
+	border-radius: 999px;
+}
+
+.ai-progress > span {
+	display: block;
+	height: 100%;
+	background: var(--panel-accent);
+	transition: width 0.3s;
+}
+
+.ai-classes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.2em 0.9em;
+	margin: 0 0 0 0.4em;
+	padding: 0;
+	list-style: none;
+	font-size: 0.9em;
+}
+
+.ai-classes li {
+	display: flex;
+	align-items: center;
+	gap: 0.35em;
+}
+
+.ai-swatch {
+	width: 0.7em;
+	height: 0.7em;
+	flex: none;
+	border-radius: 50%;
+}
+
+.ai-counts,
+.ai-latency,
+.ai-run > .pn-note {
+	margin: 0 0 0 0.4em;
+	white-space: normal;
+}
+
+.ai-latency {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.3em 0.8em;
+}
+
+.ai-link {
+	padding: 0;
+	font: inherit;
+	color: var(--panel-accent);
+	background: none;
+	border: 0;
+	cursor: pointer;
+}
+
+.ai-link:hover {
+	text-decoration: underline;
+}
+
+.ai-open {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em;
+	margin-left: 0.4em;
+}
+
+.ai-open .pn-btn {
+	flex: 1;
+	white-space: nowrap;
+}

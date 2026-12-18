@@ -41,6 +41,8 @@ import { MessagingContextProvider } from "./context/MessagingContext";
 import { AnnotationGroupContextProvider } from "./context/AnnotationGroupContext";
 import { AnnotationSelectContextProvider } from "./context/AnnotationSelectContext";
 import { LayersContextProvider } from "./context/LayersContext";
+import { AiRunsContextProvider } from "./context/AiRunsContext";
+import AiPanel from "./components/ai/AiPanel";
 import { useClearPickedOnLeave } from "./components/annotation/Select/useClearPickedOnLeave";
 import InviteGate from "./components/realtime/InviteGate";
 import Toolbar, { type ToolName } from "./components/toolbar/Toolbar";
@@ -167,17 +169,19 @@ function App({ source, tilerServiceUrl, annotationStoreUrl, realtimeHubUrl, mess
 																											<SharedCountContextProvider>
 																												<MessagingContextProvider baseUrl={messagingUrl}>
 																													<LayersContextProvider>
-																														<ShortcutWheelContextProvider baseUrl={annotationStoreUrl}>
-																															<GalleryViewContextProvider baseUrl={annotationStoreUrl}>
-																																<MessagesViewContextProvider baseUrl={annotationStoreUrl}>
-																																	<ViewerShell
-																																		fontSize={options?.fontSize}
-																																		tools={options?.tools}
-																																		storeUrl={annotationStoreUrl}
-																																	/>
-																																</MessagesViewContextProvider>
-																															</GalleryViewContextProvider>
-																														</ShortcutWheelContextProvider>
+																														<AiRunsContextProvider hubUrl={realtimeHubUrl}>
+																															<ShortcutWheelContextProvider baseUrl={annotationStoreUrl}>
+																																<GalleryViewContextProvider baseUrl={annotationStoreUrl}>
+																																	<MessagesViewContextProvider baseUrl={annotationStoreUrl}>
+																																		<ViewerShell
+																																			fontSize={options?.fontSize}
+																																			tools={options?.tools}
+																																			storeUrl={annotationStoreUrl}
+																																		/>
+																																	</MessagesViewContextProvider>
+																																</GalleryViewContextProvider>
+																															</ShortcutWheelContextProvider>
+																														</AiRunsContextProvider>
 																													</LayersContextProvider>
 																												</MessagingContextProvider>
 																											</SharedCountContextProvider>
@@ -257,6 +261,7 @@ function ViewerShell({ fontSize, tools, storeUrl }: ViewerShellProps) {
 		"adjustments-panel": createRef<HTMLDivElement>(),
 		realtime: createRef<HTMLDivElement>(),
 		collections: createRef<HTMLDivElement>(),
+		"ai-panel": createRef<HTMLDivElement>(),
 		messages: createRef<HTMLDivElement>(),
 		"gallery-panel": createRef<HTMLDivElement>(),
 		"user-panel": createRef<HTMLDivElement>(),
@@ -280,6 +285,7 @@ function ViewerShell({ fontSize, tools, storeUrl }: ViewerShellProps) {
 		{ id: "adjustments-panel", title: "Adjustments", tool: "adjustments", content: <AdjustmentsPanel /> },
 		{ id: "realtime", title: "Collaboration", tool: "realtime", content: <RealTimePanel /> },
 		{ id: "collections", title: "Collections", tool: "collections", content: <CollectionsPanel /> },
+		{ id: "ai-panel", title: "AI", tool: "ai", content: <AiPanel /> },
 		{ id: "messages", title: "Messages", tool: "messages", content: <MessagesPanel /> },
 		{
 			id: "gallery-panel",

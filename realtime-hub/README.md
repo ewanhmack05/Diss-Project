@@ -33,6 +33,7 @@ someone joins. People reconnect by themselves and load what's saved.
 | Shared text                  | `SlideRooms`, one doc per box | Raw Yjs updates for a label or notes box being edited, so someone joining late catches up                        | When the last person closes the box. What's kept is what the viewer saved to annotation-store      |
 | A comparison or shared count | `SlideRooms`, on the room     | Who's counting, and their dots until they're revealed                                                            | When it's finished, or the room empties. A shared count is saved as a cell count, under the host   |
 | Who's online                 | `OnlineUsers`                 | Which users have a connection, for the Users tab                                                                 | When they disconnect                                                                               |
+| Live detection runs          | `DetectionStore`              | The last few runs per slide and their batches, up to a cap, for late watchers                                    | When newer runs push them out, or the hub restarts                                                 |
 
 More than one copy can't run, since each would have its own rooms - see
 [Notes](#notes).
@@ -386,6 +387,24 @@ type MessageWaiting = { conversationId: string; messageId: string };
   the username - the same as the token's `name`.
 - **`sessionId` is shown to everyone** - it's only a collection id;
   getting into the room still needs annotation-store to say yes.
+
+## Detections
+
+Live cell detection: CellViT++ batches posted in by a relay as they finish,
+pushed to everyone watching that slide. The contract is
+[docs/live-detection.md](../docs/live-detection.md).
+
+- `POST /detections/runs`, `/runs/{runId}/batches` and `/runs/{runId}/finish`
+  take no sign-in, just `X-Detection-Key` matching `Detections:IngestKey`.
+  Without that setting they answer 404. Batches can be up to 8 MB.
+- `/hubs/detections` has the same sign-in as `/hubs/slides`. `Watch(slideId)`
+  returns the slide's runs, newest first; `Unwatch(slideId)` leaves.
+- A slide keeps its last `Detections:MaxRunsPerSlide` runs (default 5), and
+  each keeps up to `Detections:MaxBacklogPoints` coordinates of batches
+  (default 5,000,000) for late watchers.
+- Each run is logged when it starts and finishes, with its median detect to
+  hub time, and every batch goes in the `detections.batch.latency`
+  histogram (meter `RealtimeHub.Detections`).
 
 ## HTTP
 

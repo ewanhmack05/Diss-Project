@@ -7,6 +7,7 @@ import cellcountIconSvg from "../../icons/cellcount.svg?raw";
 import collectionsIconSvg from "../../icons/collections.svg?raw";
 import depthIconSvg from "../../icons/depth.svg?raw";
 import galleryIconSvg from "../../icons/gallery.svg?raw";
+import aiIconSvg from "../../icons/ai.svg?raw";
 import messagesIconSvg from "../../icons/messages.svg?raw";
 import realtimeIconSvg from "../../icons/realtime.svg?raw";
 import rotateIconSvg from "../../icons/rotate.svg?raw";
@@ -32,6 +33,7 @@ const PANEL_ICONS: Record<ToolId, string> = {
 	messages: messagesIconSvg,
 	gallery: galleryIconSvg,
 	user: userIconSvg,
+	ai: aiIconSvg,
 };
 
 interface WheelFaceProps {

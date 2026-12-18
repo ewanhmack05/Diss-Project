@@ -290,6 +290,13 @@ function roiBoxStyle(): Style {
 	});
 }
 
+// Cell outlines laid over the slide from a file, in their class's colour.
+// Thin, so the tissue under them still shows.
+const cellOverlayFlatStyle: FlatStyle = {
+	"stroke-color": ["get", "colour"],
+	"stroke-width": 1.5,
+};
+
 // GPU version of roiBoxStyle above.
 const roiBoxFlatStyle: FlatStyle = {
 	"stroke-color": ROI_BOX_COLOUR,
@@ -578,6 +585,7 @@ export {
 	cellCountDotFlatStyle,
 	roiBoxStyle,
 	roiBoxFlatStyle,
+	cellOverlayFlatStyle,
 	rulerStyle,
 	rulerSketchStyle,
 	remoteViewportStyle,

@@ -1,3 +1,4 @@
+import { useGroupRequest } from "../../../context/ToolbarContext";
 import { useState } from "react";
 import { useCellCountGroupContext } from "../../../context/CellCountGroupContext";
 import { useCellCountStoreContext } from "../../../context/CellCountStoreContext";
@@ -88,6 +89,7 @@ function CountGroupsTab({ picks, onSaved }: { picks: CountPicks; onSaved: () => 
 	const confirmDelete = useDeleteGroup();
 	const sendGroup = useSendGroup();
 	const [pageOf, setPageOf] = useState<string | null>(null);
+	useGroupRequest("cellcount", setPageOf);
 
 	const pageGroup = groups.find((g) => g.id === pageOf);
 	if (pageGroup) return <CountGroupPage group={pageGroup} onBack={() => setPageOf(null)} onShow={onSaved} />;

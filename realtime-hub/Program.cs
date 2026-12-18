@@ -4,6 +4,7 @@ using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using RealtimeHub.Auth;
+using RealtimeHub.Detections;
 using RealtimeHub.Presence;
 using RealtimeHub.Slides;
 using Scalar.AspNetCore;
@@ -18,6 +19,14 @@ builder.Services.AddSingleton<OnlineUsers>();
 builder.Services.AddHttpClient(KeycloakUserDirectory.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IUserDirectory, KeycloakUserDirectory>();
+// Live cell detection - see Detections/ and docs/live-detection.md.
+builder.Services.AddSingleton(services =>
+{
+    var config = services.GetRequiredService<IConfiguration>();
+    return new DetectionStore(services.GetRequiredService<TimeProvider>(),
+        config.GetValue("Detections:MaxBacklogPoints", DetectionStore.DefaultMaxBacklogPoints),
+        config.GetValue("Detections:MaxRunsPerSlide", DetectionStore.DefaultMaxRunsPerSlide));
+});
 // Turning your own account off - see Auth/AccountDeactivation.cs.
 builder.Services.AddSingleton<IAccountDeactivation, KeycloakAccountDeactivation>();
 // Who's in which session lives in annotation-store - see Slides/SessionAccess.cs.
@@ -75,6 +84,7 @@ builder.Services.AddOpenTelemetry()
         metrics.AddAspNetCoreInstrumentation()
             .AddMeter("System.Runtime")
             .AddMeter("Microsoft.AspNetCore.Http.Connections")
+            .AddMeter("RealtimeHub.Detections")
             .AddOtlpExporter((_, reader) =>
                 reader.PeriodicExportingMetricReaderOptions.ExportIntervalMilliseconds = 5000);
         if (consoleTelemetry) metrics.AddConsoleExporter();
@@ -101,6 +111,9 @@ app.MapHub<SlideHub>("/hubs/slides").RequireAuthorization(GuestTokens.SlideHubPo
 app.MapGuests();
 app.MapHub<PresenceHub>("/hubs/presence");
 app.MapAccountEndpoints();
+// Same sign-in as /hubs/slides, so guests can watch too.
+app.MapHub<DetectionHub>("/hubs/detections").RequireAuthorization(GuestTokens.SlideHubPolicy);
+app.MapDetections();
 
 // Read-only look at who's connected - handy from Scalar/curl while testing.
 // Development only, and open, since they're just for poking at.
