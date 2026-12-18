@@ -71,8 +71,10 @@ locals {
       env     = local.cors
       secrets = {}
     }
+    # Putting 20,000 deleted rows back took it to 491MiB of 512 and it was
+    # killed on the next request. Memory only comes paired with CPU.
     annotation-store = {
-      cpu     = 0.25, memory = "0.5Gi", min = 0
+      cpu     = 0.5, memory = "1Gi", min = 0
       env     = merge(local.cors, local.metadata)
       secrets = merge(local.guest_key, { ConnectionStrings__AnnotationStore = "${local.db_login};Database=annotationstore" })
     }

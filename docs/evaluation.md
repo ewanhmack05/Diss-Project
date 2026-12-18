@@ -38,8 +38,10 @@ deployed site, from the same laptop over home broadband.
    about 130ms against 70ms locally. Collision rates came out the same as locally, to
    within how much runs vary. Two things are new. The first visit after a quiet spell
    waits tens of seconds, since the store and tiler scale to zero. And the small database
-   is the limit for big rollbacks: undoing a delete of 10,000 rows ran past the store's
-   30-second database timeout and failed, where locally 20,000 took 7 seconds.
+   is the limit for big rollbacks: undoing a delete of 20,000 rows takes 78 seconds, where
+   locally it took 7. At first 10,000 failed on the store's 30-second database timeout;
+   with a longer limit both sizes go through, and with the store at 1Gi rather than
+   512MiB it stays up afterwards.
 
 ## Two people changing the same thing
 
@@ -525,14 +527,50 @@ Working it out took 1,191ms from what's there now (35,000 entries) and 666ms fro
 
 - **Undoing a delete is what doesn't scale here.** Putting 5,000 whole rows back took 16.5
   seconds, against 7.2 for 20,000 locally - about 3.3ms a row.
-- **Past about 9,000 deleted rows, undoing it can fail.** The restore is one statement under
-  the store's 30-second database timeout, so at 3.3ms a row it runs out at about 9,000 -
-  with Postgres as loaded as it was here (see the next point).
-  Undoing deletes of 10,000 and 20,000 rows both came back as a 500 - the second about 40
-  seconds after the request - in runs that had to be stopped. Nothing's half done, since
-  the transaction rolls back, but the rows stay deleted and the person only sees an error.
-  The viewer sends up to 20,000 rows in one go (`MAX_BULK_IDS`), so this can be reached
-  from the app.
+- **Past about 9,000 deleted rows, undoing it failed at first.** The restore is one
+  statement under the store's 30-second database timeout, so at 3.3ms a row it ran out at
+  about 9,000. Undoing deletes of 10,000 and 20,000 rows both came back as a 500 - the
+  second about 40 seconds after the request. Nothing's half done, since the transaction
+  rolls back, but the rows stay deleted and the person only sees an error. The viewer
+  sends up to 20,000 rows in one go (`MAX_BULK_IDS`), so this can be reached from the app.
+- **With a longer limit, both sizes go through.** Rollbacks now get 200 seconds a database
+  command (`Rollback:CommandTimeoutSeconds`), under the ingress's 240. The first build
+  only gave that to EF's commands; putting the rows back is a raw Npgsql insert, so 10,000
+  still stopped at 32 seconds, now as a 503 saying nothing changed. With the raw insert
+  and its history's `COPY` given the limit too, one run of each, in
+  `hosted-rollback-big.json`:
+
+  | Rows changed | Change undone | Time |
+  | --- | --- | --- |
+  | 10,000 | Recolour undone | 3,750ms |
+  | 10,000 | Delete undone | 37,690ms |
+  | 20,000 | Recolour undone | 6,587ms |
+  | 20,000 | Delete undone | 78,056ms |
+
+  About 3.8ms a row, in line with the 5,000-row run. Working out the rollback took 3.0
+  seconds from what's there now (60,000 entries) and 2.5 from a snapshot.
+- **20,000 rows back runs the store out of memory.** Its memory went from 204MiB to
+  491MiB of its 512MiB over the 20,000-row restore and stayed there, and on the next
+  rollback the container was killed (exit code 137) and started again - the script saw a
+  503 after 569ms. Working one out holds what's there now and what it was, 20,000 rows
+  each, and the restore's 20,000 rows go to Postgres as one parameter. So on this sizing
+  the limit for undoing a delete is memory, somewhere between 10,000 and 20,000 rows,
+  rather than time.
+- **At 1Gi it holds.** With the store at 0.5 CPU and 1Gi in `infra/apps.tf` - about 3p
+  more an hour while it's running, since it scales to zero - the same run did all 12, 3
+  of each, with no restarts. Its memory peaked at 525MiB of 1,024MiB:
+
+  | Rows changed | Change undone | Median | Fastest | Slowest |
+  | --- | --- | --- | --- | --- |
+  | 10,000 | Recolour undone | 2,573ms | 2,518ms | 2,861ms |
+  | 10,000 | Delete undone | 42,712ms | 41,223ms | 49,324ms |
+  | 20,000 | Recolour undone | 5,188ms | 4,747ms | 5,753ms |
+  | 20,000 | Delete undone | 84,036ms | 71,418ms | 84,057ms |
+
+  The extra CPU makes working it out and undoing recolours a fifth to a third quicker (1.9
+  seconds from what's there now, 1.7 from a snapshot), but not putting deleted rows back,
+  which is Postgres's work - 84 seconds for 20,000 is a little over a third of the
+  ingress's 240.
 - **The same restore was 5 times quicker earlier in the day.** In a run at 13:01 the
   history has 5,000 deleted rows put back in about 3 seconds; by the run above Postgres was
   using all its disk reads. These runs had added about 1.2GB of history to a server with
@@ -541,7 +579,7 @@ Working it out took 1,191ms from what's there now (35,000 entries) and 666ms fro
   this tier a rollback's time depends on what else has filled the database, and the
   numbers above are from a server under that load.
 
-Data on the failures, with the times from the store's history and log, is in
+Data on the first failures, with the times from the store's history and log, is in
 `hosted-rollback-limits.json`.
 
 ### Starting from cold
@@ -628,6 +666,7 @@ python scripts/seed_stress.py --store $store --tiler $tiler --keycloak "$kc/auth
 python scripts/time_api.py --store $store --keycloak "$kc/auth" --username sim0 --json hosted-reads.json
 python scripts/time_tiles.py --tiler $tiler --skip 5 --json hosted-tiles.json
 python scripts/time_rollback.py --store $store --keycloak "$kc/auth" --username sim0 --rows 5000 --sizes 1 1000 5000 --repeats 5 --wait 300 --json hosted-rollback.json
+python scripts/time_rollback.py --store $store --keycloak "$kc/auth" --username sim0 --rows 20000 --rounds 2 --sizes 10000 20000 --repeats 3 --wait 300 --json hosted-rollback-big.json
 ```
 
 Each run of `time_tiles.py` should `--skip` the screens earlier runs loaded, or the first

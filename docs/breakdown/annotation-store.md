@@ -639,8 +639,10 @@ flowchart LR
   - Annotations are rebuilt in the database with `jsonb_populate_record`, the
     same as a change set's restore, so shapes don't come through the app.
   - Both get 200 seconds a command (`Rollback__CommandTimeoutSeconds`), not
-    Npgsql's 30. On the hosted B1ms a delete of 20,000 undone takes about a
-    minute, and Container Apps' ingress gives up at 240 seconds. If it still
+    Npgsql's 30. On the hosted B1ms a delete of 20,000 undone takes 78
+    seconds, and Container Apps' ingress gives up at 240. The raw insert and
+    the history `COPY` are set from the context's timeout, since Npgsql
+    commands made by hand don't pick it up. If it still
     runs out it's a 503 saying nothing's changed - the transaction rolls back -
     and `annotation_store.rollback_timeouts` counts it.
 - **Snapshots** (`History/Snapshots.cs`, `history.Snapshots`). What can change

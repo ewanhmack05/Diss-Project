@@ -181,6 +181,8 @@ public static class HistoryLog
         await using var copy = await connection.BeginBinaryImportAsync(
             """COPY history."Entries" ("ChangeSetId", "CollectionId", "Entity", "EntityId", "Op", "Before", "After") FROM STDIN (FORMAT BINARY)""",
             cancellationToken);
+        // Npgsql's 30s otherwise, whatever the context was given.
+        if (db.Database.GetCommandTimeout() is { } seconds) copy.Timeout = TimeSpan.FromSeconds(seconds);
         foreach (var entry in entries)
         {
             await copy.StartRowAsync(cancellationToken);

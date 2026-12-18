@@ -1,0 +1,160 @@
+{
+  "what": "time_rollback.py --rows 20000 --rounds 2 --sizes 10000 20000 --repeats 3 against the hosted store, on three builds. The first two stopped at their first failure, so each of their rows is one run.",
+  "measured": "2026-12-17",
+  "longer_limit_ef_only": {
+    "build": "cd71710 - Rollback:CommandTimeoutSeconds 200, but only EF's commands got it",
+    "result": {
+      "rows": 20000,
+      "comparison": {
+        "from_now_entries": 60000,
+        "from_snapshot_entries": 20000,
+        "from_now_ms": 3529.231599997729,
+        "from_snapshot_ms": 2812.3013000003994,
+        "times_faster": 1.254926561388436
+      },
+      "rollbacks": [
+        {
+          "rows": 10000,
+          "what": "recolour",
+          "ms": 5359.453100001701,
+          "fastest": 5359.453100001701,
+          "slowest": 5359.453100001701,
+          "runs": 1
+        }
+      ],
+      "failed": {
+        "rows": 10000,
+        "what": "delete",
+        "status": 503,
+        "after_ms": 31969.549699999334
+      }
+    }
+  },
+  "longer_limit_everywhere": {
+    "build": "cd71710 plus the raw insert and COPY getting the same limit (revision --0000003)",
+    "started": "22:36:43Z",
+    "result": {
+      "rows": 20000,
+      "comparison": {
+        "from_now_entries": 60000,
+        "from_snapshot_entries": 20000,
+        "from_now_ms": 3003.9098000015656,
+        "from_snapshot_ms": 2467.487300000357,
+        "times_faster": 1.2173962556974987
+      },
+      "rollbacks": [
+        {
+          "rows": 10000,
+          "what": "recolour",
+          "ms": 3750.1355999993393,
+          "fastest": 3750.1355999993393,
+          "slowest": 3750.1355999993393,
+          "runs": 1
+        },
+        {
+          "rows": 10000,
+          "what": "delete",
+          "ms": 37690.17680000252,
+          "fastest": 37690.17680000252,
+          "slowest": 37690.17680000252,
+          "runs": 1
+        },
+        {
+          "rows": 20000,
+          "what": "recolour",
+          "ms": 6587.083399997937,
+          "fastest": 6587.083399997937,
+          "slowest": 6587.083399997937,
+          "runs": 1
+        },
+        {
+          "rows": 20000,
+          "what": "delete",
+          "ms": 78055.95750000066,
+          "fastest": 78055.95750000066,
+          "slowest": 78055.95750000066,
+          "runs": 1
+        }
+      ],
+      "failed": {
+        "rows": 10000,
+        "what": "recolour",
+        "status": 503,
+        "after_ms": 568.9445999996678
+      }
+    }
+  },
+  "after_the_20000_restore": {
+    "store_memory_mib_max_per_minute": {
+      "22:50": 204,
+      "22:51": 375,
+      "22:52": 412,
+      "22:53": 491
+    },
+    "container_memory_mib": 512,
+    "killed_at": "22:53:21Z",
+    "exit_code": 137,
+    "seen_by_the_script": "503 after 569ms on the next rollback, while the container started again"
+  },
+  "store_at_1gi": {
+    "build": "the same image at 0.5 CPU and 1Gi (revision --0000004)",
+    "started": "2026-12-18T11:40:39Z",
+    "ended": "2026-12-18T11:55:53Z",
+    "result": {
+      "rows": 20000,
+      "comparison": {
+        "from_now_entries": 60000,
+        "from_snapshot_entries": 20000,
+        "from_now_ms": 1923.2425000082003,
+        "from_snapshot_ms": 1748.6241000005975,
+        "times_faster": 1.0998604560051204
+      },
+      "rollbacks": [
+        {
+          "rows": 10000,
+          "what": "recolour",
+          "ms": 2573.2365000003483,
+          "fastest": 2517.987400002312,
+          "slowest": 2861.479400002281,
+          "runs": 3
+        },
+        {
+          "rows": 10000,
+          "what": "delete",
+          "ms": 42711.93740000308,
+          "fastest": 41223.29150000587,
+          "slowest": 49324.121199999354,
+          "runs": 3
+        },
+        {
+          "rows": 20000,
+          "what": "recolour",
+          "ms": 5187.992399994982,
+          "fastest": 4747.467099994537,
+          "slowest": 5752.664300001925,
+          "runs": 3
+        },
+        {
+          "rows": 20000,
+          "what": "delete",
+          "ms": 84035.98690000945,
+          "fastest": 71418.01670000132,
+          "slowest": 84056.57099999371,
+          "runs": 3
+        }
+      ],
+      "failed": null
+    },
+    "store_memory_mib_max_per_minute": {
+      "11:48": 208,
+      "11:49": 444,
+      "11:50": 513,
+      "11:51": 525,
+      "11:52": 391,
+      "11:53": 514,
+      "11:54": 516
+    },
+    "container_memory_mib": 1024,
+    "restarts": 0
+  }
+}

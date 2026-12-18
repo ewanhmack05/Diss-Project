@@ -383,6 +383,8 @@ public static class CollectionRollback
         var connection = (NpgsqlConnection)db.Database.GetDbConnection();
         await using var command = connection.CreateCommand();
         command.Transaction = (NpgsqlTransaction)db.Database.CurrentTransaction!.GetDbTransaction();
+        // A raw command doesn't pick up AllowLonger by itself.
+        if (db.Database.GetCommandTimeout() is { } seconds) command.CommandTimeout = seconds;
         command.CommandText = $$"""
             INSERT INTO "Annotations"
             SELECT (jsonb_populate_record(NULL::"Annotations", e."Before" || t.columns::jsonb || {{NameCatchUp.KnownNameSql}})).*

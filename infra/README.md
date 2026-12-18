@@ -117,6 +117,18 @@ Container Apps environment is made again.
 `deploy.py` builds every image again from your checkout, so run it from an
 up to date master or it'll put older code back.
 
+`image_tag.auto.tfvars` (not committed) is one tag for all four images. If you
+push one service by hand and point its app at it with `az containerapp
+update`, the next `terraform apply` puts the old one back. Copy the other
+three to the same tag first, which changes nothing that runs, then set
+`image_tag` to it:
+
+```powershell
+$registry = terraform -chdir=infra output -raw registry
+$old = "20261216210314"; $new = "20261218123516"
+foreach ($s in "realtime-hub", "messaging", "tiler") { az acr import --name $registry --source "$registry.azurecr.io/diss-${s}:$old" --image "diss-${s}:$new" --force }
+```
+
 ## Tests
 
 ```powershell

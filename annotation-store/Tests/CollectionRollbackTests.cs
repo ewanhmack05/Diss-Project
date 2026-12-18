@@ -623,4 +623,35 @@ public class CollectionRollbackTests : IClassFixture<CellCountApiFactory>
         Assert.Equal(HttpStatusCode.OK, (await RollBackAsync(alice, add)).StatusCode);
         Assert.Single(await WithDbAsync(db => db.Annotations.Where(r => r.CollectionId == id).ToListAsync()));
     }
+
+    // Putting deleted rows back is a raw Npgsql command, which doesn't get the
+    // context's timeout on its own - hosted it gave up at Npgsql's 30s with
+    // the longer limit set. Held up here at that insert: another transaction
+    // has given a row in a different collection the deleted row's id.
+    [PostgresFact]
+    public async Task PuttingDeletedRowsBack_GetsTheRollbackTimeout()
+    {
+        using var impatient = _factory.WithWebHostBuilder(builder => builder.UseSetting(CollectionRollback.TimeoutSetting, "1"));
+        var alice = TestAuthHandler.As(impatient.CreateClient(), "alice", "User alice");
+        var id = await OwnAsync(alice);
+        var (a, add) = await AddAsync(alice, id, "a");
+        ChangeSetOf(await alice.DeleteAsync($"/annotations/{a.Id}"));
+        var (other, _) = await AddAsync(alice, await OwnAsync(alice), "other");
+
+        using var scope = _factory.Services.CreateScope();
+        var holder = scope.ServiceProvider.GetRequiredService<AnnotationDbContext>();
+        await using (var held = await holder.Database.BeginTransactionAsync())
+        {
+            await holder.Database.ExecuteSqlAsync($"""UPDATE "Annotations" SET "Id" = {a.Id} WHERE "Id" = {other.Id}""");
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            var response = await RollBackAsync(alice, add);
+
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            Assert.InRange(timer.Elapsed.TotalSeconds, 0.5, 20);
+            await held.RollbackAsync();
+        }
+
+        Assert.Empty(await WithDbAsync(db => db.Annotations.Where(r => r.CollectionId == id).ToListAsync()));
+        Assert.Equal(HttpStatusCode.OK, (await RollBackAsync(alice, add)).StatusCode);
+    }
 }
