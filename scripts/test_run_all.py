@@ -17,6 +17,7 @@ from run_all import (
     Runner,
     Step,
     choose,
+    detect_step,
     is_ready,
     lookup,
     network_address,
@@ -150,6 +151,16 @@ class Planning(unittest.TestCase):
 
     def test_with_ports_leaves_the_rest_alone(self):
         self.assertEqual([s.port for s in SERVICES], [s.port for s in with_ports(SERVICES, http=False)])
+
+
+class Detection(unittest.TestCase):
+    def test_the_runner_is_only_started_when_asked_and_has_nothing_to_wait_for(self):
+        self.assertFalse(parse_args([]).detect)
+        self.assertTrue(parse_args(["--detect"]).detect)
+        repo = Path(__file__).resolve().parent.parent
+        step = detect_step(repo)
+        self.assertEqual([], step.services)
+        self.assertTrue((repo / step.command[-1]).is_file())
 
 
 class DockerPlanning(unittest.TestCase):

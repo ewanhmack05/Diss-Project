@@ -11,7 +11,7 @@ Run with the CellViT++ environment's Python, which has openslide:
     python scripts/cellvit_to_app.py SLIDE.mrxs IN.geojson OUT.geojson [--run KEY=VALUE ...]
 
 --run adds what the viewer shows about the run (runId, model, classifier,
-startedAt, finishedAt) as the collection's "run" member.
+startedAt, finishedAt, area) as the collection's "run" member.
 """
 
 import argparse
@@ -156,11 +156,11 @@ def convert(text, out, dx, dy, run=None, tolerance=0):
 
 
 def run_member(pairs):
-    """KEY=VALUE pairs as a dict, numbers as numbers."""
+    """KEY=VALUE pairs as a dict, numbers as numbers and lists as lists."""
     run = {}
     for pair in pairs:
         key, _, value = pair.partition("=")
-        run[key] = int(value) if value.isdigit() else value
+        run[key] = int(value) if value.isdigit() else json.loads(value) if value.startswith("[") else value
     return run
 
 

@@ -1,18 +1,28 @@
 import { useEffect, useRef, useState } from "react";
-import { useAiRunsContext } from "../../context/AiRunsContext";
+import { useAiRunsContext, type LiveStatus } from "../../context/AiRunsContext";
+import { useAuthContext } from "../../context/AuthContext";
 import { useCollectionContext } from "../../context/CollectionContext";
+import { useSliceContext } from "../../context/SliceContext";
 import { useToastContext } from "../../context/ToastContext";
 import { useToolbarContext } from "../../context/ToolbarContext";
 import Icon from "../../icons/Icon";
 import eyeSvg from "../../icons/eye.svg?raw";
 import eyeOffSvg from "../../icons/eye-off.svg?raw";
 import closeSvg from "../../icons/close.svg?raw";
+import chevronDownSvg from "../../icons/chevron-down.svg?raw";
+import chevronRightSvg from "../../icons/chevron-right.svg?raw";
 import { parseImport } from "../collections/collectionGeoJson";
 import { useCollectionFiles } from "../collections/useCollectionFiles";
+import AreaRunForm from "./AreaRunForm";
+import { ALL_OUTLINES_MAX } from "./aiTiles";
 import {
+	byModel,
 	cellsIn,
+	cellsOn,
+	countOf,
 	groupName,
 	latency,
+	missing,
 	progress,
 	runAsImport,
 	timeLeft,
@@ -37,10 +47,12 @@ const ms = (n: number | null) => (n === null ? "-" : `${Math.round(n)} ms`);
 // from its results file. Each is a layer to turn on and off, and can be put
 // in the collection you're in as a group to open in Cell Count or Annotations.
 function AiPanel() {
-	const { runs, version, shown, live, toggle, loadFile, remove } = useAiRunsContext();
+	const { runs, version, shown, live, toggle, picked, pick, loadFile, remove, queue, cancelRun, setArea, setAreaTool } = useAiRunsContext();
+	const { user } = useAuthContext();
 	const { addToast } = useToastContext();
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [reading, setReading] = useState(false);
+	const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
 	// Time left and how long it's taken move on their own between batches.
 	const [now, setNow] = useState(() => Date.now());
 	const running = runs.some((r) => r.status === "running");
@@ -64,6 +76,12 @@ function AiPanel() {
 	// Run 1 is the first on this slide; the newest is listed first.
 	const numbered = runs.map((run, i) => ({ run, title: `Run ${i + 1}` })).reverse();
 
+	const fold = (model: string) => {
+		const next = new Set(folded);
+		if (!next.delete(model)) next.add(model);
+		setFolded(next);
+	};
+
 	return (
 		<div className="ai-panel">
 			<div className="ai-head">
@@ -86,14 +104,55 @@ function AiPanel() {
 					{reading ? "Reading…" : "Load results file…"}
 				</button>
 			</div>
+			<AreaRunForm />
 			{numbered.length === 0 ? (
-				<p className="pn-empty">No AI runs on this slide yet. Start CellViT++ with scripts/cellvit/detect.sh, or load a results file.</p>
+				<p className="pn-empty">No AI runs on this slide yet.</p>
 			) : (
-				<ul className="ai-runs" data-version={version}>
-					{numbered.map(({ run, title }) => (
-						<RunRow key={run.id} run={run} title={title} on={shown.has(run.id)} now={now} onToggle={() => toggle(run.id)} onRemove={() => remove(run.id)} />
+				<div className="ai-runs" data-version={version}>
+					{byModel(numbered).map(([model, rows]) => (
+						<section key={model} aria-label={`${model} runs`}>
+							<h3 className="pn-sec-h ai-model">
+								<button type="button" className="pn-fold" aria-expanded={!folded.has(model)} onClick={() => fold(model)}>
+									<Icon svg={folded.has(model) ? chevronRightSvg : chevronDownSvg} size={10} />
+									{model}
+								</button>
+								<span className="pn-num">{rows.length}</span>
+							</h3>
+							{!folded.has(model) && (
+								<ul>
+									{rows.map(({ run, title }) => (
+										<RunRow
+											key={run.id}
+											run={run}
+											title={title}
+											on={shown.has(run.id)}
+											live={live}
+											now={now}
+											picked={picked.get(run.id)}
+											onToggle={() => toggle(run.id)}
+											onPick={(index) => pick(run.id, index)}
+											onRemove={() => remove(run.id)}
+											// Only a run you asked for, while it's going.
+											onStop={
+												run.status === "running" && queue.jobs.some((j) => j.id === run.id && j.status === "running" && j.requestedBy === user.id)
+													? () => cancelRun(run.id).catch(() => addToast("Couldn't stop the run", "error"))
+													: undefined
+											}
+											onReuse={
+												run.area && live === "connected" && !user.guest
+													? () => {
+															setAreaTool(null);
+															setArea({ points: run.area!, size: `same as ${title}` });
+														}
+													: undefined
+											}
+										/>
+									))}
+								</ul>
+							)}
+						</section>
 					))}
-				</ul>
+				</div>
 			)}
 		</div>
 	);
@@ -103,20 +162,29 @@ interface RunRowProps {
 	run: AiRun;
 	title: string;
 	on: boolean;
+	live: LiveStatus;
 	now: number;
+	picked?: ReadonlySet<number>;
 	onToggle: () => void;
+	// null shows every type again.
+	onPick: (classIndex: number | null) => void;
 	onRemove: () => void;
+	onStop?: () => void;
+	// Picks its area, to run something else on.
+	onReuse?: () => void;
 }
 
-function RunRow({ run, title, on, now, onToggle, onRemove }: RunRowProps) {
+function RunRow({ run, title, on, live, now, picked, onToggle, onPick, onRemove, onStop, onReuse }: RunRowProps) {
 	const { active, canEdit } = useCollectionContext();
 	const { importInto } = useCollectionFiles();
 	const { openGroup } = useToolbarContext();
 	const { addToast } = useToastContext();
 	const [saving, setSaving] = useState<"counts" | "outlines" | null>(null);
 
+	const { current: slice } = useSliceContext();
 	const cells = cellsIn(run);
 	const left = timeLeft(run, now);
+	const gap = missing(run);
 	const { detectToHub, hubToScreen } = latency(run);
 	const took = run.startedAt === null ? null : (run.finishedAt ?? (run.status === "running" ? now : null)) ?? null;
 	const busy = run.status === "running";
@@ -145,7 +213,7 @@ function RunRow({ run, title, on, now, onToggle, onRemove }: RunRowProps) {
 		URL.revokeObjectURL(url);
 	};
 
-	const noSave = !active ? "Open a collection first" : !canEdit ? "You can only look at this collection" : busy ? "Wait for the run to finish" : null;
+	const noSave = !active ? "Open a collection first" : !canEdit ? "You can only look at this collection" : busy ? "Wait for the run to finish" : run.fetching ? "Wait for its earlier cells" : null;
 
 	return (
 		<li className={`ai-run${on ? " on" : ""}`}>
@@ -164,6 +232,11 @@ function RunRow({ run, title, on, now, onToggle, onRemove }: RunRowProps) {
 					<strong>{title}</strong>
 					<span className={`ai-status ai-status-${run.status}`}>{STATUS[run.status]}</span>
 				</div>
+				{onStop && (
+					<button type="button" className="ai-link" aria-label={`Stop ${title}`} onClick={onStop}>
+						Stop
+					</button>
+				)}
 				{run.source === "file" && (
 					<button type="button" className="pn-ib" aria-label={`Remove ${title}`} title="Remove from this list" onClick={onRemove}>
 						<Icon svg={closeSvg} size={14} />
@@ -171,10 +244,17 @@ function RunRow({ run, title, on, now, onToggle, onRemove }: RunRowProps) {
 				)}
 			</div>
 			<dl className="ai-facts">
-				<dt>Model</dt>
+				<dt>Detector</dt>
 				<dd>{run.model ?? "Not recorded"}</dd>
-				<dt>Type</dt>
-				<dd>{run.classifier ?? "Not recorded"}</dd>
+				<dt>Covers</dt>
+				<dd>
+					{run.area ? "A drawn area" : run.bySlice ? `All ${run.bySlice.length} slices` : "The whole slide"}
+					{onReuse && (
+						<button type="button" className="ai-link" aria-label={`Use the area of ${title}`} title="Pick this area, to run another model on it" onClick={onReuse}>
+							Use this area
+						</button>
+					)}
+				</dd>
 				<dt>Time</dt>
 				<dd>
 					{run.startedAt === null ? "Not recorded" : `${clock(run.startedAt)}${took === null ? "" : `, ${busy ? "running " : "took "}${duration(took - run.startedAt)}`}`}
@@ -190,24 +270,42 @@ function RunRow({ run, title, on, now, onToggle, onRemove }: RunRowProps) {
 				)}
 			</dl>
 			{busy && run.totalBatches && (
-				<div className="ai-progress" role="progressbar" aria-valuemin={0} aria-valuemax={run.totalBatches} aria-valuenow={run.seen.size} aria-label={`${title} progress`}>
+				<div className="ai-progress" role="progressbar" aria-valuemin={0} aria-valuemax={run.totalBatches} aria-valuenow={run.done} aria-label={`${title} progress`}>
 					<span style={{ width: `${progress(run) * 100}%` }} />
 				</div>
 			)}
-			<ul className="ai-classes">
+			<ul className={`ai-classes${picked ? " some" : ""}`} aria-label="Cell types">
 				{run.classes.map((c, i) => (
 					<li key={c.name}>
-						<span className="ai-swatch" style={{ background: c.colour }} aria-hidden="true" />
-						{c.name} <span className="pn-num">{run.cells[i].length.toLocaleString()}</span>
+						<button type="button" aria-pressed={picked?.has(i) ?? false} disabled={!on} title={on ? (picked?.has(i) ? "Stop showing only this" : "Show only this") : "Show the run first"} onClick={() => onPick(i)}>
+							<span className="ai-swatch" style={{ background: c.colour }} aria-hidden="true" />
+							{c.name} <span className="pn-num">{run.cells[i].length.toLocaleString()}</span>
+						</button>
 					</li>
 				))}
 			</ul>
+			{on && (
+				<p className="pn-meta ai-counts">
+					{picked ? (
+						<button type="button" className="ai-link" onClick={() => onPick(null)}>
+							Show every type
+						</button>
+					) : (
+						`Click a type to show only that.${cells > ALL_OUTLINES_MAX ? " Zoomed out, colours are the most common type in each spot." : ""}`
+					)}
+				</p>
+			)}
 			<p className="pn-meta ai-counts">
-				{busy && run.totalBatches ? `${run.seen.size.toLocaleString()} of ${run.totalBatches.toLocaleString()} batches, ` : ""}
+				{busy && run.totalBatches ? `${run.done.toLocaleString()} of ${run.totalBatches.toLocaleString()} batches, ` : ""}
 				{cells.toLocaleString()} cells
+				{run.bySlice && `, ${countOf(cellsOn(run, slice)).toLocaleString()} on slice ${slice + 1}`}
 				{run.cleanedCells !== null && `, ${run.cleanedCells.toLocaleString()} after removing repeats`}
 			</p>
-			{run.truncated && <p className="pn-note warn">Started watching late: the hub only kept part of this run, so earlier cells are missing.</p>}
+			{gap > 0 && run.fetching && <p className="pn-note">Getting {gap.toLocaleString()} earlier batches…</p>}
+			{gap > 0 && !run.fetching && !on && <p className="pn-note">{gap.toLocaleString()} batches aren't loaded here. Show it on the slide to get them.</p>}
+			{gap > 0 && !run.fetching && on && live === "connected" && (
+				<p className="pn-note warn">{gap.toLocaleString()} batches are missing here and the hub doesn't have them. The run's final file has every cell.</p>
+			)}
 			{run.skipped > 0 && <p className="pn-note warn">{run.skipped} in the file weren't outlines, or had broken rings.</p>}
 			{run.source === "live" && (
 				<p className="pn-meta ai-latency" title="Median time from a batch being detected to reaching the hub, and from the hub to being drawn here">

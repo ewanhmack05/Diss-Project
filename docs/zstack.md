@@ -415,7 +415,7 @@ What's in it:
 | **Neighbours** | Fade annotations on the slices either side, on/off | |
 | **Thickness** | | How many slices are drawn, round the current one |
 | **Cut** | | Clip on X, Y or a diagonal, with a slider for where. A Z cut was built and then taken out - it only did what Thickness (Slices drawn) already does |
-| **Opacity** | | How see-through the block is |
+| **Tissue opacity** | | How see-through the tissue is. AI cells stay, so at 0 there's only them (see [live-detection.md](live-detection.md#z-stacks)) |
 | **Gap between slices** | | Spaces the slices out, up to 8 times a slice's thickness, so they show one by one |
 | **Guides** | | Gridlines and the block's boundary, on/off |
 | **Reset** | | Camera back to the default view |

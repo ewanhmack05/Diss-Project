@@ -82,8 +82,9 @@ import {
 } from "./realtime/sketch";
 import { useImageViewerContext } from "../context/ImageViewerContext";
 import { useAiRunsContext } from "../context/AiRunsContext";
-import { flatPolygons, type AiRun } from "./ai/aiRuns";
-import { addCells, paintCentres, rgb, runTiles, tilesIn, OUTLINE_MAX_RESOLUTION, type RunTiles, type Tile } from "./ai/aiTiles";
+import { areaOf, areaRing } from "./ai/areaRuns";
+import { cellsOn, flatPolygons, type AiRun } from "./ai/aiRuns";
+import { addCells, allOutlines, crowding, nucleusRadius, paintNuclei, rgb, runTiles, tilesIn, typeMap, NUCLEI_MAX_RESOLUTION, OUTLINE_MAX_RESOLUTION, SPARSE, type RunTiles, type Tile } from "./ai/aiTiles";
 import { useAnnotationGroupContext } from "../context/AnnotationGroupContext";
 import { useAnnotationSelectContext } from "../context/AnnotationSelectContext";
 import { useAnnotationStoreContext } from "../context/AnnotationStoreContext";
@@ -106,6 +107,7 @@ import type { Annotation } from "../interfaces/Annotation";
 import type { SharedDot } from "./realtime/realtime";
 import { useEmitEvent } from "../context/EventContext";
 import { ShapeTools, straightLine } from "./annotation/Tools";
+import { sizeFacts } from "./annotation/annotationFacts";
 import "./MapNode.css";
 import { newId } from "../newId";
 import { useSliceContext } from "../context/SliceContext";
@@ -117,16 +119,25 @@ import { isTypingTarget } from "../typing";
 // three.js only loads the first time someone opens a volume in 3D.
 // Cells per AI outline layer: what one live batch makes the map redraw.
 interface DrawnAiRun {
+	// The slice its cells are from, or null for a run that isn't tied to slices.
+	slice: number | null;
 	tiles: RunTiles;
 	outlines: WebGLVectorLayer<VectorSource>;
-	dots: ImageLayer<ImageCanvasSource>;
+	// Further out: a disc per nucleus, then the type map.
+	far: ImageLayer<ImageCanvasSource>;
+	// The classes to draw, by index. None picked is all of them.
+	picked: ReadonlySet<number>;
 	// Tiles on the outline layer now, with the size they had when drawn.
 	shown: globalThis.Map<string, { size: number; features: Feature[] }>;
 }
 
-function tileFeatures(run: AiRun, tile: Tile): Feature[] {
+const NONE_PICKED: ReadonlySet<number> = new Set();
+// Screen pixels a side of the type map's squares.
+const TYPE_MAP_SQUARE = 4;
+
+function tileFeatures(run: AiRun, tile: Tile, picked: ReadonlySet<number>): Feature[] {
 	return tile.cells.flatMap((cells, i) => {
-		if (cells.length === 0) return [];
+		if (cells.length === 0 || (picked.size > 0 && !picked.has(i))) return [];
 		const { flat, ends } = flatPolygons(cells);
 		const feature = new Feature({ geometry: new MultiPolygon(flat, "XY", ends) });
 		feature.set("colour", run.classes[i].colour);
@@ -134,9 +145,9 @@ function tileFeatures(run: AiRun, tile: Tile): Feature[] {
 	});
 }
 
-function newDrawnAiRun(run: AiRun): DrawnAiRun {
+function newDrawnAiRun(run: AiRun, slice: number): DrawnAiRun {
 	const tiles = runTiles(run.classes.length);
-	const dots = new ImageLayer({
+	const far = new ImageLayer({
 		minResolution: OUTLINE_MAX_RESOLUTION,
 		source: new ImageCanvasSource({
 			ratio: 1,
@@ -146,29 +157,41 @@ function newDrawnAiRun(run: AiRun): DrawnAiRun {
 				canvas.width = Math.round(width);
 				canvas.height = Math.round(height);
 				const context = canvas.getContext("2d");
-				if (!context) return canvas;
-				const image = context.createImageData(canvas.width, canvas.height);
-				// Most common class first, so the rare ones are painted on top.
 				const order = run.classes
-					.map((c, index) => ({ index, colour: rgb(c.colour), cells: run.cells[index]?.length ?? 0 }))
-					.sort((a, b) => b.cells - a.cells);
-				// About a nucleus across near the outline zoom, a pixel further out, and
-				// see-through, so dense tissue isn't a solid block.
+					.map((c, index) => ({ index, colour: rgb(c.colour) }))
+					.filter(({ index }) => tiles.counts[index] > 0 && (drawn.picked.size === 0 || drawn.picked.has(index)))
+					.sort((a, b) => tiles.counts[b.index] - tiles.counts[a.index]);
+				if (!context || order.length === 0) return canvas;
 				const perPixel = resolution / pixelRatio;
-				const dot = Math.min(3, Math.max(1, Math.round(8 / perPixel)));
-				paintCentres(image.data, canvas.width, canvas.height, tilesIn(tiles, extent, 0), extent, perPixel, order, dot, 190);
-				context.putImageData(image, 0, 0);
+				const bin = TYPE_MAP_SQUARE * resolution;
+				const near = resolution < NUCLEI_MAX_RESOLUTION;
+				if (near || crowding(tiles, order, bin) < SPARSE) {
+					const image = context.createImageData(canvas.width, canvas.height);
+					// A bit over the nucleus, so it stands out from it. Far out there's room for more.
+					const radius = Math.max((near ? 1.5 : 2.5) * pixelRatio, (1.4 * nucleusRadius(run.cells)) / perPixel);
+					// A smaller disc would be all rim.
+					const rim = radius >= 2.5 * pixelRatio ? pixelRatio : 0;
+					paintNuclei(image.data, canvas.width, canvas.height, tilesIn(tiles, extent), extent, perPixel, order, radius, rim);
+					context.putImageData(image, 0, 0);
+					return canvas;
+				}
+				const { pixels, cols, rows, left, top } = typeMap(tiles, extent, bin, order);
+				const small = document.createElement("canvas");
+				small.width = cols;
+				small.height = rows;
+				small.getContext("2d")?.putImageData(new ImageData(pixels, cols, rows), 0, 0);
+				context.drawImage(small, (left - extent[0]) / perPixel, (extent[3] - top) / perPixel, (cols * bin) / perPixel, (rows * bin) / perPixel);
 				return canvas;
 			},
 		}),
 	});
 	const outlines = new WebGLVectorLayer({
-		maxResolution: OUTLINE_MAX_RESOLUTION,
 		source: new VectorSource(),
 		style: cellOverlayFlatStyle,
 		disableHitDetection: true,
 	});
-	return { tiles, outlines, dots, shown: new globalThis.Map() };
+	const drawn: DrawnAiRun = { slice: run.bySlice && slice, tiles, outlines, far, picked: NONE_PICKED, shown: new globalThis.Map() };
+	return drawn;
 }
 
 const VolumeView = lazy(() => import("./depth/VolumeView"));
@@ -238,7 +261,7 @@ function sharedDotOf(feature: Feature<Point>): Omit<SharedDot, "connectionId"> {
 
 function MapNode() {
 	const { source } = useImageViewerContext();
-	const { runs: aiRuns, shown: shownAiRuns, version: aiVersion, markShown: markAiShown } = useAiRunsContext();
+	const { runs: aiRuns, shown: shownAiRuns, version: aiVersion, markShown: markAiShown, queue: aiQueue, areaTool, setAreaTool, area: aiArea, setArea: setAiArea, picked: aiPicked } = useAiRunsContext();
 	const { annotations, selectedAnnotationId, viewedAnnotationId, setViewedAnnotationId, annotationsSource, addAnnotation } =
 		useAnnotationStoreContext();
 	const { groupNamed } = useAnnotationGroupContext();
@@ -320,6 +343,7 @@ function MapNode() {
 	const annotationsVisible = activeTools.includes("annotations") || activeTools.includes("collections");
 	const cellCountVisible = activeTools.includes("cellcount");
 	const rulerVisible = activeTools.includes("ruler");
+	const aiVisible = activeTools.includes("ai");
 	const emit = useEmitEvent();
 
 	const mapElement = useRef<HTMLDivElement | null>(null);
@@ -366,6 +390,7 @@ function MapNode() {
 	const shownDotsSourceRef = useRef(new VectorSource());
 	const shownRoiSourceRef = useRef(new VectorSource());
 	const aiLayersRef = useRef(new LayerGroup());
+	const aiAreasSourceRef = useRef(new VectorSource());
 	const shownFeaturesRef = useRef(new globalThis.Map<string, { from: DrawnFrom; dots: Feature[]; roi: Feature | null }>());
 	// A copy of the annotation picked with View on map, for its halo.
 	const viewedAnnotationSourceRef = useRef(new VectorSource());
@@ -643,6 +668,7 @@ function MapNode() {
 						viewedRoiLayer,
 						comparisonLayer,
 						sentAreaLayer,
+						new VectorLayer({ source: aiAreasSourceRef.current, style: sentAreaStyle }),
 						doubleCountLayer,
 						sharedDotsLayer,
 						rulerLayer,
@@ -1038,7 +1064,7 @@ function MapNode() {
 	// shape tools during counting.
 	useEffect(() => {
 		const map = mapRef.current;
-		if (!map || !rulerVisible || activeTool || counting) return;
+		if (!map || !rulerVisible || activeTool || counting || areaTool) return;
 
 		const metadata = slideMetadataRef.current;
 		const mppX = metadata?.mppX ?? null;
@@ -1121,7 +1147,7 @@ function MapNode() {
 			map.removeInteraction(draw);
 		};
 		// mapVersion so the line's label is in the slide's own microns after a move.
-	}, [rulerVisible, activeTool, counting, addMeasurement, sendSketch, mapVersion, volume, currentSlice]);
+	}, [rulerVisible, activeTool, counting, areaTool, addMeasurement, sendSketch, mapVersion, volume, currentSlice]);
 
 	useEffect(() => {
 		rotationDegreesRef.current = rotationDegrees;
@@ -1803,11 +1829,11 @@ function MapNode() {
 		if (addedRoi.length > 0) shownRoiSourceRef.current.addFeatures(addedRoi);
 	}, [cellCounts, shownGroups, viewedCellCountId, currentSlice, volume]);
 
-	// AI runs, under everything people draw. A whole slide is millions of
-	// cells, and the WebGL layer rebuilds its buffers for every feature it
+	// AI runs, under everything people draw. A small run is all outlines,
+	// whatever the zoom. A whole slide is millions of cells, and the WebGL layer rebuilds its buffers for every feature it
 	// holds each time the view stops, so: zoomed in, only the tiles near the
-	// view are on it, one MultiPolygon per tile and class; zoomed out, a dot
-	// per cell is painted into a canvas instead. Turning a run off drops both.
+	// view are on it, one MultiPolygon per tile and class; zoomed out, discs or
+	// the type map are painted into a canvas instead. Turning a run off drops both.
 	const drawnRunsRef = useRef(new globalThis.Map<AiRun, DrawnAiRun>());
 	const syncAiRuns = useCallback(() => {
 		const map = mapRef.current;
@@ -1816,13 +1842,17 @@ function MapNode() {
 		if (!map || !size || resolution === undefined) return;
 		const extent = map.getView().calculateExtent(size);
 		for (const [run, drawn] of drawnRunsRef.current) {
-			const tiles = resolution < OUTLINE_MAX_RESOLUTION ? tilesIn(drawn.tiles, extent) : [];
+			const all = allOutlines(drawn.tiles);
+			const tiles = all ? [...drawn.tiles.tiles.values()] : resolution < OUTLINE_MAX_RESOLUTION ? tilesIn(drawn.tiles, extent) : [];
+			// A live run can grow out of it.
+			drawn.outlines.setMaxResolution(all ? Infinity : OUTLINE_MAX_RESOLUTION);
+			drawn.far.setVisible(!all);
 			const same = tiles.length === drawn.shown.size && tiles.every((t) => drawn.shown.get(t.key)?.size === t.size);
 			if (same) continue;
 			const shown = new globalThis.Map<string, { size: number; features: Feature[] }>();
 			for (const tile of tiles) {
 				const was = drawn.shown.get(tile.key);
-				shown.set(tile.key, was?.size === tile.size ? was : { size: tile.size, features: tileFeatures(run, tile) });
+				shown.set(tile.key, was?.size === tile.size ? was : { size: tile.size, features: tileFeatures(run, tile, drawn.picked) });
 			}
 			drawn.shown = shown;
 			const source = drawn.outlines.getSource();
@@ -1840,9 +1870,10 @@ function MapNode() {
 		const group = aiLayersRef.current.getLayers();
 		const drawn = drawnRunsRef.current;
 		const wanted = new Set(aiRuns.filter((run) => shownAiRuns.has(run.id)));
-		for (const [run, { outlines, dots }] of drawn) {
-			if (wanted.has(run)) continue;
-			for (const layer of [outlines, dots]) {
+		for (const [run, { slice, outlines, far }] of drawn) {
+			// Another slice's cells are a different drawing.
+			if (wanted.has(run) && (slice === null || slice === currentSlice)) continue;
+			for (const layer of [outlines, far]) {
 				group.remove(layer);
 				layer.dispose();
 			}
@@ -1852,17 +1883,80 @@ function MapNode() {
 		for (const run of wanted) {
 			let was = drawn.get(run);
 			if (!was) {
-				was = newDrawnAiRun(run);
-				group.extend([was.dots, was.outlines]);
+				was = newDrawnAiRun(run, currentSlice);
+				group.extend([was.far, was.outlines]);
 				drawn.set(run, was);
 			}
-			if (addCells(was.tiles, run.cells).size > 0) was.dots.getSource()?.changed();
-			for (const t of run.timings) if (t.shownAt === undefined && !t.backlog) newlyDrawn.push({ runId: run.id, index: t.index });
+			const picked = aiPicked.get(run.id) ?? NONE_PICKED;
+			const repick = was.picked !== picked;
+			if (repick) {
+				was.picked = picked;
+				// So the outlines are all made again.
+				was.shown = new globalThis.Map();
+				was.outlines.getSource()?.clear(true);
+			}
+			if (addCells(was.tiles, cellsOn(run, currentSlice)).size > 0 || repick) was.far.getSource()?.changed();
+			for (const t of run.timings) {
+				if (t.shownAt !== undefined || t.backlog) continue;
+				if (run.bySlice && t.slice !== currentSlice) t.backlog = true;
+				else newlyDrawn.push({ runId: run.id, index: t.index });
+			}
 		}
 		syncAiRuns();
 		// The map draws on its next frame, so that's when the batch is on screen.
 		if (newlyDrawn.length > 0) requestAnimationFrame(() => markAiShown(newlyDrawn, Date.now()));
-	}, [aiRuns, shownAiRuns, aiVersion, markAiShown, syncAiRuns]);
+	}, [aiRuns, shownAiRuns, aiPicked, aiVersion, currentSlice, markAiShown, syncAiRuns]);
+
+	// Areas to run the detector on: the one picked, ones waiting on this
+	// slide, and what each run that's showing was limited to.
+	useEffect(() => {
+		// By their points, since runs of different models can share one.
+		const areas: Record<string, number[]> = {};
+		const add = (area: number[]) => (areas[String(area)] = area);
+		if (aiArea && aiVisible) add(aiArea.points);
+		if (aiVisible) for (const job of aiQueue.jobs) if (job.slideId === source.slideId && job.status !== "failed" && !aiRuns.some((r) => r.id === job.id)) add(job.area);
+		for (const run of aiRuns) if (run.area && shownAiRuns.has(run.id)) add(run.area);
+		aiAreasSourceRef.current.clear();
+		aiAreasSourceRef.current.addFeatures(Object.values(areas).map((area) => new Feature({ geometry: new Polygon([areaRing(area)]), part: "area" })));
+	}, [aiArea, aiVisible, aiQueue, aiRuns, shownAiRuns, source.slideId]);
+
+	// Closing the panel puts the area tool down.
+	useEffect(() => {
+		if (!aiVisible) setAreaTool(null);
+	}, [aiVisible, setAreaTool]);
+
+	// Drawing an area puts the tool down after one. It comes before any
+	// annotation or ruler tool that's picked, which wait until it's done.
+	useEffect(() => {
+		const map = mapRef.current;
+		if (!map || !areaTool) return;
+		const config = ShapeTools[areaTool];
+		const corners = config.drawType === "Polygon";
+		const draw = new Draw({
+			type: config.drawType,
+			// Dragged out, like the region of interest is moved.
+			freehand: !corners,
+			geometryFunction: config.geometryFunction,
+			style: sketchStyle(areaTool, "#ffb300", 2, "dashed"),
+		});
+		draw.on("drawend", (event: DrawEvent) => {
+			const shape = event.feature.getGeometry() as Polygon;
+			const points = areaOf(shape);
+			const { mppX = null, mppY = null } = slideMetadataRef.current ?? {};
+			if (!points) return;
+			setAiArea({ points, size: sizeFacts(shape, mppX, mppY)[0][1] });
+			setAreaTool(null);
+		});
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape") setAreaTool(null);
+		};
+		window.addEventListener("keydown", onKey);
+		map.addInteraction(oneFinger(draw, corners ? "tap" : "drag"));
+		return () => {
+			window.removeEventListener("keydown", onKey);
+			map.removeInteraction(draw);
+		};
+	}, [areaTool, setAreaTool, setAiArea, mapVersion]);
 
 	// While the naming form is open, let the user drag the just-drawn shape to
 	// reposition it - Translate mutates pending.feature's geometry in place, so
@@ -1911,7 +2005,7 @@ function MapNode() {
 	// shape is waiting on the save form.
 	useEffect(() => {
 		const map = mapRef.current;
-		if (!map || !activeTool || !annotationsVisible || pending) return;
+		if (!map || !activeTool || !annotationsVisible || pending || areaTool) return;
 
 		const config = ShapeTools[activeTool];
 		// A polygon's corners are tapped in, so a drag still pans between them.
@@ -1979,7 +2073,7 @@ function MapNode() {
 			stopSketching();
 			map.removeInteraction(draw);
 		};
-	}, [activeTool, annotationsVisible, pending, colour, lineThickness, lineStyle, setPending, sendSketch]);
+	}, [activeTool, annotationsVisible, pending, areaTool, colour, lineThickness, lineStyle, setPending, sendSketch]);
 
 	// The map's element stays whatever happens, since the map lasts longer
 	// than any one slide - an error goes over it, not instead of it.

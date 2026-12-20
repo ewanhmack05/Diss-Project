@@ -105,6 +105,27 @@ public class DetectionStoreTests
     }
 
     [Fact]
+    public void SmallRunsDontPushOutABigOne_ButTheirTotalIsCapped()
+    {
+        // Each batch here is 12 coordinates, so a run with one is as big as a run gets.
+        var store = new DetectionStore(new Clock(), maxBacklogPoints: 12);
+        store.Start(Run("big"));
+        Assert.Equal(IngestOutcome.Ok, store.Add("big", Batch(0, 0, Cell(), Cell())).Outcome);
+        for (var i = 0; i < 20; i++) store.Start(Run($"small{i}"));
+        Assert.Contains("big", store.Runs("003").Select(r => r.Run.RunId));
+
+        foreach (var id in new[] { "b", "c", "d", "e" })
+        {
+            store.Start(Run(id));
+            Assert.Equal(IngestOutcome.Ok, store.Add(id, Batch(0, 0, Cell(), Cell())).Outcome);
+        }
+        Assert.Contains("big", store.Runs("003").Select(r => r.Run.RunId));
+        store.Start(Run("f"));
+        Assert.DoesNotContain("big", store.Runs("003").Select(r => r.Run.RunId));
+        Assert.Contains("b", store.Runs("003").Select(r => r.Run.RunId));
+    }
+
+    [Fact]
     public void ARunIdItAlreadyHas_IsAConflict_OnAnySlide()
     {
         var store = new DetectionStore(new Clock());
@@ -133,7 +154,8 @@ public class DetectionStoreTests
         Assert.Equal(3, after.Batch!.Done);
         var snapshot = store.Runs("003")[0];
         Assert.True(snapshot.Truncated);
-        Assert.Equal([0], snapshot.Batches.Select(b => b.Index));
+        Assert.Equal(3, snapshot.Done);
+        Assert.Equal([0], store.Backlog("r1", new HashSet<int>()).Select(b => b.Index));
         // Still sent once each, kept or not.
         Assert.Equal(IngestOutcome.Invalid, store.Add("r1", Batch(1, 0)).Outcome);
     }
@@ -146,8 +168,60 @@ public class DetectionStoreTests
         store.Add("r1", Batch(0, 0, Cell(), Cell()));
 
         Assert.False(store.Runs("003")[0].Truncated);
-        Assert.Single(store.Runs("003")[0].Batches);
+        Assert.Single(store.Backlog("r1", new HashSet<int>()));
     }
+
+    [Fact]
+    public void Backlog_GivesTheMissingBatches_AsTheyWereSent()
+    {
+        var store = new DetectionStore(new Clock());
+        store.Start(Run("r1"));
+        store.Add("r1", Batch(4, 10));
+        var sent = store.Add("r1", Batch(0, 20, [1, 1.5, -2.25, 3, 4, 5, 6], Cell(points: 5))).Batch!;
+        store.Add("r1", Batch(7, 30));
+
+        var got = Assert.Single(store.Backlog("r1", new HashSet<int> { 4, 7, 9 }));
+
+        Assert.Equal(sent.Cells, got.Cells);
+        Assert.Equal(sent, got with { Cells = sent.Cells });
+        Assert.Equal([4, 0, 7], store.Backlog("r1", new HashSet<int>()).Select(b => b.Index));
+        Assert.Empty(store.Backlog("nope", new HashSet<int>()));
+    }
+
+    [Fact]
+    public void AStackRun_KeepsWhichSliceEachBatchIsOn()
+    {
+        var store = new DetectionStore(new Clock());
+        store.Start(Run("stack", "liver") with { Slices = 15 });
+
+        Assert.Equal(14, store.Add("stack", Batch(0, 0) with { Slice = 14 }).Batch!.Slice);
+        Assert.Equal(14, Assert.Single(store.Backlog("stack", new HashSet<int>())).Slice);
+        Assert.Equal(15, Assert.Single(store.Runs("liver")).Run.Slices);
+    }
+
+    [Theory]
+    [InlineData(15, null)]
+    [InlineData(15, 15)]
+    [InlineData(15, -1)]
+    [InlineData(null, 0)]
+    public void ASliceTheRunDoesntHave_IsRefused(int? slices, int? slice)
+    {
+        var store = new DetectionStore(new Clock());
+        store.Start(Run("r1") with { Slices = slices });
+
+        Assert.Equal(IngestOutcome.Invalid, store.Add("r1", Batch(0, 0) with { Slice = slice }).Outcome);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(DetectionStore.MaxSlices + 1)]
+    public void ARunWithASillyNumberOfSlices_IsRefused(int slices) =>
+        Assert.Equal(IngestOutcome.Invalid, new DetectionStore(new Clock()).Start(Run("r1") with { Slices = slices }).Outcome);
+
+    // A whole slide is about 60 million coordinates, so the default has to hold one.
+    [Fact]
+    public void TheDefaultCap_HoldsAWholeSlide() =>
+        Assert.True(DetectionStore.DefaultMaxBacklogPoints >= 60_000_000);
 
     [Theory]
     [InlineData(double.PositiveInfinity)]
@@ -161,7 +235,7 @@ public class DetectionStoreTests
         var added = store.Add("r1", Batch(0, 0, [0, 1, 2, 3, bad, 5, 6]));
 
         Assert.Equal(IngestOutcome.Invalid, added.Outcome);
-        Assert.Empty(store.Runs("003")[0].Batches);
+        Assert.Empty(store.Backlog("r1", new HashSet<int>()));
     }
 
     [Theory]
@@ -310,6 +384,13 @@ public class DetectionTests(DetectionFactory factory, UnkeyedDetectionFactory un
 
     private static Task<List<DetectionSnapshot>> Watch(HubConnection c, string slideId) =>
         c.InvokeAsync<List<DetectionSnapshot>>("Watch", slideId);
+
+    private static async Task<List<DetectionBatch>> Backlog(HubConnection c, string runId, params int[] have)
+    {
+        var batches = new List<DetectionBatch>();
+        await foreach (var batch in c.StreamAsync<DetectionBatch>("Backlog", runId, have)) batches.Add(batch);
+        return batches;
+    }
 
     private static TaskCompletionSource<T> Listen<T>(HubConnection c, string method, Func<T, bool>? match = null)
     {
@@ -580,15 +661,46 @@ public class DetectionTests(DetectionFactory factory, UnkeyedDetectionFactory un
 
         Assert.Equal(runId, snapshot.Run.RunId);
         Assert.Equal("midog", snapshot.Run.Classifier);
-        Assert.Equal([1, 0], snapshot.Batches.Select(b => b.Index));
-        Assert.Equal([1, 2], snapshot.Batches.Select(b => b.Done));
-        Assert.Equal([0, 1.5, 2.5, 3, 4, 5, 6], snapshot.Batches[0].Cells.Single());
+        Assert.Equal(2, snapshot.Done);
+        var batches = await Backlog(watcher, runId);
+        Assert.Equal([1, 0], batches.Select(b => b.Index));
+        Assert.Equal([1, 2], batches.Select(b => b.Done));
+        Assert.Equal([0, 1.5, 2.5, 3, 4, 5, 6], batches[0].Cells.Single());
         Assert.Null(snapshot.Finished);
         Assert.False(snapshot.Truncated);
 
         await Finish(runId);
         var done = Assert.Single(await Watch(watcher, slideId));
         Assert.Equal(412003, done.Finished!.Cells);
+    }
+
+    [Fact]
+    public async Task ComingBackAfterALostConnection_FetchesOnlyTheGap()
+    {
+        var slideId = NewId("slide");
+        var runId = NewId("run");
+        await Start(runId, slideId, totalBatches: 5);
+        await using (var before = await Watcher(factory))
+        {
+            await Watch(before, slideId);
+            var first = Listen<DetectionBatch>(before, nameof(IDetectionClient.BatchDetected));
+            await AddBatch(runId, BatchBody(0));
+            await first.Task.WaitAsync(Timeout);
+        }
+        await AddBatch(runId, BatchBody(1));
+        await AddBatch(runId, BatchBody(2));
+
+        await using var back = await Watcher(factory);
+        Assert.Equal(3, Assert.Single(await Watch(back, slideId)).Done);
+        Assert.Equal([1, 2], (await Backlog(back, runId, 0)).Select(b => b.Index));
+    }
+
+    [Fact]
+    public async Task Clock_IsTheHubsTime()
+    {
+        await using var watcher = await Watcher(factory);
+        var before = Now();
+        Assert.InRange(await watcher.InvokeAsync<long>("Clock"), before, Now());
     }
 
     [Fact]
@@ -624,7 +736,8 @@ public class DetectionTests(DetectionFactory factory, UnkeyedDetectionFactory un
         Assert.Equal(3, (await third.Task.WaitAsync(Timeout)).Done);
         var snapshot = Assert.Single(await Watch(watcher, slideId));
         Assert.True(snapshot.Truncated);
-        Assert.Equal([0, 1], snapshot.Batches.Select(b => b.Index));
+        Assert.Equal(3, snapshot.Done);
+        Assert.Equal([0, 1], (await Backlog(watcher, runId)).Select(b => b.Index));
     }
 
     [Fact]

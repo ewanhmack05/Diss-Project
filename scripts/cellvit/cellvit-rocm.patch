@@ -128,10 +128,18 @@ index fdcab97..300b4cb 100644
  
      def _convert_json_geojson(
 diff --git a/cellvit/inference/inference_memory.py b/cellvit/inference/inference_memory.py
-index a411724..4abcc08 100644
+index a411724..7b2d0c5 100644
 --- a/cellvit/inference/inference_memory.py
 +++ b/cellvit/inference/inference_memory.py
-@@ -33,6 +33,53 @@ from pathopatch.patch_extraction.dataset import (
+@@ -11,6 +11,7 @@
+ # Institute for Artifical Intelligence in Medicine,
+ # University Medicine Essen
+ 
++import sys
+ from pathlib import Path
+ from typing import Union
+ 
+@@ -33,6 +34,54 @@ from pathopatch.patch_extraction.dataset import (
  )
  import snappy
  from cellvit.inference.wsi_meta import load_wsi_meta
@@ -179,13 +187,48 @@ index a411724..4abcc08 100644
 +        out.write("]")
 +
 +try:
++    from area import NO_TISSUE, Area
 +    from live_output import LiveOutput
 +except ImportError:
-+    LiveOutput = None
++    Area = LiveOutput = None
  
  
  class CellViTInferenceMemory(CellViTInference):
-@@ -136,11 +183,38 @@ class CellViTInferenceMemory(CellViTInference):
+@@ -114,15 +163,30 @@ class CellViTInferenceMemory(CellViTInference):
+             logger=self.logger,
+             transforms=self.inference_transforms,
+         )
+-        wsi_inference_dataloader = LivePatchWSIDataloader(
+-            dataset=wsi_inference_dataset, batch_size=self.batch_size, shuffle=False
+-        )
+         wsi = WSIMetadata(
+             name=wsi_path.name,
+             slide_path=wsi_path,
+             metadata=wsi_inference_dataset.wsi_metadata,
+         )
+ 
++        # Same condition as the grid realignment below, so live contours match the final ones.
++        rescale = 1.0
++        if not wsi.metadata["base_mpp"] - 0.035 <= wsi.metadata["target_patch_mpp"] <= wsi.metadata["base_mpp"] + 0.035:
++            rescale = wsi.metadata["target_patch_mpp"] / wsi.metadata["base_mpp"]
++        # Only the patches that touch the area, if detect.sh was given one.
++        area = Area and Area.from_env(rescale)
++        if area:
++            wsi_inference_dataset.interesting_coords = area.patches(
++                wsi_inference_dataset.interesting_coords, wsi.metadata["patch_size"], wsi.metadata["patch_overlap"]
++            )
++            self.logger.info(f"Patches in the area: {len(wsi_inference_dataset)}")
++            if len(wsi_inference_dataset) == 0:
++                sys.exit(NO_TISSUE)
++        # After that, as it lists the patches when it's made.
++        wsi_inference_dataloader = LivePatchWSIDataloader(
++            dataset=wsi_inference_dataset, batch_size=self.batch_size, shuffle=False
++        )
++
+         self.outdir.mkdir(exist_ok=True, parents=True)
+ 
+         # global postprocessor
+@@ -136,11 +200,41 @@ class CellViTInferenceMemory(CellViTInference):
  
          # create ray actors for batch-wise postprocessing
          batch_pooling_actors = [
@@ -197,10 +240,6 @@ index a411724..4abcc08 100644
 -        call_ids = []
 +        batches = 0
 +
-+        # Same condition as the grid realignment below, so live contours match the final ones.
-+        rescale = 1.0
-+        if not wsi.metadata["base_mpp"] - 0.035 <= wsi.metadata["target_patch_mpp"] <= wsi.metadata["base_mpp"] + 0.035:
-+            rescale = wsi.metadata["target_patch_mpp"] / wsi.metadata["base_mpp"]
 +        live = LiveOutput and LiveOutput.from_env(len(wsi_inference_dataloader), self.label_map, COLOR_DICT_CELLS, rescale)
 +        results, pending = {}, {}
 +
@@ -217,6 +256,13 @@ index a411724..4abcc08 100644
 +                    if not self.graph:
 +                        # A token per cell, needed only for the graph file: most of the memory.
 +                        tokens, positions = [], []
++                    if area:
++                        # Patches reach past its edge.
++                        keep = [i for i, cell in enumerate(complete) if area.contains(*cell["centroid"])]
++                        complete = [complete[i] for i in keep]
++                        detection = [detection[i] for i in keep]
++                        if self.graph:
++                            tokens, positions = [tokens[i] for i in keep], [positions[i] for i in keep]
 +                    for cell in complete:
 +                        # A few hundred bytes as int32, where the lists of Python ints were ~4 KB.
 +                        cell["contour"] = np.asarray(cell["contour"], dtype=np.int32)
@@ -226,7 +272,7 @@ index a411724..4abcc08 100644
  
          self.logger.info("Extracting cells using CellViT...")
          with torch.no_grad():
-@@ -161,12 +235,15 @@ class CellViTInferenceMemory(CellViTInference):
+@@ -161,12 +255,15 @@ class CellViTInferenceMemory(CellViTInference):
                  call_id = batch_actor.convert_batch_to_graph_nodes.remote(
                      predictions, metadata
                  )
@@ -244,7 +290,7 @@ index a411724..4abcc08 100644
          del pbar
          [ray.kill(batch_actor) for batch_actor in batch_pooling_actors]
  
-@@ -199,15 +276,20 @@ class CellViTInferenceMemory(CellViTInference):
+@@ -199,15 +296,20 @@ class CellViTInferenceMemory(CellViTInference):
          # cleaning overlapping cells
          if len(cell_dict_wsi) == 0:
              self.logger.warning("No cells have been extracted")
@@ -269,7 +315,7 @@ index a411724..4abcc08 100644
  
          # reallign grid if interpolation was used (including target_mpp_tolerance)
          if (
-@@ -230,21 +312,26 @@ class CellViTInferenceMemory(CellViTInference):
+@@ -230,21 +332,26 @@ class CellViTInferenceMemory(CellViTInference):
              "cells": cell_dict_wsi,
          }
          if self.compression:
@@ -301,7 +347,7 @@ index a411724..4abcc08 100644
                  with open(
                      str(self.outdir / f"{output_wsi_name}_cells.geojson.snappy"), "wb"
                  ) as outfile:
-@@ -253,10 +340,11 @@ class CellViTInferenceMemory(CellViTInference):
+@@ -253,10 +360,11 @@ class CellViTInferenceMemory(CellViTInference):
                      )
                      outfile.write(compressed_data)
              else:

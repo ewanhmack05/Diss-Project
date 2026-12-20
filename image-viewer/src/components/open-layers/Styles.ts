@@ -294,7 +294,7 @@ function roiBoxStyle(): Style {
 // Thin, so the tissue under them still shows.
 const cellOverlayFlatStyle: FlatStyle = {
 	"stroke-color": ["get", "colour"],
-	"stroke-width": 1.5,
+	"stroke-width": 2,
 };
 
 // GPU version of roiBoxStyle above.

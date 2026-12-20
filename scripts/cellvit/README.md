@@ -21,9 +21,19 @@ It ends by printing two `\\wsl.localhost\...` paths:
   ~35 points to ~9 and the file from ~600 to ~150 bytes a cell: a whole
   slide's has to fit in a browser string (~512 MB).
 
-003's full run (midog, 2,831,875 cells) is kept in
-`tiler/data/detections/003_cells_for_app.geojson`, through Git LFS like the
-slides: `git lfs pull --include "tiler/data/detections/*"` to get it.
+The full-slide runs are kept in `tiler/data/detections`, through Git LFS like the
+slides: `git lfs pull --include "tiler/data/detections/**"` to get them.
+
+| Slide | Labels | Cells | Where |
+|---|---|---|---|
+| 002 | midog | 1,824 | `002-midog_cells_for_app.geojson` |
+| 003 | midog | 2,831,875 | `003_cells_for_app.geojson` |
+| 003 | lizard | 2,831,875 | `003-lizard_cells_for_app.geojson` |
+| 003 | panoptils | 2,831,875 | `003-panoptils_cells_for_app.geojson` |
+| liver, 15 sections | lizard, midog, pannuke | 714,753 each | `liver-lizard`, `liver-midog`, `liver-pannuke` |
+
+Load the `.geojson` ones in the AI panel. The liver ones are folders of what each
+section sent live, to put back with `live_relay.py` (see Z-stacks below).
 
 ## Live
 
@@ -56,6 +66,64 @@ dropped. **Open in Annotations** saves an annotation per outline (up to
 5,000), and each opens its panel on that group. **Timings CSV** has every
 batch's detect, send, hub and draw times.
 
+## Area runs from the viewer
+
+`runner.py` runs what people ask for in the AI panel: an area they've drawn,
+with the model they pick. It needs the key above, and runs on Windows:
+
+```bash
+python scripts/run_all.py --detect     # with everything else
+python scripts/cellvit/runner.py       # or on its own
+```
+
+It runs `detect.sh` with `AREA` set, one at a time, and the output goes in
+`~/cellvit-output/<slide>-<head>-<first 8 of the run id>`. `detect.sh` waits if
+another run has the GPU, including one started by hand. The same works by hand,
+in level-0 pixels of the slide as the tiler serves it:
+
+```bash
+wsl -d Ubuntu-24.04 -e env AREA='[40000,60000,44000,60000,44000,64000,40000,64000]' bash scripts/cellvit/detect.sh ~/slides/003.mrxs lizard
+```
+
+The two NuCLS heads aren't offered: their checkpoints don't name their
+classes, which CellViT++ needs. A new head goes in `CLASSIFIERS` in
+`runner.py`. `area.py` (imported by CellViT++) picks the patches and cells.
+
+## Z-stacks
+
+```powershell
+wsl -d Ubuntu-24.04 -- bash scripts/cellvit/stack.sh tiler/data/liver lizard
+```
+
+Runs every section of a volume `volume-prep` made, in slice order, and shows
+them as one live run. Stop it whenever you like: sections already done are kept,
+and running it again does the rest. Results are in
+`~/cellvit-output/liver-lizard`, a folder per section. The pixel size comes from
+the volume's `registration.json`, as CellViT++ can't read it from these TIFFs.
+
+| Stack | Sections | One section | All of them |
+|---|---|---|---|
+| liver (0.274 µm/px) | 15 | 5.5 min, 49,000 cells | about 1 h 25 min |
+| kliver (0.46 µm/px) | 47 | 7 min, 38,000 cells | about 5 h 30 min |
+
+Timed on one section of each with lizard and scaled by the patches in the rest.
+It shares the card with `detect.sh` by taking turns, so an area run asked for
+meanwhile starts once the section in progress is done.
+
+The hub forgets runs when it restarts. To put one back, from the repo root with
+`CELLVIT_LIVE_KEY` set:
+
+```powershell
+python scripts/cellvit/live_relay.py tiler/data/detections/liver-lizard
+```
+
+None of the labels tried suit the mouse `liver` stack. On its liver lobe `pannuke` goes from
+13% to 41% Neoplastic between neighbouring sections, and both it and `lizard` call
+about 46% of cells connective. Go by where the cells are there, not their types.
+For the intestine on the same slides use `lizard`, which is trained on human colon.
+
+## Which slide file
+
 Run CellViT++ on the slide file the viewer is showing (the tiler reads
 `tiler/data` unless `Slides:DataPath` says otherwise), or the outlines land
 in the wrong place. Copy slides into WSL first
@@ -64,6 +132,9 @@ because reading them through `/mnt/c` is slow.
 
 Classifier heads in `checkpoints/classifier/sam-h`: midog (`Mitotic`,
 `Hard-Negative`), consep, lizard, nucls_main, nucls_super, ocelot, panoptils.
+`pannuke` in place of a head keeps CellViT++'s own labels (`Neoplastic`,
+`Inflammatory`, `Connective`, `Dead`, `Epithelial`). All of them find the same
+cells and only label them differently.
 
 ## What the import needs, and why `cellvit_to_app.py` exists
 
@@ -104,6 +175,15 @@ No Windows reboot at any point. `wsl --shutdown` only restarts WSL.
    The first attempt filled C: to 1 GB and corrupted the distro's package database.
    ```powershell
    wsl --install -d Ubuntu-24.04 --location F:\WSL\Ubuntu-24.04 --no-launch
+   ```
+   It has since moved to D:, an SSD. F: is a hard drive, and every area run
+   loads the code and model from it first. `wsl --terminate` isn't enough for
+   the move, the disk stays in use until everything in WSL is shut down.
+   ```powershell
+   docker desktop stop
+   wsl --shutdown
+   wsl --manage Ubuntu-24.04 --move D:\WSL\Ubuntu-24.04
+   docker desktop start
    ```
 3. **`%UserProfile%\.wslconfig`**, then `wsl --shutdown`. Swap defaults to C:,
    so it's moved too:
@@ -185,6 +265,8 @@ No Windows reboot at any point. `wsl --shutdown` only restarts WSL.
   identical to before.
 - **Live output.** With `CELLVIT_LIVE_FILE` set, each collected batch also
   goes to `live_output.py`. Without it nothing else changes.
+- **Area.** With `CELLVIT_AREA` set, only patches that touch it are run, and
+  cells centred outside it are dropped. No patches with tissue exits with 3.
 
 `pathopatch-bounds.patch` (installed `pathopatch` 1.0.2, unchanged in
 1.0.10): the tissue mask came from `slide.get_thumbnail`, which covers
@@ -192,6 +274,9 @@ the whole slide, and was compared with DeepZoom levels made with
 `limit_bounds=True`, which cover only the bounds. The two never match for a
 slide with bounds, so every MIRAX slide failed its shape assertion. It now
 reads the bounds region itself.
+
+Its loader also drops patches that turn out to be mostly background, and
+crashed if that was every patch in the last batch, which a small area can hit.
 
 ## Licence
 

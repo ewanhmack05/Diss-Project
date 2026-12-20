@@ -1,9 +1,6 @@
-import json
-import os
-import tempfile
-import unittest
-
 import io
+import json
+import unittest
 
 from cellvit_to_app import convert
 
@@ -96,8 +93,9 @@ class Convert(unittest.TestCase):
 class RunMemberTests(unittest.TestCase):
     def test_run_details_ride_along_on_the_collection(self):
         from cellvit_to_app import run_member
-        run = run_member(["runId=0b6c-1", "model=CellViT++ SAM-H x40", "classifier=midog", "startedAt=1797600000000"])
-        self.assertEqual(run, {"runId": "0b6c-1", "model": "CellViT++ SAM-H x40", "classifier": "midog", "startedAt": 1797600000000})
+        run = run_member(["runId=0b6c-1", "model=CellViT++ SAM-H x40", "classifier=midog", "startedAt=1797600000000", "area=[1,2,3,4,5,6]"])
+        self.assertEqual(run, {"runId": "0b6c-1", "model": "CellViT++ SAM-H x40", "classifier": "midog", "startedAt": 1797600000000,
+                               "area": [1, 2, 3, 4, 5, 6]})
         self.assertEqual(to_app([], 0, 0, run)["run"], run)
         self.assertNotIn("run", to_app([], 0, 0, {}))
 

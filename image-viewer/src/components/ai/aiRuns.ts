@@ -14,6 +14,10 @@ interface RunStart {
 	classifier: string;
 	classes: RunClass[];
 	startedAt: number;
+	// What an area run was limited to: flat slide pixels, y down.
+	area?: number[] | null;
+	// How many sections a run on a z-stack covers.
+	slices?: number | null;
 }
 
 interface DetectedBatch {
@@ -25,6 +29,8 @@ interface DetectedBatch {
 	detectedAt: number;
 	sentAt?: number;
 	receivedAt: number;
+	// Which slice it's on, for a run on a z-stack.
+	slice?: number | null;
 }
 
 interface RunEnd {
@@ -36,7 +42,8 @@ interface RunEnd {
 
 interface RunSnapshot {
 	run: RunStart;
-	batches: DetectedBatch[];
+	// Batches the hub has had. Fetched separately, see AiRunsContext.
+	done: number;
 	finished: RunEnd | null;
 	truncated: boolean;
 }
@@ -52,10 +59,13 @@ interface BatchTiming {
 	detectedAt: number;
 	sentAt?: number;
 	receivedAt: number;
-	// When the map first drew it. Not set for batches that were already done
-	// when you started watching - those were never live for you.
+	// When the map first drew it, by the hub's clock. Not set for batches that
+	// weren't live for you.
 	shownAt?: number;
+	// Done before you were watching, while the tab was hidden (browsers don't
+	// draw then), or on a slice you weren't on.
 	backlog: boolean;
+	slice?: number | null;
 }
 
 type RunStatus = "running" | "finished" | "failed" | "file";
@@ -75,11 +85,20 @@ interface AiRun {
 	finishedAt: number | null;
 	totalBatches: number | null;
 	status: RunStatus;
+	// As in RunStart. Null for the whole slide.
+	area: number[] | null;
 	classes: RunClass[];
 	// cells[classIndex][cell] is that cell's outline.
 	cells: Outline[][];
+	// The same outlines by slice, bySlice[slice][classIndex][cell], for a run on
+	// a z-stack. Null on a flat slide, or for a run that isn't tied to slices.
+	bySlice: Outline[][][] | null;
 	timings: BatchTiming[];
+	// Batches this browser has, by index.
 	seen: Set<number>;
+	// Batches detected, which is more than seen until the earlier ones are fetched.
+	done: number;
+	fetching: boolean;
 	truncated: boolean;
 	// Cells left after the detector removed ones counted twice, once it's done.
 	cleanedCells: number | null;
@@ -98,10 +117,14 @@ function liveRun(start: RunStart): AiRun {
 		finishedAt: null,
 		totalBatches: start.totalBatches,
 		status: "running",
+		area: start.area ?? null,
 		classes: start.classes,
 		cells: start.classes.map(() => []),
+		bySlice: start.slices ? Array.from({ length: start.slices }, () => start.classes.map(() => [])) : null,
 		timings: [],
 		seen: new Set(),
+		done: 0,
+		fetching: false,
 		truncated: false,
 		cleanedCells: null,
 		skipped: 0,
@@ -148,10 +171,15 @@ function flatPolygons(outlines: Outline[]): { flat: number[]; ends: number[][] }
 function addBatch(run: AiRun, batch: DetectedBatch, backlog = false): boolean {
 	if (batch.runId !== run.id || run.seen.has(batch.index)) return false;
 	run.seen.add(batch.index);
+	// The hub's own count starts again if it restarts mid-run.
+	run.done = Math.max(run.done, batch.done, run.seen.size);
+	const onSlice = run.bySlice?.[batch.slice ?? -1];
 	for (const cell of batch.cells) {
 		const outline = outlineOf(cell);
 		const into = run.cells[cell[0]];
-		if (outline && into) into.push(outline);
+		if (!outline || !into) continue;
+		into.push(outline);
+		onSlice?.[cell[0]].push(outline);
 	}
 	run.timings.push({
 		index: batch.index,
@@ -160,6 +188,7 @@ function addBatch(run: AiRun, batch: DetectedBatch, backlog = false): boolean {
 		sentAt: batch.sentAt,
 		receivedAt: batch.receivedAt,
 		backlog,
+		slice: batch.slice,
 	});
 	return true;
 }
@@ -171,12 +200,19 @@ function finishRun(run: AiRun, end: RunEnd): void {
 	run.cleanedCells = end.cells;
 }
 
-function runFromSnapshot(snapshot: RunSnapshot): AiRun {
-	const run = liveRun(snapshot.run);
-	for (const batch of snapshot.batches) addBatch(run, batch, true);
+// The run as the hub has it now. Added to the one already here after a lost
+// connection, so what this browser had isn't thrown away.
+function runFromSnapshot(snapshot: RunSnapshot, had?: AiRun): AiRun {
+	const run = had ?? liveRun(snapshot.run);
+	run.done = Math.max(run.done, snapshot.done);
 	run.truncated = snapshot.truncated;
 	if (snapshot.finished) finishRun(run, snapshot.finished);
 	return run;
+}
+
+// Batches detected that this browser doesn't have.
+function missing(run: AiRun): number {
+	return run.done - run.seen.size;
 }
 
 // What cellvit_to_app.py records about the run in the file, if it did.
@@ -186,6 +222,7 @@ interface FileRunDetails {
 	classifier?: string;
 	startedAt?: number;
 	finishedAt?: number;
+	area?: number[];
 }
 
 function fileRun(overlay: CellOverlay, slideId: string, details: FileRunDetails, id: string): AiRun {
@@ -200,10 +237,14 @@ function fileRun(overlay: CellOverlay, slideId: string, details: FileRunDetails,
 		finishedAt: details.finishedAt ?? null,
 		totalBatches: null,
 		status: "file",
+		area: details.area ?? null,
 		classes: overlay.classes.map(({ name, colour }) => ({ name, colour })),
 		cells: overlay.classes.map((c) => c.cells.map((rings) => outlineOfRing(rings[0]))),
+		bySlice: null,
 		timings: [],
 		seen: new Set(),
+		done: 0,
+		fetching: false,
 		truncated: false,
 		cleanedCells: null,
 		skipped: overlay.skipped,
@@ -211,20 +252,30 @@ function fileRun(overlay: CellOverlay, slideId: string, details: FileRunDetails,
 }
 
 function cellsIn(run: AiRun): number {
-	return run.cells.reduce((sum, cells) => sum + cells.length, 0);
+	return countOf(run.cells);
+}
+
+function countOf(cells: Outline[][]): number {
+	return cells.reduce((sum, list) => sum + list.length, 0);
+}
+
+// What to draw of a run with this slice showing. One that isn't tied to
+// slices is on all of them.
+function cellsOn(run: AiRun, slice: number): Outline[][] {
+	return run.bySlice ? (run.bySlice[slice] ?? run.classes.map(() => [])) : run.cells;
 }
 
 // Batches done so far, 0 to 1. A file is all there is.
 function progress(run: AiRun): number {
 	if (run.status !== "running" || !run.totalBatches) return 1;
-	return Math.min(1, run.seen.size / run.totalBatches);
+	return Math.min(1, run.done / run.totalBatches);
 }
 
 // Milliseconds left at the rate so far, or null before there's a rate.
 function timeLeft(run: AiRun, now: number): number | null {
-	if (run.status !== "running" || !run.totalBatches || run.startedAt === null || run.seen.size === 0) return null;
-	const perBatch = (now - run.startedAt) / run.seen.size;
-	return Math.max(0, Math.round(perBatch * (run.totalBatches - run.seen.size)));
+	if (run.status !== "running" || !run.totalBatches || run.startedAt === null || run.done === 0) return null;
+	const perBatch = (now - run.startedAt) / run.done;
+	return Math.max(0, Math.round(perBatch * (run.totalBatches - run.done)));
 }
 
 function median(values: number[]): number | null {
@@ -234,9 +285,15 @@ function median(values: number[]): number | null {
 	return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
+// How far the hub's clock is ahead of this one, from asking it the time: the
+// answer is taken as given halfway through the quickest round trip.
+function clockOffset(samples: { asked: number; hub: number; answered: number }[]): number {
+	const quickest = samples.reduce((a, b) => (b.answered - b.asked < a.answered - a.asked ? b : a));
+	return quickest.hub - (quickest.asked + quickest.answered) / 2;
+}
+
 // Median milliseconds from detection to the hub, and from the hub to this
-// screen. The second compares two clocks, so it's only exact on the machine
-// running the hub.
+// screen.
 function latency(run: AiRun): { detectToHub: number | null; hubToScreen: number | null } {
 	const live = run.timings.filter((t) => !t.backlog);
 	return {
@@ -249,7 +306,7 @@ function timingsCsv(run: AiRun): string {
 	const rows = [...run.timings].sort((a, b) => a.index - b.index);
 	const cell = (n: number | undefined) => (n === undefined ? "" : String(n));
 	return [
-		"batch,cells,detected_at,sent_at,received_at,shown_at,detect_to_hub_ms,hub_to_screen_ms,joined_late",
+		"batch,cells,detected_at,sent_at,received_at,shown_at,detect_to_hub_ms,hub_to_screen_ms,not_live",
 		...rows.map((t) =>
 			[
 				t.index,
@@ -309,6 +366,17 @@ const REPEAT_RADIUS = 6;
 // and the Annotations panel - Cell Count takes any number.
 const MAX_OUTLINE_ANNOTATIONS = 5000;
 
+// Rows of runs under the model that made them, in the order each model first
+// comes up.
+function byModel<T extends { run: Pick<AiRun, "classifier"> }>(rows: T[]): [model: string, rows: T[]][] {
+	const groups = new Map<string, T[]>();
+	for (const row of rows) {
+		const model = row.run.classifier ?? "Model not recorded";
+		groups.set(model, [...(groups.get(model) ?? []), row]);
+	}
+	return [...groups];
+}
+
 function groupName(run: AiRun, title: string): string {
 	const when = run.startedAt === null ? "" : ` ${new Date(run.startedAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}`;
 	return `${title} ${run.classifier ?? run.fileName ?? "AI"}${when}`.slice(0, 64);
@@ -316,26 +384,31 @@ function groupName(run: AiRun, title: string): string {
 
 // The run as a GeoJSON file for parseImport, in slide pixels (y down), every
 // feature in one group. "counts" is a cell count per class from the cells'
-// centres, "outlines" an annotation per cell.
+// centres, "outlines" an annotation per cell. A z-stack's are per slice.
 function runAsImport(run: AiRun, kind: "counts" | "outlines", group: string): string {
-	const features =
-		kind === "counts"
-			? run.classes.map((c, i) => {
-					const centres = run.cells[i].map(centroid);
-					const points = run.source === "live" ? dropRepeats(centres, REPEAT_RADIUS) : centres;
-					return {
-						type: "Feature",
-						geometry: { type: "MultiPoint", coordinates: points.map(([x, y]) => [x, -y]) },
-						properties: { objectType: "detection", classification: { name: c.name, color: hexToRgb(c.colour) }, group },
-					};
-				})
-			: run.classes.flatMap((c, i) =>
-					run.cells[i].map((outline) => ({
-						type: "Feature",
-						geometry: { type: "Polygon", coordinates: [slideRing(outline)] },
-						properties: { name: c.name, classification: { name: c.name, color: hexToRgb(c.colour) }, group },
-					})),
-				);
+	const layers = run.bySlice ?? [run.cells];
+	const features = layers.flatMap((cells, slice) =>
+		run.classes.flatMap((c, i): { type: "Feature"; geometry: { type: string; coordinates: unknown[] }; properties: object }[] => {
+			const classification = { name: c.name, color: hexToRgb(c.colour) };
+			if (kind === "outlines") {
+				const on = run.bySlice ? { sliceFrom: slice, sliceTo: slice } : {};
+				return cells[i].map((outline) => ({
+					type: "Feature",
+					geometry: { type: "Polygon", coordinates: [slideRing(outline)] },
+					properties: { name: c.name, classification, group, ...on },
+				}));
+			}
+			const centres = cells[i].map(centroid);
+			const points = run.source === "live" ? dropRepeats(centres, REPEAT_RADIUS) : centres;
+			return [
+				{
+					type: "Feature",
+					geometry: { type: "MultiPoint", coordinates: points.map(([x, y]) => [x, -y]) },
+					properties: { objectType: "detection", classification, group, ...(run.bySlice ? { slice } : {}) },
+				},
+			];
+		}),
+	);
 	return JSON.stringify({ type: "FeatureCollection", features: features.filter((f) => f.geometry.coordinates.length > 0) });
 }
 
@@ -354,8 +427,12 @@ function hexToRgb(colour: string): number[] {
 
 export {
 	addBatch,
+	byModel,
 	cellsIn,
+	cellsOn,
 	centroid,
+	clockOffset,
+	countOf,
 	dropRepeats,
 	fileRun,
 	finishRun,
@@ -364,6 +441,7 @@ export {
 	latency,
 	liveRun,
 	median,
+	missing,
 	progress,
 	outlineOf,
 	outlineOfRing,

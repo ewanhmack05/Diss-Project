@@ -373,7 +373,7 @@ function needsFlip(geometries: Geometry[]): boolean {
 
 // Annotations from lines and polygons (each part of a Multi- on its own),
 // cell counts from points, or anything marked as a cell count. Detection
-// points are one count per class, leaving out any scored below minScore.
+// points are one count per class (and slice, if they have one), leaving out any scored below minScore.
 // Throws if it isn't GeoJSON at all.
 function parseImport(fileText: string, now = new Date(), minScore = 0): ParsedImport {
 	let json: unknown;
@@ -419,7 +419,7 @@ function parseImport(fileText: string, now = new Date(), minScore = 0): ParsedIm
 	const detectionFeatures = readable.filter(isDetection);
 	// One score for the whole file, so every detection is cut on the same thing.
 	const scoreName = SCORE_NAMES.find((name) => detectionFeatures.some((f) => scoreOf(f.properties, name) !== null)) ?? null;
-	const classes = new Map<string, { properties: Record<string, unknown>; points: Position[]; colours: string[] }>();
+	const classes = new Map<string, { name: string; properties: Record<string, unknown>; points: Position[]; colours: string[] }>();
 	let total = 0;
 
 	readable.forEach((feature, index) => {
@@ -431,10 +431,11 @@ function parseImport(fileText: string, now = new Date(), minScore = 0): ParsedIm
 			// One without a score is kept - there's nothing to cut it on.
 			if (score !== null && score < minScore) return;
 			const name = classOf(properties);
-			const found = classes.get(name) ?? { properties, points: [], colours: [] };
+			const key = `${whole(properties.slice) ? properties.slice : ""}|${name}`;
+			const found = classes.get(key) ?? { name, properties, points: [], colours: [] };
 			found.points.push(...points);
 			found.colours.push(...points.map(() => colourOf(properties)));
-			classes.set(name, found);
+			classes.set(key, found);
 			return;
 		}
 		const isCount = properties.objectType === "cellCount";
@@ -462,8 +463,8 @@ function parseImport(fileText: string, now = new Date(), minScore = 0): ParsedIm
 			for (const coordinates of onMap.coordinates) addAnnotation(properties, { type: "Polygon", coordinates });
 		}
 	});
-	for (const [name, { properties, points, colours }] of classes)
-		addCount({ label: name, group: properties.group, dotColours: colours }, points);
+	for (const { name, properties, points, colours } of classes.values())
+		addCount({ label: name, group: properties.group, slice: properties.slice, dotColours: colours }, points);
 	if (detectionFeatures.length > 0)
 		result.detections = { total, kept: [...classes.values()].reduce((sum, c) => sum + c.points.length, 0), scoreName };
 	const { groups, cellCountGroups } = json as { groups?: unknown; cellCountGroups?: unknown };

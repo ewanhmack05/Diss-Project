@@ -25,6 +25,7 @@ import {
 } from "./volume";
 import { fragmentShader, vertexShader } from "./volumeShader";
 import { useRealtimeContext } from "../../context/RealtimeContext";
+import { useAiRunsContext } from "../../context/AiRunsContext";
 import { useNavigationContext } from "../../context/NavigationContext";
 import { useAnnotationStoreContext } from "../../context/AnnotationStoreContext";
 import { useDrawContext } from "../../context/DrawContext";
@@ -40,6 +41,7 @@ import {
 	type MarkerBox,
 	type Ray,
 } from "./markers";
+import { cellVolume, hasCells } from "../ai/aiVolume";
 import { useOnTheMap } from "../collections/map/useOnTheMap";
 import { inThreeD, sketchFor, type Camera } from "../realtime/realtime";
 import {
@@ -77,6 +79,9 @@ const CLICK_SLOP_PX = 5;
 // How long the cut has to stay put before its face is sharpened, so dragging
 // the slider doesn't start and drop a fetch for every step.
 const FACE_SETTLE_MS = 250;
+// A live run adds a batch every second or two. The whole grid goes to the GPU
+// again for each, so not more often than this.
+const CELLS_EVERY_MS = 2000;
 
 function cssColour(name: string, fallback: string): THREE.Color {
 	const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -124,6 +129,8 @@ interface Scene {
 	detail: THREE.DataTexture | null;
 	// The sharp cut face's picture and which of its layers are in.
 	face: { picture: THREE.DataTexture; ready: THREE.DataTexture } | null;
+	// AI cells and their colours, while any are shown.
+	cells: THREE.Texture[] | null;
 	render: () => void;
 	// Tells the map where your camera is, in block units.
 	report: () => void;
@@ -269,6 +276,10 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 
 		const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
 		blank.needsUpdate = true;
+		const noCells = new THREE.Data3DTexture(new Uint8Array(1), 1, 1, 1);
+		noCells.format = THREE.RedFormat;
+		noCells.unpackAlignment = 1;
+		noCells.needsUpdate = true;
 		const material = new THREE.ShaderMaterial({
 			glslVersion: THREE.GLSL3,
 			vertexShader,
@@ -298,6 +309,11 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 				uFaceReady: { value: blank },
 				uFaceAxis: { value: -1 },
 				uFaceLength: { value: 1 },
+				uCells: { value: noCells },
+				uCellColours: { value: blank },
+				uCellGrid: { value: new THREE.Vector2() },
+				uCellMap: { value: noCells },
+				uHasCellMap: { value: 0 },
 			},
 		});
 		const block = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
@@ -427,6 +443,7 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 			texture,
 			detail: null,
 			face: null,
+			cells: null,
 			render,
 			report,
 			ease,
@@ -443,6 +460,8 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 			material.dispose();
 			texture.dispose();
 			blank.dispose();
+			noCells.dispose();
+			sceneRef.current?.cells?.forEach((made) => made.dispose());
 			sceneRef.current?.detail?.dispose();
 			sceneRef.current?.face?.picture.dispose();
 			sceneRef.current?.face?.ready.dispose();
@@ -747,6 +766,49 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 			setFaceProgress(null);
 		};
 	}, [volume, cutFaceTier, cutFaceAxis, cutFacePixel, tilerUrl, slideId, tileSize]);
+
+	// AI cells: every shown run on this volume's slices, in the types picked.
+	const { runs: aiRuns, shown: shownAiRuns, picked: aiPicked, version: aiVersion } = useAiRunsContext();
+	const cellsAtRef = useRef(0);
+	useEffect(() => {
+		const scene = sceneRef.current;
+		if (!scene || !volume) return;
+		const runs = aiRuns.filter((run) => shownAiRuns.has(run.id));
+		const uniforms = scene.block.material.uniforms;
+		if (!hasCells(runs)) {
+			if (uniforms.uCellGrid.value.x === 0) return;
+			uniforms.uCellGrid.value.set(0, 0);
+			scene.render();
+			return;
+		}
+		const draw = () => {
+			cellsAtRef.current = Date.now();
+			const { types, palette, map } = cellVolume(volume, { width: slideWidth, height: slideHeight }, runs.map((run) => ({ run, picked: aiPicked.get(run.id) })));
+			scene.cells?.forEach((made) => made.dispose());
+			const texture = new THREE.Data3DTexture(types, volume.width, volume.height, volume.depth);
+			texture.format = THREE.RedFormat;
+			texture.unpackAlignment = 1;
+			texture.needsUpdate = true;
+			const colours = new THREE.DataTexture(palette, palette.length / 4, 1);
+			colours.needsUpdate = true;
+			scene.cells = [texture, colours];
+			uniforms.uHasCellMap.value = map ? 1 : 0;
+			if (map) {
+				const far = new THREE.Data3DTexture(map.rgba, map.width, map.height, volume.depth);
+				far.minFilter = THREE.LinearFilter;
+				far.magFilter = THREE.LinearFilter;
+				far.needsUpdate = true;
+				uniforms.uCellMap.value = far;
+				scene.cells.push(far);
+			}
+			uniforms.uCells.value = texture;
+			uniforms.uCellColours.value = colours;
+			uniforms.uCellGrid.value.set(volume.width, volume.height);
+			scene.render();
+		};
+		const timer = window.setTimeout(draw, runs.some((run) => run.status === "running" || run.fetching) ? Math.max(0, cellsAtRef.current + CELLS_EVERY_MS - Date.now()) : 0);
+		return () => window.clearTimeout(timer);
+	}, [volume, aiRuns, shownAiRuns, aiPicked, aiVersion, slideWidth, slideHeight]);
 
 	// Back to the start.
 	useEffect(() => {

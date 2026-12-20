@@ -19,13 +19,32 @@
 	white-space: normal;
 }
 
+.ai-head .pn-btn {
+	flex: none;
+}
+
 .ai-runs {
 	flex: 1;
 	min-height: 0;
 	overflow-y: auto;
+}
+
+.ai-runs ul {
 	margin: 0;
 	padding: 0;
 	list-style: none;
+}
+
+/* Stays put while you scroll its runs. */
+.ai-model {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	justify-content: space-between;
+	margin: 0;
+	padding: 0.6em 0.9em;
+	background: var(--panel-raised);
+	border-bottom: 1px solid var(--panel-line);
 }
 
 .ai-run {
@@ -110,17 +129,41 @@
 .ai-classes {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.2em 0.9em;
-	margin: 0 0 0 0.4em;
+	gap: 0.2em 0.3em;
+	margin: 0;
 	padding: 0;
 	list-style: none;
 	font-size: 0.9em;
 }
 
-.ai-classes li {
+.ai-classes button {
 	display: flex;
 	align-items: center;
 	gap: 0.35em;
+	padding: 0.15em 0.4em;
+	font: inherit;
+	color: inherit;
+	background: none;
+	border: 1px solid transparent;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.ai-classes button:hover:not(:disabled) {
+	background: var(--panel-raised);
+}
+
+.ai-classes button:disabled {
+	cursor: default;
+}
+
+.ai-classes button[aria-pressed="true"] {
+	background: var(--panel-raised);
+	border-color: var(--panel-accent);
+}
+
+.ai-classes.some button[aria-pressed="false"] {
+	opacity: 0.55;
 }
 
 .ai-swatch {
@@ -166,4 +209,57 @@
 .ai-open .pn-btn {
 	flex: 1;
 	white-space: nowrap;
+}
+
+.ai-area,
+.ai-jobs {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	gap: 0.5em;
+	margin: 0;
+	padding: 0.75em 0.9em;
+	border-bottom: 1px solid var(--panel-line);
+}
+
+.ai-area .pn-meta {
+	margin: 0;
+	white-space: normal;
+}
+
+.ai-area .ai-link,
+.ai-facts .ai-link {
+	margin-left: 0.6em;
+}
+
+.ai-area-shapes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4em;
+}
+
+.ai-area-model {
+	display: flex;
+	align-items: center;
+	gap: 0.6em;
+}
+
+.ai-area-model .pn-field {
+	flex: 1;
+}
+
+.ai-jobs {
+	list-style: none;
+}
+
+.ai-jobs li {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.6em;
+}
+
+.ai-jobs .pn-meta {
+	display: block;
+	white-space: normal;
 }

@@ -16,7 +16,7 @@ interface CellOverlay {
 	// Features that weren't outlines, and outlines with broken rings.
 	skipped: number;
 	// What the detector run was, if the file says (cellvit_to_app.py --run).
-	run: { runId?: string; model?: string; classifier?: string; startedAt?: number; finishedAt?: number };
+	run: { runId?: string; model?: string; classifier?: string; startedAt?: number; finishedAt?: number; area?: number[] };
 }
 
 // Only the fields that are the right type - it's a file anyone could have written.
@@ -27,6 +27,7 @@ function runDetails(json: unknown): CellOverlay["run"] {
 	const r = run as Record<string, unknown>;
 	for (const key of ["runId", "model", "classifier"] as const) if (typeof r[key] === "string" && r[key]) out[key] = (r[key] as string).slice(0, 128);
 	for (const key of ["startedAt", "finishedAt"] as const) if (typeof r[key] === "number" && Number.isFinite(r[key])) out[key] = r[key] as number;
+	if (Array.isArray(r.area) && r.area.length >= 6 && r.area.length % 2 === 0 && r.area.every(Number.isFinite)) out.area = r.area as number[];
 	return out;
 }
 

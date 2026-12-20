@@ -2,7 +2,8 @@
 
     python live_relay.py FILE [--hub http://localhost:5180]
 
-FILE is the live.ndjson that live_output.py writes. The hub's ingest key comes
+FILE is the live.ndjson that live_output.py writes, or the folder stack.sh
+makes for a z-stack, which goes to the hub as one run. The hub's ingest key comes
 from CELLVIT_LIVE_KEY. Runs on Windows when CellViT++ is in WSL, since WSL's
 NAT networking can't reach the hub on localhost. Stops once the run's finish
 line is posted. See docs/live-detection.md.
@@ -10,6 +11,7 @@ line is posted. See docs/live-detection.md.
 
 import argparse
 import json
+import math
 import os
 import statistics
 import sys
@@ -40,6 +42,34 @@ def lines(path, wait_seconds, poll=POLL_SECONDS):
             if partial.endswith("\n"):
                 yield partial
                 partial = ""
+
+
+def stack_lines(folder, wait_seconds, read=lines):
+    """The lines of a z-stack's sections as one run's, each batch with the slice
+    it's on. stack.py's stack.json says what the sections are. Only the first
+    one is given wait_seconds: the others start when the one before is done."""
+    with open(os.path.join(folder, "stack.json"), encoding="utf-8") as f:
+        stack = json.load(f)
+    sections = stack["sections"]
+    run_id = stack["runId"]
+    size = None
+    cells, failed, finished_at = 0, False, 0
+    for number, section in enumerate(sections):
+        for raw in read(os.path.join(folder, section["name"], "live.ndjson"), math.inf if number else wait_seconds):
+            line = json.loads(raw)
+            if line["type"] == "start" and size is None:
+                # CellViT++ can lower the batch size it's asked for, so it's worked out from a section's count.
+                size = math.ceil(section["patches"] / line["totalBatches"])
+                totals = [math.ceil(s["patches"] / size) for s in sections]
+                yield json.dumps({**line, "runId": run_id, "slideId": stack["slideId"], "totalBatches": sum(totals), "slices": len(sections)})
+            elif line["type"] == "batch":
+                yield json.dumps({**line, "runId": run_id, "index": sum(totals[:number]) + line["index"], "slice": number})
+            elif line["type"] == "finish":
+                cells += line["cells"] or 0
+                failed = failed or line["failed"]
+                finished_at = max(finished_at, line["finishedAt"])
+                break
+    yield json.dumps({"type": "finish", "runId": run_id, "finishedAt": finished_at, "failed": failed, "cells": None if failed else cells})
 
 
 class Hub:
@@ -116,7 +146,8 @@ def main(argv=None):
     key = os.environ.get("CELLVIT_LIVE_KEY")
     if not key:
         sys.exit("relay: CELLVIT_LIVE_KEY isn't set")
-    relay(lines(args.file, args.wait), Hub(args.hub, key))
+    source = stack_lines if os.path.isdir(args.file) else lines
+    relay(source(args.file, args.wait), Hub(args.hub, key))
 
 
 if __name__ == "__main__":

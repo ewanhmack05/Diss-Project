@@ -399,9 +399,18 @@ pushed to everyone watching that slide. The contract is
   Without that setting they answer 404. Batches can be up to 8 MB.
 - `/hubs/detections` has the same sign-in as `/hubs/slides`. `Watch(slideId)`
   returns the slide's runs, newest first; `Unwatch(slideId)` leaves.
+  `Backlog(runId, have)` streams the batches a viewer is missing, and
+  `Clock()` is the hub's time.
+- People can also ask for a run on part of a slide: `Queue()`,
+  `RequestRun(job)` and `CancelRun(jobId)`, with `QueueChanged` pushed to
+  everyone connected. Guests can only look. The queue is in memory, so a
+  restart empties it. The detection PC collects work from
+  `POST /detections/runner` and reports back on
+  `POST /detections/jobs/{id}/finish`, with the same key.
 - A slide keeps its last `Detections:MaxRunsPerSlide` runs (default 5), and
   each keeps up to `Detections:MaxBacklogPoints` coordinates of batches
-  (default 5,000,000) for late watchers.
+  (default 100,000,000, gzipped) for anyone who joins late or drops out. A
+  whole slide is about 140 MB of memory, so lower both on a small host.
 - Each run is logged when it starts and finishes, with its median detect to
   hub time, and every batch goes in the `detections.batch.latency`
   histogram (meter `RealtimeHub.Detections`).

@@ -37,3 +37,15 @@
          dtype=np.uint8,
      )
      diff_height = abs(
+--- a/pathopatch/patch_extraction/dataset.py	2026-12-19 15:32:31.729308501 +0000
++++ b/pathopatch/patch_extraction/dataset.py	2026-12-19 15:32:31.761542667 +0000
+@@ -753,6 +753,9 @@
+                 metadata.append(meta)
+                 masks.append(mask)
+                 batch_item_count += 1
++            if len(patches) == 0:
++                # Every patch left was discarded.
++                raise StopIteration
+             if len(patches) > 1:
+                 patches = [torch.tensor(f) for f in patches]
+                 patches = torch.stack(patches)

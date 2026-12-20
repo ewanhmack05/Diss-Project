@@ -27,6 +27,8 @@ builder.Services.AddSingleton(services =>
         config.GetValue("Detections:MaxBacklogPoints", DetectionStore.DefaultMaxBacklogPoints),
         config.GetValue("Detections:MaxRunsPerSlide", DetectionStore.DefaultMaxRunsPerSlide));
 });
+builder.Services.AddSingleton<DetectionQueue>();
+builder.Services.AddHostedService<RunnerWatch>();
 // Turning your own account off - see Auth/AccountDeactivation.cs.
 builder.Services.AddSingleton<IAccountDeactivation, KeycloakAccountDeactivation>();
 // Who's in which session lives in annotation-store - see Slides/SessionAccess.cs.

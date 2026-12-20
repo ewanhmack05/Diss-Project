@@ -76,7 +76,7 @@ def cell_array(contour, class_index, dx, dy, scale):
 
 class LiveOutput:
     def __init__(self, path, slide_id, total_batches, label_map, colours, model, classifier,
-                 offset=(0, 0), scale=1.0, run_id=None):
+                 offset=(0, 0), scale=1.0, run_id=None, area=None):
         self.path = Path(path)
         self.run_id = run_id or str(uuid.uuid4())
         self.dx, self.dy = offset
@@ -94,6 +94,7 @@ class LiveOutput:
             "classifier": classifier,
             "classes": [{"name": label_map[t], "colour": hex_colour(colours[t])} for t in types],
             "startedAt": now_ms(),
+            **({"area": area} if area else {}),
         })
 
     @classmethod
@@ -105,7 +106,7 @@ class LiveOutput:
         dx, dy = (int(v) for v in os.environ.get("CELLVIT_LIVE_OFFSET", "0,0").split(","))
         return cls(path, os.environ["CELLVIT_LIVE_SLIDE"], total_batches, label_map, colours,
                    os.environ.get("CELLVIT_LIVE_MODEL", "CellViT++"), os.environ.get("CELLVIT_LIVE_CLASSIFIER", "unknown"),
-                   (dx, dy), scale)
+                   (dx, dy), scale, os.environ.get("CELLVIT_RUN_ID"), json.loads(os.environ.get("CELLVIT_AREA") or "null"))
 
     def batch(self, index, cells):
         """cells: CellViT++'s cell dicts for one batch, each with "contour" and "type"."""

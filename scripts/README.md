@@ -41,6 +41,7 @@ python scripts/run_all.py --only store viewer      # just these
 python scripts/run_all.py --skip hub               # everything but these
 python scripts/run_all.py --http                   # viewer on http://localhost:5174 instead
 python scripts/run_all.py --share                  # built viewer, quicker to open from other machines
+python scripts/run_all.py --detect                 # area runs from the AI panel too, on this PC's GPU
 python scripts/run_all.py --network                # live table of ports, data in and out, and hits
 python scripts/run_all.py --docker                 # backend from the root docker-compose.yml, viewer with npm
 python scripts/run_all.py --quiet --logs logs      # just when they're up, output to logs/<name>.log
@@ -57,6 +58,9 @@ folder names (`annotation-store`, `realtime-hub`, `image-viewer`) and
   gzipped, on the same address. There's no hot reload, so start it again to
   pick up a change. If the viewer is already running it says so and leaves
   it - stop that one first.
+- **`--detect` is for the PC with CellViT++ on it.** It also starts
+  `cellvit/runner.py`, which runs the detection people ask for in the AI
+  panel. See [cellvit/README.md](cellvit/README.md).
 - **Something already on a port is left alone** and shown as already
   running - a `dotnet run` in another terminal, or the Docker stack. So it's
   safe to run with half of it up already.

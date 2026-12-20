@@ -6,6 +6,7 @@ import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent / "cellvit"))
 
@@ -98,6 +99,20 @@ class LiveOutputTests(unittest.TestCase):
         import os
         os.environ.pop("CELLVIT_LIVE_FILE", None)
         self.assertIsNone(live_output.LiveOutput.from_env(1, LABELS, COLOURS))
+
+    def test_an_area_run_says_its_area_under_the_id_it_was_given(self):
+        import os
+        area = [10, 10, 20, 10, 20, 20]
+        env = {"CELLVIT_LIVE_FILE": str(self.path), "CELLVIT_LIVE_SLIDE": "003", "CELLVIT_LIVE_MODEL": "m",
+               "CELLVIT_LIVE_CLASSIFIER": "lizard", "CELLVIT_RUN_ID": "job-1", "CELLVIT_AREA": json.dumps(area)}
+        with mock.patch.dict(os.environ, env):
+            live_output.LiveOutput.from_env(1, LABELS, COLOURS).finish()
+        start = read(self.path)[0]
+        self.assertEqual((start["runId"], start["area"]), ("job-1", area))
+        # A whole slide's run leaves it out.
+        with mock.patch.dict(os.environ, {**env, "CELLVIT_AREA": ""}):
+            live_output.LiveOutput.from_env(1, LABELS, COLOURS).finish()
+        self.assertNotIn("area", read(self.path)[0])
 
 
 class FakeHub(BaseHTTPRequestHandler):

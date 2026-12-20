@@ -28,6 +28,11 @@
 // layer is its own band on the face, edge to edge, where the block blends
 // one layer into the next.
 
+// AI cells are in grids of their own (see ai/aiVolume.ts). Close up it's uCells,
+// a type per voxel, drawn in front of the tissue in the same voxel. Further off
+// it's uCellMap, a tint over the tissue. Neither fades away with uOpacity, so
+// turning the tissue down shows the cells inside the block.
+
 // The box is a unit cube scaled to the block's size, so what the fragments
 // need is where the vertex is in the scene, not on the unit cube - the
 // camera's in scene space too.
@@ -73,6 +78,14 @@ uniform sampler2D uFaceReady;
 // 0 for an X cut's face, 1 for a Y cut's, -1 for none; how long it is in pixels.
 uniform float uFaceAxis;
 uniform float uFaceLength;
+uniform sampler3D uCells;
+// A colour per type, one texel each.
+uniform sampler2D uCellColours;
+// The grid's size across and down, 0 for no cells.
+uniform vec2 uCellGrid;
+uniform sampler3D uCellMap;
+// 1 with a map, 0 when the cells are few and are dots at any distance.
+uniform float uHasCellMap;
 
 in vec3 vPosition;
 // GLSL 3 has no gl_FragColor - the output's declared.
@@ -83,6 +96,11 @@ layout(location = 0) out highp vec4 fragColour;
 // each half layer (see run below): up to 520 more for 260 layers.
 const float MAX_SAMPLES = 1200.0;
 const int MAX_STEPS = 3072;
+// How solid a cell is, per voxel gone through.
+const float CELL_ALPHA = 0.8;
+// The same for the map where there's no tissue left to tint. Low, so it's a
+// cloud that shows what's behind it.
+const float MAP_ALPHA = 0.04;
 
 vec2 throughBox(vec3 origin, vec3 direction) {
 	vec3 inverse = 1.0 / direction;
@@ -142,6 +160,22 @@ void main() {
 		if (uSpacing > 0.0) p.z = (layer + 0.5) / uLayers;
 		float drawn = floor(clamp(p.z, 0.0, 0.9999) * uLayers);
 		if (dot(uCutNormal, p) <= uCutOffset && drawn >= uFirstLayer && drawn <= uLastLayer) {
+			vec4 tint = vec4(0.0);
+			if (uCellGrid.x > 0.0) {
+				// Screen pixels a voxel covers: up to 2 is all map, 4 and up all dots.
+				float pixels = 1.0 / (uCellGrid.x * (t + 0.5 * run) * uPixelAngle);
+				float dots = uHasCellMap > 0.5 ? smoothstep(2.0, 4.0, pixels) : 1.0;
+				float middle = (drawn + 0.5) / uLayers;
+				int type = int(textureLod(uCells, vec3(p.xy, middle), 0.0).r * 255.0 + 0.5);
+				vec2 from = fract(p.xy * uCellGrid) - 0.5;
+				// A dot of one voxel is drawn round. Sparse ones are already, of several.
+				if (dots > 0.0 && type > 0 && (uHasCellMap < 0.5 || dot(from, from) < 0.2)) {
+					float alpha = 1.0 - pow(1.0 - CELL_ALPHA * dots, run / uVoxel);
+					colour.rgb += (1.0 - colour.a) * alpha * texelFetch(uCellColours, ivec2(type, 0), 0).rgb;
+					colour.a += (1.0 - colour.a) * alpha;
+				}
+				if (dots < 1.0) tint = textureLod(uCellMap, vec3(p.xy, middle), 0.0) * (1.0 - dots);
+			}
 			// The texture's premultiplied (see buildVolume), so filtering between a
 			// tissue voxel and an empty one doesn't darken the colour.
 			vec4 voxel;
@@ -166,12 +200,16 @@ void main() {
 					if (weight > 0.0) voxel = mix(voxel, texture(uFace, vec2(x ? p.y : p.x, row)), weight);
 				}
 			}
-			if (voxel.a >= 0.004) {
-				float alpha = 1.0 - pow(1.0 - clamp(voxel.a * uOpacity, 0.0, 0.999), run / uVoxel);
-				colour.rgb += (1.0 - colour.a) * alpha * (voxel.rgb / voxel.a);
+			float solid = max(voxel.a * uOpacity, tint.a * MAP_ALPHA);
+			if (solid >= 0.0001) {
+				float alpha = 1.0 - pow(1.0 - clamp(solid, 0.0, 0.999), run / uVoxel);
+				// Both premultiplied. With the tissue turned down the tint's on its own.
+				vec4 tissue = voxel * smoothstep(0.0, 0.05, uOpacity);
+				vec4 mixed = tint + tissue * (1.0 - tint.a);
+				colour.rgb += (1.0 - colour.a) * alpha * (mixed.rgb / max(mixed.a, 0.001));
 				colour.a += (1.0 - colour.a) * alpha;
-				if (colour.a > 0.98) break;
 			}
+			if (colour.a > 0.98) break;
 		}
 		t += run;
 	}

@@ -202,14 +202,14 @@ function DepthPanel() {
 								)}
 
 								<div className="pn-sl stack">
-									<label htmlFor="depth-opacity">Opacity</label>
+									<label htmlFor="depth-opacity">Tissue opacity</label>
 									<span className="pn-num depth-value">{Math.round(settings.opacity * 100)}%</span>
 									<input
 										id="depth-opacity"
 										type="range"
-										min={0.05}
+										min={0}
 										max={1}
-										step={0.05}
+										step={0.01}
 										value={settings.opacity}
 										onChange={(event) => {
 											const value = numberFrom(event);

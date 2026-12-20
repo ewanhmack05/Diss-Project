@@ -26,6 +26,8 @@ public static class DetectionEndpoints
     {
         var group = app.MapGroup("/detections").AllowAnonymous();
 
+        MapRunner(group);
+
         group.MapPost("/runs", async (HttpContext http, DetectionStore store,
             IHubContext<DetectionHub, IDetectionClient> hub, ILoggerFactory loggers) =>
         {
@@ -74,6 +76,31 @@ public static class DetectionEndpoints
                 "Detection run {RunId} on slide {SlideId} {Outcome} with {Batches} of {TotalBatches} batches, median detect to hub {MedianLatencyMs} ms",
                 runId, ended.SlideId, finish.Failed ? "failed" : "finished", ended.Batches, ended.TotalBatches, ended.MedianLatencyMs);
             await hub.Clients.Group(DetectionHub.GroupName(ended.SlideId!)).RunFinished(ended.End!);
+            return Results.NoContent();
+        });
+    }
+
+    // The detection PC's runner - see scripts/cellvit/runner.py.
+    private static void MapRunner(RouteGroupBuilder group)
+    {
+        group.MapPost("/runner", async (HttpContext http, DetectionQueue queue, IHubContext<DetectionHub, IDetectionClient> hub) =>
+        {
+            if (Refused(http) is { } refused) return refused;
+            if (await Read<RunnerReport>(http) is not { } report) return Results.BadRequest(new { error = "a body is required" });
+            var (reply, changed) = queue.Report(report);
+            if (changed) await hub.Clients.All.QueueChanged(queue.State());
+            return Results.Ok(reply);
+        });
+
+        group.MapPost("/jobs/{jobId}/finish", async (string jobId, HttpContext http, DetectionQueue queue,
+            IHubContext<DetectionHub, IDetectionClient> hub, ILoggerFactory loggers) =>
+        {
+            if (Refused(http) is { } refused) return refused;
+            if (await Read<JobFinishIn>(http) is not { } finish) return Results.BadRequest(new { error = "a body is required" });
+            if (!queue.Finish(jobId, finish.Error)) return Results.NotFound();
+            loggers.CreateLogger(typeof(DetectionEndpoints)).LogInformation(
+                "Detection job {RunId} ended: {Error}", jobId, finish.Error ?? "done");
+            await hub.Clients.All.QueueChanged(queue.State());
             return Results.NoContent();
         });
     }
