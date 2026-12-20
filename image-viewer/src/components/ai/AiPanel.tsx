@@ -27,6 +27,7 @@ import {
 	runAsImport,
 	timeLeft,
 	timingsCsv,
+	MAX_COUNT_DOTS,
 	MAX_OUTLINE_ANNOTATIONS,
 	type AiRun,
 } from "./aiRuns";
@@ -188,13 +189,18 @@ function RunRow({ run, title, on, live, now, picked, onToggle, onPick, onRemove,
 	const { detectToHub, hubToScreen } = latency(run);
 	const took = run.startedAt === null ? null : (run.finishedAt ?? (run.status === "running" ? now : null)) ?? null;
 	const busy = run.status === "running";
-	const tooManyOutlines = cells > MAX_OUTLINE_ANNOTATIONS;
+	// Open in saves only the picked types, if any are.
+	const toSave = cellsIn(run, picked);
+	const tooManyOutlines = toSave > MAX_OUTLINE_ANNOTATIONS;
+	const tooManyDots = toSave > MAX_COUNT_DOTS;
+	const fewest = run.classes.map((c, i) => ({ name: c.name, n: run.cells[i].length })).sort((a, b) => a.n - b.n)[0]?.name;
+	const pickHint = `${on ? "Click" : "Show the run and click"} ${fewest ?? "a type"} above to save only that.`;
 
 	const open = (kind: "counts" | "outlines") => {
 		if (!active) return;
 		const name = groupName(run, title);
 		setSaving(kind);
-		importInto(active.collectionId, parseImport(runAsImport(run, kind, name)))
+		importInto(active.collectionId, parseImport(runAsImport(run, kind, name, picked)))
 			.then((saved) => {
 				const groups = kind === "counts" ? (saved.cellCountGroups ?? []) : saved.groups;
 				const group = groups.find((g) => g.name === name) ?? groups[0];
@@ -317,19 +323,35 @@ function RunRow({ run, title, on, live, now, picked, onToggle, onPick, onRemove,
 					)}
 				</p>
 			)}
+			{tooManyDots && !busy && (
+				<p className="pn-note">
+					{toSave.toLocaleString()} cells is too many to open. {pickHint}
+				</p>
+			)}
 			<div className="ai-open">
-				<button type="button" className="pn-btn" disabled={!!noSave || !!saving || cells === 0} title={noSave ?? `Save to ${active?.collectionName} as a cell count group`} onClick={() => open("counts")}>
+				<button
+					type="button"
+					className="pn-btn"
+					disabled={!!noSave || !!saving || toSave === 0 || tooManyDots}
+					title={
+						noSave ??
+						(tooManyDots
+							? `Too many cells for a cell count (over ${MAX_COUNT_DOTS.toLocaleString()}). ${pickHint}`
+							: `Save ${toSave.toLocaleString()} cells to ${active?.collectionName} as a cell count group`)
+					}
+					onClick={() => open("counts")}
+				>
 					{saving === "counts" ? "Saving…" : "Open in Cell Count"}
 				</button>
 				<button
 					type="button"
 					className="pn-btn"
-					disabled={!!noSave || !!saving || cells === 0 || tooManyOutlines}
+					disabled={!!noSave || !!saving || toSave === 0 || tooManyOutlines}
 					title={
 						noSave ??
 						(tooManyOutlines
-							? `Too many outlines to save as annotations (over ${MAX_OUTLINE_ANNOTATIONS.toLocaleString()}). Cell Count takes any number.`
-							: `Save to ${active?.collectionName} as an annotation group`)
+							? `Too many outlines to save as annotations (over ${MAX_OUTLINE_ANNOTATIONS.toLocaleString()}). ${pickHint}`
+							: `Save ${toSave.toLocaleString()} outlines to ${active?.collectionName} as an annotation group`)
 					}
 					onClick={() => open("outlines")}
 				>

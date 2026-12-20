@@ -251,8 +251,9 @@ function fileRun(overlay: CellOverlay, slideId: string, details: FileRunDetails,
 	};
 }
 
-function cellsIn(run: AiRun): number {
-	return countOf(run.cells);
+// With picked, only the cells of those classes.
+function cellsIn(run: AiRun, picked?: ReadonlySet<number>): number {
+	return picked ? countOf(run.cells.filter((_, i) => picked.has(i))) : countOf(run.cells);
 }
 
 function countOf(cells: Outline[][]): number {
@@ -366,6 +367,10 @@ const REPEAT_RADIUS = 6;
 // and the Annotations panel - Cell Count takes any number.
 const MAX_OUTLINE_ANNOTATIONS = 5000;
 
+// shortcut: 003's 2.8M dots crash Cell Count and the real limit hasn't been
+// measured, so this is a safe guess - raise it once it has been.
+const MAX_COUNT_DOTS = 100_000;
+
 // Rows of runs under the model that made them, in the order each model first
 // comes up.
 function byModel<T extends { run: Pick<AiRun, "classifier"> }>(rows: T[]): [model: string, rows: T[]][] {
@@ -384,11 +389,13 @@ function groupName(run: AiRun, title: string): string {
 
 // The run as a GeoJSON file for parseImport, in slide pixels (y down), every
 // feature in one group. "counts" is a cell count per class from the cells'
-// centres, "outlines" an annotation per cell. A z-stack's are per slice.
-function runAsImport(run: AiRun, kind: "counts" | "outlines", group: string): string {
+// centres, "outlines" an annotation per cell. A z-stack's are per slice. With
+// picked, only those classes.
+function runAsImport(run: AiRun, kind: "counts" | "outlines", group: string, picked?: ReadonlySet<number>): string {
 	const layers = run.bySlice ?? [run.cells];
 	const features = layers.flatMap((cells, slice) =>
 		run.classes.flatMap((c, i): { type: "Feature"; geometry: { type: string; coordinates: unknown[] }; properties: object }[] => {
+			if (picked && !picked.has(i)) return [];
 			const classification = { name: c.name, color: hexToRgb(c.colour) };
 			if (kind === "outlines") {
 				const on = run.bySlice ? { sliceFrom: slice, sliceTo: slice } : {};
@@ -449,6 +456,7 @@ export {
 	runFromSnapshot,
 	timeLeft,
 	timingsCsv,
+	MAX_COUNT_DOTS,
 	MAX_OUTLINE_ANNOTATIONS,
 };
 export type { AiRun, BatchTiming, Outline, DetectedBatch, FileRunDetails, RunClass, RunEnd, RunSnapshot, RunStart, RunStatus };

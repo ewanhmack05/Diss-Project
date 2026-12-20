@@ -248,6 +248,16 @@ describe("saving a run", () => {
 		expect(parsed.groups).toEqual([{ name: "AI run", annotationIds: parsed.annotations.map((a) => a.id) }]);
 	});
 
+	it("saves only the picked classes", () => {
+		const run = liveRun(START);
+		addBatch(run, batch(0, [square(0, 10, 20), square(0, 50, 60), square(1, 30, 40)]));
+		const mitotic = new Set([1]);
+		expect(parseImport(runAsImport(run, "counts", "g", mitotic)).cellCounts.map((c) => c.label)).toEqual(["Mitotic"]);
+		expect(parseImport(runAsImport(run, "outlines", "g", mitotic)).annotations.map((a) => a.label)).toEqual(["Mitotic"]);
+		expect(cellsIn(run, mitotic)).toBe(1);
+		expect(cellsIn(run)).toBe(3);
+	});
+
 	it("leaves out a class with no cells", () => {
 		const run = liveRun(START);
 		addBatch(run, batch(0, [square(1, 0, 0)]));

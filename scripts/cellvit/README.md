@@ -62,8 +62,10 @@ still have the cells CellViT++ finds twice where patches overlap until it
 finishes. Loading the run's `_cells_for_app.geojson` then replaces it with
 the cleaned one. **Open in Cell Count** saves the run to the collection you're in as
 a cell count group, one count per class, with repeats a few pixels apart
-dropped. **Open in Annotations** saves an annotation per outline (up to
-5,000), and each opens its panel on that group. **Timings CSV** has every
+dropped (up to 100,000 cells). **Open in Annotations** saves an annotation
+per outline (up to 5,000), and each opens its panel on that group. Both save
+only the types picked, if any are: on a whole slide, click Mitotic to save
+just those. **Timings CSV** has every
 batch's detect, send, hub and draw times.
 
 ## Area runs from the viewer

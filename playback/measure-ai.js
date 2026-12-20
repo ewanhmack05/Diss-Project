@@ -2,9 +2,12 @@
 // run's _cells_for_app.geojson into the AI panel, then times zoom steps, pans
 // (view stops until drawn) and the frame rate while dragging, zoomed in and out.
 //
-//   node measure-ai.js FILE [--slide 003] [--at X,Y] [--url https://localhost:5173] [--headed]
+//   node measure-ai.js FILE [--slide 003] [--at X,Y] [--in 1.9] [--url https://localhost:5173] [--headed]
 //
 // --at is a map point in tissue to zoom in on (the default is in 003's).
+// --in is the zoom for the zoomed-in pans and drag, map units a pixel: the
+// default is just under OUTLINE_MAX_RESOLUTION in aiTiles.ts, the most
+// outlines the viewer ever draws at once.
 // Needs the stack running (python scripts/run_all.py). Signs in as the
 // recording's Sam, so run node record.js once first.
 import { execSync } from "node:child_process";
@@ -19,12 +22,13 @@ const option = (name, fallback) => {
 };
 const file = args.find((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
 if (!file) {
-	console.error("usage: node measure-ai.js FILE [--slide 003] [--at X,Y] [--url URL] [--headed]");
+	console.error("usage: node measure-ai.js FILE [--slide 003] [--at X,Y] [--in 1.9] [--url URL] [--headed]");
 	process.exit(2);
 }
 const slide = option("slide", "003");
 const at = option("at", "61598,-94502").split(",").map(Number);
 const base = option("url", "https://localhost:5173");
+const zoomedIn = Number(option("in", "1.9"));
 
 // Every Chrome process this script started, in MB. Windows only.
 function chromeMB() {
@@ -65,7 +69,7 @@ try {
 	console.log(`Loaded ${file} in ${((Date.now() - started) / 1000).toFixed(1)} s`);
 	await page.waitForTimeout(3000);
 
-	const result = await page.evaluate(async (at) => {
+	const result = await page.evaluate(async ({ at, zoomedIn }) => {
 		// The map isn't on window in a production build, so find it through
 		// React: the first hook ref holding something with a view and layers.
 		const findMap = () => {
@@ -107,8 +111,8 @@ try {
 		};
 		const out = { zoom: [], pans: [] };
 		await settled(() => view.setCenter(at));
-		for (const res of [256, 64, 16, 4, 1.9, 1]) out.zoom.push({ res, ms: await settled(() => view.setResolution(res)) });
-		await settled(() => view.setResolution(1.9));
+		for (const res of [256, 64, 16, 8, zoomedIn, 1]) out.zoom.push({ res, ms: await settled(() => view.setResolution(res)) });
+		await settled(() => view.setResolution(zoomedIn));
 		for (let i = 0; i < 5; i++) {
 			const c = view.getCenter();
 			out.pans.push(await settled(() => view.setCenter([c[0] + 2500, c[1] - 1200])));
@@ -121,11 +125,11 @@ try {
 		gc();
 		out.heapMB = Math.round(performance.memory.usedJSHeapSize / 1e6);
 		return out;
-	}, at);
+	}, { at, zoomedIn });
 
 	const sorted = [...result.pans].sort((a, b) => a - b);
 	console.log(`Zoom steps (map units a pixel: ms until drawn): ${result.zoom.map((z) => `${z.res}: ${z.ms}`).join(", ")}`);
-	console.log(`Pans zoomed in: median ${sorted[2]} ms until drawn, max ${sorted[4]} ms`);
+	console.log(`Pans zoomed in at ${zoomedIn}: median ${sorted[2]} ms until drawn, max ${sorted[4]} ms`);
 	for (const [name, times] of [["in", result.dragIn], ["out", result.dragOut]]) {
 		const s = frameStats(times);
 		console.log(`Dragging zoomed ${name}: ${s.fps} fps, median frame ${s.median} ms, 95th ${s.p95} ms`);

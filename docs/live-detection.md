@@ -206,8 +206,9 @@ start time and how long it took or has left. Click a model to fold its runs. A
 live run has a progress bar, and the toolbar button has a dot while one is
 running. Each run is one layer to show or hide. Finished runs you only join
 later start hidden. **Open in Cell Count** and **Open in Annotations** save
-the run into the collection you're in as a group (see
-`scripts/cellvit/README.md`), and **Load results file** adds a run from its
+the run into the collection you're in as a group, only the types picked if
+any are (see `scripts/cellvit/README.md`). A whole slide is too many cells for
+either, so pick Mitotic to save just those. **Load results file** adds a run from its
 `_cells_for_app.geojson`. That copy replaces the live one, with the doubled
 cells gone. The code is `image-viewer/src/components/ai/` and
 `context/AiRunsContext.tsx`.

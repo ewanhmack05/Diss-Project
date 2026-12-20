@@ -78,6 +78,7 @@ moving. The arithmetic is in `lib/measure.js`, tested. Results are in
 ```bash
 node measure-ai.js PATH/TO/003_cells_for_app.geojson
 node measure-ai.js FILE --url http://localhost:5174 --slide 003 --at 61598,-94502
+node measure-ai.js FILE --in 1     # zoomed-in pans and drag at this zoom (default 1.9)
 ```
 
 Loads a whole run into the AI panel as Sam, then prints the time until drawn
