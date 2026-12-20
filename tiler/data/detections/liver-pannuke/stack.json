@@ -1,0 +1,66 @@
+{
+ "runId": "f19c29f0-9abb-4d2d-86ae-5dbc684b5c3e",
+ "slideId": "liver",
+ "sections": [
+  {
+   "name": "Image_00",
+   "patches": 355
+  },
+  {
+   "name": "Image_01",
+   "patches": 353
+  },
+  {
+   "name": "Image_02",
+   "patches": 348
+  },
+  {
+   "name": "Image_03",
+   "patches": 353
+  },
+  {
+   "name": "Image_04",
+   "patches": 350
+  },
+  {
+   "name": "Image_05",
+   "patches": 349
+  },
+  {
+   "name": "Image_06",
+   "patches": 352
+  },
+  {
+   "name": "Image_07",
+   "patches": 363
+  },
+  {
+   "name": "Image_08",
+   "patches": 350
+  },
+  {
+   "name": "Image_09",
+   "patches": 346
+  },
+  {
+   "name": "Image_10",
+   "patches": 347
+  },
+  {
+   "name": "Image_11",
+   "patches": 349
+  },
+  {
+   "name": "Image_12",
+   "patches": 351
+  },
+  {
+   "name": "Image_13",
+   "patches": 351
+  },
+  {
+   "name": "Image_14",
+   "patches": 346
+  }
+ ]
+}

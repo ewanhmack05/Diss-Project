@@ -73,6 +73,7 @@ function useCollectionFiles() {
 				showCellCounts(saved.cellCounts);
 			}
 			await refresh();
+			return saved;
 		},
 		[authFetch, baseUrl, activeId, showGroups, showCountGroups, showAnnotations, showCellCounts, refresh],
 	);

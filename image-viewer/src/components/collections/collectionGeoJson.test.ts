@@ -304,3 +304,100 @@ describe("a count's slice in a file", () => {
 		}
 	});
 });
+
+describe("a detection file", () => {
+	// Shaped like a QuPath mitosis export: one Point per detection, the class
+	// colour as a signed ARGB number, scores alongside.
+	const detection = (x: number, y: number, name: string, colorRGB: number, scores: Record<string, unknown>) => ({
+		type: "Feature",
+		geometry: { type: "Point", coordinates: [x, y] },
+		properties: { objectType: "detection", classification: { name, colorRGB }, ...scores },
+	});
+	const file = JSON.stringify({
+		type: "FeatureCollection",
+		features: [
+			detection(10, 10, "Mitotic_Figure", -65536, { confidence: 0.99, stage2_probability: 0.95 }),
+			detection(20, 30, "Mitotic_Figure", -65536, { confidence: 0.99, stage2_probability: 0.4 }),
+			detection(40, 50, "Imposter", -16776961, { confidence: 0.98, measurements: { stage2_probability: 0.7 } }),
+			detection(60, 70, "Mitotic_Figure", -65536, { confidence: 0.97 }),
+		],
+	});
+	const dotsOf = (count: CellCount) => JSON.parse(count.dots ?? "[]") as { x: number; y: number; colour: string }[];
+
+	it("makes one count per class, in the class colour", () => {
+		const { cellCounts, detections } = parseImport(file);
+		expect(cellCounts.map((c) => [c.label, c.count])).toEqual([
+			["Mitotic_Figure", 3],
+			["Imposter", 1],
+		]);
+		expect(new Set(dotsOf(cellCounts[0]).map((d) => d.colour))).toEqual(new Set(["#FF0000"]));
+		expect(dotsOf(cellCounts[1])).toEqual([{ x: 40, y: -50, colour: "#0000FF" }]);
+		expect(detections).toEqual({ total: 4, kept: 4, scoreName: "stage2_probability" });
+	});
+
+	it("cuts on stage2_probability over confidence, keeping one with no score", () => {
+		const { cellCounts, detections } = parseImport(file, undefined, 0.5);
+		expect(cellCounts.map((c) => [c.label, c.count])).toEqual([
+			["Mitotic_Figure", 2],
+			["Imposter", 1],
+		]);
+		expect(dotsOf(cellCounts[0]).map((d) => [d.x, d.y])).toEqual([
+			[10, -10],
+			[60, -70],
+		]);
+		expect(detections).toEqual({ total: 4, kept: 3, scoreName: "stage2_probability" });
+	});
+
+	it("leaves out a class with nothing over the cut-off", () => {
+		expect(parseImport(file, undefined, 0.8).cellCounts.map((c) => c.label)).toEqual(["Mitotic_Figure"]);
+	});
+
+	it("says there is no score to cut on when there isn't one", () => {
+		const plain = JSON.stringify({ type: "FeatureCollection", features: [detection(1, 1, "Cell", -1, {})] });
+		expect(parseImport(plain, undefined, 0.5).detections).toEqual({ total: 1, kept: 1, scoreName: null });
+	});
+
+	it("leaves points that aren't detections as a count each", () => {
+		const parsed = parseImport(
+			JSON.stringify({
+				type: "FeatureCollection",
+				features: [
+					{ type: "Feature", geometry: { type: "Point", coordinates: [1, 1] }, properties: { name: "A" } },
+					{ type: "Feature", geometry: { type: "Point", coordinates: [2, 2] }, properties: { name: "A" } },
+				],
+			}),
+		);
+		expect(parsed.cellCounts).toHaveLength(2);
+		expect(parsed.detections).toBeUndefined();
+	});
+});
+
+describe("a CellViT++ file", () => {
+	// What CellViT++ writes: a bare list, one MultiPoint per class.
+	const file = JSON.stringify([
+		{
+			type: "Feature",
+			geometry: { type: "MultiPoint", coordinates: [[17739.8, 103977.2], [17800, 104000]] },
+			properties: { objectType: "annotation", classification: { name: "Mitotic", color: [92, 20, 186] } },
+		},
+		{
+			type: "Feature",
+			geometry: { type: "MultiPoint", coordinates: [[9391.8, 102690.4]] },
+			properties: { objectType: "annotation", classification: { name: "Hard-Negative", color: [255, 0, 0] } },
+		},
+	]);
+
+	it("reads a bare list of features as one count per class, in its colour", () => {
+		const { cellCounts, skipped } = parseImport(file);
+		expect(skipped).toEqual([]);
+		expect(cellCounts.map((c) => [c.label, c.count, new Set(JSON.parse(c.dots ?? "[]").map((d: { colour: string }) => d.colour))])).toEqual([
+			["Mitotic", 2, new Set(["#5C14BA"])],
+			["Hard-Negative", 1, new Set(["#FF0000"])],
+		]);
+	});
+
+	it("still refuses a list that isn't features", () => {
+		expect(parseImport("[1, 2]").cellCounts).toEqual([]);
+		expect(parseImport("[1, 2]").skipped).toHaveLength(2);
+	});
+});

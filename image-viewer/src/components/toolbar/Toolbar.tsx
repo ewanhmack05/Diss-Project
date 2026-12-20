@@ -13,6 +13,8 @@ import realtimeIconSvg from "../../icons/realtime.svg?raw";
 import collectionsIconSvg from "../../icons/collections.svg?raw";
 import messagesIconSvg from "../../icons/messages.svg?raw";
 import galleryIconSvg from "../../icons/gallery.svg?raw";
+import aiIconSvg from "../../icons/ai.svg?raw";
+import { useAiRunsContext } from "../../context/AiRunsContext";
 import userIconSvg from "../../icons/user.svg?raw";
 import { useMessagingContext } from "../../context/MessagingContext";
 import { isTypingTarget } from "../../typing";
@@ -37,7 +39,8 @@ type ToolName =
 	| "realtime"
 	| "collections"
 	| "messages"
-	| "gallery";
+	| "gallery"
+	| "ai";
 
 const DEFAULT_TOOLS: ToolName[] = [
 	"fullscreen",
@@ -50,6 +53,7 @@ const DEFAULT_TOOLS: ToolName[] = [
 	"adjustments",
 	"realtime",
 	"collections",
+	"ai",
 	"messages",
 ];
 
@@ -63,6 +67,7 @@ function Toolbar({ tools: wanted = DEFAULT_TOOLS }: ToolbarProps) {
 	const { user } = useAuthContext();
 	const { unread } = useMessagingContext();
 	const offNote = offTheMap(useMapTally());
+	const detecting = useAiRunsContext().runs.some((run) => run.status === "running");
 	// A guest has no collections of their own - only the session they came in on,
 	// which is on one slide - and isn't a named person anyone can message.
 	const tools = user.guest ? wanted.filter((tool) => tool !== "collections" && tool !== "messages" && tool !== "gallery") : wanted;
@@ -199,6 +204,17 @@ function Toolbar({ tools: wanted = DEFAULT_TOOLS }: ToolbarProps) {
 					<Icon svg={collectionsIconSvg} />
 					{/* Something's off the map and the tab that says why is closed. */}
 					{offNote && !activeTools.includes("collections") && <span className="toolbar-dot" title={offNote} aria-hidden="true" />}
+				</button>
+			)}
+			{tools.includes("ai") && (
+				<button
+					type="button"
+					className={`toolbar-button toolbar-button--badged${activeTools.includes("ai") ? " toolbar-button--active" : ""}`}
+					title={detecting ? "AI (detecting on this slide)" : "AI"}
+					onClick={() => toggleTool("ai")}
+				>
+					<Icon svg={aiIconSvg} />
+					{detecting && !activeTools.includes("ai") && <span className="toolbar-dot" aria-hidden="true" />}
 				</button>
 			)}
 			{tools.includes("messages") && (

@@ -26,6 +26,7 @@ const TAB_NAMES: Record<CollectionsTab, string> = { map: "On the map", collectio
 interface PendingImport {
 	target: Collection;
 	fileName: string;
+	fileText: string;
 	parsed: ParsedImport;
 }
 
@@ -101,7 +102,8 @@ function CollectionsPanel() {
 		const target = importTargetRef.current;
 		if (!target) return;
 		try {
-			setPending({ target, fileName: file.name, parsed: parseImport(await file.text()) });
+			const fileText = await file.text();
+			setPending({ target, fileName: file.name, fileText, parsed: parseImport(fileText) });
 		} catch (error) {
 			addToast(error instanceof Error ? error.message : "Couldn't read that file", "error");
 		}

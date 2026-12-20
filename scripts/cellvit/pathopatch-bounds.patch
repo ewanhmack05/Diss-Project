@@ -1,0 +1,51 @@
+--- a/pathopatch/utils/patch_util.py	2026-12-18 13:30:06.512835015 +0000
++++ b/pathopatch/utils/patch_util.py	2026-12-18 13:30:06.532833681 +0000
+@@ -262,6 +262,27 @@
+     return geometries, region_labels, tissue_region
+ 
+ 
++def bounded_thumbnail(slide: OpenSlide, size: Tuple[int, int]) -> Image:
++    """Thumbnail of the region the DeepZoom tiles cover, at exactly size (width, height).
++
++    The tiles are made with limit_bounds=True, so they only cover openslide's bounds
++    (always set for MIRAX). slide.get_thumbnail covers the whole slide and keeps its
++    aspect ratio, so for a slide with bounds it never matches the tile grid.
++    """
++    props = slide.properties
++    width, height = slide.dimensions
++    x = int(props.get(openslide.PROPERTY_NAME_BOUNDS_X, 0))
++    y = int(props.get(openslide.PROPERTY_NAME_BOUNDS_Y, 0))
++    w = int(props.get(openslide.PROPERTY_NAME_BOUNDS_WIDTH, width))
++    h = int(props.get(openslide.PROPERTY_NAME_BOUNDS_HEIGHT, height))
++    level = slide.get_best_level_for_downsample(min(w / size[0], h / size[1]))
++    downsample = slide.level_downsamples[level]
++    region = slide.read_region((x, y), level, (math.ceil(w / downsample), math.ceil(h / downsample)))
++    # Empty areas come back transparent; put them on white like get_thumbnail does.
++    white = Image.new("RGBA", region.size, (255, 255, 255, 255))
++    return Image.alpha_composite(white, region).convert("RGB").resize(size, Image.LANCZOS)
++
++
+ def compute_interesting_patches(
+     slide: openslide.OpenSlide,
+     tiles: DeepZoomGenerator,
+@@ -357,7 +378,7 @@
+     # get_thumbnail returns a PIL image with (width, height)
+     # while np array use (height=rows,width=columns)
+     full_tile = np.array(
+-        slide.get_thumbnail(tiles.level_dimensions[largest_single_level]),
++        bounded_thumbnail(slide, tiles.level_dimensions[largest_single_level]),
+         dtype=np.uint8,
+     )
+     diff_height = abs(
+--- a/pathopatch/patch_extraction/dataset.py	2026-12-19 15:32:31.729308501 +0000
++++ b/pathopatch/patch_extraction/dataset.py	2026-12-19 15:32:31.761542667 +0000
+@@ -753,6 +753,9 @@
+                 metadata.append(meta)
+                 masks.append(mask)
+                 batch_item_count += 1
++            if len(patches) == 0:
++                # Every patch left was discarded.
++                raise StopIteration
+             if len(patches) > 1:
+                 patches = [torch.tensor(f) for f in patches]
+                 patches = torch.stack(patches)

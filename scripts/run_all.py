@@ -13,6 +13,7 @@ starting them by hand (--stop-docker to stop them too). Standard library only.
     python scripts/run_all.py --skip hub --dashboard
     python scripts/run_all.py --docker          # backend in containers, viewer with npm
     python scripts/run_all.py --share           # built viewer, for other machines on slow wifi
+    python scripts/run_all.py --detect          # area runs from the AI panel too (CellViT++ in WSL)
     python scripts/run_all.py --network         # live table of ports, data in and out, and hits
 """
 import argparse
@@ -151,6 +152,11 @@ def plan(services, *, docker=False, http=False, share=False, network=False, root
         steps.insert(0, Step("stack", ["docker", "compose", "up", "-d", "--build", "--no-deps", *names], root, stack,
                              detached=True))
     return steps
+
+
+def detect_step(root=ROOT):
+    """The detection runner. It has no port, it asks the hub for work."""
+    return Step("detect", [sys.executable, "-u", "scripts/cellvit/runner.py"], root, [])
 
 
 def with_ports(services, http):
@@ -485,6 +491,8 @@ def parse_args(argv=None):
     viewer.add_argument("--share", action="store_true",
                         help="build the viewer and serve that, much quicker to open from other machines "
                              "(npm start, no hot reload)")
+    parser.add_argument("--detect", action="store_true",
+                        help="run detection asked for in the AI panel on this PC (needs scripts/cellvit/README.md's setup)")
     parser.add_argument("--network", action="store_true",
                         help="a live table instead of the services' output - each one's port, data in and out, and hits")
     parser.add_argument("--timeout", type=int, help="seconds to wait for everything to come up "
@@ -537,6 +545,8 @@ def main(argv=None):
 
     steps = plan(to_start, docker=args.docker, http=args.http, share=args.share, network=args.network,
                  keycloak_from=keycloak_from)
+    if args.detect:
+        steps.append(detect_step())
     started_docker = []
     try:
         for step in steps:

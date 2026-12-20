@@ -10,7 +10,7 @@ type WheelSlots = (WheelShortcut | null)[];
 
 const WHEEL_SLOT_COUNT = 8;
 
-const PANEL_ORDER: ToolId[] = ["annotations", "gallery", "realtime", "collections", "messages", "cellcount", "ruler", "rotate", "adjustments", "depth", "user"];
+const PANEL_ORDER: ToolId[] = ["annotations", "gallery", "realtime", "collections", "ai", "messages", "cellcount", "ruler", "rotate", "adjustments", "depth", "user"];
 
 const DEFAULT_SLOTS: WheelSlots = [
 	{ kind: "shape", shape: "freehand" },

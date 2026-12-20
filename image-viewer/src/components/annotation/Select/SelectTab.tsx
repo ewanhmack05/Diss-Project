@@ -1,3 +1,4 @@
+import { useGroupRequest } from "../../../context/ToolbarContext";
 import { useEffect, useState } from "react";
 import { useAnnotationGroupContext } from "../../../context/AnnotationGroupContext";
 import { useAnnotationSelectContext, type SelectMode } from "../../../context/AnnotationSelectContext";
@@ -52,6 +53,7 @@ function SelectTab() {
 	const { updateMany } = useAnnotationStoreContext();
 	// A group's own page, in place of the tab.
 	const [pageOf, setPageOf] = useState<string | null>(null);
+	useGroupRequest("annotations", setPageOf);
 	const { canEdit } = useCollectionContext();
 	const { counting } = useCellCountDrawContext();
 

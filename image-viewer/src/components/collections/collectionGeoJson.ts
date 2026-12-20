@@ -60,6 +60,10 @@ interface ParsedImport {
 	cellCountGroups?: { name: string; cellCountIds: string[]; notes?: string }[];
 	// Features that couldn't be used, and why - for the preview.
 	skipped: { index: number; reason: string }[];
+	// Points from a detection file (QuPath's objectType "detection"), before
+	// and after the score cut-off. scoreName is the property the cut-off read,
+	// null if they have no score.
+	detections?: { total: number; kept: number; scoreName: string | null };
 }
 
 const flipPosition = ([x, y]: Position): Position => [x, y === 0 ? 0 : -y];
@@ -239,15 +243,39 @@ function labelOf(properties: Record<string, unknown>, fallback: string): string 
 	return (text(properties.label) || text(properties.name) || text(classification?.name) || fallback).trim().slice(0, 200);
 }
 
+// Older QuPath writes colorRGB as one signed ARGB number, -65536 for red.
+const argbColour = (value: unknown) =>
+	Number.isInteger(value) ? `#${((value as number) & 0xffffff).toString(16).padStart(6, "0").toUpperCase()}` : null;
+
 function colourOf(properties: Record<string, unknown>): string {
-	const classification = properties.classification as { color?: unknown; colour?: unknown } | undefined;
+	const classification = properties.classification as { color?: unknown; colour?: unknown; colorRGB?: unknown } | undefined;
 	return (
 		hexColour(properties.colour) ??
 		hexColour(properties.color) ??
 		hexColour(classification?.colour) ??
 		hexColour(classification?.color) ??
+		argbColour(properties.colorRGB) ??
+		argbColour(classification?.colorRGB) ??
 		DefaultColour
 	);
+}
+
+// The class a detection is in - what its count is called.
+function classOf(properties: Record<string, unknown>): string {
+	const classification = properties.classification as { name?: unknown } | undefined;
+	return text(classification?.name).trim().slice(0, 200) || labelOf(properties, "Detections");
+}
+
+// In the order they're tried. confidence comes late: in mitosis files it sits
+// near 1 for everything, so it's no use for a cut-off when a better one's there.
+const SCORE_NAMES = ["stage2_probability", "probability", "score", "confidence"];
+
+// A score as a property of its own or one of QuPath's measurements.
+function scoreOf(properties: Record<string, unknown>, name: string): number | null {
+	const measurements = properties.measurements;
+	const value =
+		properties[name] ?? (measurements && typeof measurements === "object" ? (measurements as Record<string, unknown>)[name] : undefined);
+	return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
 const POLYGON_SHAPES: ShapeTool[] = ["polygon", "rectangle", "circle"];
@@ -320,6 +348,8 @@ function cellCountFrom(properties: Record<string, unknown>, points: Position[], 
 }
 
 function featuresOf(json: unknown): unknown[] | null {
+	// QuPath and CellViT++ write a bare list of features by default.
+	if (Array.isArray(json)) return json;
 	if (!json || typeof json !== "object") return null;
 	const { type, features } = json as { type?: unknown; features?: unknown };
 	if (type === "FeatureCollection" && Array.isArray(features)) return features;
@@ -342,9 +372,10 @@ function needsFlip(geometries: Geometry[]): boolean {
 }
 
 // Annotations from lines and polygons (each part of a Multi- on its own),
-// cell counts from points, or anything marked as a cell count. Throws if
-// it isn't GeoJSON at all.
-function parseImport(fileText: string, now = new Date()): ParsedImport {
+// cell counts from points, or anything marked as a cell count. Detection
+// points are one count per class (and slice, if they have one), leaving out any scored below minScore.
+// Throws if it isn't GeoJSON at all.
+function parseImport(fileText: string, now = new Date(), minScore = 0): ParsedImport {
 	let json: unknown;
 	try {
 		json = JSON.parse(fileText);
@@ -383,7 +414,30 @@ function parseImport(fileText: string, now = new Date()): ParsedImport {
 	const flip = needsFlip(readable.flatMap((f) => (f.geometry ? [f.geometry] : [])));
 	const toMap = (geometry: Geometry) => (flip ? flipGeometry(geometry) : geometry);
 
-	readable.forEach(({ geometry, raw, properties }, index) => {
+	const isDetection = (f: (typeof readable)[number]) =>
+		f.properties.objectType === "detection" && (f.geometry?.type === "Point" || f.geometry?.type === "MultiPoint");
+	const detectionFeatures = readable.filter(isDetection);
+	// One score for the whole file, so every detection is cut on the same thing.
+	const scoreName = SCORE_NAMES.find((name) => detectionFeatures.some((f) => scoreOf(f.properties, name) !== null)) ?? null;
+	const classes = new Map<string, { name: string; properties: Record<string, unknown>; points: Position[]; colours: string[] }>();
+	let total = 0;
+
+	readable.forEach((feature, index) => {
+		const { geometry, raw, properties } = feature;
+		if (geometry && isDetection(feature)) {
+			const points = allPositions(toMap(geometry));
+			total += points.length;
+			const score = scoreName ? scoreOf(properties, scoreName) : null;
+			// One without a score is kept - there's nothing to cut it on.
+			if (score !== null && score < minScore) return;
+			const name = classOf(properties);
+			const key = `${whole(properties.slice) ? properties.slice : ""}|${name}`;
+			const found = classes.get(key) ?? { name, properties, points: [], colours: [] };
+			found.points.push(...points);
+			found.colours.push(...points.map(() => colourOf(properties)));
+			classes.set(key, found);
+			return;
+		}
 		const isCount = properties.objectType === "cellCount";
 		// A count saved without dots has no geometry, just its number.
 		if (isCount && raw === null) {
@@ -409,6 +463,10 @@ function parseImport(fileText: string, now = new Date()): ParsedImport {
 			for (const coordinates of onMap.coordinates) addAnnotation(properties, { type: "Polygon", coordinates });
 		}
 	});
+	for (const { name, properties, points, colours } of classes.values())
+		addCount({ label: name, group: properties.group, slice: properties.slice, dotColours: colours }, points);
+	if (detectionFeatures.length > 0)
+		result.detections = { total, kept: [...classes.values()].reduce((sum, c) => sum + c.points.length, 0), scoreName };
 	const { groups, cellCountGroups } = json as { groups?: unknown; cellCountGroups?: unknown };
 	const notes = notesByName(groups);
 	result.groups = [...grouped].map(([name, annotationIds]) => ({ name, annotationIds, notes: notes.get(name) }));
@@ -426,5 +484,5 @@ function notesByName(listed: unknown): Map<string, string> {
 	return notes;
 }
 
-export { collectionToGeoJson, exportFileName, parseImport };
-export type { FullCollection, ParsedImport, GeoFeatureCollection };
+export { collectionToGeoJson, exportFileName, parseImport, classOf, colourOf, featuresOf, flipGeometry, needsFlip, validGeometry };
+export type { FullCollection, ParsedImport, GeoFeatureCollection, Geometry };

@@ -77,6 +77,84 @@ auto-shutdown. Dropping Grafana for Application Insights could fit a B2s
 | Upkeep           | none                                    | OS updates, Docker, backups                  |
 | Portability      | tied to Azure                           | runs anywhere                                |
 
+## Cell detection (CellViT++)
+
+Not in either option above. Today it runs on the RX 7800 XT at home, and
+`runner.py` asks the hub for work over https. So a GPU VM in Azure can do the
+same with no inbound ports, no public IP and no change to the hub.
+
+Prices are UK South, pay as you go, Linux, from Azure's retail price list
+(checked 2026-12-20).
+
+| VM                      | GPU              | vCPU, RAM    | £/hour | Spot £/hour | Always on, a month |
+| ----------------------- | ---------------- | ------------ | ------ | ----------- | ------------------ |
+| NC4as T4 v3             | T4, 16 GB        | 4, 28 GB     | 0.47   | 0.16        | ~£342              |
+| **NC8as T4 v3**         | T4, 16 GB        | 8, 56 GB     | 0.67   | 0.23        | ~£490              |
+| NV36ads A10 v5          | A10, 24 GB       | 36, 440 GB   | 3.05   | 0.56        | ~£2,227            |
+| NC24ads A100 v4         | A100, 80 GB      | 24, 220 GB   | 3.50   | 0.71        | ~£2,556            |
+
+The smaller A10 sizes are a slice of the card (4 or 8 GB), too little for
+SAM-H at batch 4, which ran in 16 GB here. A run needs RAM as well: 003's whole
+slide peaked at 12.9 GB in the main process, with 24 GB given to WSL. That's
+tight on the NC4as, so the NC8as is the pick.
+
+### A run
+
+Measured here: an area run takes about 1 minute from asking to done (median of
+the last 8, 47 s to 160 s), 003's whole slide 2 h 10 min, and the 15 liver
+sections 1 h 20 min. How fast each Azure GPU is against the RX 7800 XT hasn't
+been measured. The ranges below guess it from each card's fp16 speed, so a T4
+at 0.4-0.8 times ours, an A10 1-1.5 and an A100 2-3.5. On NVIDIA, CellViT++
+also does its post-processing on the GPU with CuPy, which it can't on ROCm.
+
+| VM              | Area run          | Whole slide (003)    | Liver, 15 sections   |
+| --------------- | ----------------- | -------------------- | -------------------- |
+| NC8as T4 v3     | 1-3 min, ~£0.02   | 2.7-5.4 h, £1.80-3.60 | 1.7-3.3 h, £1.10-2.20 |
+| NV36ads A10 v5  | ~1 min, ~£0.04    | 1.4-2.2 h, £4.40-6.60 | 0.9-1.3 h, £2.70-4.10 |
+| NC24ads A100 v4 | under 1 min, ~£0.02 | 0.6-1.1 h, £2.20-3.80 | 0.4-0.7 h, £1.30-2.30 |
+
+The A100 costs more an hour than the A10 but finishes sooner, so a run comes
+out cheaper.
+
+### A month
+
+It depends on whether the VM waits for work or is started for it:
+
+| How it runs                                 | NC8as T4 v3 | NC24ads A100 v4 |
+| ------------------------------------------- | ----------- | --------------- |
+| Always on                                   | ~£490       | ~£2,556         |
+| On in working hours (8 h, 22 days)          | ~£118       | ~£616           |
+| Started for each batch of work, on demand   | ~£6-11      | ~£12-16         |
+| Started for each batch of work, spot        | ~£2-4       | ~£2-3           |
+
+The last two are 20 area runs, 2 whole slides and 1 z-stack in a month, started
+10 times with ~10 minutes each to boot and shut down. Add ~£4-5 for its 64 GB
+disk (CellViT++, PyTorch and the checkpoints), which is billed while the VM is
+stopped too. Results kept in Blob Storage are ~£0.015 a GB a month, so all of
+`tiler/data/detections` (1.6 GB) is a few pence.
+
+- Started on demand, an area run waits for the VM to boot first, a few minutes.
+  Nothing starts it yet: the hub would need to start the VM when a run is
+  queued and the runner hasn't reported in, and the VM shuts itself down
+  when the queue is empty
+- Spot VMs can be taken back at any time. `stack.sh` carries on from the
+  section it was on, `detect.sh` starts the slide again
+- GPU quota is 0 on a new subscription and has to be asked for, per VM family.
+  Microsoft's docs don't say whether student or free subscriptions can get it
+- Live batches go out to every viewer watching. 003's whole run is ~390 MB a
+  viewer, against Azure's 100 GB a month of free outbound data
+
+**Serverless GPUs on Container Apps** would fit better, as they scale to
+zero and bill by the second: a T4 is ~£0.25/hour and an A100 ~£1.81/hour for
+the GPU, converted from the US dollar list. But they're not in UK South (West
+Europe and Sweden Central are the nearest), vCPU and memory may be charged on
+top, the image would need CellViT++ and its checkpoints in it, and `runner.py`
+would have to become a job that starts per run instead of one that waits.
+
+**Cheapest is what's done now**: the PC at home, with `runner.py` asking the
+hosted hub for work the same way. That's electricity only. The catch is that it
+has to be on.
+
 ## Decisions so far
 
 - Container Apps rather than a Windows App Service plan - the tiler runs on Linux now
