@@ -357,6 +357,11 @@ For this project the first is the cheapest step, since it's what's here:
 3. **A second tiler only if something can't be read in-process** - then a
    controller in front, as above.
 
+More tilers to make tiles faster is a separate question, measured in
+[multiple-tilers.md](../multiple-tilers.md): the tiler's own work is a few
+ms of each ~30ms tile, so it only pays once lots of people are panning at
+once, and Container Apps replicas already cover that.
+
 xOpat goes further for AI overlays: its extended DeepZoom protocol can fetch
 the same tile from several sources in one request (concatenated into one
 image, or a zip), so a slide and its model outputs arrive together and are
