@@ -39,7 +39,8 @@ import {
 	sharedDotFlatStyle,
 	sentAreaStyle,
 } from "./open-layers/Styles";
-import { featureToGeoJson, geoJsonToFeature } from "./open-layers/GeoJSON";
+import { featureToGeoJson } from "./open-layers/GeoJSON";
+import { roiFeature, roiFromGeoJson, roiToGeoJson } from "./cell-count/roiBox";
 import { showAnnotations } from "./open-layers/annotationFeatures";
 import AnnotationLayer from "./open-layers/AnnotationLayer";
 import { LessDetail } from "./open-layers/LessDetail";
@@ -51,7 +52,7 @@ import AnnotationHover from "./annotation/AnnotationHover";
 import { useOnTheMap } from "./collections/map/useOnTheMap";
 import { degreesToRadians, radiansToDegrees } from "./rotation/rotation";
 import { pixelDistance, physicalDistanceMicrons, measurementLabel } from "./ruler/ruler";
-import { parseCellCountDots, dotsFromHistory } from "./cell-count/CellCountDots";
+import { parseCellCountDots, dotFeatures, dotsFromHistory } from "./cell-count/CellCountDots";
 import { computeViewedCellCountExtent } from "./cell-count/CellCountView";
 import { compareCounts } from "./cell-count/comparison/compare";
 import {
@@ -100,6 +101,7 @@ import { ShapeTools, straightLine } from "./annotation/Tools";
 import "./MapNode.css";
 import { newId } from "../newId";
 import { useSliceContext } from "../context/SliceContext";
+import { useSmoothEdgesContext } from "../context/ChoicePreference";
 import { countOnSlice, onSlice, sliceOf } from "./depth/markers";
 import { countsToDraw, mapChanges, type DrawnFrom } from "./cell-count-map/shownCounts";
 import { isVolume, keyStep, readSlices, sliceLabel, sliceWindow, wheelStepper, type Slice } from "./depth/slices";
@@ -202,6 +204,7 @@ function MapNode() {
 		withAnnotation,
 		withRoi,
 		boxSizeMicrons,
+		roiColour,
 		roiConfirmed,
 		pending: cellCountPending,
 		incrementCount,
@@ -262,6 +265,10 @@ function MapNode() {
 	const tilesRef = useRef<ReturnType<typeof OpenLayerMap>["tiles"] | null>(null);
 	// Set once the map's built - see OpenLayerMap.
 	const showSlideRef = useRef<ShowSlide | null>(null);
+	const setSmoothEdgesRef = useRef<((smooth: boolean) => void) | null>(null);
+	const smoothEdges = useSmoothEdgesContext().view === "on";
+	// Read once the slide's details are in, which is after the render that asked.
+	const smoothEdgesRef = useRef(smoothEdges);
 	const lessDetailRef = useRef<LessDetail | null>(null);
 	const drawSourceRef = useRef(new VectorSource());
 	// Read inside the drawend handler - a ref so typing a quick draw label
@@ -394,7 +401,7 @@ function MapNode() {
 				if (showSlideRef.current) {
 					showSlideRef.current(
 						{ width: metadata.width, height: metadata.height },
-						{ baseUrl: `${slideUrl}/`, tileSize: metadata.tileSize },
+						{ baseUrl: `${slideUrl}/`, tileSize: metadata.tileSize, smoothEdges: smoothEdgesRef.current },
 						metadata.objectivePower,
 						metadata.mppX,
 					);
@@ -555,10 +562,10 @@ function MapNode() {
 				shownRoiLayerRef.current = shownRoiLayer;
 				viewedRoiLayerRef.current = viewedRoiLayer;
 				rulerLayerRef.current = rulerLayer;
-				const { map, tiles, overviewMap, showSlide } = OpenLayerMap(
+				const { map, tiles, overviewMap, showSlide, setSmoothEdges } = OpenLayerMap(
 					mapElement.current,
 					{ width: metadata.width, height: metadata.height },
-					{ baseUrl: `${slideUrl}/`, tileSize: metadata.tileSize },
+					{ baseUrl: `${slideUrl}/`, tileSize: metadata.tileSize, smoothEdges: smoothEdgesRef.current },
 					metadata.objectivePower,
 					metadata.mppX,
 					[
@@ -593,6 +600,7 @@ function MapNode() {
 				mapRef.current = map;
 				tilesRef.current = tiles;
 				showSlideRef.current = showSlide;
+				setSmoothEdgesRef.current = setSmoothEdges;
 				// For scripts/map_bench.js, which turns layers off one at a time to
 				// see what each costs. Dev server only.
 				if (import.meta.env.DEV) {
@@ -648,6 +656,7 @@ function MapNode() {
 			mapRef.current = null;
 			tilesRef.current = null;
 			showSlideRef.current = null;
+			setSmoothEdgesRef.current = null;
 		},
 		[],
 	);
@@ -878,7 +887,7 @@ function MapNode() {
 		const dots = cellCountPending ? cellCountPending.dots : dotHistory;
 		const count = cellCountPending ? cellCountPending.count : cellCount;
 		countSentRef.current = true;
-		sendSketch(cellCountSketch(dots, dotSize, count, roi ? featureToGeoJson(roi) : null, volume ? countSlice : null));
+		sendSketch(cellCountSketch(dots, dotSize, count, roi ? roiToGeoJson(roi) : null, volume ? countSlice : null));
 	}, [presentingCount, dotHistory, cellCount, cellCountPending, dotSize, roiVersion, sendSketch, volume, countSlice]);
 
 	// Keep annotation shapes off the image unless the annotations panel is
@@ -1112,6 +1121,11 @@ function MapNode() {
 		else tiles.show(currentSlice, sliceWindow(currentSlice, slices.length));
 	}, [slices, currentSlice, mapVersion]);
 
+	useEffect(() => {
+		smoothEdgesRef.current = smoothEdges;
+		setSmoothEdgesRef.current?.(smoothEdges);
+	}, [smoothEdges]);
+
 	// Pushes live slider/preset values onto the tile layers' WebGL style
 	// variables - cheap, no shader rebuild (see adjustmentsStyle in
 	// OpenLayers.ts). Every slice's layer gets them, so stepping through a
@@ -1240,7 +1254,7 @@ function MapNode() {
 		const initialExtent: Extent = [center[0] - halfWidth, center[1] - halfHeight, center[0] + halfWidth, center[1] + halfHeight];
 
 		// Joining someone's comparison - their box, not a fresh one here.
-		const feature = fixedRoiGeoJson ? (geoJsonToFeature(fixedRoiGeoJson) as Feature<Polygon>) : new Feature({ geometry: fromExtent(initialExtent) });
+		const feature = fixedRoiGeoJson ? (roiFromGeoJson(fixedRoiGeoJson) as Feature<Polygon>) : roiFeature(fromExtent(initialExtent), roiColour);
 		roiFeatureRef.current = feature;
 		roiSourceRef.current.addFeature(feature);
 
@@ -1250,7 +1264,7 @@ function MapNode() {
 			minResolution: 1,
 			duration: 400,
 		});
-	}, [counting, withRoi, boxSizeMicrons, fixedRoiGeoJson]);
+	}, [counting, withRoi, boxSizeMicrons, roiColour, fixedRoiGeoJson]);
 
 	// Hosting a comparison - once the box is confirmed, tell the hub, which
 	// invites everyone else into it.
@@ -1259,7 +1273,7 @@ function MapNode() {
 		if (comparisonStage !== "hosting" || !counting || !roiConfirmed || !roi) return;
 		const mppX = slideMetadataRef.current?.mppX ?? null;
 		const matchRadius = mppX ? MATCH_RADIUS_MICRONS / mppX : MATCH_RADIUS_PIXELS;
-		startComparison(featureToGeoJson(roi), matchRadius);
+		startComparison(roiToGeoJson(roi), matchRadius);
 		// Only on confirming - start() ignores anything once it's not hosting.
 	}, [comparisonStage, counting, roiConfirmed]);
 
@@ -1271,7 +1285,7 @@ function MapNode() {
 		if (withRoi && !roi) return;
 		const mppX = slideMetadataRef.current?.mppX ?? null;
 		const matchRadius = mppX ? MATCH_RADIUS_MICRONS / mppX : MATCH_RADIUS_PIXELS;
-		startSharedCount(roi ? featureToGeoJson(roi) : null, matchRadius);
+		startSharedCount(roi ? roiToGeoJson(roi) : null, matchRadius);
 		// Same as the comparison - start() ignores anything once it's not hosting.
 	}, [sharedStage, counting, withRoi, roiConfirmed]);
 
@@ -1336,7 +1350,7 @@ function MapNode() {
 			settings.matchRadius,
 		);
 
-		const roi = geoJsonToFeature(settings.roiGeoJson);
+		const roi = roiFromGeoJson(settings.roiGeoJson);
 		roi.set("kind", "roi");
 		const rings = summary.cells
 			.filter((cell) => cell.foundBy.length < counters.length)
@@ -1625,7 +1639,7 @@ function MapNode() {
 			dots,
 			dotSize,
 			location: center ? { x: center[0], y: center[1] } : null,
-			roiGeoJson: withRoi && roiFeatureRef.current ? featureToGeoJson(roiFeatureRef.current) : null,
+			roiGeoJson: withRoi && roiFeatureRef.current ? roiToGeoJson(roiFeatureRef.current) : null,
 			slice: volume ? countSlice : null,
 		});
 		// Deliberately only depends on `counting` - reads the other session
@@ -1639,11 +1653,11 @@ function MapNode() {
 	// computeViewedCellCountExtent for the fallback order. Toggling it off
 	// (or switching to a count with no dots/box left to show) has to clear
 	// both sources too, not just skip drawing into them.
+	const cellCountToView = viewedCellCountId ? cellCounts.find((c) => c.id === viewedCellCountId) : undefined;
 	useEffect(() => {
 		const map = mapRef.current;
 		if (!map) return;
 
-		const cellCountToView = viewedCellCountId ? cellCounts.find((c) => c.id === viewedCellCountId) : undefined;
 		// Not there yet, or there without its dots - the store is fetching them
 		// (see CellCountStoreContext's ensureCellCountDots), and this runs again
 		// when they land.
@@ -1653,30 +1667,23 @@ function MapNode() {
 			return;
 		}
 
-		const dots = parseCellCountDots(cellCountToView.dots);
+		const dots = dotFeatures(parseCellCountDots(cellCountToView.dots), cellCountToView.dotSize);
 		viewedDotsSourceRef.current.clear();
-		viewedDotsSourceRef.current.addFeatures(
-			dots.map(({ x, y, colour }) => {
-				const feature = new Feature({ geometry: new Point([x, y]) });
-				feature.set("colour", colour);
-				feature.set("dotSize", cellCountToView.dotSize);
-				return feature;
-			}),
-		);
+		viewedDotsSourceRef.current.addFeatures(dots);
 
 		viewedRoiSourceRef.current.clear();
 		let roiExtent: Extent | null = null;
 		if (cellCountToView.regionOfInterest) {
-			const roiFeature = geoJsonToFeature(cellCountToView.regionOfInterest.geoJson);
-			viewedRoiSourceRef.current.addFeature(roiFeature);
-			roiExtent = roiFeature.getGeometry()?.getExtent() ?? null;
+			const roi = roiFromGeoJson(cellCountToView.regionOfInterest.geoJson);
+			viewedRoiSourceRef.current.addFeature(roi);
+			roiExtent = roi.getGeometry()?.getExtent() ?? null;
 		}
 
 		const location =
 			cellCountToView.locationX !== null && cellCountToView.locationY !== null
 				? { x: cellCountToView.locationX, y: cellCountToView.locationY }
 				: null;
-		const extent = computeViewedCellCountExtent(dots, roiExtent, location);
+		const extent = computeViewedCellCountExtent(dots.length > 0 ? viewedDotsSourceRef.current.getExtent() : null, roiExtent, location);
 		if (!extent) return;
 
 		map.getView().fit(extent, {
@@ -1685,7 +1692,16 @@ function MapNode() {
 			minResolution: 1,
 			duration: 400,
 		});
-	}, [viewedCellCountId, cellCounts]);
+		// Only what's drawn or fitted to - on cellCounts, anyone's edit to any
+		// count would draw this one again and move the map back to it.
+	}, [
+		viewedCellCountId,
+		cellCountToView?.dots,
+		cellCountToView?.dotSize,
+		cellCountToView?.regionOfInterest,
+		cellCountToView?.locationX,
+		cellCountToView?.locationY,
+	]);
 
 	// Shown groups' counts, drawn as the viewed count is but without moving
 	// the map. Only the counts that changed are rebuilt - a label edit or
@@ -1704,25 +1720,14 @@ function MapNode() {
 			if (roi) goneRoi.push(roi);
 			drawn.delete(id);
 		}
-		// Clearing is much quicker than taking tens of thousands out one by one.
-		if (gone.length > 0 && drawn.size === 0) {
-			shownDotsSourceRef.current.clear();
-			shownRoiSourceRef.current.clear();
-		} else {
-			if (goneDots.length > 0) shownDotsSourceRef.current.removeFeatures(goneDots.flat());
-			if (goneRoi.length > 0) shownRoiSourceRef.current.removeFeatures(goneRoi);
-		}
+		if (goneDots.length > 0) shownDotsSourceRef.current.removeFeatures(goneDots.flat());
+		if (goneRoi.length > 0) shownRoiSourceRef.current.removeFeatures(goneRoi);
 
 		const addedDots: Feature[][] = [];
 		const addedRoi: Feature[] = [];
 		for (const count of added) {
-			const dots = parseCellCountDots(count.dots).map(({ x, y, colour }) => {
-				const feature = new Feature({ geometry: new Point([x, y]) });
-				feature.set("colour", colour);
-				feature.set("dotSize", count.dotSize);
-				return feature;
-			});
-			const roi = count.regionOfInterest ? geoJsonToFeature(count.regionOfInterest.geoJson) : null;
+			const dots = dotFeatures(parseCellCountDots(count.dots), count.dotSize);
+			const roi = count.regionOfInterest ? roiFromGeoJson(count.regionOfInterest.geoJson) : null;
 			addedDots.push(dots);
 			if (roi) addedRoi.push(roi);
 			drawn.set(count.id, { from: count, dots, roi });

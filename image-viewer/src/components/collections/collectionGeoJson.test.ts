@@ -41,7 +41,7 @@ const cellCount: CellCount = {
 	dotSize: 8,
 	locationX: 15,
 	locationY: -15,
-	regionOfInterest: { id: "r1", geoJson: stored({ type: "Polygon", coordinates: [square] }), created: "" },
+	regionOfInterest: { id: "r1", geoJson: JSON.stringify({ type: "Feature", geometry: { type: "Polygon", coordinates: [square] }, properties: { colour: "#168304" } }), created: "" },
 	groupId: "cg1",
 	created: "2026-10-01T00:00:00.000Z",
 };
@@ -128,7 +128,7 @@ describe("parseImport", () => {
 		const [count] = parsed.cellCounts;
 		expect(JSON.parse(count.dots!)).toEqual(JSON.parse(cellCount.dots!));
 		expect(count).toMatchObject({ label: "Mitoses", count: 2, dotSize: 8, withRoi: true, locationX: 15, locationY: -15 });
-		expect(JSON.parse(count.regionOfInterest!.geoJson).geometry).toEqual({ type: "Polygon", coordinates: [square] });
+		expect(JSON.parse(count.regionOfInterest!.geoJson)).toMatchObject({ geometry: { type: "Polygon", coordinates: [square] }, properties: { colour: "#168304" } });
 		expect(parsed.cellCountGroups).toEqual([{ name: "Hotspots", cellCountIds: [count.id], notes: "top three fields" }]);
 	});
 

@@ -106,8 +106,8 @@ of the text around it, hover included. The toolbar's own icons go through
 from live values: `LinePreview` (the annotation's thickness, colour and
 dashes) and the rotation dial. `icons/icons.test.ts` fails if any other
 component draws an `<svg>` inline, or an icon file has no viewBox or a fixed
-colour (only `roi.svg` keeps its cyan, since that's what an ROI looks like
-on the map).
+colour (only `roi.svg` keeps its cyan, the colour ROI boxes had before you
+could pick one).
 
 The pattern throughout: **maths and rules in a plain `.ts` file with tests
 next to it, React in the `.tsx`**. `compare.ts`, `sharedFields.ts`,
@@ -269,7 +269,8 @@ The counts reload whenever an annotation or cell count is added or deleted.
 **Export** fetches `GET /collections/{id}/export` and writes a FeatureCollection
 ([collectionGeoJson.ts](../../image-viewer/src/components/collections/collectionGeoJson.ts)):
 annotations as their line or polygon, cell counts as one MultiPoint of their
-dots with each dot's colour alongside, and the ROI box in the properties.
+dots with each dot's colour alongside, and the ROI box and its colour in the
+properties.
 Each one's group is its `group` property, by name, and the file lists the
 groups with their notes - `groups` for annotations, `cellCountGroups` for
 counts. Coordinates are slide pixels from the top left with y going down - what
@@ -554,7 +555,7 @@ sequenceDiagram
   M->>D: pending = { feature, shape, … }
   D->>F: name form opens
   Note over M: shape can be dragged (Translate)<br/>others see it waiting
-  U->>F: label, colour, Save
+  U->>F: label, group, colour, Save
   F->>A: addAnnotation(…)
   A-->>A: add locally, send op, POST
 ```
@@ -572,14 +573,16 @@ sequenceDiagram
   It's round the ruler, the box and lasso, and moving an unnamed shape too.
   A mouse still clicks twice for a two-point shape, or drags with Shift.
 - **The arrowhead follows the sketch** while drawing, not just when done.
-- **Naming.** Finishing opens a label and colour form. While it's open the
-  shape can be dragged to move it before saving.
+- **Naming.** Finishing opens a form for its label, notes, group and colour.
+  While it's open the shape can be dragged to move it before saving.
 - **Quick draw** skips the form - every shape drawn while it's on saves
-  straight away with a set label, notes and group. The group box suggests the
-  ones there are; a name that isn't one yet is made with the next shape
+  straight away with a set label, notes and group. On a volume they go on the
+  slice they're drawn on.
+- **The group box**, on both, suggests the ones there are; a name that isn't one
+  yet is made when the shape saves
   ([groupNamed.ts](../../image-viewer/src/components/annotation/groupNamed.ts)),
   once, however fast they're drawn. If it can't be made the shape still saves,
-  in no group. On a volume they go on the slice they're drawn on.
+  in no group.
 - **Drawing is paused** while the Annotations panel is closed, while a shape
   waits to be named, and while you're counting cells, so one click only
   ever means one thing.
@@ -683,10 +686,17 @@ stateDiagram-v2
 - **Before starting** you pick whether clicks drop a visible dot ("with
   annotation") and whether to limit counting to a box ("with ROI"). Both are
   locked once counting starts, since they change what a click does.
-- **The ROI box** is a fixed size in microns (500µm by default). It can be
+- **The ROI box** is a fixed size in microns (500µm by default), in a colour
+  picked beside the size - set before starting, like the size. It can be
   dragged into place, and clicks only start counting once it's confirmed -
   otherwise placing it would count as clicks. Clicks outside it are refused
   with a toast.
+- **The box's colour is saved in its GeoJSON**, as a `colour` property
+  ([roiBox.ts](../../image-viewer/src/components/cell-count/roiBox.ts)), so
+  it goes wherever the box does: the saved count, someone joining a shared
+  count or comparison, people watching a count presented, and messages. The
+  store and hub pass it on as it is. A box saved without one is cyan, as they
+  all were before.
 - **Each dot keeps its own colour**, so changing colour mid-count works as
   categories.
 - **Undo and redo** with buttons or Z and Y. Every click goes on a history
@@ -697,7 +707,8 @@ stateDiagram-v2
   annotation-store like an annotation.
 - **Viewing a saved count** fetches its dots (lists don't have them - see
   [section 11](#11-the-saved-lists)), draws them and the box on their own
-  layers, and fits the map to them.
+  layers, and fits the map to them. A big count's dots share features
+  (`dotFeatures` in `CellCountDots.ts`), at most 2,000 runs of them.
 
 Comparison counts and shared counts reuse the same counter with extra rules
 on top - see
@@ -746,7 +757,8 @@ flowchart LR
   [failedSave.ts](../../image-viewer/src/components/realtime/failedSave.ts)
   works out the op; it goes through the same `applyOp` as anyone else's.
   - A bulk delete that half went in restores its change set, so it's all or
-    nothing, the same as Undo.
+    nothing, the same as Undo. If the restore fails too, they stay off the map
+    and a toast says so, with **Try again**.
   - A bulk change goes back only for the batches that were turned down.
   - Text being typed stays as typed - the form still has it and its next
     save tries again. A cell count's figures are the same, and weren't sent
@@ -758,7 +770,33 @@ flowchart LR
   else. The id is made in the browser (`newId()`) so the op and the saved
   row match. A label or notes is the exception: everyone with the form open can
   see it already, so its op goes once it's saved, and what anyone's heard is
-  always what's stored.
+  always what's stored. In a first change wins session a colour, group or slices
+  wait for the save too. Something new or deleted never does.
+
+### Catching up
+
+Because ops go out before the save, and the hub doesn't replay them, what's on
+screen can end up different from what's stored. `CatchUp` in
+[catchUp.ts](../../image-viewer/src/components/realtime/catchUp.ts) works out when:
+
+- **You were disconnected**, so missed whatever was sent meanwhile.
+- **Someone left within a minute of changing something**, so it may never have
+  been saved, or put back.
+- **Someone changed something while they were disconnected.** Nobody was told, so
+  they say so once they're back (`missedOp`).
+
+3 to 8 seconds later, spread out so a room doesn't all do it at once,
+everyone affected loads the list again quietly. No loading state, no toast, and open
+forms stay open unless what they're editing isn't there any more. It's about 10
+seconds from start to finish.
+
+People carry on editing while it loads, so
+[quietLoad.ts](../../image-viewer/src/components/realtime/quietLoad.ts) waits for
+your own saves, then compares with the list as it was 2 seconds before it asked.
+Anything that's changed since is left alone, as it may not have been saved when
+the store answered. Rows that are the same keep the same object, so the map
+only draws what's different. If the load fails nothing's said, and the next one
+tries again.
 - **Other people's ops** come in through `onOp` and go through `applyOp`
   (add, merge or remove), with no toast - those are for your own actions.
 - **Deleted ids are remembered.** An edit form closing because its
@@ -1111,7 +1149,7 @@ a live map.
 | Area        | Files                                                                                                        | Covers                                                                                                                                                                                                             |
 | ----------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | open-layers | OpenLayers, Styles, GeoJSON                                                                                  | Zoom ladder, styles, GeoJSON round trips                                                                                                                                                                           |
-| realtime    | realtime, sharedFields, ownText, sharedTyping, textMerge, storedText, putText, textSaves, sketch, editPolicy | `applyOp`, caret moves, Yjs merges, sketch simplifying; which of a shared box is yours to save and when, simulated with people, a store and a hub; reading a 409, the conflict card's wording, saves one at a time |
+| realtime    | realtime, sharedFields, ownText, sharedTyping, textMerge, storedText, putText, textSaves, sketch, editPolicy, catchUp, quietLoad | `applyOp`, caret moves, Yjs merges, sketch simplifying; which of a shared box is yours to save and when, simulated with people, a store and a hub; reading a 409, the conflict card's wording, saves one at a time |
 | cell-count  | CellCountDots, CellCountView, compare, sharedCount                                                           | Dot parsing, view extent, comparison matching, double counts                                                                                                                                                       |
 | saved       | paging, filters, savedBy, savedDates, sheetPlacement, useSavedTotal                                          | Page maths, `mergePage`, filter query strings, live filtering, search matching, the tab label, History's day headings and times                                                              |
 | annotation  | selection, bulk                                                                                              | Fully inside a box or lasso, which shape a click is on; batches and one change set per bulk change                                                                                                                 |
@@ -1130,8 +1168,10 @@ build on every push that touches the viewer.
   copy, which cuts what the GPU draws at the fitted view to about a fifth,
   but the whole collection is still loaded and held. Loading by extent is
   the rest - see [rendering.md](../rendering.md#what-would-move-the-limits).
-- **Viewing a big count freezes the page** while its dots are parsed and
-  made into features in one go. Chunks or a worker would fix it.
+- **Viewing a count of hundreds of thousands still blocks for a moment** -
+  about 0.25s at 450k, most of it reading the dots' JSON. A worker would take
+  that off the page. See
+  [rendering.md](../rendering.md#big-counts-without-the-freeze---2026-12-22).
 - **A create that went in but whose answer was lost** (a dropped connection
   after the store committed) is taken off as if it failed, until the next
   load shows it.

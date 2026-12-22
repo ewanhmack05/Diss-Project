@@ -5,8 +5,8 @@ namespace Tiler.Slides;
 
 /// <summary>
 /// A small JPEG of a whole slide, or of the square in its middle, for the
-/// viewer's gallery. Unlike a tile, it's laid on the slide's background
-/// colour first, so the parts the scanner skipped don't come out black.
+/// viewer's gallery, laid on the slide's background colour so the parts the
+/// scanner skipped don't come out black.
 /// </summary>
 public static class Thumbnail
 {
@@ -98,14 +98,10 @@ public static class Thumbnail
     /// </summary>
     public static byte[] Encode(LevelPixels level, int width, int height, string? backgroundColour)
     {
-        var background = backgroundColour is not null && SKColor.TryParse(backgroundColour, out var parsed)
-            ? parsed
-            : SKColors.White;
-
         var levelInfo = new SKImageInfo(level.Width, level.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
         using var levelImage = SKImage.FromPixelCopy(levelInfo, level.Bgra);
         using var surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque));
-        surface.Canvas.Clear(background);
+        surface.Canvas.Clear(SlideBackground.Parse(backgroundColour));
         // Mipmaps as well as linear, since the level can be nearly twice the
         // thumbnail's size and plain linear skips pixels at that ratio.
         var source = SKRect.Create((float)(level.SourceWidth ?? level.Width), (float)(level.SourceHeight ?? level.Height));

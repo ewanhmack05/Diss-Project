@@ -76,6 +76,15 @@ public class PreferencesTests : IClassFixture<CellCountApiFactory>
     }
 
     [Fact]
+    public async Task Smooth_edges_is_kept()
+    {
+        var ann = As(NewUser("ann"));
+        (await PutAsync(ann, "on", "/preferences/smoothEdges")).EnsureSuccessStatusCode();
+
+        Assert.Equal("on", (await GetAsync(ann, "/preferences/smoothEdges")).Value!.Value.GetString());
+    }
+
+    [Fact]
     public async Task Theme_is_kept()
     {
         var ann = As(NewUser("ann"));

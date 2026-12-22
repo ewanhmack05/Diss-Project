@@ -147,15 +147,17 @@ public class CapturingLoggerProvider : ILoggerProvider
 // Users whose id starts "host" own whatever they join, "viewer" can only
 // view, anyone else can edit - guests included, so the tests show the hub
 // makes them view only itself. Roles can be changed for a user, like the
-// host would.
+// host would, and tokens can run out.
 public class TestSessionAccess : ISessionAccess
 {
     public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SessionRole> Changed = new();
     public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> Ended = new();
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> RunOut = new();
 
     public Task<SessionRole?> RoleInAsync(string sessionId, string userId, string accessToken, CancellationToken cancellationToken) =>
         Task.FromResult<SessionRole?>(
-            sessionId.StartsWith("locked", StringComparison.Ordinal) || Ended.ContainsKey(sessionId) ? null
+            sessionId.StartsWith("locked", StringComparison.Ordinal) || Ended.ContainsKey(sessionId)
+                || RunOut.ContainsKey(accessToken) ? null
             : Changed.TryGetValue(userId, out var changed) ? changed
             : userId.StartsWith("host", StringComparison.Ordinal) ? SessionRole.Owner
             : userId.StartsWith("viewer", StringComparison.Ordinal) ? SessionRole.Viewer

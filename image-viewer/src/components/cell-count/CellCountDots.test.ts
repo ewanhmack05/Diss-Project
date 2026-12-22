@@ -3,12 +3,14 @@ import Point from "ol/geom/Point";
 import { describe, expect, it } from "vitest";
 import {
 	parseCellCountDots,
+	dotFeatures,
 	colourBreakdownFromDots,
 	colourBreakdownBackground,
 	dotsFromHistory,
 	placedByBreakdown,
 	countSummary,
 } from "./CellCountDots";
+import type { CellCountDot } from "../../interfaces/CellCount";
 
 function dotFeature(x: number, y: number, colour: string): Feature<Point> {
 	const feature = new Feature({ geometry: new Point([x, y]) });
@@ -28,6 +30,51 @@ describe("parseCellCountDots", () => {
 
 	it("falls back to an empty array when the JSON is not an array", () => {
 		expect(parseCellCountDots("{}")).toEqual([]);
+	});
+});
+
+describe("dotFeatures", () => {
+	const drawn = (features: ReturnType<typeof dotFeatures>) =>
+		features.flatMap((f) => f.getGeometry()!.getCoordinates().map(([x]) => ({ x, colour: f.get("colour") as string })));
+
+	it("keeps the order dots were placed in, so overlapping ones stack the same", () => {
+		const dots = ["red", "blue", "red"].map((colour, x) => ({ x, y: 1, colour }));
+
+		const features = dotFeatures(dots, 8);
+
+		expect(drawn(features)).toEqual(dots.map(({ x, colour }) => ({ x, colour })));
+		expect(features.map((f) => f.get("dotSize"))).toEqual([8, 8, 8]);
+	});
+
+	it("caps the features for a big count, without losing a dot or stacking one colour over the rest", () => {
+		const dots = Array.from({ length: 50_001 }, (_, x) => ({ x, y: x, colour: x % 2 ? "red" : "blue" }));
+
+		const features = dotFeatures(dots, 6);
+
+		expect(features.length).toBeLessThanOrEqual(4000);
+		const all = drawn(features);
+		expect(all.map((d) => d.x).sort((a, b) => a - b)).toEqual(dots.map((d) => d.x));
+		// Never drawn further from its place than one run.
+		expect(Math.max(...all.map((d, i) => Math.abs(d.x - i)))).toBeLessThan(26);
+	});
+
+	it("leaves out a dot without a usable position, so the extent still fits the rest", () => {
+		const bad = { x: null, y: 4, colour: "red" } as unknown as CellCountDot;
+		const features = dotFeatures(
+			Array.from({ length: 4000 }, (_, i) => (i === 1 ? bad : { x: 5, y: 6, colour: "red" })),
+			6,
+		);
+
+		expect(features[0].getGeometry()!.getExtent()).toEqual([5, 6, 5, 6]);
+		expect(drawn(features)).toHaveLength(3999);
+	});
+
+	it("puts anything extra on every feature", () => {
+		expect(dotFeatures([{ x: 1, y: 2, colour: "red" }], 6, { part: "dot" })[0].get("part")).toBe("dot");
+	});
+
+	it("makes nothing from no dots", () => {
+		expect(dotFeatures([], 6)).toEqual([]);
 	});
 });
 

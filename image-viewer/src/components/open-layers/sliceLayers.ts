@@ -80,6 +80,12 @@ class SliceLayers<S> {
 		this.sourceFor = sourceFor;
 	}
 
+	// The same slices from other addresses. Nothing's taken off the map.
+	reload(sourceFor: (slice: number | null) => S): void {
+		this.sourceFor = sourceFor;
+		for (const [slice, layer] of this.loaded) layer.setSource(sourceFor(slice));
+	}
+
 	// The map's going - every GL context goes with it.
 	dispose(): void {
 		for (const layer of this.allLayers()) {

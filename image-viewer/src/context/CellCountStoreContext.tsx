@@ -7,6 +7,9 @@ import { useRealtimeContext } from "./RealtimeContext";
 import { useAuthContext } from "./AuthContext";
 import { applyOp, isRollbackOp, type AnnotationOp } from "../components/realtime/realtime";
 import { deleteStillThere, failedStatus, undoOp } from "../components/realtime/failedSave";
+import { notStored } from "../components/realtime/quietLoad";
+import { useQuietLoad } from "../components/realtime/useQuietLoad";
+import { changedSince, mergeLoad } from "../components/annotation/freshLoad";
 import { useSavedTotalAt } from "../components/saved/useSavedTotal";
 import { jsonHeaders } from "../components/annotation/bulk";
 import { oneAtATime } from "../components/realtime/editPolicy";
@@ -115,6 +118,12 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 	// deleted mustn't then PUT its last autosave to something that's gone.
 	const deletedIdsRef = useRef(new Set<string>());
 	const loadedForRef = useRef<string | null>(null);
+	// What's loaded right now, for what runs later or shouldn't change
+	// identity every time a count is added.
+	const cellCountsRef = useRef(cellCounts);
+	useEffect(() => {
+		cellCountsRef.current = cellCounts;
+	}, [cellCounts]);
 	const [storedText] = useState(() => new StoredText());
 	// Saves to one count one at a time - see oneAtATime.
 	const queueRef = useRef(oneAtATime());
@@ -180,7 +189,33 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 		};
 	}, [baseUrl, slideId, collectionId, collectionStatus, emit, authFetch, reloads]);
 
-	// Same as AnnotationStoreContext - mirror someone else's saved change.
+	// Same as AnnotationStoreContext's. The list has no dots in it, so a count
+	// keeps the ones it has - they and the box never change once it's saved.
+	const saveFetch = useQuietLoad<CellCount>({
+		url: `${baseUrl}/cellcounts`,
+		collectionId,
+		rowsRef: cellCountsRef,
+		loadedIdRef: loadedForRef,
+		onLoaded: (loaded, started) => {
+			const changed = changedSince(started, cellCountsRef.current);
+			const stored = loaded.filter((c) => !changed.has(c.id));
+			const gone = new Set(notStored(loaded, started, cellCountsRef.current));
+			storedText.remember(stored);
+			for (const { id } of stored) deletedIdsRef.current.delete(id);
+			for (const id of gone) deletedIdsRef.current.add(id);
+			const was = new Map(started.map((c) => [c.id, c]));
+			const withDots = loaded.map((c) => {
+				const old = was.get(c.id);
+				return old ? { ...c, dots: old.dots, regionOfInterest: old.regionOfInterest } : c;
+			});
+			setCellCounts((current) => mergeLoad(withDots, started, current));
+			setSelectedCellCountId((current) => (current && gone.has(current) ? null : current));
+			setViewedCellCountId((current) => (current && gone.has(current) ? null : current));
+			setRevision((current) => current + 1);
+		},
+	});
+
+	// Same as AnnotationStoreContext - mirror someone else's change.
 	useEffect(
 		() =>
 			onOp(({ op: sent }) => {
@@ -236,7 +271,7 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 		setCellCounts((current) => [...current, cellCount]);
 		emit("cellcount:created", cellCount);
 		sendOp({ kind: "create", entity: "cellCount", id: cellCount.id, data: cellCount });
-		authFetch(`${baseUrl}/cellcounts`, {
+		saveFetch(`${baseUrl}/cellcounts`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ ...cellCount, collectionId }),
@@ -307,7 +342,7 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 			.current(id, () =>
 				saveText(text, options, async (typed, typedIds) => {
 					if (deletedIdsRef.current.has(id)) return { saved: null };
-					const response = await authFetch(`${baseUrl}/cellcounts/${id}`, {
+					const response = await saveFetch(`${baseUrl}/cellcounts/${id}`, {
 						method: "PUT",
 						headers: jsonHeaders(changeSet),
 						body: JSON.stringify({ ...facts, ...typed, slideId }),
@@ -343,7 +378,7 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 		setCellCounts((current) => current.filter((c) => c.id !== id));
 		emit("cellcount:deleted", { id });
 		sendOp({ kind: "delete", entity: "cellCount", id });
-		authFetch(`${baseUrl}/cellcounts/${id}`, { method: "DELETE" })
+		saveFetch(`${baseUrl}/cellcounts/${id}`, { method: "DELETE" })
 			.then((response) => {
 				if (!response.ok) throw new Error(String(response.status));
 			})
@@ -366,12 +401,6 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 		});
 	}, []);
 
-	// Runs from an effect and needs what's loaded right now, without changing
-	// identity every time a count is added.
-	const cellCountsRef = useRef(cellCounts);
-	useEffect(() => {
-		cellCountsRef.current = cellCounts;
-	}, [cellCounts]);
 	// A count's dots, fetched by id if they aren't here - the whole count,
 	// if you've never paged to it, e.g. following a host who's viewing it.
 	// The fetched count takes the place of the dot-less one from the list,

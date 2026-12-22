@@ -32,6 +32,7 @@ import {
 	type Viewport,
 	type ViewportUpdate,
 } from "../components/realtime/realtime";
+import { CatchUp, isMissedOp, missedOp } from "../components/realtime/catchUp";
 import type { OpenFields } from "../components/realtime/putText";
 import { useEmitEvent } from "./EventContext";
 import { useAuthContext } from "./AuthContext";
@@ -79,6 +80,9 @@ interface RealtimeContextValue {
 	onMessageWaiting: (handler: (waiting: MessageWaitingNote) => void) => () => void;
 	// Returns an unsubscribe, so it drops straight into a useEffect.
 	onOp: (handler: OpHandler) => () => void;
+	// When there may be changes nobody was told of - see catchUp.ts. Whoever
+	// keeps a list loads it again.
+	onCatchUp: (handler: () => void) => () => void;
 	// Shared docs (see sharedFields.ts). openDoc resolves null when not
 	// connected; the others quietly do nothing then.
 	openDoc: (docId: string, seed: Uint8Array) => Promise<DocState | null>;
@@ -156,6 +160,9 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 	const lastSketchesRef = useRef(new Map<SketchTool, Sketch>());
 	const lastScreenRef = useRef<Screen | null>(null);
 	const opHandlersRef = useRef(new Set<OpHandler>());
+	const catchUpHandlersRef = useRef(new Set<() => void>());
+	// Something changed while disconnected, so nobody was told.
+	const unsentRef = useRef(false);
 	const requestHandlersRef = useRef(new Set<RequestHandler>());
 	const docUpdateHandlersRef = useRef(new Set<DocUpdateHandler>());
 	const docEditorsHandlersRef = useRef(new Set<DocEditorsHandler>());
@@ -207,6 +214,13 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 		let retryTimer: ReturnType<typeof setTimeout> | undefined;
 		let retryMs = RETRY_MIN_MS;
 		let reportedError = false;
+		// Since the last join, so whatever was sent meanwhile didn't get here.
+		let wasDown = false;
+		unsentRef.current = false;
+		const catchUp = new CatchUp(() => {
+			refreshRef.current();
+			catchUpHandlersRef.current.forEach((handler) => handler());
+		});
 
 		const reset = () => {
 			joinedRef.current = false;
@@ -235,6 +249,12 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 			if (lastViewportRef.current) connection.send("UpdateViewport", lastViewportRef.current).catch(() => {});
 			lastSketchesRef.current.forEach((sketch) => connection.send("UpdateSketch", sketch).catch(() => {}));
 			if (lastScreenRef.current) connection.send("UpdateScreen", lastScreenRef.current).catch(() => {});
+			if (wasDown) catchUp.soon();
+			wasDown = false;
+			if (unsentRef.current) {
+				unsentRef.current = false;
+				connection.invoke("SendAnnotationOp", missedOp(roomId)).catch(() => {});
+			}
 		};
 
 		const start = async () => {
@@ -244,6 +264,7 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 				await join();
 			} catch {
 				if (stopped) return;
+				wasDown = true;
 				setStatus("offline");
 				// Only toast the first failure - it keeps retrying quietly after.
 				if (!reportedError) {
@@ -261,7 +282,10 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 			setOthers((current) => [...current.filter((p) => p.connectionId !== participant.connectionId), participant]);
 			refreshRef.current();
 		});
-		connection.on("UserLeft", (connectionId: string) => setOthers((current) => current.filter((p) => p.connectionId !== connectionId)));
+		connection.on("UserLeft", (connectionId: string) => {
+			catchUp.left(connectionId);
+			setOthers((current) => current.filter((p) => p.connectionId !== connectionId));
+		});
 		connection.on("ViewportUpdated", ({ connectionId, viewport }: ViewportUpdate) =>
 			setOthers((current) => current.map((p) => (p.connectionId === connectionId ? { ...p, viewport } : p))),
 		);
@@ -309,11 +333,14 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 		connection.on("AnnotationOp", (op: StampedOp) => {
 			// Someone's role changed, they were taken out, or the session ended.
 			if (op.op.entity === "collection") refreshRef.current();
+			if (isMissedOp(op.op)) catchUp.soon();
+			else catchUp.heard(op.connectionId);
 			opHandlersRef.current.forEach((handler) => handler(op));
 			emit("realtime:op", op);
 		});
 
 		connection.onreconnecting(() => {
+			wasDown = true;
 			reset();
 			setStatus("reconnecting");
 		});
@@ -324,6 +351,7 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 		// back to the same retry loop as the first connect.
 		connection.onclose(() => {
 			if (stopped) return;
+			wasDown = true;
 			reset();
 			setStatus("offline");
 			retryTimer = setTimeout(start, retryMs);
@@ -334,6 +362,7 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 		return () => {
 			stopped = true;
 			clearTimeout(retryTimer);
+			catchUp.stop();
 			reset();
 			throttledViewport.cancel();
 			throttledViewportRef.current = null;
@@ -362,10 +391,23 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 
 	const sendOp = useCallback((op: AnnotationOp) => {
 		const connection = connectionRef.current;
-		if (!connection || !joinedRef.current) return;
-		// Fire and forget - a dropped op just means others see it on their
-		// next load instead, since the change itself is saved separately.
-		connection.invoke("SendAnnotationOp", op).catch(() => {});
+		if (!connection) return;
+		if (!joinedRef.current) {
+			unsentRef.current = true;
+			return;
+		}
+		// One lost to the connection dropping is made up for on rejoining.
+		connection.invoke("SendAnnotationOp", op).catch(() => {
+			if (!joinedRef.current) unsentRef.current = true;
+		});
+	}, []);
+
+	const onCatchUp = useCallback((handler: () => void) => {
+		const handlers = catchUpHandlersRef.current;
+		handlers.add(handler);
+		return () => {
+			handlers.delete(handler);
+		};
 	}, []);
 
 	const sendViewport = useCallback((viewport: Viewport) => {
@@ -397,8 +439,8 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 		if (myRole === lastRoleRef.current) return;
 		lastRoleRef.current = myRole;
 		const connection = connectionRef.current;
-		if (connection && joinedRef.current) connection.invoke("RefreshRole").catch(() => {});
-	}, [myRole]);
+		if (connection && joinedRef.current) connection.invoke("RefreshRole", getAccessToken()).catch(() => {});
+	}, [myRole, getAccessToken]);
 
 	const sendScreen = useCallback((screen: Screen) => {
 		lastScreenRef.current = screen;
@@ -525,6 +567,7 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 				me,
 				others,
 				sendOp,
+				onCatchUp,
 				notifySession,
 				onMessageWaiting,
 				sendViewport,

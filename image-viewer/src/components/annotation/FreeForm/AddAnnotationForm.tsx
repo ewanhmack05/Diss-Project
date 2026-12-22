@@ -3,16 +3,20 @@ import { useDrawContext } from "../../../context/DrawContext";
 import { useAnnotationStoreContext } from "../../../context/AnnotationStoreContext";
 import { featureToGeoJson } from "../../open-layers/GeoJSON";
 import ColourPicker from "../../colour-picker/ColourPicker";
+import GroupField from "./GroupField";
 import "./FreeForm.css";
 import { newId } from "../../../newId";
 import { useSliceContext } from "../../../context/SliceContext";
 import { sliceOf } from "../../depth/markers";
+import { useAnnotationGroupContext } from "../../../context/AnnotationGroupContext";
 
 function AddAnnotationForm() {
 	const { pending, colour, lineThickness, lineStyle, setColour, setPending } = useDrawContext();
+	const { groupNamed } = useAnnotationGroupContext();
 	const { addAnnotation } = useAnnotationStoreContext();
 	const [label, setLabel] = useState("");
 	const [notes, setNotes] = useState("");
+	const [group, setGroup] = useState("");
 	// On a volume a shape goes on the slice it's drawn on, unless it's for all of them.
 	const { volume, current } = useSliceContext();
 	const [everySlice, setEverySlice] = useState(false);
@@ -21,7 +25,7 @@ function AddAnnotationForm() {
 
 	const handleSave = () => {
 		if (!label.trim()) return;
-		addAnnotation({
+		const annotation = {
 			id: newId(),
 			label: label.trim(),
 			notes: notes.trim(),
@@ -32,16 +36,10 @@ function AddAnnotationForm() {
 			geoJson: featureToGeoJson(pending.feature),
 			created: new Date().toISOString(),
 			...sliceOf(volume, current, everySlice),
-		});
+		};
+		void groupNamed(group).then((groupId) => addAnnotation({ ...annotation, groupId }));
+		// Closes the form too, so there's nothing to clear.
 		setPending(null);
-		setLabel("");
-		setNotes("");
-	};
-
-	const handleRedraw = () => {
-		setPending(null);
-		setLabel("");
-		setNotes("");
 	};
 
 	// feature.set() fires OL's own change event, which the draw layer is
@@ -65,6 +63,7 @@ function AddAnnotationForm() {
 							Notes
 							<textarea className="pn-field" value={notes} maxLength={256} rows={3} placeholder="Optional" onChange={(e) => setNotes(e.target.value)} />
 						</label>
+						<GroupField value={group} onChange={setGroup} newNote="A new group, made when you save." />
 					</section>
 
 					<section className="pn-col pn-sec">
@@ -80,7 +79,7 @@ function AddAnnotationForm() {
 				</div>
 			</div>
 			<div className="pn-foot ff-foot">
-				<button type="button" className="pn-btn" onClick={handleRedraw}>
+				<button type="button" className="pn-btn" onClick={() => setPending(null)}>
 					Redraw
 				</button>
 				<button type="button" className="pn-btn pn-btn-primary" disabled={!label.trim()} onClick={handleSave}>

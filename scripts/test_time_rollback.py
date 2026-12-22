@@ -4,13 +4,12 @@
 """
 import io
 import json
-import urllib.error
 import unittest
+import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
 
 import time_rollback
-
 from time_rollback import (
     batches,
     compare,
@@ -96,9 +95,9 @@ class FailedRollback(unittest.TestCase):
     def test_a_refused_rollback_says_how_long_it_took(self):
         store = time_rollback.Store("http://store", lambda: "token")
         refused = urllib.error.HTTPError("http://store", 500, "", {}, io.BytesIO(b""))
-        with mock.patch("time_rollback.urllib.request.urlopen", side_effect=refused):
-            with self.assertRaises(time_rollback.RollbackFailed) as raised:
-                store.rollback("cs")
+        with (mock.patch("time_rollback.urllib.request.urlopen", side_effect=refused),
+              self.assertRaises(time_rollback.RollbackFailed) as raised):
+            store.rollback("cs")
         self.assertEqual(500, raised.exception.args[0]["status"])
 
 
@@ -128,9 +127,9 @@ class SignIn(unittest.TestCase):
         store.signed_in -= time_rollback.REFRESH_AFTER + 1
         response = mock.MagicMock()
         response.__enter__.return_value.read.return_value = b""
-        with mock.patch("time_rollback.urllib.request.urlopen", return_value=response):
-            with ThreadPoolExecutor(16) as pool:
-                list(pool.map(lambda _: store.call("GET", "/x"), range(64)))
+        with (mock.patch("time_rollback.urllib.request.urlopen", return_value=response),
+              ThreadPoolExecutor(16) as pool):
+            list(pool.map(lambda _: store.call("GET", "/x"), range(64)))
         self.assertEqual(2, len(logins))
 
 

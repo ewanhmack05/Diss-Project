@@ -446,7 +446,8 @@ viewer's own `colourBreakdownFromDots`, so a list row and a drawn count agree.
 
 A count can be limited to a box (`WithRoi`). The box is its own table, one
 to one with the count (unique index on `CellCountId`), saved in the same
-request and fixed once made.
+request and fixed once made. Its colour is a property in its GeoJSON, which the
+store doesn't read.
 
 ## 9. The Saved lists - paging, search, filters
 

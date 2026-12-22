@@ -12,6 +12,7 @@ import { unByKey } from "ol/Observable";
 import { DEFAULT_ADJUSTMENTS, type ImageAdjustmentValues } from "../adjustments/adjustments";
 import { sliceUrlFrom } from "../depth/slices";
 import { SliceLayers } from "./sliceLayers";
+import { edgesQuery } from "./smoothEdges";
 
 interface ImageSize {
 	width: number;
@@ -130,7 +131,8 @@ function adjustmentsStyle(values: ImageAdjustmentValues) {
 
 // baseUrl must include the trailing slide segment, e.g.
 // "http://localhost:5095/slides/000/" - Zoomify appends
-// "TileGroup{g}/{z}-{x}-{y}.jpg" itself, matching tiler's route exactly.
+// "TileGroup{g}/{z}-{x}-{y}.jpg" itself, matching tiler's route exactly, unless
+// that's already there - it is here, so a query can go after it.
 // tierSizeCalculation is left at its default ('default') deliberately -
 // tiler/Slides/ZoomifyTiling.cs reimplements that exact algorithm
 // server-side so client and server agree on tier/tile numbering.
@@ -149,9 +151,9 @@ type TileLayerSource = NonNullable<WebGLTileLayerOptions["source"]>;
 // default when the source doesn't declare its own bandCount, which is
 // exactly Zoomify's case. This is a gap in ol's .d.ts, not a real
 // runtime mismatch.
-function zoomifySource(baseUrl: string, tileSize: number, size: ImageSize, projection: Projection, extent: number[]): TileLayerSource {
+function zoomifySource(baseUrl: string, tileSize: number, size: ImageSize, projection: Projection, extent: number[], smoothEdges = false): TileLayerSource {
 	const source = new Zoomify({
-		url: baseUrl,
+		url: `${baseUrl}{TileGroup}/{z}-{x}-{y}.jpg${edgesQuery(smoothEdges)}`,
 		size: [size.width, size.height],
 		extent,
 		tileSize,
@@ -159,12 +161,6 @@ function zoomifySource(baseUrl: string, tileSize: number, size: ImageSize, proje
 		crossOrigin: "anonymous",
 	});
 	return source as unknown as TileLayerSource;
-}
-
-function zoomifyLayer(baseUrl: string, tileSize: number, size: ImageSize, projection: Projection, extent: number[]): WebGLTileLayer {
-	const layer = tileLayer();
-	layer.setSource(zoomifySource(baseUrl, tileSize, size, projection, extent));
-	return layer;
 }
 
 // A tile layer with nothing in it yet - SliceLayers gives it its source.
@@ -227,18 +223,15 @@ function followMainView(overview: View, main: View, mainSize: number[] | undefin
 interface BaseLayerSpec {
 	baseUrl: string;
 	tileSize: number;
-}
-
-// Same projection/extent instance for the main map and the overview, so the
-// two line up exactly.
-function buildBaseLayer(spec: BaseLayerSpec, projection: Projection, extent: number[], size: ImageSize): WebGLTileLayer {
-	return zoomifyLayer(spec.baseUrl, spec.tileSize, size, projection, extent);
+	smoothEdges?: boolean;
 }
 
 // Each slice's tiles, for one slide. Null is the slide's own route - its
-// default slice, and all a flat slide has.
+// default slice, all a flat slide has, and what the overview shows. A volume's
+// slices have no gaps to smooth, so they keep the address 3D shares with them.
 function sliceSources(spec: BaseLayerSpec, geometry: SlideGeometry, size: ImageSize): (slice: number | null) => TileLayerSource {
-	return (slice) => zoomifySource(sliceUrlFrom(spec.baseUrl, slice), spec.tileSize, size, geometry.projection, geometry.extent);
+	return (slice) =>
+		zoomifySource(sliceUrlFrom(spec.baseUrl, slice), spec.tileSize, size, geometry.projection, geometry.extent, !!spec.smoothEdges && slice === null);
 }
 
 type WatchZoom = (view: View, resolutions: number[], objectivePower: number | null) => EventsKey;
@@ -423,11 +416,12 @@ export function OpenLayerMap(
 	objectivePower: number | null = null,
 	mppX: number | null = null,
 	extraLayers: BaseLayer[] = [],
-): { map: Map; tiles: SliceLayers<TileLayerSource>; overviewMap: Map; showSlide: ShowSlide } {
+): { map: Map; tiles: SliceLayers<TileLayerSource>; overviewMap: Map; showSlide: ShowSlide; setSmoothEdges: (smooth: boolean) => void } {
 	const first = slideGeometry(size, spec.tileSize, objectivePower);
 	// Layers can't be shared between two Map instances, so the overview has
 	// its own copy - always the default slice.
-	const overviewLayer = buildBaseLayer(spec, first.projection, first.extent, size);
+	const overviewLayer = tileLayer();
+	overviewLayer.setSource(sliceSources(spec, first, size)(null));
 
 	const map = new Map({
 		target,
@@ -513,10 +507,13 @@ export function OpenLayerMap(
 	// or thrown away and whatever's on the other layers is left alone. The
 	// tile layers go back in the pool until the caller shows a slice of the
 	// new slide.
+	let shown = { spec, geometry: first, size };
 	const showSlide: ShowSlide = (nextSize, nextSpec, nextObjectivePower = null, nextMppX = null) => {
 		const next = slideGeometry(nextSize, nextSpec.tileSize, nextObjectivePower);
-		tiles.reset(sliceSources(nextSpec, next, nextSize));
-		overviewLayer.setSource(zoomifySource(nextSpec.baseUrl, nextSpec.tileSize, nextSize, next.projection, next.extent));
+		shown = { spec: nextSpec, geometry: next, size: nextSize };
+		const sources = sliceSources(nextSpec, next, nextSize);
+		tiles.reset(sources);
+		overviewLayer.setSource(sources(null));
 		// The overview's first, so it's already the new slide's when the main
 		// map tells the control its view changed.
 		overviewMap.setView(overviewView(next.projection, next.extent));
@@ -524,7 +521,16 @@ export function OpenLayerMap(
 		watchView(next, nextObjectivePower, nextMppX);
 	};
 
-	return { map, tiles, overviewMap, showSlide };
+	// Only the tiles change - the view and everything drawn stay put.
+	const setSmoothEdges = (smoothEdges: boolean) => {
+		if (!!shown.spec.smoothEdges === smoothEdges) return;
+		shown = { ...shown, spec: { ...shown.spec, smoothEdges } };
+		const sources = sliceSources(shown.spec, shown.geometry, shown.size);
+		tiles.reload(sources);
+		overviewLayer.setSource(sources(null));
+	};
+
+	return { map, tiles, overviewMap, showSlide, setSmoothEdges };
 }
 
 export {
@@ -536,6 +542,7 @@ export {
 	capResolutionsAtNativeScale,
 	magnificationAt,
 	slideGeometry,
+	sliceSources,
 	clampOverviewBoxSize,
 	niceScaleValue,
 	chooseScaleBarLength,

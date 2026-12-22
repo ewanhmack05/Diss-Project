@@ -278,24 +278,22 @@ function cellCountDotStyle(feature: FeatureLike): Style {
 	});
 }
 
-const ROI_BOX_COLOUR = "#00e0ff";
-
 // A fixed-size ROI box, draggable into place before counting starts (see
 // MapNode) - just an outline/fill, no resize handles since it isn't
-// resizable.
-function roiBoxStyle(): Style {
+// resizable. Its colours are set on it by roiFeature, in roiBox.ts.
+function roiBoxStyle(feature: FeatureLike): Style {
 	return new Style({
-		stroke: new Stroke({ color: ROI_BOX_COLOUR, width: 2, lineDash: [6, 4] }),
-		fill: new Fill({ color: `${ROI_BOX_COLOUR}1a` }),
+		stroke: new Stroke({ color: feature.get("colour") as string, width: 2, lineDash: [6, 4] }),
+		fill: new Fill({ color: feature.get("fillColour") as string }),
 	});
 }
 
 // GPU version of roiBoxStyle above.
 const roiBoxFlatStyle: FlatStyle = {
-	"stroke-color": ROI_BOX_COLOUR,
+	"stroke-color": ["get", "colour"],
 	"stroke-width": 2,
 	"stroke-line-dash": [6, 4],
-	"fill-color": `${ROI_BOX_COLOUR}1a`,
+	"fill-color": ["get", "fillColour"],
 };
 
 const RULER_COLOUR = "#ff9f1c";
@@ -481,7 +479,7 @@ function remoteRulerStyle(mppX: number | null, mppY: number | null) {
 function remoteCellCountStyle(feature: FeatureLike): Style[] {
 	if (feature.get("kind") !== "roi") return [cellCountDotStyle(feature)];
 	const geometry = feature.getGeometry();
-	const styles = [roiBoxStyle()];
+	const styles = [roiBoxStyle(feature)];
 	if (geometry instanceof Polygon) {
 		const ring = geometry.getCoordinates()[0] ?? [];
 		const top = ring.reduce<number[] | undefined>((best, c) => (!best || c[1] > best[1] ? c : best), undefined);
@@ -515,7 +513,7 @@ const COMPARISON_MISSED_COLOUR = "#ff3b30";
 function comparisonResultStyle(feature: FeatureLike, resolution: number): Style {
 	switch (feature.get("kind")) {
 		case "roi":
-			return roiBoxStyle();
+			return roiBoxStyle(feature);
 		case "missed": {
 			const dotSize = (feature.get("dotSize") as number | undefined) ?? 6;
 			const radius = (feature.get("radius") as number) / resolution;
@@ -555,7 +553,7 @@ function sentAreaStyle(feature: FeatureLike, resolution: number): Style | Style[
 		case "area":
 			return sentAreaBox;
 		case "region":
-			return roiBoxStyle();
+			return roiBoxStyle(feature);
 		case "dot":
 			return cellCountDotStyle(feature);
 		default:

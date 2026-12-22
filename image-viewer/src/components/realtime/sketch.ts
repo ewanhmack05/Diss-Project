@@ -2,6 +2,7 @@ import Feature from "ol/Feature";
 import type Geometry from "ol/geom/Geometry";
 import LineString from "ol/geom/LineString";
 import { featureToGeoJson, geoJsonToFeature } from "../open-layers/GeoJSON";
+import { roiFromGeoJson } from "../cell-count/roiBox";
 import type { LineStyleName, ShapeTool } from "../annotation/Tools";
 import Point from "ol/geom/Point";
 import type { CellCountDot } from "../../interfaces/CellCount";
@@ -85,7 +86,7 @@ function remoteCellCountFeatures(others: Participant[], mySlice: number | null =
 			return feature;
 		});
 		if (roiGeoJson) {
-			const roi = geoJsonToFeature(roiGeoJson);
+			const roi = roiFromGeoJson(roiGeoJson);
 			roi.setProperties({ kind: "roi", label: `${participant.displayName} · ${count}`, ownerColour: participant.colour });
 			features.push(roi);
 		}

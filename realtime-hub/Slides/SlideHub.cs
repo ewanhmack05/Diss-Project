@@ -182,12 +182,13 @@ public partial class SlideHub(SlideRooms rooms, ISessionAccess sessions, ILogger
     // taken from the client. Going view only takes you out of any count.
     // Taken out of the session altogether is left to the client, which
     // leaves the room once it sees that. A guest is always view only, so
-    // there's nothing to check.
-    public async Task RefreshRole()
+    // there's nothing to check. accessToken is their one now - the one they
+    // connected with has often run out by the time this is called.
+    public async Task RefreshRole(string accessToken)
     {
         if (Context.User?.IsGuest() == true) return;
         var me = rooms.Get(Context.ConnectionId) ?? throw NotJoined();
-        var role = await sessions.RoleInAsync(me.RoomId, me.UserId, AccessToken(), Context.ConnectionAborted);
+        var role = await sessions.RoleInAsync(me.RoomId, me.UserId, accessToken, Context.ConnectionAborted);
         if (role is null) return;
         var change = rooms.SetRole(Context.ConnectionId, role.Value);
         if (change is null) return;

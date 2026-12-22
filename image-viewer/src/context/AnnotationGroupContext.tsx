@@ -44,7 +44,7 @@ const byName = (a: AnnotationGroup, b: AnnotationGroup) => a.name.localeCompare(
 function AnnotationGroupContextProvider({ baseUrl, children }: { baseUrl: string; children: ReactNode }) {
 	const { authFetch } = useAuthContext();
 	const { collectionId, reopened } = useCollectionContext();
-	const { sendOp, onOp } = useRealtimeContext();
+	const { sendOp, onOp, onCatchUp } = useRealtimeContext();
 	const { annotations, markGrouped, forgetGroup } = useAnnotationStoreContext();
 	const emit = useEmitEvent();
 	const [groups, setGroups] = useState<AnnotationGroup[]>([]);
@@ -70,10 +70,12 @@ function AnnotationGroupContextProvider({ baseUrl, children }: { baseUrl: string
 	useEffect(() => {
 		if (reopened) reload();
 	}, [reopened, reload]);
+	useEffect(() => onCatchUp(reload), [onCatchUp, reload]);
 
 	useEffect(() => {
 		let cancelled = false;
-		setGroups([]);
+		// Another collection's don't carry over.
+		setGroups((current) => (current.every((g) => g.collectionId === collectionId) ? current : []));
 		if (collectionId === null) return;
 		makingRef.current = new Map();
 		loadRef.current = authFetch(`${baseUrl}/annotationgroups?collectionId=${encodeURIComponent(collectionId)}`)
