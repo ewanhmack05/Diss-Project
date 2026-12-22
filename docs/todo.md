@@ -222,6 +222,14 @@ afternoon, medium a few days, large a week or more.
   The collaboration playback scene turns one of Sam's saves down and checks it's
   gone off Jo's map. See
   [image-viewer.md](breakdown/image-viewer.md#10-saving---optimistic-writes)
+- **Catching up without reloading** - after being disconnected, or when someone
+  leaves just after a change, everyone loads the list again quietly, with open forms
+  left open. Before, a viewer that closed before its save was answered left it on
+  everyone else's screen, and anyone who reconnected never saw what they'd missed.
+  With it: a bulk delete that fails and can't be put back offers **Try again**
+  rather than losing them off the map, and someone made an editor more than 15
+  minutes after joining can edit live. See
+  [Catching up](breakdown/image-viewer.md#catching-up)
 - **Playback videos** - `node record.js` in [playback](../playback/README.md) remakes
   them all, messaging included, and each scene checks what it shows
 
@@ -287,8 +295,8 @@ Each one builds on the one before.
   Rollback is "put this back how it was at 3pm" and touches everyone's. They
   need different UI and behave differently when someone else has edited the
   same thing since.
-- **Catching up.** The hub doesn't replay ops someone missed - they catch up
-  on the next load. With a history log a client could ask for "everything
+- **Catching up.** The hub doesn't replay ops someone missed - they load the
+  whole list again. With a history log a client could ask for "everything
   since version N" instead - the same idea as a game sending the changes
   since the last state the client acknowledged.
 - **Personal vs session as branches.** A personal collection and a session
@@ -313,9 +321,10 @@ The full list is in
 [version-control.md](breakdown/version-control.md#12-known-gaps). The ones that
 matter most:
 
-- **The hub trusts the viewer** - a turned down save is put back by the viewer
-  that made it, but one that closes before the answer leaves it on everyone else's
-  screen until they load again
+- **The hub trusts the viewer** - one that's been tampered with can show everyone
+  else a change it never saves, until they load again. It can't change what's
+  stored. Ordinary failures are caught, see
+  [Catching up](breakdown/image-viewer.md#catching-up)
 
 ### Games parallels to write up
 

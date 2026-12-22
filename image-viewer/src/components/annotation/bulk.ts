@@ -40,8 +40,9 @@ interface OneChangeDelete {
 	// Settles once every batch has been answered - rejects if any was turned down.
 	deleted: Promise<void>;
 	// Restores it, after the delete's in - otherwise the restore could get
-	// there first and find nothing to put back. Only runs once, however often
-	// it's called. Rejects if the restore was turned down.
+	// there first and find nothing to put back. Only goes through once, however
+	// often it's called. Rejects if the restore was turned down, and can then be
+	// tried again.
 	undo: () => Promise<void>;
 }
 
@@ -69,6 +70,10 @@ function deleteAsOneChange(
 				// 404 is no such change set - every batch was turned down, so
 				// nothing was deleted and there's nothing to restore.
 				if (!response.ok && response.status !== 404) throw new Error(String(response.status));
+			})
+			.catch((error: unknown) => {
+				undoing = null;
+				throw error;
 			}));
 	return { deleted, undo };
 }

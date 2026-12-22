@@ -8,6 +8,8 @@ import { useRealtimeContext } from "./RealtimeContext";
 import { useAuthContext } from "./AuthContext";
 import { applyOp, isRollbackOp, type AnnotationOp } from "../components/realtime/realtime";
 import { deleteStillThere, failedStatus, undoOp } from "../components/realtime/failedSave";
+import { notStored } from "../components/realtime/quietLoad";
+import { useQuietLoad } from "../components/realtime/useQuietLoad";
 import { useSavedTotalAt } from "../components/saved/useSavedTotal";
 import type { SavedFilters } from "../components/saved/filters";
 import { changedSince, mergeLoad } from "../components/annotation/freshLoad";
@@ -270,7 +272,31 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 		};
 	}, [baseUrl, slideId, collectionId, personalCollectionId, collectionStatus, emit, authFetch, remember, reloads]);
 
-	// Someone else's change, already saved by them - just mirror it locally.
+	// The same list again, for what nobody told us of - see catchUp.ts. Only
+	// what's no longer stored closes.
+	const saveFetch = useQuietLoad<Annotation>({
+		url: `${baseUrl}/annotations`,
+		collectionId,
+		rowsRef: annotationsRef,
+		loadedIdRef,
+		onLoaded: (loaded, started) => {
+			const changed = changedSince(started, annotationsRef.current);
+			const stored = loaded.filter((a) => !changed.has(a.id));
+			const gone = new Set(notStored(loaded, started, annotationsRef.current));
+			remember(stored);
+			for (const { id } of stored) deletedIdsRef.current.delete(id);
+			for (const id of gone) {
+				deletedIdsRef.current.add(id);
+				storedRef.current.delete(id);
+			}
+			setAnnotations((current) => mergeLoad(loaded, started, current));
+			setSelectedAnnotationId((current) => (current && gone.has(current) ? null : current));
+			setViewedAnnotationId((current) => (current && gone.has(current) ? null : current));
+			bumpRevision();
+		},
+	});
+
+	// Someone else's change, often not saved yet - just mirror it locally.
 	// No toast/emit here, those are for your own actions.
 	useEffect(
 		() =>
@@ -335,7 +361,7 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 		emit("annotation:created", annotation);
 		// Sent straight away rather than after the save, to keep the delay down.
 		sendOp({ kind: "create", entity: "annotation", id: annotation.id, data: annotation });
-		authFetch(`${baseUrl}/annotations`, {
+		saveFetch(`${baseUrl}/annotations`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ ...annotation, collectionId }),
@@ -393,7 +419,7 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 		// Settled one by one - a batch that went in stays, one that didn't goes back.
 		Promise.allSettled(
 			batches.map((batch) =>
-				authFetch(`${baseUrl}/annotations/bulk`, {
+				saveFetch(`${baseUrl}/annotations/bulk`, {
 					method: "PUT",
 					headers: changeSetHeaders(changeSet),
 					body: JSON.stringify({
@@ -461,15 +487,15 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 		const { deleted, undo } = deleteAsOneChange(
 			removed.map((a) => a.id),
 			(batch, headers) =>
-				authFetch(`${baseUrl}/annotations/bulk-delete`, {
+				saveFetch(`${baseUrl}/annotations/bulk-delete`, {
 					method: "POST",
 					headers,
 					body: JSON.stringify({ collectionId, ids: batch }),
 				}),
-			(path) => authFetch(`${baseUrl}${path}`, { method: "POST" }),
+			(path) => saveFetch(`${baseUrl}${path}`, { method: "POST" }),
 		);
 		let undone = false;
-		const undoDelete = () => {
+		const undoDelete = (failed = false) => {
 			if (undone) return;
 			undone = true;
 			undo()
@@ -477,16 +503,25 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 					setRemovals((current) => current.filter((r) => r.key !== key));
 					addRestored(removed);
 					for (const a of removed) sendOp({ kind: "create", entity: "annotation", id: a.id, data: a });
+					if (failed) emit("annotations:deleted:error", { count: removed.length });
 				})
-				.catch(() => emit("annotations:restored:error", { count: removed.length }));
+				// Stays up until it's tried again - they're off everyone's map, and
+				// may still be saved.
+				.catch(() => {
+					undone = false;
+					addToast(failed ? "Couldn't delete those annotations, or put them back" : "Couldn't bring those annotations back", "error", {
+						duration: null,
+						actions: [
+							{ label: "Try again", primary: true, onClick: () => undoDelete(failed) },
+							{ label: "Leave it", onClick: () => {} },
+						],
+					});
+				});
 		};
 		deleted
 			// Some batches may have gone in - restoring the change set puts those
 			// back too, so it's all or nothing.
-			.catch(() => {
-				emit("annotations:deleted:error", { count: removed.length });
-				undoDelete();
-			})
+			.catch(() => undoDelete(true))
 			.finally(() => {
 				bumpRevision();
 				const settledAt = revisionRef.current;
@@ -495,7 +530,7 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 				setTimeout(() => setRemovals((current) => current.filter((r) => r.key !== key)), REMOVAL_KEEP_MS);
 			});
 
-		return undoDelete;
+		return () => undoDelete();
 	};
 
 	const markGrouped = (ids: string[], groupId: string) => {
@@ -532,7 +567,7 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 				saveText(text, { ...options, always: recolours }, async (typed, typedIds) => {
 					if (deletedIdsRef.current.has(id)) return { saved: null };
 					const wasColour = storedRef.current.get(id)?.colour;
-					const response = await authFetch(`${baseUrl}/annotations/${id}`, {
+					const response = await saveFetch(`${baseUrl}/annotations/${id}`, {
 						method: "PUT",
 						headers: jsonHeaders(changeSet),
 						body: JSON.stringify({ ...typed, colour, slideId, wasColour }),
@@ -586,7 +621,7 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 				if (deletedIdsRef.current.has(id)) return;
 				const stored = storedRef.current.get(id);
 				const was = stored ? { sliceFrom: stored.sliceFrom ?? null, sliceTo: stored.sliceTo ?? null } : undefined;
-				const response = await authFetch(`${baseUrl}/annotations/${id}/slices`, {
+				const response = await saveFetch(`${baseUrl}/annotations/${id}/slices`, {
 					method: "PUT",
 					headers: jsonHeaders(changeSet),
 					body: JSON.stringify({ ...range, was }),
@@ -655,7 +690,7 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 		setViewedAnnotationId((current) => (current === id ? null : current));
 		emit("annotation:deleted", { id });
 		sendOp({ kind: "delete", entity: "annotation", id });
-		authFetch(`${baseUrl}/annotations/${id}`, { method: "DELETE" })
+		saveFetch(`${baseUrl}/annotations/${id}`, { method: "DELETE" })
 			.then((response) => {
 				if (!response.ok) throw new Error(String(response.status));
 			})

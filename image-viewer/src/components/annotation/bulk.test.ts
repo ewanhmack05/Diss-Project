@@ -128,6 +128,17 @@ describe("deleteAsOneChange", () => {
 		expect(restores).toBe(1);
 	});
 
+	it("can be tried again when the restore didn't go through", async () => {
+		// One failed restore used to be the answer for good, so Undo did nothing.
+		const answers = [status(503), ok];
+		let restores = 0;
+		const { undo } = deleteAsOneChange(["a"], ok, () => (restores++, answers.shift()!()));
+		await expect(undo()).rejects.toThrow("503");
+		await undo();
+		await undo();
+		expect(restores).toBe(2);
+	});
+
 	it("counts no such change set as nothing to put back, and anything else as a failure", async () => {
 		await expect(deleteAsOneChange(["a"], status(403), status(404)).undo()).resolves.toBeUndefined();
 		await expect(deleteAsOneChange(["a"], ok, status(409)).undo()).rejects.toThrow("409");

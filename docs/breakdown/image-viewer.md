@@ -747,7 +747,8 @@ flowchart LR
   [failedSave.ts](../../image-viewer/src/components/realtime/failedSave.ts)
   works out the op; it goes through the same `applyOp` as anyone else's.
   - A bulk delete that half went in restores its change set, so it's all or
-    nothing, the same as Undo.
+    nothing, the same as Undo. If the restore fails too, they stay off the map
+    and a toast says so, with **Try again**.
   - A bulk change goes back only for the batches that were turned down.
   - Text being typed stays as typed - the form still has it and its next
     save tries again. A cell count's figures are the same, and weren't sent
@@ -759,7 +760,33 @@ flowchart LR
   else. The id is made in the browser (`newId()`) so the op and the saved
   row match. A label or notes is the exception: everyone with the form open can
   see it already, so its op goes once it's saved, and what anyone's heard is
-  always what's stored.
+  always what's stored. In a first change wins session a colour, group or slices
+  wait for the save too. Something new or deleted never does.
+
+### Catching up
+
+Because ops go out before the save, and the hub doesn't replay them, what's on
+screen can end up different from what's stored. `CatchUp` in
+[catchUp.ts](../../image-viewer/src/components/realtime/catchUp.ts) works out when:
+
+- **You were disconnected**, so missed whatever was sent meanwhile.
+- **Someone left within a minute of changing something**, so it may never have
+  been saved, or put back.
+- **Someone changed something while they were disconnected.** Nobody was told, so
+  they say so once they're back (`missedOp`).
+
+3 to 8 seconds later, spread out so a room doesn't all do it at once,
+everyone affected loads the list again quietly. No loading state, no toast, and open
+forms stay open unless what they're editing isn't there any more. It's about 10
+seconds from start to finish.
+
+People carry on editing while it loads, so
+[quietLoad.ts](../../image-viewer/src/components/realtime/quietLoad.ts) waits for
+your own saves, then compares with the list as it was 2 seconds before it asked.
+Anything that's changed since is left alone, as it may not have been saved when
+the store answered. Rows that are the same keep the same object, so the map
+only draws what's different. If the load fails nothing's said, and the next one
+tries again.
 - **Other people's ops** come in through `onOp` and go through `applyOp`
   (add, merge or remove), with no toast - those are for your own actions.
 - **Deleted ids are remembered.** An edit form closing because its
@@ -1112,7 +1139,7 @@ a live map.
 | Area        | Files                                                                                                        | Covers                                                                                                                                                                                                             |
 | ----------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | open-layers | OpenLayers, Styles, GeoJSON                                                                                  | Zoom ladder, styles, GeoJSON round trips                                                                                                                                                                           |
-| realtime    | realtime, sharedFields, ownText, sharedTyping, textMerge, storedText, putText, textSaves, sketch, editPolicy | `applyOp`, caret moves, Yjs merges, sketch simplifying; which of a shared box is yours to save and when, simulated with people, a store and a hub; reading a 409, the conflict card's wording, saves one at a time |
+| realtime    | realtime, sharedFields, ownText, sharedTyping, textMerge, storedText, putText, textSaves, sketch, editPolicy, catchUp, quietLoad | `applyOp`, caret moves, Yjs merges, sketch simplifying; which of a shared box is yours to save and when, simulated with people, a store and a hub; reading a 409, the conflict card's wording, saves one at a time |
 | cell-count  | CellCountDots, CellCountView, compare, sharedCount                                                           | Dot parsing, view extent, comparison matching, double counts                                                                                                                                                       |
 | saved       | paging, filters, savedBy, savedDates, sheetPlacement, useSavedTotal                                          | Page maths, `mergePage`, filter query strings, live filtering, search matching, the tab label, History's day headings and times                                                              |
 | annotation  | selection, bulk                                                                                              | Fully inside a box or lasso, which shape a click is on; batches and one change set per bulk change                                                                                                                 |

@@ -227,8 +227,8 @@ sequenceDiagram
   end
   A->>H: UpdateSketch(null)
   H-->>B: SketchUpdated(null)
-  A->>S: POST /annotations
   A->>H: SendAnnotationOp({ kind: create, id, data })
+  A->>S: POST /annotations
   Note over H: stamp with seq + serverTime
   H-->>B: AnnotationOp(stamped)
   H-->>A: returns stamped op
@@ -253,7 +253,7 @@ StampedOp { seq: 42, serverTime, connectionId, userId, op: { kind, entity, id, d
 
 `entity` is `annotation`, `cellCount`, `annotationGroup` (a group made,
 renamed, merged or deleted) or `collection` (a nudge that the session
-changed, with no data). A bulk change from the viewer's Groups tab is one op
+changed, was put back, or that whoever sent it missed telling people something). A bulk change from the viewer's Groups tab is one op
 per annotation.
 
 `seq` goes up by one for every op in the room. It lets a client spot a gap
@@ -263,9 +263,10 @@ like inside. On the receiving side `applyOp` in
 [realtime.ts](../../image-viewer/src/components/realtime/realtime.ts) adds,
 merges or removes the item, and ignores a create for an id it already has.
 
-The op send is fire and forget. If it gets lost nothing breaks - the change
-is already saved in annotation-store, so the other person sees it next time
-they load the slide.
+The op usually goes before the save, so having one doesn't mean it's stored. If
+the save's turned down, A sends another that puts it back. If either gets lost,
+or A goes before the answer, the others load the list again - see
+[Catching up](image-viewer.md#catching-up).
 
 ## 7. Two people typing in the same box
 
@@ -461,9 +462,14 @@ viewer through React context.
   realtime.
 - **Reconnect.** SignalR's automatic reconnect handles short drops. A
   reconnect is a new connection id to the hub, so the viewer calls
-  `JoinSession` again and re-sends its last viewport and sketch. If automatic
+  `JoinSession` again, re-sends its last viewport and sketch, and
+  [catches up](image-viewer.md#catching-up) on what it missed. If automatic
   reconnect gives up, a retry loop takes over, starting at 2s and doubling up
   to 30s. Only the first failure shows a toast.
+- **A change of role.** The viewer calls `RefreshRole(accessToken)` with its
+  token now, and the hub asks annotation-store with that one, once it's checked
+  it's the same person's. The one it connected with only lasts 15 minutes, so
+  before this anyone made an editor later on had every op refused.
 - **Rate limits.** Viewport and sketch sends are throttled to one per 100ms.
   The throttle always sends the last value in a burst, so others see you
   stop exactly where you stopped.
@@ -515,8 +521,9 @@ connections. If Grafana isn't running nothing breaks.
 - **CORS allows any origin.** Left over from LAN testing - the viewer now
   goes through its dev server's proxy, so it isn't needed there. Needs a real
   origin list before deploying.
-- **Ops are relay only.** The hub doesn't replay missed ops - a client that
-  misses one catches up on the next load. `seq` also resets when a room
+- **Ops are relay only.** The hub doesn't replay missed ops, or check them
+  against the store. A viewer that may have missed some loads the list again (see
+  [Catching up](image-viewer.md#catching-up)). `seq` also resets when a room
   empties.
 - **No doc compaction.** A doc's update list grows until the last editor
   leaves. Fine for short fields that live for one editing session.

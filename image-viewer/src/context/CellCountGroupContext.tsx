@@ -41,7 +41,7 @@ const byName = (a: CellCountGroup, b: CellCountGroup) => a.name.localeCompare(b.
 function CellCountGroupContextProvider({ baseUrl, children }: { baseUrl: string; children: ReactNode }) {
 	const { authFetch } = useAuthContext();
 	const { collectionId, reopened } = useCollectionContext();
-	const { sendOp, onOp } = useRealtimeContext();
+	const { sendOp, onOp, onCatchUp } = useRealtimeContext();
 	const { cellCounts, revision, markGrouped, forgetGroup, theirGroups } = useCellCountStoreContext();
 	const emit = useEmitEvent();
 	const { addToast } = useToastContext();
@@ -60,6 +60,7 @@ function CellCountGroupContextProvider({ baseUrl, children }: { baseUrl: string;
 	useEffect(() => {
 		if (reopened) reload();
 	}, [reopened, reload]);
+	useEffect(() => onCatchUp(reload), [onCatchUp, reload]);
 
 	useEffect(() => {
 		let cancelled = false;

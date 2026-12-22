@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace RealtimeHub.Slides;
 
@@ -11,7 +12,7 @@ public enum SessionRole { Viewer, Editor, Owner }
 // so the hub asks it rather than keeping its own list.
 public interface ISessionAccess
 {
-    // Null if they can't join. userId is who the token belongs to.
+    // Null if they can't join, or the token isn't userId's.
     Task<SessionRole?> RoleInAsync(string sessionId, string userId, string accessToken, CancellationToken cancellationToken);
 }
 
@@ -32,6 +33,8 @@ public class AnnotationStoreSessionAccess(HttpClient http) : ISessionAccess
     {
         if (!Guid.TryParse(sessionId, out var id) || string.IsNullOrEmpty(accessToken)) return null;
 
+        if (!BelongsTo(accessToken, userId)) return null;
+
         using var request = new HttpRequestMessage(HttpMethod.Get, $"collections/{id}/membership");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         using var response = await http.SendAsync(request, cancellationToken);
@@ -39,5 +42,18 @@ public class AnnotationStoreSessionAccess(HttpClient http) : ISessionAccess
 
         var membership = await response.Content.ReadFromJsonAsync<Membership>(Json, cancellationToken);
         return membership is { Kind: Kind.Session, Ended: null } ? membership.Role : null;
+    }
+
+    // Only reads it - annotation-store checks the signature when it's asked.
+    private static bool BelongsTo(string accessToken, string userId)
+    {
+        try
+        {
+            return new JsonWebToken(accessToken).Subject == userId;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
     }
 }
