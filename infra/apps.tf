@@ -176,12 +176,12 @@ resource "azurerm_container_app" "main" {
       : "${azurerm_container_registry.main.login_server}/diss-${each.key}:${var.image_tag}")
 
       # The realm's imported the first time it starts, and skipped after.
-      command = each.key == "keycloak" ? ["/bin/bash", "-c", <<-EOT
+      command = each.key == "keycloak" ? ["/bin/bash", "-c", replace(<<-EOT
         mkdir -p /opt/keycloak/data/import
         printf '%s' "$REALM" > /opt/keycloak/data/import/diss-realm.json
         exec /opt/keycloak/bin/kc.sh start --import-realm
       EOT
-      ] : null
+      , "\r\n", "\n")] : null
 
       # Its first start took 200s with half a CPU, and the default check gives
       # up at 240 - which could be part way through making its tables.

@@ -98,4 +98,10 @@ run "deployed" {
     ]) && contains(keys(local.apps["annotation-store"].secrets), "GuestTokens__SigningKey")
     error_message = "A service would run on the dev secret in its appsettings.json."
   }
+
+  # A Windows checkout can have CRLF line endings, and bash would keep the \r.
+  assert {
+    condition     = !strcontains(jsonencode(azurerm_container_app.main["keycloak"].template[0].container[0].command), "\\r")
+    error_message = "Keycloak's start command has Windows line endings, so it wouldn't start."
+  }
 }
