@@ -101,6 +101,7 @@ import { ShapeTools, straightLine } from "./annotation/Tools";
 import "./MapNode.css";
 import { newId } from "../newId";
 import { useSliceContext } from "../context/SliceContext";
+import { useSmoothEdgesContext } from "../context/ChoicePreference";
 import { countOnSlice, onSlice, sliceOf } from "./depth/markers";
 import { countsToDraw, mapChanges, type DrawnFrom } from "./cell-count-map/shownCounts";
 import { isVolume, keyStep, readSlices, sliceLabel, sliceWindow, wheelStepper, type Slice } from "./depth/slices";
@@ -264,6 +265,10 @@ function MapNode() {
 	const tilesRef = useRef<ReturnType<typeof OpenLayerMap>["tiles"] | null>(null);
 	// Set once the map's built - see OpenLayerMap.
 	const showSlideRef = useRef<ShowSlide | null>(null);
+	const setSmoothEdgesRef = useRef<((smooth: boolean) => void) | null>(null);
+	const smoothEdges = useSmoothEdgesContext().view === "on";
+	// Read once the slide's details are in, which is after the render that asked.
+	const smoothEdgesRef = useRef(smoothEdges);
 	const lessDetailRef = useRef<LessDetail | null>(null);
 	const drawSourceRef = useRef(new VectorSource());
 	// Read inside the drawend handler - a ref so typing a quick draw label
@@ -396,7 +401,7 @@ function MapNode() {
 				if (showSlideRef.current) {
 					showSlideRef.current(
 						{ width: metadata.width, height: metadata.height },
-						{ baseUrl: `${slideUrl}/`, tileSize: metadata.tileSize },
+						{ baseUrl: `${slideUrl}/`, tileSize: metadata.tileSize, smoothEdges: smoothEdgesRef.current },
 						metadata.objectivePower,
 						metadata.mppX,
 					);
@@ -557,10 +562,10 @@ function MapNode() {
 				shownRoiLayerRef.current = shownRoiLayer;
 				viewedRoiLayerRef.current = viewedRoiLayer;
 				rulerLayerRef.current = rulerLayer;
-				const { map, tiles, overviewMap, showSlide } = OpenLayerMap(
+				const { map, tiles, overviewMap, showSlide, setSmoothEdges } = OpenLayerMap(
 					mapElement.current,
 					{ width: metadata.width, height: metadata.height },
-					{ baseUrl: `${slideUrl}/`, tileSize: metadata.tileSize },
+					{ baseUrl: `${slideUrl}/`, tileSize: metadata.tileSize, smoothEdges: smoothEdgesRef.current },
 					metadata.objectivePower,
 					metadata.mppX,
 					[
@@ -595,6 +600,7 @@ function MapNode() {
 				mapRef.current = map;
 				tilesRef.current = tiles;
 				showSlideRef.current = showSlide;
+				setSmoothEdgesRef.current = setSmoothEdges;
 				// For scripts/map_bench.js, which turns layers off one at a time to
 				// see what each costs. Dev server only.
 				if (import.meta.env.DEV) {
@@ -650,6 +656,7 @@ function MapNode() {
 			mapRef.current = null;
 			tilesRef.current = null;
 			showSlideRef.current = null;
+			setSmoothEdgesRef.current = null;
 		},
 		[],
 	);
@@ -1113,6 +1120,11 @@ function MapNode() {
 		if (!isVolume(slices)) tiles.show(null, [null]);
 		else tiles.show(currentSlice, sliceWindow(currentSlice, slices.length));
 	}, [slices, currentSlice, mapVersion]);
+
+	useEffect(() => {
+		smoothEdgesRef.current = smoothEdges;
+		setSmoothEdgesRef.current?.(smoothEdges);
+	}, [smoothEdges]);
 
 	// Pushes live slider/preset values onto the tile layers' WebGL style
 	// variables - cheap, no shader rebuild (see adjustmentsStyle in

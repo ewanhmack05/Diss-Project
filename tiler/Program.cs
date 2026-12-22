@@ -73,16 +73,17 @@ app.MapGet("/slides/{id}", (string id, SlideCatalog catalog) =>
 });
 
 // The default slice - for a flat slide, its only one - so a viewer that
-// doesn't know about slices still works.
-app.MapGet("/slides/{id}/TileGroup{group:int}/{z:int}-{x:int}-{y:int}.jpg", (string id, int z, int x, int y, SlideCatalog catalog, HttpContext http) =>
-    Tile(catalog, http, id, null, z, x, y));
+// doesn't know about slices still works. smooth rounds off the scan's blocky
+// edge - see ScanEdge.
+app.MapGet("/slides/{id}/TileGroup{group:int}/{z:int}-{x:int}-{y:int}.jpg", (string id, int z, int x, int y, bool? smooth, SlideCatalog catalog, HttpContext http) =>
+    Tile(catalog, http, id, null, z, x, y, smooth == true));
 
 // One slice of a volume. Every slice is on the same grid, so the same z-x-y
 // is the same place on each.
-app.MapGet("/slides/{id}/slice/{slice:int}/TileGroup{group:int}/{z:int}-{x:int}-{y:int}.jpg", (string id, int slice, int z, int x, int y, SlideCatalog catalog, HttpContext http) =>
-    Tile(catalog, http, id, slice, z, x, y));
+app.MapGet("/slides/{id}/slice/{slice:int}/TileGroup{group:int}/{z:int}-{x:int}-{y:int}.jpg", (string id, int slice, int z, int x, int y, bool? smooth, SlideCatalog catalog, HttpContext http) =>
+    Tile(catalog, http, id, slice, z, x, y, smooth == true));
 
-static IResult Tile(SlideCatalog catalog, HttpContext http, string id, int? slice, int z, int x, int y)
+static IResult Tile(SlideCatalog catalog, HttpContext http, string id, int? slice, int z, int x, int y, bool smooth)
 {
     var pool = catalog.GetPool(id, slice);
     var info = catalog.GetInfo(id);
@@ -114,7 +115,7 @@ static IResult Tile(SlideCatalog catalog, HttpContext http, string id, int? slic
         : null;
     var tileBitmap = resizedBitmap ?? sourceBitmap;
     // Whatever's still transparent after this comes out black, JPEG has no transparency.
-    catalog.GetScanEdge(id)?.DrawBehind(tileBitmap, request.X0, request.Y0, Math.Pow(2, info.Levels - 1 - z));
+    if (smooth) catalog.GetScanEdge(id)?.DrawBehind(tileBitmap, request.X0, request.Y0, Math.Pow(2, info.Levels - 1 - z));
 
     using var image = SKImage.FromBitmap(tileBitmap);
     using var data = image.Encode(SKEncodedImageFormat.Jpeg, 85);

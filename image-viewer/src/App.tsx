@@ -72,7 +72,13 @@ import PresenceList from "./components/presence/PresenceList";
 import GuestEditPrompt from "./components/guest/GuestEditPrompt";
 import ShortcutWheel from "./components/shortcut-wheel/ShortcutWheel";
 import { ShortcutWheelContextProvider } from "./components/shortcut-wheel/ShortcutWheelContext";
-import { GalleryViewContextProvider, MessagesViewContextProvider, ThemeContextProvider, useGalleryViewContext } from "./context/ChoicePreference";
+import {
+	GalleryViewContextProvider,
+	MessagesViewContextProvider,
+	SmoothEdgesContextProvider,
+	ThemeContextProvider,
+	useGalleryViewContext,
+} from "./context/ChoicePreference";
 import ApplyTheme from "./components/theme/ApplyTheme";
 import type { EditPolicy } from "./components/realtime/editPolicy";
 import "./App.css";
@@ -170,11 +176,13 @@ function App({ source, tilerServiceUrl, annotationStoreUrl, realtimeHubUrl, mess
 																														<ShortcutWheelContextProvider baseUrl={annotationStoreUrl}>
 																															<GalleryViewContextProvider baseUrl={annotationStoreUrl}>
 																																<MessagesViewContextProvider baseUrl={annotationStoreUrl}>
-																																	<ViewerShell
-																																		fontSize={options?.fontSize}
-																																		tools={options?.tools}
-																																		storeUrl={annotationStoreUrl}
-																																	/>
+																																	<SmoothEdgesContextProvider baseUrl={annotationStoreUrl}>
+																																		<ViewerShell
+																																			fontSize={options?.fontSize}
+																																			tools={options?.tools}
+																																			storeUrl={annotationStoreUrl}
+																																		/>
+																																	</SmoothEdgesContextProvider>
 																																</MessagesViewContextProvider>
 																															</GalleryViewContextProvider>
 																														</ShortcutWheelContextProvider>

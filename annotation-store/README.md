@@ -428,8 +428,8 @@ anything else is a 404, so it can't be used to keep anything at all.
 `shortcut-wheel` is the viewer's 8 wheel slots as ids
 (`["shape:polygon", "panel:gallery", null, ...]`), `galleryView` is
 `"cards"` or `"filmstrip"`, `messagesView` is `"compact"` or `"expanded"`,
-and `theme` is `"dark"`, `"light"` or `"system"`. Whose it is always comes
-from the token, never the request.
+`theme` is `"dark"`, `"light"` or `"system"`, and `smoothEdges` is `"off"` or
+`"on"`. Whose it is always comes from the token, never the request.
 
 ## Where a change came from
 

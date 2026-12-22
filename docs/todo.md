@@ -11,10 +11,10 @@ afternoon, medium a few days, large a week or more.
   over 4s on View and again on Hide, now about 0.25s and nothing. Someone
   else's edit doesn't draw a viewed count again or move the map back to it
   either. See [rendering.md](rendering.md#big-counts-without-the-freeze---2026-12-22)
-- **Smooth edges round the scan** - it's still black where nothing was scanned,
-  but the blocky steps are rounded off with a soft rim in the slide's
-  background colour. A browser can show an old tile for up to a day, or until
-  a hard refresh. See [tiler.md](breakdown/tiler.md#5-serving-one-tile)
+- **Smooth edges round the scan, as a preference** - off by default. On, the
+  blocky steps where the scan meets the black are rounded off with a soft rim
+  in the slide's background colour. It's in the user panel, kept as
+  `smoothEdges`. See [tiler.md](breakdown/tiler.md#5-serving-one-tile)
 - **The Saved lists show every group**, annotations and cell counts - folded, with its full count and 50
   a page of its own, so an older group isn't cut short or pages away. See
   [image-viewer.md](breakdown/image-viewer.md#11-the-saved-lists)

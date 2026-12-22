@@ -4,7 +4,7 @@ namespace Tiler.Slides;
 
 /// <summary>
 /// The colour behind a slide's scanned area - all of the gap on a thumbnail,
-/// and just a rim round the scan on a tile (see ScanEdge).
+/// and just a rim round the scan on a smooth tile (see ScanEdge).
 /// </summary>
 public static class SlideBackground
 {

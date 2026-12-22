@@ -226,11 +226,40 @@ public class SlideApiTests : IClassFixture<TilerApiFactory>
     [InlineData("/slides/000/TileGroup0/0-0-0.jpg")]
     [InlineData("/slides/000/slice/0/TileGroup0/6-0-0.jpg")]
     [InlineData("/slides/001/TileGroup0/0-0-0.jpg")]
+    [InlineData("/slides/000/TileGroup0/0-0-0.jpg?smooth=true")]
     public async Task Tiles_are_black_away_from_the_scan(string url)
     {
         using var tile = SKBitmap.Decode(await _factory.CreateClient().GetByteArrayAsync(url));
 
         ThumbnailTests.AssertNear(tile.GetPixel(0, 0), 0, 0, 0);
+    }
+
+    private static int WhitePixels(byte[] jpeg)
+    {
+        using var tile = SKBitmap.Decode(jpeg);
+        return tile.Pixels.Count(pixel => pixel is { Red: > 240, Green: > 240, Blue: > 240 });
+    }
+
+    [SlideFact]
+    public async Task Smooth_adds_a_rim_and_is_off_unless_its_asked_for()
+    {
+        var client = _factory.CreateClient();
+        const string Url = "/slides/003/TileGroup0/0-0-0.jpg";
+
+        var usual = await client.GetByteArrayAsync(Url);
+
+        Assert.Equal(usual, await client.GetByteArrayAsync($"{Url}?smooth=false"));
+        var smooth = await client.GetByteArrayAsync($"{Url}?smooth=true");
+        Assert.True(WhitePixels(smooth) > WhitePixels(usual) * 1.05, $"{WhitePixels(smooth)} white pixels against {WhitePixels(usual)}");
+    }
+
+    [SlideFact]
+    public async Task Smooth_changes_nothing_on_a_grey_backed_slide()
+    {
+        var client = _factory.CreateClient();
+        const string Url = "/slides/001/TileGroup0/0-0-0.jpg";
+
+        Assert.Equal(await client.GetByteArrayAsync(Url), await client.GetByteArrayAsync($"{Url}?smooth=true"));
     }
 
     // The scan is rounded off with a rim of the background colour, which is
