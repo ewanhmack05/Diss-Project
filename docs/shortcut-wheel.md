@@ -29,7 +29,7 @@ tool or a panel. Code is in `image-viewer/src/components/shortcut-wheel/`.
 ## What a slot can hold
 
 - **A shape** - line, freehand, polygon, arrow, rectangle, circle. Opens
-  Annotations on Free Form with that shape picked. Not while counting cells,
+  Annotations on Draw with that shape picked. Not while counting cells,
   and not without a collection you can edit - the toast says which.
 - **A panel** - Annotations, Gallery, Collaboration, Collections, Messages,
   Cell Count, Ruler, Rotate, Adjustments, Depth. Opens it and brings it to

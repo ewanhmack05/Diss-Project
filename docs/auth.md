@@ -1,19 +1,18 @@
 # Auth
 
-Set up auth, look into:
+Signing in is Keycloak, and it's built: everything needs an account, apart from
+looking at a session as a [guest](guests.md). This page is why Keycloak, and what
+came of it. Setting it up is in [auth/README.md](../auth/README.md), and how it
+works step by step in [the breakdown](breakdown/auth.md).
 
-- ory
-- authentik
-- keycloak
+It went in early because accounts link up with collections: everyone has their
+own, and works together in shared ones.
 
-Users will theoretically be handled by the auth and/or Azure. Auth needs to
-come in early - user accounts link up with collections, users will have
-collections, and then there'll be shared/collaborative collections with
-multiple owners.
+## Why Keycloak
 
-## Where it's at
-
-Leaning **Keycloak** over Entra External ID.
+Ory and authentik were on the list too - the first notes are in
+[thought-process.md](thought-process.md#auth). It came down to **Keycloak** over Entra
+External ID:
 
 |                                              | Keycloak                                       | Entra External ID           |
 | -------------------------------------------- | ---------------------------------------------- | --------------------------- |
@@ -24,7 +23,10 @@ Leaning **Keycloak** over Entra External ID.
 | Cost                                         | its own container, plus a database in Postgres | free                        |
 | Upkeep                                       | ours - upgrades, security patches              | none                        |
 
-### How it connects to what's here
+### The plan
+
+Written before any of it was built, and all of it was. What's there now is under
+[What's built](#whats-built).
 
 1. **Viewer** - sign in with OIDC + PKCE (`oidc-client-ts`).
 2. **annotation-store** - validates the token on each request (`AddJwtBearer`, pointed at the realm).
@@ -33,9 +35,9 @@ Leaning **Keycloak** over Entra External ID.
 5. **Guest links** - issued by our own hub, not Keycloak (see [thought-process.md](thought-process.md)).
 6. **Shared collections** - need a membership table (`collection_id`, `user_id`, `role`) rather than a single owner column.
 
-### Running it
+### Hosting it
 
-- Needs its own database - a second one on the same Postgres, not Keycloak's built-in H2.
+- Needs its own database, not Keycloak's built-in H2.
 - Java: starts in ~10-30s and uses 512 MB-1 GB, so keep one copy always running rather than scaling to zero.
 - Behind a proxy it needs `KC_PROXY_HEADERS=xforwarded`, `KC_HOSTNAME`, and plain HTTP enabled.
 - Run `kc.sh build` in the image so it starts faster.
@@ -83,10 +85,6 @@ Keycloak is in, locally, and everything needs signing in.
   viewer). Everyone has their own collection per slide, and people work
   together in sessions joined through invite links - see
   [thought-process.md](thought-process.md#collections).
-
-### Still to do
-
-- Nothing for invites - guests are done, see [guests.md](guests.md).
 
 ### Invites
 

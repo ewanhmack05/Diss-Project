@@ -5,6 +5,9 @@ on:
     branches: ["**"]
     paths:
       - image-viewer/**
+      # The documentation page is built from these, and its tests check their links.
+      - "**/*.md"
+      - docs/images/**
       - .github/workflows/image-viewer.yml
   workflow_dispatch:
 

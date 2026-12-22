@@ -161,6 +161,11 @@ you run it directly, e.g. adding a new migration) doesn't go through
 var in your shell first if you need to run an `ef` command against a
 non-default database.
 
+Who it trusts to sign people in is under `Auth` in `appsettings.json`, the same in
+messaging and realtime-hub: `MetadataAddress` (where Keycloak's signing keys are),
+`Realm` (`diss`) and `Audience` (`diss-api`, which has to be in the token). As
+environment variables they're `Auth__MetadataAddress` and so on.
+
 The target database (`annotationtest` above, or whatever name you use)
 doesn't need to exist yet - `Database.Migrate()` on startup creates the
 database itself (as long as the connecting user has that privilege - true
@@ -894,7 +899,7 @@ The box a cell count was taken inside. At most one per count, and it's fixed onc
 
 A saved preset of brightness, contrast, gamma and colour. Personal, so the viewer keeps them in your own collection whichever one you're working in, and putting a whole collection back leaves them alone.
 
-**To make one:** `POST /imageadjustments` with `collectionId`, `adjustmentName` and `adjustments`. Editors only.
+**To make one:** `POST /imageadjustments` with `collectionId`, `adjustmentName` and `adjustments`. Editors only. `PUT /imageadjustments/{id}` changes its `adjustmentName` and `adjustments`, `DELETE /imageadjustments/{id}` removes it (editors too), and `GET /imageadjustments?collectionId=` lists a collection's, for anyone in it.
 
 | Column | Type | Key | Set by | Notes |
 |---|---|---|---|---|

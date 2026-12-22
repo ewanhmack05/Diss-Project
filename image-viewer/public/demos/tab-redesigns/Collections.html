@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="en" data-width="1440">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collections redesign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.t-dark{--app:#121414;--canvas:#2a2d2d;--chrome:#1b1d1d;--panel:#1f2222;--raised:#272b2b;--hover:#2e3333;--line:#353b3b;--text:#eef1f1;--text2:#a9b2b2;--text3:#8a9494;--accent:#76aeae;--accent-ink:#0f1a1a;--accent-soft:rgba(118,174,174,.16);--danger:#e66b6b;--warn:#e0b25a;--ok:#7cc29a;--shadow:0 12px 32px rgba(0,0,0,.45)}
+.t-light{--app:#e9ecec;--canvas:#d6dbdb;--chrome:#ffffff;--panel:#ffffff;--raised:#f3f6f6;--hover:#e8eeee;--line:#d9e0e0;--text:#152020;--text2:#4b5959;--text3:#5f6d6d;--accent:#2f6f6f;--accent-ink:#ffffff;--accent-soft:rgba(47,111,111,.12);--danger:#b83a3a;--warn:#9a6a10;--ok:#2d7a4e;--shadow:0 12px 32px rgba(20,40,40,.16)}
+.root{width:1440px;height:900px;background:var(--app);color:var(--text);font:13px/1.4 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+:where(.root button){font:inherit;color:inherit}
+.pv{height:56px;flex:none;display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--chrome)}
+.pv h1{margin:0;font-size:15px;font-weight:600;margin-right:auto}
+.pv-seg{display:flex;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px}
+.pv-seg button{border:0;background:none;padding:6px 12px;border-radius:6px;cursor:pointer;color:var(--text2);font-size:12px;min-height:32px}
+.pv-seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.stage{position:relative;flex:1;overflow:hidden}
+.viewer{position:absolute;inset:0 0 44px 0;background:var(--canvas)}
+.tb{position:absolute;left:0;right:0;bottom:0;height:44px;background:var(--chrome);border-top:1px solid var(--line);display:flex;align-items:center;gap:2px;padding:0 8px}
+.tb-b{width:40px;height:40px;border:0;background:none;border-radius:8px;display:grid;place-items:center;color:var(--text2);cursor:pointer}
+.tb-b.on{color:var(--accent);background:var(--accent-soft)}
+.dock{position:absolute;display:flex;gap:1px;background:var(--line);z-index:2}
+.d-float{left:24px;top:24px;width:320px;max-height:740px;background:none;border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.d-right,.d-sright{top:0;right:0;bottom:44px;width:320px;flex-direction:column;border-left:1px solid var(--line)}
+.d-bottom,.d-sbottom{left:0;right:0;bottom:44px;height:336px;flex-direction:row;border-top:1px solid var(--line)}
+.d-sbottom .panel,.d-sbottom .ghost{flex:1 1 0}
+.d-sright .panel,.d-sright .ghost{flex:1 1 0}
+.d-right .panel,.d-bottom .panel{flex:1 1 0}
+.panel,.ghost{display:flex;flex-direction:column;background:var(--panel);min-width:0;min-height:0;overflow:hidden}
+.d-float .panel{flex:1 1 0;max-height:740px}
+.ghost{opacity:.55}
+.ph{height:44px;flex:none;display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;border-bottom:1px solid var(--line)}
+.ph-t{font-weight:600;font-size:13px;margin-right:auto;display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.cnt{font:500 11px/1 'JetBrains Mono',monospace;color:var(--text2);background:var(--raised);border:1px solid var(--line);border-radius:999px;padding:3px 7px}
+.ib{width:32px;height:32px;border:0;background:none;border-radius:7px;display:grid;place-items:center;color:var(--text2);cursor:pointer;flex:none}
+.ib:hover{background:var(--hover);color:var(--text)}
+.ib.on{color:var(--accent);background:var(--accent-soft)}
+.pb{flex:1;overflow:auto;min-height:0}
+.seg{display:flex;gap:2px;margin:10px 12px 0;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px}
+.seg button{flex:1;border:0;background:none;border-radius:6px;padding:6px 8px;min-height:30px;cursor:pointer;color:var(--text2);font-size:12px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button.on{background:var(--panel);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sec{padding:12px;border-bottom:1px solid var(--line)}
+.sec-h{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);margin:0 0 8px;display:flex;align-items:center;gap:6px}
+.field{width:100%;box-sizing:border-box;height:34px;border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:0 10px;color:var(--text);font:inherit}
+.btn{height:34px;border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:0 12px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn-p{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn-d{color:var(--danger)}
+.grp-h{display:flex;align-items:center;gap:8px;height:36px;padding:0 6px 0 8px;cursor:pointer;border:0;background:none;width:100%;text-align:left}
+.grp-h:hover,.row:hover{background:var(--hover)}
+.row{display:flex;align-items:center;gap:8px;min-height:34px;padding:0 6px 0 28px}
+.row.sel{background:var(--accent-soft)}
+.sw{width:12px;height:12px;border-radius:3px;flex:none}
+.nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{color:var(--text3);font-size:11px;white-space:nowrap}
+.num{font-family:'JetBrains Mono',monospace;font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:999px;border:1px solid var(--line);background:var(--raised);font-size:11px;color:var(--text2)}
+.chip.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.sl{display:grid;grid-template-columns:88px 1fr 48px;align-items:center;gap:10px;min-height:32px}
+.sl input{accent-color:var(--accent);width:100%}
+.empty{padding:24px 16px;text-align:center;color:var(--text3)}
+.foot{flex:none;display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);background:var(--panel)}
+.cols{display:flex;height:100%}
+.cols>.col{flex:1 1 0;min-width:0;overflow:auto;border-right:1px solid var(--line)}
+.cols>.col:last-child{border-right:0}
+.co-stack .cols{display:block;height:auto}.co-stack .cols>.col{border-right:0;overflow:visible}
+.co-cmp .co-x{display:none}
+.co-bar{height:6px;border-radius:3px;background:var(--raised);border:1px solid var(--line);overflow:hidden;margin:8px 0 4px}.co-bar span{display:block;height:100%;background:var(--accent)}
+.co-chips{display:flex;flex-wrap:wrap;gap:6px}.co-chips .chip{cursor:pointer}.co-av{width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;font:600 10px/1 Inter,sans-serif;color:#fff;flex:none}
+.co-menu{margin:2px 8px 6px 28px;border:1px solid var(--line);border-radius:8px;background:var(--raised);padding:4px;display:flex;flex-direction:column;gap:4px}.co-menu>button{border:0;background:none;text-align:left;padding:6px 10px;border-radius:6px;cursor:pointer}.co-menu>button:hover{background:var(--hover)}
+.co-badge{font-size:10px;font-weight:600;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:1px 6px}.co-note{margin:0;color:var(--text2);font-size:12px}
+.co-banner{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;background:var(--accent-soft);border-bottom:1px solid var(--line)}
+.co-two{display:flex;flex-direction:column;padding:5px 0}.co-two .meta{overflow:hidden;text-overflow:ellipsis}.co-sm{height:28px;padding:0 10px;font-size:12px}.co-hr{border:0;background:none;width:100%;text-align:left;cursor:pointer;padding-left:12px}.co-dh{padding:10px 12px 2px;margin:0}.co-del{color:var(--danger)}
+.co-dl{display:grid;grid-template-columns:84px minmax(0,1fr);gap:6px 10px;margin:0;align-items:center}.co-dl dt{color:var(--text3);font-size:12px}.co-dl dd{margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;overflow-wrap:anywhere}
+.co-pb{overflow-x:hidden}.co-val{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:4px;background:var(--raised);border:1px solid var(--line);font-size:12px}
+.co-i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.co-link{border:0;background:none;color:var(--accent);cursor:pointer;padding:2px 0;font-size:12px;text-align:left;text-decoration:underline}
+.t-dark{--scroll:#4a5353}.t-light{--scroll:#b3bfbf}
+.root *{scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+.root ::-webkit-scrollbar{width:8px;height:8px}.root ::-webkit-scrollbar-track{background:transparent}
+.root ::-webkit-scrollbar-thumb{background:var(--scroll);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+.fly{position:absolute;z-index:3;width:280px;max-height:740px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.fly-float{left:352px;top:24px}.fly-right,.fly-sright{right:328px;top:8px;max-height:780px}
+.fly-bottom{right:8px;bottom:388px;max-height:440px}.fly-sbottom{left:488px;bottom:388px;max-height:440px}
+</style>
+<script src="../runner.js"></script>
+</head>
+<body>
+<template id="view">
+<div class="root {{themeClass}}">
+<div class="pv">
+<h1>Collections</h1>
+<div class="pv-seg" role="group" aria-label="Demo state">
+<template data-for="demos" data-as="d">
+<button type="button" class="{{d.on}}" onClick="{{d.pick}}">{{d.label}}</button>
+</template>
+</div>
+<div class="pv-seg" role="group" aria-label="Theme">
+<button type="button" class="{{darkOn}}" onClick="{{setDark}}">Dark</button>
+<button type="button" class="{{lightOn}}" onClick="{{setLight}}">Light</button>
+</div>
+<div class="pv-seg" role="group" aria-label="Docking">
+<template data-for="docks" data-as="d">
+<button type="button" class="{{d.on}}" onClick="{{d.pick}}">{{d.label}}</button>
+</template>
+</div>
+</div>
+<div class="stage">
+<div class="viewer" aria-hidden="true"></div>
+<div class="dock {{dockClass}}">
+<template data-if="isShared">
+<div class="ghost"><div class="ph"><span class="ph-t">{{ghostA}}</span></div></div>
+</template>
+<section class="panel" aria-label="Collections">
+<div class="ph">
+<span class="ph-t">Collections <span class="cnt">{{count}}</span></span>
+<template data-if="showFilter">
+<button type="button" class="ib {{filterCls}}" aria-label="Filter changes" aria-pressed="{{filterPressed}}" onClick="{{toggleFilter}}"><svg class="co-i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{I.filter}}"/></svg></button>
+</template>
+<template data-if="hasMore">
+<button type="button" class="ib {{moreCls}}" aria-label="More" aria-expanded="{{moreExp}}" onClick="{{toggleMore}}"><svg class="co-i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{I.kebab}}"/></svg></button>
+</template>
+</div>
+<template data-if="moreOpen">
+<div class="co-menu" style="margin:6px 8px"><template data-for="moreItems" data-as="m"><button type="button" onClick="{{m.fn}}">{{m.label}}</button></template></div>
+</template>
+<template data-if="showSeg">
+<div class="seg" role="group" aria-label="Collections view">
+<template data-for="modes" data-as="m"><button type="button" class="{{m.on}}" aria-pressed="{{m.pressed}}" onClick="{{m.pick}}">{{m.label}}</button></template>
+</div>
+</template>
+<template data-if="showBanner">
+<div class="co-banner" style="margin-top:10px">
+<p class="co-note" style="flex:1;min-width:140px">Showing <strong>{{act.name}}</strong>{{bannerTail}}</p>
+<template data-if="bannerBtn"><button type="button" class="btn btn-p co-sm" onClick="{{reopen}}">{{bannerBtn}}</button></template>
+<button type="button" class="btn co-sm" onClick="{{backToMine}}">Back to mine</button>
+</div>
+</template>
+<div class="pb co-pb {{layCls}}">
+<template data-if="isLoading"><p class="empty">Loading…</p></template>
+<template data-if="isError"><p class="empty">Couldn't load collections.</p></template>
+
+<template data-if="v.map">
+<div class="cols">
+<div class="col sec">
+<div style="display:flex;align-items:center;gap:8px"><strong class="nm" title="{{mapTitle}}">{{mapTitle}}</strong><button type="button" class="btn co-sm" onClick="{{toList}}">Switch</button></div>
+<p class="co-note">{{saveNote}}</p>
+<div class="co-bar" role="meter" aria-label="On the map" aria-valuemin="0" aria-valuemax="{{t.total}}" aria-valuenow="{{t.shown}}"><span style="width: {{t.pct}}"></span></div>
+<div style="display:flex;align-items:center;gap:8px"><span class="meta nm" title="{{t.why}}" aria-live="polite">{{t.line}}</span>
+<template data-if="t.anyOff"><button type="button" class="co-link" onClick="{{showAll}}">Show all</button></template></div>
+<template data-if="t.bySavedOn"><p class="co-note co-x" style="margin-top:6px">Narrowed by the Saved list's filters.</p></template>
+</div>
+<template data-for="chipRows" data-as="r">
+<section class="col sec" aria-label="{{r.label}}">
+<h3 class="sec-h">{{r.label}} <span class="cnt">{{r.n}}</span></h3>
+<template data-if="r.hint"><p class="co-note co-x" style="margin-bottom:8px">{{r.hint}}</p></template>
+<template data-if="r.empty"><p class="co-note">{{r.emptyTxt}}</p></template>
+<div class="co-chips">
+<template data-for="r.chips" data-as="c">
+<button type="button" class="{{c.cls}}" aria-pressed="{{c.pressed}}" aria-label="{{c.aria}}" title="{{c.title}}" onClick="{{c.toggle}}" onDoubleClick="{{c.only}}" onContextMenu="{{c.menu}}">
+<template data-if="c.sw"><span class="sw" style="background: {{c.col}}"></span></template>
+<span>{{c.name}}</span><span class="num" style="font-size:11px;opacity:.8">{{c.n}}</span></button>
+</template>
+<template data-if="r.more"><button type="button" class="chip" onClick="{{r.moreFn}}">{{r.more}}</button></template>
+</div>
+<template data-if="r.menuOpen">
+<div class="co-menu" style="margin:8px 0 0" role="menu"><template data-for="r.menuItems" data-as="m"><button type="button" role="menuitem" onClick="{{m.fn}}">{{m.label}}</button></template></div>
+</template>
+</section>
+</template>
+</div>
+</template>
+
+<template data-if="v.group">
+<div class="sec"><button type="button" class="co-link" onClick="{{closeGroup}}">‹ On the map</button>
+<h3 style="display:flex;align-items:center;gap:8px;margin:8px 0"><span class="sw" style="background: {{grpPage.col}}"></span>{{grpPage.name}}</h3>
+<p class="empty">The group's Annotations page opens here.</p></div>
+</template>
+
+<template data-if="v.list">
+<div class="cols">
+<template data-for="groups" data-as="g">
+<div class="col" role="group" aria-label="{{g.label}}">
+<button type="button" class="grp-h" aria-expanded="{{g.exp}}" onClick="{{g.toggle}}">
+<svg class="co-i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{g.chev}}"/></svg>
+<span style="font-weight:600;white-space:nowrap">{{g.label}}</span><span class="cnt">{{g.n}}</span></button>
+<template data-if="g.empty"><p class="co-note" style="padding:4px 12px 10px 32px">{{g.emptyTxt}}</p></template>
+<template data-for="g.rows" data-as="r">
+<div class="row {{r.selCls}}">
+<svg class="co-i" viewBox="0 0 24 24" aria-hidden="true" style="flex:none;color:var(--text3)"><path d="{{r.glyph}}"/></svg>
+<div class="nm co-two">
+<template data-if="r.renaming"><input class="field co-sm" aria-label="Collection name" value="{{r.name}}" maxlength="64" onBlur="{{r.saveName}}" /></template>
+<template data-if="r.notRenaming"><span style="display:flex;align-items:center;gap:6px;min-width:0"><span class="nm" style="font-weight:500" title="{{r.name}}">{{r.name}}</span><template data-if="r.here"><span class="co-badge">Showing</span></template></span></template>
+<span class="meta">{{r.about}}</span>
+<span class="meta co-x">{{r.line2}}</span>
+</div>
+<template data-if="r.pencil"><button type="button" class="ib" aria-label="Rename your collection" onClick="{{r.rename}}"><svg class="co-i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{I.pencil}}"/></svg></button></template>
+<template data-if="r.p"><button type="button" class="btn co-sm {{r.pCls}}" onClick="{{r.pFn}}">{{r.p}}</button></template>
+<button type="button" class="ib" aria-label="{{r.kebabLabel}}" aria-expanded="{{r.menuExp}}" onClick="{{r.menuFn}}"><svg class="co-i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{I.kebab}}"/></svg></button>
+</div>
+<template data-if="r.menuOpen">
+<div class="co-menu" role="menu"><template data-for="r.menu" data-as="m"><button type="button" role="menuitem" class="{{m.cls}}" onClick="{{m.fn}}">{{m.label}}</button></template></div>
+</template>
+<template data-if="r.conf">
+<div class="co-menu" role="alertdialog" aria-label="{{r.conf.title}}" style="padding:10px"><strong>{{r.conf.title}}</strong><p class="co-note">{{r.conf.msg}}</p>
+<div style="display:flex;gap:6px;justify-content:flex-end"><button type="button" class="btn co-sm" onClick="{{cancelConf}}">Cancel</button><button type="button" class="btn btn-d co-sm" onClick="{{cancelConf}}">{{r.conf.label}}</button></div></div>
+</template>
+</template>
+<template data-if="g.shareRow">
+<div style="padding:4px 12px 10px 28px">
+<label style="display:flex;align-items:center;gap:8px;cursor:pointer;min-height:28px"><input type="checkbox" onChange="{{toggleShare}}" style="accent-color:var(--accent)" /> Let others view it</label>
+<template data-if="shareNote"><p class="co-note co-x">{{shareNote}}</p></template></div>
+</template>
+</div>
+</template>
+</div>
+</template>
+
+<template data-if="v.hist">
+<div class="sec" style="border:0;padding-bottom:0">
+<div style="display:flex;align-items:center;gap:8px"><strong class="nm" title="{{histTitle}}">{{histTitle}}</strong><span class="cnt">{{histTotal}}</span><button type="button" class="btn co-sm" onClick="{{toList}}">Switch</button></div>
+</div>
+<template data-if="histEmpty"><p class="empty">{{histEmptyTxt}}</p></template>
+<template data-for="days" data-as="d">
+<h4 class="sec-h co-dh">{{d.h}}</h4>
+<template data-for="d.items" data-as="h">
+<button type="button" class="row co-hr" onClick="{{h.open}}">
+<svg class="co-i {{h.icCls}}" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><path d="{{h.icon}}"/></svg>
+<span class="nm">{{h.label}}</span><span class="co-av" style="background: {{h.col}}" aria-hidden="true">{{h.ini}}</span><span class="meta num">{{h.t}}</span></button>
+</template>
+</template>
+</template>
+
+<template data-if="v.change">
+<div class="cols">
+<div class="col sec">
+<button type="button" class="co-link" onClick="{{closeChange}}">‹ History</button>
+<h3 style="display:flex;align-items:center;gap:8px;margin:8px 0 12px;font-size:14px"><svg class="co-i {{ch.icCls}}" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ch.icon}}"/></svg>{{ch.label}}</h3>
+<dl class="co-dl">
+<dt>Who</dt><dd><span class="co-av" style="background: {{ch.col}}" aria-hidden="true">{{ch.ini}}</span>{{ch.who}}</dd>
+<dt>When</dt><dd>{{ch.when}} <span class="meta">{{ch.ago}}</span></dd>
+<template data-if="ch.src"><dt>Sent by</dt><dd>J. Okafor</dd><dt>Sent as</dt><dd>Margin picks</dd><dt>Copied from</dt><dd><button type="button" class="btn co-sm" onClick="{{openO1}}">J. Okafor's collection</button></dd></template>
+<template data-if="ch.status"><dt>Deleted</dt><dd>{{ch.status}}</dd></template>
+<dt>Change</dt><dd class="num" title="{{ch.fullId}}">{{ch.shortId}}</dd>
+</dl>
+</div>
+<template data-if="ch.hasLines">
+<div class="col sec">
+<h4 class="sec-h">What changed</h4>
+<template data-if="ch.rows"><p class="co-note" style="margin-bottom:6px">{{ch.rows}}</p></template>
+<template data-if="ch.delShort">
+<div class="meta" style="margin-bottom:4px">Deleted</div>
+<div style="display:flex;flex-direction:column;align-items:flex-start;margin-bottom:8px"><template data-for="ch.delRows" data-as="d"><button type="button" class="co-link" onClick="{{d.open}}">{{d.name}}</button></template>
+<template data-if="ch.showAll"><button type="button" class="btn co-sm" style="margin-top:4px" onClick="{{openAllDel}}">{{ch.showAll}}</button></template></div>
+</template>
+<template data-if="ch.delAll">
+<input type="search" class="field co-sm" placeholder="Search what was deleted" aria-label="Search what was deleted" onInput="{{searchDel}}">
+<p class="meta" aria-live="polite" style="margin:6px 0">{{ch.delCount}}</p>
+<div style="display:flex;flex-direction:column;align-items:flex-start"><template data-for="ch.allRows" data-as="d"><button type="button" class="co-link" onClick="{{d.open}}">{{d.name}}</button></template></div>
+<p class="meta" style="margin:6px 0">Page 1 of 1</p>
+<button type="button" class="btn co-sm" onClick="{{closeAllDel}}">Show fewer</button>
+</template>
+<template data-for="ch.lines" data-as="l">
+<div style="margin-bottom:8px"><div class="meta">{{l.f}}</div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="co-val"><template data-if="l.fc"><span class="sw" style="background: {{l.fc}}"></span></template>{{l.from}}</span><svg class="co-i" style="width:12px;height:12px" viewBox="0 0 24 24" aria-hidden="true"><path d="{{I.arrow}}"/></svg><span class="co-val"><template data-if="l.tc"><span class="sw" style="background: {{l.tc}}"></span></template>{{l.to}}</span></div></div>
+</template>
+</div>
+</template>
+<div class="col sec">
+<template data-if="ch.restorable"><p class="co-note" style="margin-bottom:10px">{{ch.note}}</p></template>
+<template data-if="ch.viewerNote"><p class="co-note" style="margin-bottom:10px">Only editors can put things back.</p></template>
+<template data-if="ch.rbIdle"><button type="button" class="btn co-sm" onClick="{{openRb}}">Put whole collection back to here…</button></template>
+<template data-if="ch.rbOpen">
+<h4 class="sec-h">Putting the whole collection back to here</h4>
+<ul style="margin:0 0 8px;padding-left:18px"><template data-for="rbLines" data-as="l"><li>{{l}}</li></template></ul>
+<p class="co-note">Undoes every change since, for everyone. Can be undone.</p>
+</template>
+</div>
+</div>
+</template>
+
+<template data-if="v.item">
+<div class="sec" style="border:0;padding-bottom:0"><button type="button" class="co-link" onClick="{{closeItem}}">‹ Change</button>
+<h3 style="margin:8px 0 0;font-size:14px">History of {{itemName}}</h3></div>
+<template data-for="versions" data-as="x">
+<h4 class="sec-h co-dh">{{x.day}}</h4>
+<div class="row co-hr">
+<svg class="co-i" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><path d="{{x.icon}}"/></svg>
+<span class="nm">{{x.label}}</span><template data-if="x.now"><span class="co-badge">Now</span></template>
+<span class="co-av" style="background: {{x.col}}" aria-hidden="true">{{x.ini}}</span><span class="meta num">{{x.t}}</span></div>
+<div style="padding:0 12px 8px 36px">
+<template data-for="x.lines" data-as="l"><div class="meta" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px">{{l.f}} <span class="co-val">{{l.from}}</span> → <span class="co-val">{{l.to}}</span></div></template>
+<template data-if="x.back"><button type="button" class="co-link" onClick="{{x.go}}">{{x.back}}</button></template>
+</div>
+</template>
+</template>
+
+<template data-if="v.goback">
+<div class="cols">
+<div class="col sec"><button type="button" class="co-link" onClick="{{closeGo}}">‹ Timeline</button>
+<h3 style="margin:8px 0 10px;font-size:14px">Bring it back as it was</h3>
+<dl class="co-dl"><dt>From</dt><dd>{{gv.when}} <span class="meta">{{gv.sub}}</span></dd></dl></div>
+<div class="col sec"><h4 class="sec-h">It comes back as</h4>
+<template data-for="comesBack" data-as="l"><div style="margin-bottom:6px"><div class="meta">{{l.f}}</div><span class="co-val"><template data-if="l.tc"><span class="sw" style="background: {{l.tc}}"></span></template>{{l.to}}</span></div></template>
+<p class="co-note" style="margin-top:8px">Comes back for everyone. Can be undone.</p></div>
+</div>
+</template>
+
+<template data-if="v.imp">
+<div class="cols">
+<div class="col sec"><h3 class="sec-h">Import GeoJSON</h3>
+<p class="num nm" title="margin_picks_okafor.geojson" style="margin:0 0 4px">margin_picks_okafor.geojson</p>
+<p class="co-note">Into <strong>{{impTarget}}</strong></p></div>
+<div class="col sec"><h3 class="sec-h">Found</h3>
+<ul style="margin:0;padding-left:18px;line-height:1.7"><li>12 annotations <span class="meta">(8 polygon, 3 rectangle, 1 point)</span></li><li>2 cell counts <span class="meta">(146 dots)</span></li><li>2 groups <span class="meta">(Tumour margin, Necrosis)</span></li><li>1 cell count group <span class="meta">(Ki-67 hotspots)</span></li></ul></div>
+<div class="col sec"><h3 class="sec-h">Can't be used <span class="cnt">2</span></h3>
+<ul style="margin:0 0 8px;padding-left:18px;color:var(--text2)"><li>Feature 7: MultiPolygon isn't a shape this viewer draws</li><li>Feature 15: it has no coordinates</li></ul>
+<p class="co-note">All added as new, saved by you.</p></div>
+</div>
+</template>
+</div>
+<template data-if="hasPager">
+<div class="foot" style="align-items:center">
+<button type="button" class="ib" aria-label="Previous page" disabled="disabled"><svg class="co-i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{I.back}}"/></svg></button>
+<span class="meta nm" style="text-align:center">{{pagerTxt}}</span>
+<button type="button" class="ib" aria-label="Next page"><svg class="co-i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{I.chevR}}"/></svg></button>
+</div>
+</template>
+<template data-if="hasFoot">
+<div class="foot" style="justify-content:flex-end"><template data-for="foot" data-as="f"><button type="button" class="btn {{f.cls}}" onClick="{{f.fn}}">{{f.label}}</button></template></div>
+</template>
+</section>
+<template data-if="isShared">
+<div class="ghost"><div class="ph"><span class="ph-t">{{ghostB}}</span></div></div>
+</template>
+</div>
+<template data-if="flyOpen">
+<aside class="fly {{flyClass}}" aria-label="Filters">
+<div class="ph"><span class="ph-t">Filters</span><button type="button" class="ib" aria-label="Close filters" onClick="{{toggleFilter}}"><svg class="co-i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{I.close}}"/></svg></button></div>
+<div class="pb co-pb">
+<div class="sec"><h3 class="sec-h">Made by</h3><div class="co-chips"><template data-for="fPeople" data-as="c"><button type="button" class="{{c.cls}}" aria-pressed="{{c.pressed}}" onClick="{{c.toggle}}">{{c.name}} <span class="num" style="font-size:11px">{{c.n}}</span></button></template></div></div>
+<div class="sec"><h3 class="sec-h">Kind</h3><div class="co-chips"><template data-for="fKinds" data-as="c"><button type="button" class="{{c.cls}}" aria-pressed="{{c.pressed}}" onClick="{{c.toggle}}"><svg class="co-i" style="width:14px;height:14px" viewBox="0 0 24 24" aria-hidden="true"><path d="{{c.icon}}"/></svg>{{c.name}} <span class="num" style="font-size:11px">{{c.n}}</span></button></template></div></div>
+<div class="sec"><h3 class="sec-h">When</h3><label class="meta" style="display:block;margin-bottom:6px">From<input type="date" class="field co-sm" /></label><label class="meta" style="display:block">To<input type="date" class="field co-sm" /></label></div>
+</div>
+<div class="foot"><button type="button" class="btn" onClick="{{clearFilters}}">Clear</button><button type="button" class="btn btn-p" style="margin-left:auto" onClick="{{toggleFilter}}">Done</button></div>
+</aside>
+</template>
+<nav class="tb" aria-label="Tools">
+<template data-for="tools" data-as="t">
+<button type="button" class="tb-b {{t.on}}" aria-label="{{t.label}}" title="{{t.label}}" style="{{t.st}}"><svg class="co-i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{t.d}}"/></svg>
+<template data-if="t.dot"><span style="position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--warn)"></span></template></button>
+</template>
+</nav>
+</div>
+</div>
+</template>
+<script>
+class Component extends Demo {
+renderVals() {
+const s = this.state || {};
+const set = (o) => this.setState(o);
+const theme = s.theme || this.props.theme || 'dark';
+const dock = s.dock || this.props.dock || 'float';
+const docks = [['float','Floating'],['right','Docked right'],['bottom','Docked bottom'],['sright','Shared right'],['sbottom','Shared bottom']]
+.map(([id,label]) => ({ label, on: id === dock ? 'on' : '', pick: () => this.setState({ dock: id }) }));
+const isWide = dock === 'bottom' || dock === 'sbottom';
+const isCompact = dock === 'sright' || dock === 'sbottom';
+const demo = s.demo || 'ready';
+const demos = [['ready','Ready'],['loading','Loading'],['error','Error'],['saved','Saved list open'],['guest','Guest']]
+.map(([id,label]) => ({ label, on: id === demo ? 'on' : '', pick: () => set(Object.assign({ demo: id, active: '', dormant: false, view: '', menu: '', conf: '' }, fresh)) }));
+const guest = demo === 'guest';
+const ready = demo !== 'loading' && demo !== 'error';
+const mode = s.mode || 'map';
+const view = s.view || '';
+const pl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+const ini = (n) => { const w = n.replace(/^Dr /, '').split(/\s+/); return (w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); };
+const I = {
+chevR: 'm9 6 6 6-6 6', chevD: 'm6 9 6 6 6-6', back: 'm15 18-6-6 6-6', arrow: 'M5 12h14m-5-5 5 5-5 5',
+kebab: 'M11 5a1 1 0 1 0 2 0 1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M11 19a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
+filter: 'M3 5h18l-7 8v6l-4 2v-8z', close: 'M6 6l12 12M18 6 6 18', pencil: 'M4 20h4L19 9l-4-4L4 16z',
+person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 21a7 7 0 0 1 14 0',
+people: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6',
+eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+};
+const K = { add: 'M12 5v14M5 12h14', change: I.pencil, delete: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', merge: 'M7 4v5c0 3 3 5 5 5h5m-3-3 3 3-3 3', import: 'M12 3v12m-4-4 4 4 4-4M4 19h16', restore: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5', people: I.people };
+const KL = { add: 'Added', change: 'Changed', delete: 'Deleted', merge: 'Merged', import: 'Imported', restore: 'Put back', people: 'People and sharing' };
+const AV = { 'You': '#2f6f9f', 'Dr A. Patel': '#8a4fa3', 'J. Okafor': '#a0522d', 'Dr M. Chen': '#2d7a4e' };
+
+// Collections
+const name = s.name || 'Breast_HE_014 review';
+const all = [
+{ id: 'mine', kind: 'personal', name, role: 'owner', a: 24, c: 3, last: '14 Dec' },
+{ id: 's1', kind: 'session', name: "Dr A. Patel's session, 12 Dec 14:05", host: 'Dr A. Patel', role: 'editor', busy: true, a: 31, c: 2, last: '14 Dec', when: 'Started 12 Dec 2026, 14:05 · 4 people' },
+{ id: 's2', kind: 'session', name: 'Tumour board prep', role: 'owner', a: 12, c: 0, last: '10 Dec', when: 'Started 10 Dec 2026, 09:30 · 2 people' },
+{ id: 's3', kind: 'session', name: 'Your session, 9 Dec 10:12', role: 'owner', a: 3, c: 0, last: '9 Dec', when: 'Started 9 Dec 2026, 10:12 · 1 person' },
+{ id: 'e1', kind: 'session', name: 'Teaching set, 2 Dec', host: 'J. Okafor', role: 'viewer', ended: true, a: 40, c: 5, last: '3 Dec', when: 'Ended 3 Dec 2026, 17:20 · 6 people' },
+{ id: 'e2', kind: 'session', name: 'Your session, 28 Nov 16:40', role: 'owner', ended: true, a: 8, c: 1, last: '28 Nov', when: 'Ended 28 Nov 2026, 18:02 · 3 people' },
+{ id: 'o1', kind: 'personal', name: "J. Okafor's collection", host: 'J. Okafor', role: 'viewer', a: 17, c: 4, last: '11 Dec' },
+{ id: 'o2', kind: 'personal', name: 'Margin review', host: 'Dr M. Chen', role: 'viewer', a: 9, c: 0 },
+];
+const list = guest ? all.filter((c) => c.id === 's1') : all;
+const actId = guest ? 's1' : (s.active || 'mine');
+const act = all.find((c) => c.id === actId);
+const dormant = !!s.dormant;
+const canEdit = act.role !== 'viewer' && !act.ended && !dormant;
+const shared = !!s.shared;
+const hosting = list.filter((c) => c.kind === 'session' && !c.ended && c.role === 'owner');
+const current = hosting.find((c) => c.id === actId) || hosting[0];
+// History is per collection, so its filters and opened change start fresh on a switch.
+const fresh = { fk: {}, fp: {}, filter: false, order: '', ch: '' };
+const open = (id, viewOnly) => set(Object.assign({ active: id, dormant: !!viewOnly, menu: '', conf: '' }, fresh));
+const close = () => set({ menu: '' });
+const CONF = {
+leave: (c) => ({ title: 'Leave ' + c.name + '?', msg: "You'll need a new invite from " + c.host + ' to get back in.', label: 'Leave' }),
+end: (c) => ({ title: 'End ' + c.name + '?', msg: 'It goes read-only and its links stop.', label: 'End session' }),
+del: (c) => ({ title: 'Delete ' + c.name + '?', msg: "Gone for everyone. This can't be undone.", label: 'Delete' }),
+};
+const row = (c) => {
+const here = c.id === actId, own = c.id === 'mine', isS = c.kind === 'session', live = isS && !c.ended, host = c.role === 'owner';
+const empty = live && !(here && !dormant) && !c.busy;
+const m = [];
+let p = null;
+if (own) { if (!here) p = ['Show', '', () => open('mine')]; }
+else if (!here) p = live && !empty ? ['Rejoin', '', () => open(c.id)] : ['View', '', () => open(c.id, live)];
+if (live && empty && host && current && c.id === current.id) { if (p) m.push({ label: p[0], cls: '', fn: p[2] }); p = ['Reopen', 'btn-p', () => (here ? set({ dormant: false }) : open(c.id))]; }
+if (here && dormant && !empty) p = ['Rejoin', 'btn-p', () => set({ dormant: false })];
+m.push({ label: 'Export', cls: '', fn: close }, { label: 'Send', cls: '', fn: close });
+if (c.role !== 'viewer' && !c.ended) m.push({ label: 'Import', cls: '', fn: () => set({ view: 'import', target: c.name, menu: '' }) });
+const conf = (k) => () => set({ conf: c.id + ':' + k, menu: '' });
+if (live && host && !here && current && c.id !== current.id) m.push({ label: 'End', cls: 'co-del', fn: conf('end') });
+if (isS && !host) m.push({ label: 'Leave', cls: 'co-del', fn: conf('leave') });
+if (isS && host && c.ended) m.push({ label: 'Delete', cls: 'co-del', fn: conf('del') });
+const about = own ? (shared ? 'Shared - anyone signed in can view it' : 'Only you can see it')
+: isS ? (host ? "You're hosting" : 'Hosted by ' + c.host) + ' · ' + (c.ended ? 'ended' : empty ? 'nobody in it' : c.role === 'viewer' ? 'you can view' : 'you can edit')
+: c.host + ' · read-only';
+const contents = [pl(c.a, 'annotation', 'annotations'), pl(c.c, 'cell count', 'cell counts')].concat(c.last ? ['last added ' + c.last] : []);
+const [cid, ck] = (s.conf || '').split(':');
+const renaming = own && !!s.renaming;
+return {
+name: c.name, here, selCls: here ? 'sel' : '', glyph: own ? I.person : isS ? I.people : I.eye,
+about, line2: (c.when ? [c.when] : []).concat(contents).join(' · '),
+renaming, notRenaming: !renaming, pencil: own && !renaming,
+rename: () => set({ renaming: true }),
+saveName: (e) => { const v = ((e && e.target && e.target.value) || '').trim(); set({ renaming: false, name: v || name }); },
+p: p ? p[0] : '', pCls: p ? p[1] : '', pFn: p ? p[2] : null,
+kebabLabel: 'More for ' + c.name, menuOpen: s.menu === c.id, menuExp: s.menu === c.id ? 'true' : 'false',
+menuFn: () => set({ menu: s.menu === c.id ? '' : c.id, conf: '' }), menu: m,
+conf: cid === c.id ? CONF[ck](c) : null,
+};
+};
+const sess = list.filter((c) => c.kind === 'session');
+const live = sess.filter((c) => !c.ended), ended = sess.filter((c) => c.ended);
+const others = list.filter((c) => c.kind === 'personal' && c.id !== 'mine');
+const showEnded = !!s.endedOpen || ended.some((c) => c.id === actId);
+const fold = s.fold || {};
+const grp = (key, label, items, emptyTxt) => {
+const isOpen = key === 'ended' ? showEnded : !fold[key];
+return { label, n: items.length, exp: isOpen ? 'true' : 'false', chev: isOpen ? I.chevD : I.chevR,
+toggle: () => (key === 'ended' ? set({ endedOpen: !showEnded }) : set({ fold: Object.assign({}, fold, { [key]: !fold[key] }) })),
+rows: isOpen ? items.map(row) : [], empty: isOpen && items.length === 0, emptyTxt, shareRow: isOpen && key === 'own' };
+};
+const groups = [].concat(
+guest ? [] : [grp('own', 'Your own', list.filter((c) => c.id === 'mine'), '')],
+[grp('sess', 'Sessions', live, 'None going.')],
+ended.length ? [grp('ended', 'Ended', ended, '')] : [],
+[grp('shared', 'Shared with you', others, "Nobody's shared one yet.")]);
+
+// On the map
+const hp = s.hp || {}, hg = s.hg || {};
+const people = [{ key: 'me', name: 'You', n: 18 }, { key: 'ap', name: 'Dr A. Patel', n: 25 }, { key: 'jo', name: 'J. Okafor', n: 9 }];
+const gdefs = [{ key: 'lvi', name: 'Lymphovascular invasion', n: 3, col: '#d4a017' }, { key: 'mit', name: 'Mitotic figures', n: 19, col: '#2f8f9f' }, { key: 'nec', name: 'Necrosis', n: 11, col: '#8a4fa3' }, { key: 'tm', name: 'Tumour margin', n: 14, col: '#e4572e' }, { key: 'none', name: 'None', n: 5, col: '' }];
+const pool = (xs) => xs.reduce((a, x) => a.concat(Array(x.n).fill(x.key)), []);
+const pp = pool(people), gp = pool(gdefs);
+const savedOn = demo === 'saved';
+const t = { total: 52, shown: 0, byPeople: 0, byGroups: 0, bySaved: 0 };
+pp.forEach((pk, i) => { const gk = gp[(i * 7) % 52];
+if (hp[pk]) t.byPeople++; else if (hg[gk]) t.byGroups++; else if (savedOn && i % 4 === 0) t.bySaved++; else t.shown++; });
+const why = [[t.byPeople, 'by people'], [t.byGroups, 'by groups'], [t.bySaved, 'by the Saved list']].filter((r) => r[0] > 0).sort((a, b) => b[0] - a[0]).map((r) => r[0] + ' ' + r[1]);
+t.pct = (t.shown / t.total * 100) + '%';
+t.line = t.shown === t.total ? 'All ' + t.total + ' shown' : t.shown + ' of ' + t.total + ' shown · ' + why[0];
+t.why = why.length > 1 ? 'Off the map: ' + why.join(', ') : '';
+t.anyOff = Object.values(hp).some(Boolean) || Object.values(hg).some(Boolean) || savedOn;
+t.bySavedOn = t.bySaved > 0;
+const showAll = () => set({ hp: {}, hg: {}, demo: savedOn ? 'ready' : demo, more: false });
+const cm = s.cm || null;
+const chipRow = (rowKey, label, defs, hidden, emptyTxt, hint) => {
+const setH = (h) => set({ [rowKey]: h, cm: null });
+const isOnly = (key) => defs.length > 1 && !hidden[key] && defs.every((d) => d.key === key || hidden[d.key]);
+const only = (key) => { if (isOnly(key)) return setH({}); const h = {}; defs.forEach((d) => { if (d.key !== key) h[d.key] = true; }); setH(h); };
+const mc = cm && cm.row === rowKey ? defs.find((d) => d.key === cm.key) : null;
+return { label, n: defs.length, hint: defs.length ? hint : '', empty: defs.length === 0, emptyTxt, more: defs.length > 12 ? '+' + (defs.length - 12) + ' more' : '', moreFn: null,
+chips: defs.map((d) => { const on = !hidden[d.key]; return {
+name: d.name, n: d.n, col: d.col, sw: d.col !== undefined, cls: 'chip' + (on ? ' on' : ''), pressed: on ? 'true' : 'false',
+aria: d.name + ', ' + pl(d.n, 'annotation', 'annotations'), title: (on ? 'Click to hide' : 'Click to show') + ' · double-click for only this one',
+toggle: () => setH(Object.assign({}, hidden, { [d.key]: !hidden[d.key] })), only: () => only(d.key),
+menu: (e) => { if (e && e.preventDefault) e.preventDefault(); set({ cm: { row: rowKey, key: d.key } }); } }; }),
+menuOpen: !!mc,
+menuItems: mc ? [{ label: isOnly(mc.key) ? 'Show the rest again' : 'Only ' + mc.name, fn: () => only(mc.key) },
+{ label: 'Show all ' + (rowKey === 'hp' ? 'people' : 'groups'), fn: () => setH({}) }]
+.concat(rowKey === 'hg' && mc.key !== 'none' ? [{ label: 'Open group', fn: () => set({ view: 'group', grp: mc.key, cm: null }) }] : []) : [] };
+};
+const chipRows = [
+chipRow('hp', 'People', people, hp, "Nobody's drawn anything here yet."),
+chipRow('hg', 'Groups', gdefs, hg, 'No groups yet.', 'Right-click to open a group.'),
+];
+const mapTitle = actId === 'mine' ? 'Your own' : act.kind === 'session' ? 'Session: ' + act.name : act.name;
+
+// History: only the changes in the collection you're in, like HistoryList
+const HS = {
+mine: { total: 46, items: [
+{ id: 'c0e5b913', day: 'Today', k: 'add', label: 'Added 3 annotations from J. Okafor', who: 'You', t: '14:02', ago: '2 hours ago', src: true },
+{ id: 'd2a8e7f0', day: 'Today', k: 'import', label: 'Imported a GeoJSON file', who: 'You', t: '11:20', ago: '4 hours ago' },
+{ id: 'e94c1b37', day: 'Yesterday', k: 'merge', label: 'Merged two groups', who: 'You', t: '17:55', ago: 'yesterday', putBack: true, rows: '6 annotations', lines: [['Group', 'Margin (left)', 'Tumour margin']] },
+{ id: '0a7c3e59', day: 'Yesterday', k: 'people', label: 'Shared the collection', who: 'You', t: '09:12', ago: 'yesterday', lines: [['Shared', 'No', 'Yes']] },
+{ id: '5d1f8b22', day: 'Fri 11 Dec', k: 'delete', label: 'Deleted 2 annotations', who: 'You', t: '16:40', ago: '3 days ago', del: 2, delNames: ['Region 4', 'Necrosis 9'] },
+{ id: '7e3a9c04', day: 'Fri 11 Dec', k: 'change', label: 'Changed an annotation', who: 'You', t: '10:05', ago: '3 days ago', rows: 'Tumour margin 3', lines: [['Colour', '#E4572E', '#D4A017', '#e4572e', '#d4a017']] },
+] },
+s1: { total: 128, items: [
+{ id: 'a3f9c2e1', day: 'Today', k: 'delete', label: 'Deleted 14 annotations', who: 'J. Okafor', t: '15:42', ago: '12 minutes ago', del: 14 },
+{ id: 'b71d0a44', day: 'Today', k: 'change', label: 'Changed an annotation', who: 'Dr A. Patel', t: '15:10', ago: '44 minutes ago', rows: 'Tumour margin 3', lines: [['Colour', '#E4572E', '#8A4FA3', '#e4572e', '#8a4fa3'], ['Group', 'Tumour margin', 'Necrosis']] },
+{ id: 'f15b6d20', day: 'Today', k: 'restore', label: 'Put an annotation back', who: 'J. Okafor', t: '13:30', ago: '2 hours ago', rows: 'Mitotic figure 12', lines: [['Deleted', 'Yes', 'No']] },
+{ id: '9b2e4d71', day: 'Yesterday', k: 'add', label: 'Added 6 annotations', who: 'You', t: '16:20', ago: 'yesterday' },
+{ id: '2c9e5a7b', day: 'Sat 12 Dec', k: 'delete', label: 'Deleted a cell count', who: 'Dr A. Patel', t: '15:58', ago: '2 days ago', del: 1, noun: ['cell count', 'cell counts'], delNames: ['Ki-67 hotspot 2'] },
+{ id: '3f6a0c88', day: 'Sat 12 Dec', k: 'people', label: 'J. Okafor joined', who: 'Dr A. Patel', t: '14:07', ago: '2 days ago', lines: [['Editors', '2', '3']] },
+] },
+};
+const hset = HS[actId] || { items: [{ id: actId + '00001', day: act.last || '1 Dec', k: 'add', label: 'Added ' + pl(act.a, 'annotation', 'annotations'), who: act.host || 'You', t: '10:14', ago: 'last week' }] };
+const H = hset.items;
+const fk = s.fk || {}, fp = s.fp || {};
+const anyK = Object.values(fk).some(Boolean), anyP = Object.values(fp).some(Boolean);
+let hs = H.filter((h) => (!anyK || fk[h.k]) && (!anyP || fp[h.who]));
+if (s.order === 'oldest') hs = hs.slice().reverse();
+const pb = s.pb || {};
+const still = (h) => h.k === 'delete' && h.del > 0 && !pb[h.id];
+const days = [];
+hs.forEach((h) => { let d = days[days.length - 1]; if (!d || d.h !== h.day) { d = { h: h.day, items: [] }; days.push(d); }
+d.items.push({ label: h.label, t: h.t, icon: K[h.k], icCls: still(h) ? 'co-del' : '', col: AV[h.who], ini: ini(h.who),
+open: () => set({ view: 'change', ch: h.id, rb: false, allDel: false, delQ: '' }) }); });
+const tally = (key) => H.reduce((m, h) => { m[h[key]] = (m[h[key]] || 0) + 1; return m; }, {});
+const kc = tally('k'), pc = tally('who');
+const flt = (obj, stateKey, k) => () => set({ [stateKey]: Object.assign({}, obj, { [k]: !obj[k] }) });
+const fKinds = Object.keys(kc).map((k) => ({ name: KL[k], n: kc[k], icon: K[k], cls: 'chip' + (fk[k] ? ' on' : ''), pressed: fk[k] ? 'true' : 'false', toggle: flt(fk, 'fk', k) }));
+const fPeople = Object.keys(pc).sort((a, b) => (a === 'You' ? -1 : b === 'You' ? 1 : a.localeCompare(b))).map((k) => ({ name: k, n: pc[k], cls: 'chip' + (fp[k] ? ' on' : ''), pressed: fp[k] ? 'true' : 'false', toggle: flt(fp, 'fp', k) }));
+const filtered = anyK || anyP;
+
+// One change opened
+const h = H.find((x) => x.id === s.ch) || H[0];
+const DELETED = Array.from({ length: 14 }, (_, i) => ['Tumour margin', 'Necrosis', 'Mitotic figure', 'Region'][i % 4] + ' ' + (i + 3));
+const openItem = (n) => () => set({ view: 'item', item: n });
+const names = h.delNames || DELETED;
+const q = (s.delQ || '').toLowerCase();
+const hits = names.filter((n) => n.toLowerCase().indexOf(q) >= 0);
+const isDel = still(h);
+const restorable = isDel && canEdit;
+const ch = {
+label: h.label, icon: K[h.k], icCls: isDel ? 'co-del' : '', who: h.who, col: AV[h.who], ini: ini(h.who),
+when: h.day + ', ' + h.t, ago: h.ago, src: !!h.src, fullId: h.id + '-4c1e-9b0d-7f22a6e1c3d5', shortId: '#' + h.id,
+status: h.putBack || (h.del && pb[h.id]) ? 'Already put back' : h.del ? pl(h.del, ...(h.noun || ['annotation', 'annotations'])) + ' still deleted' : '',
+hasLines: !!(h.lines || isDel), rows: h.rows || '',
+delShort: isDel && !s.allDel, delAll: isDel && !!s.allDel,
+delRows: names.slice(0, 5).map((n) => ({ name: n, open: openItem(n) })),
+showAll: names.length > 5 ? 'Show all ' + names.length : '',
+delCount: q ? hits.length + ' of ' + names.length + ' match' : names.length + ' deleted',
+allRows: hits.map((n) => ({ name: n, open: openItem(n) })),
+lines: (h.lines || []).map((l) => ({ f: l[0], from: l[1], to: l[2], fc: l[3] || '', tc: l[4] || '' })),
+restorable, note: 'Comes back for everyone.',
+viewerNote: isDel && !canEdit, rbIdle: canEdit && !s.rb, rbOpen: canEdit && !!s.rb,
+};
+const rbLines = ['14 annotations come back', '2 annotations go back how they were', '3 annotations added since are taken out', '1 group comes back'];
+
+// One item's timeline
+const itemName = s.item || 'Tumour margin 3';
+// A personal collection only ever has its owner's changes.
+const by = (w) => (act.kind === 'personal' ? act.host || 'You' : w);
+const versions = [
+{ day: h.day, k: 'delete', label: 'Deleted', who: h.who, t: h.t, now: true, back: 'Back to how it was when deleted', lines: [] },
+{ day: 'Fri 11 Dec', k: 'change', label: 'Changed', who: by('Dr A. Patel'), t: '10:05', back: 'Go back to this', lines: [{ f: 'Colour', from: '#E4572E', to: '#D4A017' }, { f: 'Notes', from: '(none)', to: 'Check margin with IHC' }] },
+{ day: 'Wed 9 Dec', k: 'add', label: 'Added', who: 'You', t: '14:30', back: 'Go back to this', lines: [] },
+].map((x, i) => Object.assign({}, x, { icon: K[x.k], col: AV[x.who], ini: ini(x.who), back: canEdit ? x.back : '', go: () => set({ view: 'goback', gv: i }) }));
+const gvx = versions[s.gv || 0];
+const gv = { when: gvx.day + ', ' + gvx.t, sub: gvx.who };
+const comesBack = [{ f: 'Name', to: itemName }, { f: 'Colour', to: '#D4A017', tc: '#d4a017' }, { f: 'Group', to: 'Tumour margin' }, { f: 'Shape', to: 'Polygon' }];
+
+// Views and chrome
+const imp = view === 'import';
+const histList = ready && mode === 'history' && !view;
+const v = {
+map: ready && mode === 'map' && !view, group: view === 'group', list: ready && mode === 'list' && !view,
+hist: histList, change: view === 'change', item: view === 'item', goback: view === 'goback', imp,
+};
+const back = (o) => () => set(Object.assign({ view: '' }, o || {}));
+let foot = [];
+if (imp) foot = [{ label: 'Cancel', cls: '', fn: back() }, { label: 'Import', cls: 'btn-p', fn: back() }];
+else if (v.change && ch.rbOpen) foot = [{ label: 'Cancel', cls: '', fn: () => set({ rb: false }) }, { label: 'Put it all back', cls: 'btn-p', fn: back({ rb: false }) }];
+else if (v.change && restorable) foot = [{ label: 'Cancel', cls: '', fn: back() }, { label: 'Put back', cls: 'btn-p', fn: () => set({ pb: Object.assign({}, pb, { [h.id]: true }) }) }];
+else if (v.goback) foot = [{ label: 'Cancel', cls: '', fn: () => set({ view: 'item' }) }, { label: 'Bring it back', cls: 'btn-p', fn: () => set({ view: 'item' }) }];
+const moreItems = v.map ? [{ label: 'Switch collection', fn: () => set({ mode: 'list', more: false }) }].concat(t.anyOff ? [{ label: 'Show all', fn: showAll }] : [])
+: v.list && ended.length ? [{ label: (showEnded ? 'Hide' : 'Show') + ' ended sessions (' + ended.length + ')', fn: () => set({ endedOpen: !showEnded, more: false }) }]
+: v.hist ? [{ label: s.order === 'oldest' ? 'Oldest first - show newest first' : 'Newest first - show oldest first', fn: () => set({ order: s.order === 'oldest' ? 'newest' : 'oldest', more: false }) }] : [];
+const bannerBtn = dormant && (act.busy || act.role === 'owner') ? (act.busy ? 'Rejoin' : 'Reopen') : '';
+const readOnly = act.role === 'viewer' || !!act.ended || dormant;
+const off = t.total - t.shown;
+const TB = [['Annotations', 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4'], ['Cell Count', 'M12 3v4M12 17v4M3 12h4M17 12h4M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'], ['Rotate', 'M21 12a9 9 0 1 1-3-6.7M21 4v5h-5'], ['Depth', 'M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5'], ['Ruler', 'M3 17 17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2'], ['Adjustments', 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4'], ['Collaboration', I.people], ['Collections', 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'], ['Messages', 'M4 5h16v11H8l-4 4z'], ['Gallery', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'], ['User', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0']];
+const tools = TB.map(([label, d]) => { const me = label === 'Collections'; return {
+label: me && off > 0 ? 'Collections, ' + pl(off, 'annotation', 'annotations') + ' off the map' : label, d, on: me ? 'on' : '',
+dot: me && off > 0, st: (label === 'User' ? 'margin-left:auto;' : '') + 'position:relative' }; });
+return {
+themeClass: 't-' + theme,
+darkOn: theme === 'dark' ? 'on' : '', lightOn: theme === 'light' ? 'on' : '',
+setDark: () => this.setState({ theme: 'dark' }), setLight: () => this.setState({ theme: 'light' }),
+docks, demos, dockClass: 'd-' + dock,
+isShared: isCompact, isCompact, isFull: !isCompact,
+isWide, isTall: !isWide,
+tallFull: !isWide && !isCompact, tallCompact: !isWide && isCompact,
+wideFull: isWide && !isCompact, wideCompact: isWide && isCompact,
+ghostA: 'Collaboration', ghostB: 'Gallery',
+layCls: (!isWide || isCompact ? 'co-stack ' : '') + (isCompact ? 'co-cmp' : ''),
+I, tools, count: list.length, act, v,
+isLoading: demo === 'loading', isError: demo === 'error',
+showSeg: !imp, modes: [['map', 'On the map'], ['list', 'Collections'], ['history', 'History']].map(([id, label]) => ({ label, on: mode === id ? 'on' : '', pressed: mode === id ? 'true' : 'false', pick: () => set({ mode: id, view: '', more: false, menu: '', conf: '' }) })),
+showFilter: histList, filterCls: s.filter || filtered ? 'on' : '', filterPressed: s.filter ? 'true' : 'false', toggleFilter: () => set({ filter: !s.filter }),
+hasMore: moreItems.length > 0, moreOpen: !!s.more && moreItems.length > 0, moreExp: s.more ? 'true' : 'false', moreCls: s.more ? 'on' : '', moreItems, toggleMore: () => set({ more: !s.more }),
+showBanner: ready && mode !== 'map' && !imp && actId !== 'mine',
+bannerTail: dormant ? (act.busy ? " - someone's in it now." : " - nobody's in it, so it's read-only.") : readOnly ? ' - read-only.' : '.',
+bannerBtn, reopen: () => set({ dormant: false }), backToMine: () => (guest ? set({ demo: 'ready' }) : open('mine')),
+mapTitle, saveNote: canEdit ? 'New annotations save here' : "View only - you can't add here", t, showAll, chipRows,
+toList: () => set({ mode: 'list' }), grpPage: gdefs.find((g) => g.key === s.grp) || gdefs[0], closeGroup: back(),
+groups, cancelConf: () => set({ conf: '' }), toggleShare: () => set({ shared: !shared }),
+shareNote: shared ? 'Read-only for others.' : '',
+fKinds, fPeople, days, histTitle: 'History · ' + act.name, histTotal: filtered ? hs.length : hset.total || H.length,
+histEmpty: hs.length === 0, histEmptyTxt: filtered ? 'No changes match these filters.' : "Nothing's changed in here yet.",
+hasPager: histList, pagerTxt: 'Page 1 of ' + (filtered ? 1 : Math.ceil((hset.total || H.length) / 25)),
+flyOpen: histList && !!s.filter, flyClass: 'fly-' + dock, clearFilters: () => set({ fk: {}, fp: {} }),
+ch, closeChange: back(), openO1: () => set(Object.assign({ active: 'o1', dormant: false, view: '', mode: 'list' }, fresh)),
+openAllDel: () => set({ allDel: true }), closeAllDel: () => set({ allDel: false, delQ: '' }), searchDel: (e) => set({ delQ: (e && e.target && e.target.value) || '' }),
+openRb: () => set({ rb: true }), rbLines,
+itemName, versions, closeItem: () => set({ view: 'change' }), gv, comesBack, closeGo: () => set({ view: 'item' }),
+impTarget: s.target || name,
+hasFoot: foot.length > 0, foot,
+};
+}
+}
+run(Component);
+</script>
+</body>
+</html>

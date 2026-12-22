@@ -83,7 +83,9 @@ assign roles. So:
 
 ## Deploying from GitHub
 
-Each service's workflow deploys it on a push to master once its tests pass.
+Not switched on yet: the deploy jobs are commented out in the workflows until the
+permissions below are set up. Once they're uncommented, each service's workflow
+deploys it on a push to master once its tests pass.
 annotation-store, realtime-hub, messaging and tiler push an image tagged
 with the commit and point their Container App at it. image-viewer builds
 with the services' addresses and uploads to Static Web Apps. Terraform

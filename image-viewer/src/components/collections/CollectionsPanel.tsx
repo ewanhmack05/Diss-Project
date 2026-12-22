@@ -146,7 +146,7 @@ function CollectionsPanel() {
 					{live.length > 0 ? (
 						<SharedCollectionList collections={live} activeId={activeId} onExport={startExport} onImport={startImport} />
 					) : (
-						<p className="pn-meta co-empty">{ended.length > 0 ? "None going." : "Start or join one in RealTime."}</p>
+						<p className="pn-meta co-empty">{ended.length > 0 ? "None going." : "Start or join one in Collaboration."}</p>
 					)}
 					{ended.length > 0 && (
 						<>

@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="en" data-width="1440">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Annotations redesign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.t-dark{--app:#121414;--canvas:#2a2d2d;--chrome:#1b1d1d;--panel:#1f2222;--raised:#272b2b;--hover:#2e3333;--line:#353b3b;--text:#eef1f1;--text2:#a9b2b2;--text3:#8a9494;--accent:#76aeae;--accent-ink:#0f1a1a;--accent-soft:rgba(118,174,174,.16);--danger:#e66b6b;--warn:#e0b25a;--ok:#7cc29a;--shadow:0 12px 32px rgba(0,0,0,.45)}
+.t-light{--app:#e9ecec;--canvas:#d6dbdb;--chrome:#ffffff;--panel:#ffffff;--raised:#f3f6f6;--hover:#e8eeee;--line:#d9e0e0;--text:#152020;--text2:#4b5959;--text3:#5f6d6d;--accent:#2f6f6f;--accent-ink:#ffffff;--accent-soft:rgba(47,111,111,.12);--danger:#b83a3a;--warn:#9a6a10;--ok:#2d7a4e;--shadow:0 12px 32px rgba(20,40,40,.16)}
+.root{width:1440px;height:900px;background:var(--app);color:var(--text);font:13px/1.4 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+:where(.root button){font:inherit;color:inherit}
+.pv{height:56px;flex:none;display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--chrome)}
+.pv h1{margin:0;font-size:15px;font-weight:600;margin-right:auto}
+.pv-seg{display:flex;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px}
+.pv-seg button{border:0;background:none;padding:6px 12px;border-radius:6px;cursor:pointer;color:var(--text2);font-size:12px;min-height:32px}
+.pv-seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.stage{position:relative;flex:1;overflow:hidden}
+.viewer{position:absolute;inset:0 0 44px 0;background:var(--canvas)}
+.tb{position:absolute;left:0;right:0;bottom:0;height:44px;background:var(--chrome);border-top:1px solid var(--line);display:flex;align-items:center;gap:2px;padding:0 8px}
+.tb-b{width:40px;height:40px;border:0;background:none;border-radius:8px;display:grid;place-items:center;color:var(--text2);cursor:pointer}
+.tb-b.on{color:var(--accent);background:var(--accent-soft)}
+.dock{position:absolute;display:flex;gap:1px;background:var(--line);z-index:2}
+.d-float{left:24px;top:24px;width:320px;max-height:740px;background:none;border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.d-right,.d-sright{top:0;right:0;bottom:44px;width:320px;flex-direction:column;border-left:1px solid var(--line)}
+.d-bottom,.d-sbottom{left:0;right:0;bottom:44px;height:336px;flex-direction:row;border-top:1px solid var(--line)}
+.d-sbottom .panel,.d-sbottom .ghost{flex:1 1 0}
+.d-sright .panel,.d-sright .ghost{flex:1 1 0}
+.d-right .panel,.d-bottom .panel{flex:1 1 0}
+.panel,.ghost{display:flex;flex-direction:column;background:var(--panel);min-width:0;min-height:0;overflow:hidden}
+.d-float .panel{flex:1 1 0;max-height:740px}
+.ghost{opacity:.55}
+.ph{height:44px;flex:none;display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;border-bottom:1px solid var(--line)}
+.ph-t{font-weight:600;font-size:13px;margin-right:auto;display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.cnt{font:500 11px/1 'JetBrains Mono',monospace;color:var(--text2);background:var(--raised);border:1px solid var(--line);border-radius:999px;padding:3px 7px}
+.ib{width:32px;height:32px;border:0;background:none;border-radius:7px;display:grid;place-items:center;color:var(--text2);cursor:pointer;flex:none}
+.ib:hover{background:var(--hover);color:var(--text)}
+.ib.on{color:var(--accent);background:var(--accent-soft)}
+.pb{flex:1;overflow:auto;min-height:0}
+.seg{display:flex;gap:2px;margin:10px 12px 0;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px}
+.seg button{flex:1;border:0;background:none;border-radius:6px;padding:6px 8px;min-height:30px;cursor:pointer;color:var(--text2);font-size:12px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button.on{background:var(--panel);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sec{padding:12px;border-bottom:1px solid var(--line)}
+.sec-h{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);margin:0 0 8px;display:flex;align-items:center;gap:6px}
+.field{width:100%;box-sizing:border-box;height:34px;border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:0 10px;color:var(--text);font:inherit}
+.btn{height:34px;border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:0 12px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn-p{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn-d{color:var(--danger)}
+.grp-h{display:flex;align-items:center;gap:8px;height:36px;padding:0 6px 0 8px;cursor:pointer;border:0;background:none;width:100%;text-align:left}
+.grp-h:hover,.row:hover{background:var(--hover)}
+.row{display:flex;align-items:center;gap:8px;min-height:34px;padding:0 6px 0 28px}
+.row.sel{background:var(--accent-soft)}
+.sw{width:12px;height:12px;border-radius:3px;flex:none}
+.nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{color:var(--text3);font-size:11px;white-space:nowrap}
+.num{font-family:'JetBrains Mono',monospace;font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:999px;border:1px solid var(--line);background:var(--raised);font-size:11px;color:var(--text2)}
+.chip.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.sl{display:grid;grid-template-columns:88px 1fr 48px;align-items:center;gap:10px;min-height:32px}
+.sl input{accent-color:var(--accent);width:100%}
+.empty{padding:24px 16px;text-align:center;color:var(--text3)}
+.foot{flex:none;display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);background:var(--panel)}
+.cols{display:flex;height:100%}
+.cols>.col{flex:1 1 0;min-width:0;overflow:auto;border-right:1px solid var(--line)}
+.cols>.col:last-child{border-right:0}
+.i{width:16px;height:16px;flex:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.an-rb,.an-gb,.an-sh{display:flex;align-items:center;gap:8px;flex:1;min-width:0;border:0;background:none;padding:0;text-align:left;cursor:pointer;align-self:stretch}
+.an-sh{width:100%;flex:none}.an-sum{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500;color:var(--text2);display:flex;gap:6px;align-items:center}
+.an-tx{flex:1;min-width:0;display:flex;flex-direction:column;padding:4px 0}.an-tx .meta{overflow:hidden;text-overflow:ellipsis;display:flex;gap:6px;align-items:center}
+.row,.grp-h,.an-mw{position:relative}.an-ung .sw{border:1px dashed var(--text3);box-sizing:border-box}.an-hid .nm{color:var(--text3);text-decoration:line-through}
+.an-menu{position:absolute;right:6px;top:100%;z-index:5;background:var(--raised);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:4px;min-width:200px;display:flex;flex-direction:column}
+.an-menu button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:6px;cursor:pointer}.an-menu button:hover{background:var(--hover)}.an-up{top:auto;bottom:100%}
+.an-tools,.an-sws,.an-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.an-tools .ib{width:36px;height:36px;border:1px solid var(--line)}
+.an-sw{width:24px;height:24px;border-radius:6px;border:1px solid var(--line);cursor:pointer;padding:0}.an-sw.on{outline:2px solid var(--accent);outline-offset:2px}
+.an-hint{color:var(--text2);font-size:12px;margin:8px 0 0}.an-lab{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text2);margin-bottom:10px;flex:1}textarea.field{height:auto;padding:8px 10px;resize:vertical}
+.an-2,.an-cr{display:flex;gap:8px;align-items:center}.an-chk{display:flex;gap:8px;align-items:center;font-size:12px}.an-chk input,.an-2 input[type=checkbox]{accent-color:var(--accent)}
+.an-av{width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;font-size:10px;font-weight:600;color:#fff;flex:none;position:relative}.an-dot::after{content:'';position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;background:var(--ok);border:2px solid var(--panel)}
+.an-tag{border:1px solid var(--accent);color:var(--accent);border-radius:4px;padding:0 5px;font-size:10px;font-weight:600;flex:none}
+.an-det{margin:2px 6px 8px 28px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--raised);font-size:12px}.an-det dl{display:grid;grid-template-columns:70px 1fr;gap:4px 8px;margin:0 0 10px}.an-det dt{color:var(--text3)}.an-det dd{margin:0}
+.an-back{border:0;background:none;color:var(--accent);display:flex;align-items:center;gap:4px;padding:10px 12px 0;cursor:pointer;font-weight:500;flex:none}.an-link{border:0;background:none;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer}
+.an-pg{display:flex;align-items:center;justify-content:center;gap:4px;padding:6px;color:var(--text2);font-size:12px}.an-pg input{width:36px;height:26px;text-align:center}.an-srch{padding:10px 12px 0;flex:none}
+.an-note{margin:10px 12px 0;padding:8px 10px;border-radius:8px;background:var(--accent-soft);font-size:12px}.an-scn{position:absolute;top:12px;left:360px;right:340px;z-index:3;display:flex;flex-wrap:wrap;gap:4px;justify-content:center}.an-scn .chip{cursor:pointer}
+[aria-disabled="true"]{opacity:.45;cursor:not-allowed}.d-bottom .pb,.d-sbottom .pb{display:flex;flex-direction:column}.pb>.cols{flex:1;height:auto;min-height:0}
+.an-v{display:flex;align-items:center;gap:8px;padding:6px 0}.an-cl{font-size:12px;color:var(--text2);margin:2px 0 6px 24px;display:flex;gap:6px;align-items:center}.an-ft{flex:1;min-width:0;font-size:12px}
+.t-dark{--scroll:#4a5353}.t-light{--scroll:#b3bfbf}
+.root *{scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+.root ::-webkit-scrollbar{width:8px;height:8px}.root ::-webkit-scrollbar-track{background:transparent}
+.root ::-webkit-scrollbar-thumb{background:var(--scroll);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+.fly{position:absolute;z-index:3;width:280px;max-height:740px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.fly-float{left:352px;top:24px}.fly-right,.fly-sright{right:328px;top:8px;max-height:780px}
+.fly-bottom{right:8px;bottom:388px;max-height:440px}.fly-sbottom{left:488px;bottom:388px;max-height:440px}
+.seg button{white-space:nowrap}
+.grp-h,.row{box-sizing:border-box;width:100%;gap:0;padding-right:6px}.grp-h>.ib,.row>.ib{margin-left:2px}.row>.an-tag{margin:0 6px}.an-gb .nm{flex:0 1 auto}
+.fly .foot .btn{flex:1}
+</style>
+<script src="../runner.js"></script>
+</head>
+<body>
+<template id="view">
+<div class="root {{themeClass}}">
+<div class="pv">
+<h1>Annotations</h1>
+<div class="pv-seg" role="group" aria-label="Theme">
+<button type="button" class="{{darkOn}}" onClick="{{setDark}}">Dark</button>
+<button type="button" class="{{lightOn}}" onClick="{{setLight}}">Light</button>
+</div>
+<div class="pv-seg" role="group" aria-label="Docking">
+<template data-for="docks" data-as="d">
+<button type="button" class="{{d.on}}" onClick="{{d.pick}}">{{d.label}}</button>
+</template>
+</div>
+</div>
+<div class="stage">
+<div class="viewer" aria-hidden="true"></div>
+<div class="an-scn" role="group" aria-label="Scenario">
+<template data-for="scns" data-as="c">
+<button type="button" class="chip {{c.on}}" onClick="{{c.pick}}">{{c.label}}</button>
+</template>
+</div>
+<template data-if="toastOn">
+<div style="position:absolute;left:50%;transform:translateX(-50%);top:56px;z-index:6;display:flex;gap:10px;align-items:center;background:var(--raised);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:8px 8px 8px 14px" role="status">
+<span>{{toast}}</span>
+<template data-if="undoOn"><button type="button" class="btn btn-p" onClick="{{closeToast}}">Undo</button></template>
+<button type="button" class="ib" aria-label="Dismiss" onClick="{{closeToast}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.x}}"/></svg></button>
+</div>
+</template>
+<div class="dock {{dockClass}}">
+<template data-if="isShared">
+<div class="ghost"><div class="ph"><span class="ph-t">{{ghostA}}</span></div></div>
+</template>
+<section class="panel" aria-label="Annotations">
+<div class="ph an-mw">
+<span class="ph-t">Annotations<template data-if="hasTotal"><span class="cnt">{{totalTxt}}</span></template></span>
+<button type="button" class="ib {{searchCls}}" aria-label="Search" aria-pressed="{{searchP}}" aria-disabled="{{pendS}}" onClick="{{tgSearch}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.search}}"/></svg></button>
+<template data-if="canEdit"><button type="button" class="ib" aria-label="New annotation" onClick="{{goDraw}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.plus}}"/></svg></button></template>
+<button type="button" class="ib {{filterCls}}" aria-label="{{filterLbl}}" aria-pressed="{{filterP}}" aria-disabled="{{pendS}}" onClick="{{tgFilter}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.filter}}"/></svg></button>
+<button type="button" class="ib" aria-label="More" aria-expanded="{{hMenuS}}" onClick="{{tgHMenu}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.kebab}}"/></svg></button>
+<template data-if="hMenuOn"><div class="an-menu"><template data-for="hMenu" data-as="m"><button type="button" class="{{m.cls}}" onClick="{{m.fn}}">{{m.label}}</button></template></div></template>
+</div>
+<template data-if="segOn">
+<div class="seg" role="group" aria-label="Mode">
+<template data-for="modes" data-as="m">
+<button type="button" class="{{m.on}}" aria-pressed="{{m.pressed}}" aria-disabled="{{m.dis}}" onClick="{{m.pick}}">{{m.label}}<template data-if="m.hasCnt"><span class="cnt">{{m.cnt}}</span></template></button>
+</template>
+</div>
+</template>
+<template data-if="searchShow">
+<div class="an-srch"><input class="field" type="search" placeholder="Search saved annotations" aria-label="Search saved annotations" value="{{searchVal}}"></div>
+</template>
+<div class="pb">
+<template data-if="presenterOn"><p class="an-note">Dr A. Patel is presenting.</p></template>
+
+<template data-if="vDraw">
+<div class="{{bodyCls}}">
+<div class="{{colCls}}">
+<div class="sec">
+<h3 class="sec-h">Shape</h3>
+<div class="an-tools" role="group" aria-label="Shape">
+<template data-for="shapeBtns" data-as="b">
+<button type="button" class="ib {{b.on}}" aria-label="{{b.label}}" title="{{b.label}}" aria-pressed="{{b.pressed}}" aria-disabled="{{b.dis}}" onClick="{{b.pick}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{b.d}}"/></svg></button>
+</template>
+</div>
+<template data-if="drawHintOn"><p class="an-hint">{{drawHint}}</p></template>
+</div>
+<div class="sec">
+<button type="button" class="sec-h an-sh" aria-expanded="{{lineOpenS}}" onClick="{{tgLine}}"><template data-if="tallCompact"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{lineChev}}"/></svg></template>Line<span class="an-sum"><svg width="26" height="8" viewBox="0 0 26 8" aria-hidden="true"><line x1="2" y1="4" x2="24" y2="4" stroke="{{colour}}" stroke-width="2" stroke-dasharray="{{dash}}" stroke-linecap="round"/></svg>{{lineSum}}</span></button>
+<template data-if="lineOpen">
+<div class="an-2">
+<label class="an-lab">Thickness<select class="field" onChange="{{pickThick}}"><option>1px</option><option selected="selected">2px</option><option>3px</option><option>4px</option><option>5px</option><option>6px</option></select></label>
+<label class="an-lab">Style<select class="field" onChange="{{pickStyle}}"><option>Solid</option><option>Dashed</option></select></label>
+</div>
+</template>
+</div>
+</div>
+<div class="{{colCls}}">
+<div class="sec">
+<button type="button" class="sec-h an-sh" aria-expanded="{{colOpenS}}" onClick="{{tgCol}}"><template data-if="tallCompact"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{colChev}}"/></svg></template>Colour<span class="an-sum"><span class="sw" style="background: {{colour}}; border:1px solid var(--line)"></span>{{colourName}}</span></button>
+<template data-if="colOpen">
+<div class="an-sws" role="group" aria-label="Colour"><template data-for="palD" data-as="c"><button type="button" class="an-sw {{c.on}}" style="background: {{c.hex}}" aria-label="{{c.name}}" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}"></button></template><button type="button" class="chip">Custom</button></div>
+</template>
+</div>
+</div>
+<div class="{{colCls}}">
+<div class="sec">
+<button type="button" class="sec-h an-sh" aria-expanded="{{qdOpenS}}" onClick="{{tgQdSec}}"><template data-if="tallCompact"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{qdChev}}"/></svg></template>Quick draw<span class="an-sum">{{qdSum}}</span></button>
+<template data-if="qdOpen">
+<label class="an-chk"><input type="checkbox" onClick="{{tgQd}}"> Save every shape with these details</label>
+<template data-if="qd">
+<div style="margin-top:10px">
+<label class="an-lab">Label<input class="field" maxlength="64" placeholder="Used for every shape" onInput="{{qdType}}"></label>
+<label class="an-lab">Notes<textarea class="field" maxlength="256" rows="2" placeholder="Optional"></textarea></label>
+</div>
+</template>
+</template>
+</div>
+</div>
+</div>
+</template>
+
+<template data-if="vPend">
+<div class="{{bodyCls}}">
+<div class="{{colCls}}"><div class="sec">
+<label class="an-lab">Label<input class="field" maxlength="64" placeholder="Name this annotation" onInput="{{pType}}"></label>
+<label class="an-lab">Notes<textarea class="field" maxlength="256" rows="{{notesRows}}" placeholder="Add any thoughts on this annotation"></textarea></label>
+</div></div>
+<div class="{{colCls}}">
+<template data-if="volume"><div class="sec"><h3 class="sec-h">Slices</h3><label class="an-chk"><input type="checkbox"> On every slice, not just slice 3</label></div></template>
+<div class="sec"><h3 class="sec-h">Colour</h3>
+<div class="an-sws" role="group" aria-label="Colour"><template data-for="palD" data-as="c"><button type="button" class="an-sw {{c.on}}" style="background: {{c.hex}}" aria-label="{{c.name}}" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}"></button></template><button type="button" class="chip">Custom</button></div>
+</div>
+</div>
+</div>
+</template>
+
+<template data-if="vSel">
+<div class="{{bodyCls}}">
+<div class="{{colCls}}"><div class="sec">
+<h3 class="sec-h">Pick by</h3>
+<div class="an-tools" role="group" aria-label="Pick by">
+<template data-for="selTools" data-as="b">
+<button type="button" class="ib {{b.on}}" aria-label="{{b.label}}" title="{{b.label}}" aria-pressed="{{b.pressed}}" onClick="{{b.pick}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{b.d}}"/></svg></button>
+</template>
+</div>
+<p class="an-hint">{{selHint}}</p>
+</div></div>
+<div class="{{colCls}}">
+<div class="sec"><div class="an-cr"><span class="nm">{{pickedTxt}}</span><button type="button" class="btn" onClick="{{pickAll}}">All</button><button type="button" class="btn" aria-disabled="{{noPickS}}" onClick="{{pickClear}}">Clear</button></div></div>
+<div class="sec"><h3 class="sec-h">Pick a group</h3>
+<div class="an-chips"><template data-for="pickChips" data-as="c"><button type="button" class="chip" aria-disabled="{{c.dis}}" onClick="{{c.pick}}"><span class="sw" style="background: {{c.colour}}"></span>{{c.name}} <span class="num">{{c.cnt}}</span></button></template></div></div>
+</div>
+</div>
+</template>
+<template data-if="vLost"><p class="empty">You can only look at this collection now, not change it.</p></template>
+
+<template data-if="sLoad"><p class="empty">Loading...</p></template>
+<template data-if="sErr"><p class="empty">Couldn't reach the annotation store.</p></template>
+<template data-if="sEmpty"><div class="empty"><p style="margin:0 0 10px">Nothing saved yet.</p><template data-if="canEdit"><button type="button" class="btn btn-p" onClick="{{goDraw}}">Draw an annotation</button></template></div></template>
+<template data-if="sList">
+<div class="{{bodyCls}}">
+<div class="{{colCls}}">
+<template data-if="sNoMatch"><div class="empty"><p style="margin:0 0 10px">No matches.</p><button type="button" class="btn" onClick="{{clearF}}">Clear search and filters</button></div></template>
+<template data-for="groups" data-as="g">
+<div class="grp-h {{g.ungCls}}">
+<button type="button" class="an-gb" aria-expanded="{{g.expS}}" onClick="{{g.toggle}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{g.chev}}"/></svg><span class="sw" style="background: {{g.colour}}"></span><span class="nm">{{g.name}}</span><span class="cnt">{{g.cnt}}</span></button>
+<button type="button" class="ib" aria-label="{{g.eyeLbl}}" onClick="{{g.eyeFn}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{g.eye}}"/></svg></button>
+<button type="button" class="ib" aria-label="{{g.kebLbl}}" aria-expanded="{{g.menuS}}" onClick="{{g.kebFn}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{g.kb}}"/></svg></button>
+<template data-if="g.menuOn"><div class="an-menu"><template data-for="g.menuItems" data-as="m"><button type="button" class="{{m.cls}}" onClick="{{m.fn}}">{{m.label}}</button></template></div></template>
+</div>
+<template data-if="g.exp">
+<template data-for="g.rows" data-as="it">
+<div class="row {{it.selCls}} {{it.hidCls}}">
+<button type="button" class="an-rb" aria-pressed="{{it.pressed}}" onClick="{{it.pick}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true" style="color: {{it.colour}}"><path d="{{it.d}}"/></svg><span class="an-tx"><span class="nm">{{it.name}}</span><span class="meta"><svg width="18" height="8" viewBox="0 0 26 8" aria-hidden="true" style="flex:none"><line x1="2" y1="4" x2="24" y2="4" stroke="{{it.colour}}" stroke-width="{{it.lw}}" stroke-dasharray="{{it.dash}}" stroke-linecap="round"/></svg>{{it.meta}}</span></span></button>
+<template data-if="it.viewing"><span class="an-tag">On map</span></template>
+<button type="button" class="ib" aria-label="{{it.eyeLbl}}" onClick="{{it.eyeFn}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{it.eye}}"/></svg></button>
+<button type="button" class="ib" aria-label="{{it.kebLbl}}" aria-expanded="{{it.menuS}}" onClick="{{it.kebFn}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{it.kb}}"/></svg></button>
+<template data-if="it.menuOn"><div class="an-menu"><template data-for="it.menuItems" data-as="m"><button type="button" class="{{m.cls}}" aria-disabled="{{m.dis}}" onClick="{{m.fn}}">{{m.label}}</button></template></div></template>
+</div>
+<template data-if="it.inlineDet">
+<div class="an-det">
+<dl><template data-for="it.facts" data-as="f"><dt>{{f.k}}</dt><dd>{{f.v}}</dd></template></dl>
+<div class="an-chips"><button type="button" class="btn" onClick="{{it.viewFn}}">{{it.viewLbl}}</button><button type="button" class="btn" onClick="{{it.histFn}}">History</button><button type="button" class="btn" onClick="{{it.sendFn}}">Send</button><button type="button" class="btn btn-p" aria-disabled="{{it.editDis}}" onClick="{{it.editFn}}">Edit</button></div>
+</div>
+</template>
+</template>
+</template>
+</template>
+<template data-if="pagerOn">
+<nav class="an-pg" aria-label="Pages">
+<button type="button" class="ib" aria-label="First page" aria-disabled="{{firstDis}}" onClick="{{pgFirst}}">«</button>
+<button type="button" class="ib" aria-label="Previous page" aria-disabled="{{firstDis}}" onClick="{{pgPrev}}">‹</button>
+<input class="field num" aria-label="Page, of 26" value="{{pageNo}}"><span>of 26</span>
+<button type="button" class="ib" aria-label="Next page" aria-disabled="{{lastDis}}" onClick="{{pgNext}}">›</button>
+<button type="button" class="ib" aria-label="Last page" aria-disabled="{{lastDis}}" onClick="{{pgLast}}">»</button>
+</nav>
+</template>
+</div>
+
+</div>
+</template>
+
+<template data-if="vEdit">
+<button type="button" class="an-back" onClick="{{backSaved}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.left}}"/></svg>Saved</button>
+<div class="{{bodyCls}}">
+<div class="{{colCls}}"><div class="sec">
+<label class="an-lab">Label<input class="field" maxlength="64" value="{{ed.name}}" onInput="{{eType}}"></label>
+<template data-if="eEmpty"><p class="an-hint" style="margin:-4px 0 10px;color:var(--warn)">Needs a label - keeping the last one.</p></template>
+<label class="an-lab">Notes<textarea class="field" maxlength="256" rows="{{notesRows}}" placeholder="Add any thoughts on this annotation">{{ed.notes}}</textarea></label>
+</div></div>
+<div class="{{colCls}}">
+<div class="sec"><h3 class="sec-h">Colour</h3>
+<div class="an-sws" role="group" aria-label="Colour"><template data-for="palE" data-as="c"><button type="button" class="an-sw {{c.on}}" style="background: {{c.hex}}" aria-label="{{c.name}}" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}"></button></template><button type="button" class="chip">Custom</button></div>
+</div>
+<template data-if="volume"><div class="sec"><h3 class="sec-h">Slices</h3>
+<label class="an-chk"><input type="checkbox"> On every slice</label>
+<div class="an-2" style="margin-top:8px"><label class="an-lab">From<input class="field" type="number" min="1" max="12" value="2" aria-label="First slice"></label><label class="an-lab">To<input class="field" type="number" min="1" max="12" value="5" aria-label="Last slice"></label></div>
+<p class="an-hint" style="margin:0">Slices 1 to 12.</p>
+</div></template>
+<div class="sec">
+<p class="an-hint" style="margin:0 0 8px">Changes save as you go.</p>
+<div class="an-v" aria-label="Also editing"><span class="an-av an-dot" style="background:#3d63b0">JO</span>J. Okafor<span class="meta">also editing</span></div>
+</div>
+</div>
+</div>
+</template>
+
+<template data-if="vHist">
+<button type="button" class="an-back" onClick="{{histBack}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.left}}"/></svg>{{histBackLbl}}</button>
+<div class="{{bodyCls}}">
+<template data-if="histList">
+<div class="{{colCls}}"><div class="sec">
+<h3 style="margin:0 0 10px;font-size:13px">History of {{hi.name}}</h3>
+<h4 class="sec-h">Today</h4>
+<div class="an-v"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.pen}}"/></svg><span class="nm">Colour and notes changed</span><span class="an-tag">Now</span><span class="an-av" style="background:#b0592a">AP</span><span class="meta num">11:05</span></div>
+<p class="an-cl"><span class="sw" style="background:#F9E006"></span>Colour<span class="sw" style="background:#FB0909"></span></p>
+<p class="an-cl">Notes: "Closest approach 1.2 mm to the inked margin"</p>
+<h4 class="sec-h" style="margin-top:12px">Yesterday</h4>
+<div class="an-v"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.pen}}"/></svg><span class="nm">Label changed</span><span class="an-av" style="background:#3d63b0">JO</span><span class="meta num">16:40</span></div>
+<p class="an-cl">"Invasive front" to "{{hi.name}}"</p>
+<button type="button" class="btn" style="margin-left:24px" onClick="{{openPrev}}">Go back to this</button>
+<div class="an-v" style="margin-top:6px"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.plus}}"/></svg><span class="nm">Created</span><span class="an-av" style="background:#2f6f6f">YO</span><span class="meta num">09:12</span></div>
+</div></div>
+</template>
+<template data-if="histPrev">
+<div class="{{colCls}}"><div class="sec">
+<h3 style="margin:0 0 10px;font-size:13px">Go back to how it was</h3>
+<div class="an-det" style="margin:0 0 10px"><dl><dt>From</dt><dd>Sun 13 Dec 2026, 16:40<br><span class="meta">yesterday, J. Okafor</span></dd></dl></div>
+<h4 class="sec-h">What would change</h4>
+<p class="an-cl" style="margin-left:0"><span class="sw" style="background:#FB0909"></span>Colour<span class="sw" style="background:#F9E006"></span></p>
+<p class="an-cl" style="margin-left:0">Notes cleared</p>
+<p class="an-hint">Changes it for everyone.</p>
+</div></div>
+</template>
+</div>
+</template>
+
+<template data-if="vGroup">
+<button type="button" class="an-back" onClick="{{backSaved}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.left}}"/></svg>Saved</button>
+<div class="{{bodyCls}}">
+<div class="{{colCls}}">
+<div class="sec">
+<div class="an-cr an-mw">
+<span class="sw" style="background: {{gp.colour}}"></span>
+<template data-if="canEdit"><input class="field" aria-label="Group name" maxlength="64" value="{{gp.name}}"></template>
+<template data-if="viewer"><h3 class="nm" style="margin:0;font-size:14px">{{gp.name}}</h3></template>
+<template data-if="canEdit"><button type="button" class="ib" aria-label="More for this group" aria-expanded="{{gpMenuS}}" onClick="{{tgGpMenu}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.kebab}}"/></svg></button></template>
+<template data-if="gpMenuOn"><div class="an-menu"><template data-for="gpMenu" data-as="m"><button type="button" class="{{m.cls}}" onClick="{{m.fn}}">{{m.label}}</button></template></div></template>
+</div>
+<div class="an-cr" style="margin-top:10px"><span class="nm">{{gp.countTxt}}</span>
+<template data-if="canEdit"><button type="button" class="btn" title="Pick them on the Select tab" onClick="{{gp.pickFn}}">Select on map</button></template>
+<button type="button" class="btn" title="Send {{gp.name}} to someone" onClick="{{gp.sendFn}}">Send</button></div>
+</div>
+<div class="sec"><h3 class="sec-h">Notes</h3>
+<template data-if="canEdit"><textarea class="field" aria-label="Group notes" rows="3" placeholder="What's this group for?">{{gp.notes}}</textarea></template>
+<template data-if="viewer"><p style="margin:0">{{gp.notes}}</p></template>
+</div>
+</div>
+<template data-if="canEdit">
+<div class="{{colCls}}">
+<div class="sec"><h3 class="sec-h">Colour</h3>
+<div class="an-sws" role="group" aria-label="Colour"><template data-for="palG" data-as="c"><button type="button" class="an-sw {{c.on}}" style="background: {{c.hex}}" aria-label="{{c.name}}" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}"></button></template><button type="button" class="chip">Custom</button></div>
+<button type="button" class="btn" style="margin-top:10px;width:100%" onClick="{{gp.recolFn}}">Recolour {{gp.countTxt}}</button>
+</div>
+<div class="sec"><h3 class="sec-h">Merge</h3>
+<div class="an-2"><select class="field" aria-label="Merge into"><option>Into...</option><template data-for="gp.others" data-as="o"><option>{{o.name}}</option></template></select><button type="button" class="btn" onClick="{{gp.mergeFn}}">Merge</button></div>
+</div>
+</div>
+</template>
+</div>
+</template>
+</div>
+
+<template data-if="bulkPanel">
+<div class="sec" style="border-top:1px solid var(--line);flex:none">
+<template data-if="bulkMove">
+<h3 class="sec-h">Move {{nTxt}} to a group</h3>
+<div class="an-chips"><template data-for="moveChips" data-as="c"><button type="button" class="chip" onClick="{{c.pick}}"><span class="sw" style="background: {{c.colour}}"></span>{{c.name}}</button></template></div>
+<div class="an-2" style="margin-top:8px"><input class="field" aria-label="New group name" maxlength="64" placeholder="New group"><button type="button" class="btn" onClick="{{newGroup}}">Group {{n}}</button></div>
+<button type="button" class="btn" style="margin-top:8px;width:100%" onClick="{{takeOut}}">Take them out of their groups</button>
+</template>
+<template data-if="bulkColour">
+<h3 class="sec-h">Recolour {{nTxt}}</h3>
+<div class="an-sws" role="group" aria-label="Colour"><template data-for="palB" data-as="c"><button type="button" class="an-sw {{c.on}}" style="background: {{c.hex}}" aria-label="{{c.name}}" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}"></button></template><button type="button" class="chip">Custom</button></div>
+<button type="button" class="btn" style="margin-top:8px;width:100%" onClick="{{recolour}}">Recolour {{nTxt}}</button>
+</template>
+</div>
+</template>
+
+<template data-if="fConfirm">
+<div class="foot" style="align-items:center"><div class="an-ft"><strong>{{cf.t}}</strong><div class="meta" style="white-space:normal">{{cf.m}}</div></div><button type="button" class="btn" onClick="{{cfCancel}}">Cancel</button><button type="button" class="btn btn-d" onClick="{{cfOk}}">{{cf.b}}</button></div>
+</template>
+<template data-if="fPend">
+<div class="foot"><button type="button" class="btn" onClick="{{redraw}}">Redraw</button><button type="button" class="btn btn-p" style="flex:1" aria-disabled="{{saveDis}}" onClick="{{savePend}}">Save</button></div>
+</template>
+<template data-if="fBulk">
+<div class="foot an-mw" style="align-items:center"><span class="an-ft num">{{n}} selected</span><button type="button" class="btn {{moveCls}}" aria-pressed="{{moveP}}" onClick="{{tgMove}}">Move to group</button><button type="button" class="btn" onClick="{{hideSel}}">Hide</button><button type="button" class="ib" aria-label="More for selected" aria-expanded="{{bMenuS}}" onClick="{{tgBMenu}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.kebab}}"/></svg></button>
+<template data-if="bMenuOn"><div class="an-menu an-up"><template data-for="bMenu" data-as="m"><button type="button" class="{{m.cls}}" onClick="{{m.fn}}">{{m.label}}</button></template></div></template>
+</div>
+</template>
+<template data-if="fEdit">
+<div class="foot an-mw"><button type="button" class="btn btn-p" style="flex:1" onClick="{{backSaved}}">Done</button><button type="button" class="ib" aria-label="More for this annotation" aria-expanded="{{eMenuS}}" onClick="{{tgEMenu}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.kebab}}"/></svg></button>
+<template data-if="eMenuOn"><div class="an-menu an-up"><button type="button" class="btn-d" onClick="{{delEdit}}">Delete annotation</button></div></template>
+</div>
+</template>
+<template data-if="fHist">
+<div class="foot"><button type="button" class="btn" onClick="{{closePrev}}">Cancel</button><button type="button" class="btn btn-p" style="flex:1" onClick="{{goBackVer}}">Go back to this</button></div>
+</template>
+</section>
+<template data-if="isShared">
+<div class="ghost"><div class="ph"><span class="ph-t">{{ghostB}}</span></div></div>
+</template>
+</div>
+<template data-if="fltOn">
+<section class="fly {{flyClass}}" aria-label="Filters">
+<div class="ph"><span class="ph-t">Filters</span><button type="button" class="ib" aria-label="Close filters" onClick="{{closeF}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.x}}"/></svg></button></div>
+<div class="pb">
+<div class="sec"><h3 class="sec-h">Saved by</h3>
+<div class="an-chips"><template data-for="fPeople" data-as="c"><button type="button" class="chip {{c.on}}" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}">{{c.label}} <span class="num">{{c.cnt}}</span></button></template></div></div>
+<div class="sec"><h3 class="sec-h">Shape</h3>
+<div class="an-chips"><template data-for="fShapes" data-as="c"><button type="button" class="chip {{c.on}}" aria-label="{{c.label}}" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{c.d}}"/></svg></button></template></div></div>
+<div class="sec"><h3 class="sec-h">Colour</h3>
+<div class="an-sws"><template data-for="fCols" data-as="c"><button type="button" class="an-sw {{c.on}}" style="background: {{c.hex}}" aria-label="{{c.label}}" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}"></button></template><button type="button" class="chip">Custom 14</button></div></div>
+<div class="sec"><h3 class="sec-h">Group</h3>
+<div class="an-chips"><template data-for="fGroups" data-as="c"><button type="button" class="chip {{c.on}}" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}">{{c.label}} <span class="num">{{c.cnt}}</span></button></template></div></div>
+<div class="sec"><h3 class="sec-h">Notes</h3>
+<div class="an-chips" role="group" aria-label="Notes"><template data-for="fNotes" data-as="c"><button type="button" class="chip {{c.on}}" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}">{{c.label}}</button></template></div></div>
+<div class="sec"><h3 class="sec-h">Saved</h3>
+<div class="an-2"><label class="an-lab">From<input class="field" type="date"></label><label class="an-lab">To<input class="field" type="date"></label></div></div>
+</div>
+<div class="foot"><button type="button" class="btn" onClick="{{clearF}}">Clear</button><button type="button" class="btn btn-p" onClick="{{closeF}}">Done</button></div>
+</section>
+</template>
+<nav class="tb" aria-label="Tools">
+<template data-for="tbs" data-as="t">
+<button type="button" class="tb-b {{t.on}}" style="{{t.st}}" aria-label="{{t.label}}" title="{{t.label}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true" style="width:18px;height:18px"><path d="{{t.d}}"/></svg></button>
+</template>
+</nav>
+</div>
+</div>
+</template>
+<script>
+class Component extends Demo {
+renderVals() {
+const s = this.state || {};
+const theme = s.theme || this.props.theme || 'dark';
+const dock = s.dock || this.props.dock || 'float';
+const docks = [['float','Floating'],['right','Docked right'],['bottom','Docked bottom'],['sright','Shared right'],['sbottom','Shared bottom']]
+.map(([id,label]) => ({ label, on: id === dock ? 'on' : '', pick: () => this.setState({ dock: id }) }));
+const isWide = dock === 'bottom' || dock === 'sbottom';
+const isCompact = dock === 'sright' || dock === 'sbottom';
+const tallCompact = !isWide && isCompact, wideFull = isWide && !isCompact;
+const up = (o) => () => this.setState(o);
+const I = {
+ search:'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4', plus:'M12 5v14M5 12h14', filter:'M4 5h16l-6 7v6l-4 2v-8z',
+ kebab:'M12 4.5a1 1 0 1 0 0 2a1 1 0 0 0 0-2zM12 11a1 1 0 1 0 0 2a1 1 0 0 0 0-2zM12 17.5a1 1 0 1 0 0 2a1 1 0 0 0 0-2z',
+ down:'M6 9l6 6 6-6', right:'M9 6l6 6-6 6', left:'M15 6l-6 6 6 6', x:'M6 6l12 12M18 6L6 18',
+ eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6z',
+ eyeOff:'M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.5-.6 4.9-1.4',
+ pen:'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+ box:'M4 7V4h3M10 4h4M17 4h3v3M20 10v4M20 17v3h-3M14 20h-4M7 20H4v-3M4 14v-4',
+ lasso:'M12 4c5 0 8 2.5 8 5.5S16.5 15 12 15 4 12.5 4 9.5 7 4 12 4zM7 14c-1 2 0 4 2 4s2 2 1 3',
+};
+const SH = { line:['Line','M5 19L19 5'], freehand:['Freehand','M4 16c2-6 5-8 7-4s4 4 9-4'], polygon:['Polygon','M12 3l8 6-3 11H7L4 9z'], arrow:['Arrow','M5 19L19 5M10 5h9v9'], rectangle:['Rectangle','M4 6h16v12H4z'], circle:['Circle','M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z'] };
+const ORDER = ['line','freehand','polygon','arrow','rectangle','circle'];
+const PAL = [['#FB0909','Red'],['#0913FB','Blue'],['#FB09FB','Magenta'],['#000000','Black'],['#168304','Green'],['#06EAF9','Cyan'],['#F9E006','Yellow'],['#FFFFFF','White']];
+const pal = (cur, key) => PAL.map(([hex, name]) => ({ hex, name, on: hex === cur ? 'on' : '', pressed: String(hex === cur), pick: () => this.setState({ [key]: hex }) }));
+const plural = (n) => n.toLocaleString() + (n === 1 ? ' annotation' : ' annotations');
+
+const SCN = [['editor','Editor'],['drawn','Shape just drawn'],['viewer','Viewer, host presenting'],['counting','Count running'],['volume','Volume slide'],['loading','Loading'],['error','Store unreachable'],['empty','Nothing saved'],['nomatch','No matches'],['lostedit','Lost edit on Select']];
+const scn = s.scn || 'editor';
+const goView = { drawn:'pending', viewer:'saved', loading:'saved', error:'saved', empty:'saved', nomatch:'saved', lostedit:'select' };
+const scns = SCN.map(([id, label]) => ({ label, on: id === scn ? 'on' : '', pick: () => this.setState({ scn: id, view: goView[id] || s.view || 'draw', sel: [], menu: '', bulk: null, confirm: null, searchOn: id === 'nomatch' }) }));
+const viewer = scn === 'viewer', counting = scn === 'counting', volume = scn === 'volume', canEdit = !viewer;
+let view = s.view || 'draw';
+if (viewer && !['saved','history','group'].includes(view)) view = 'saved';
+const pend = view === 'pending';
+const savedish = ['saved','edit','history','group'].includes(view);
+const menu = s.menu || '';
+const tgMenu = (k) => () => this.setState({ menu: menu === k ? '' : k });
+const mi = (label, fn, danger, dis) => ({ label, cls: danger ? 'btn-d' : '', dis: String(!!dis), fn: () => { this.setState({ menu: '' }); if (fn && !dis) fn(); } });
+const toastFn = (t, undo) => () => this.setState({ toast: t, undo: !!undo, menu: '' });
+
+const G = [
+ { id:'g1', name:'Tumour margin', colour:'#FB0909', count:412, notes:'Margins under 2 mm, for the MDT on Thursday.' },
+ { id:'g2', name:'Necrosis', colour:'#F9E006', count:187, notes:'' },
+ { id:'g3', name:'Mitotic figures', colour:'#FB09FB', count:96, notes:'Count per 10 HPF, hotspot first.' },
+ { id:'none', name:'Ungrouped', colour:'transparent', count:589 } ];
+const A = [
+ ['a1','g1',"Invasive front, 12 o'clock",'polygon','#FB0909',3,'solid','You','14 Dec','Mon 14 Dec 2026, 09:12','Closest approach 1.2 mm to the inked margin','Slice 3'],
+ ['a2','g1','Deep margin, inked','freehand','#FB0909',2,'dashed','Dr A. Patel','13 Dec','Sun 13 Dec 2026, 15:02','','Slices 2-5'],
+ ['a3','g1','Lateral margin clear','line','#FB0909',2,'solid','J. Okafor','11 Dec','Fri 11 Dec 2026, 10:47','','Slice 4'],
+ ['a4','g2','Central necrosis','circle','#F9E006',3,'solid','Dr A. Patel','12 Dec','Sat 12 Dec 2026, 18:20','','All slices'],
+ ['a5','g2','Comedo-type focus','rectangle','#F9E006',2,'dashed','You','10 Dec','Thu 10 Dec 2026, 11:31','','Slice 6'],
+ ['a6','g3','MF cluster, HPF 4','rectangle','#FB09FB',2,'solid','J. Okafor','9 Dec','Wed 9 Dec 2026, 14:05','','Slice 3'],
+ ['a7','g3','Atypical mitosis','arrow','#FB09FB',4,'solid','Dr A. Patel','9 Dec','Wed 9 Dec 2026, 13:58','Tripolar, check on deeper levels','Slice 3'],
+ ['a8','none','Lymphovascular invasion?','arrow','#0913FB',3,'solid','You','8 Dec','Tue 8 Dec 2026, 16:12','Check on D2-40','Slice 7'],
+ ['a9','none','Fold artefact','freehand','#06EAF9',1,'dashed','M. Lindqvist','5 Dec','Sat 5 Dec 2026, 09:40','','All slices'],
+].map(([id,g,name,shape,colour,t,st,by,date,long,notes,slice]) => ({ id, g, name, shape, colour, t, st, by, date, long, notes, slice }));
+
+const f = s.f || {};
+const fOn = (k) => !!f[k];
+const tgF = (k, only) => () => { const nf = Object.assign({}, f); if (only) Object.keys(nf).filter(x => x.startsWith(only)).forEach(x => { if (x !== k) delete nf[x]; }); nf[k] = !nf[k]; this.setState({ f: nf }); };
+const fCount = Object.values(f).filter(Boolean).length;
+const any = (p) => Object.keys(f).some(k => f[k] && k.startsWith(p));
+const noMatch = scn === 'nomatch';
+const items = noMatch ? [] : A.filter(a => (!any('p:') || fOn('p:' + a.by)) && (!any('s:') || fOn('s:' + a.shape)) && (!any('c:') || fOn('c:' + a.colour)) && (!any('g:') || fOn('g:' + a.g)) && (!fOn('n:with') || a.notes) && (!fOn('n:without') || !a.notes));
+const chip = (k, label, cnt, only) => ({ label, cnt: cnt === undefined ? '' : cnt.toLocaleString(), on: fOn(k) ? 'on' : '', pressed: String(fOn(k)), pick: tgF(k, only) });
+const fPeople = [['You',412],['Dr A. Patel',503],['J. Okafor',286],['M. Lindqvist',83]].map(([n, c]) => chip('p:' + n, n, c));
+const fShapes = ORDER.map(k => Object.assign(chip('s:' + k, SH[k][0]), { d: SH[k][1] }));
+const fCols = PAL.map(([hex, name]) => Object.assign(chip('c:' + hex, name), { hex }));
+const fGroups = G.map(g => chip('g:' + g.id, g.id === 'none' ? 'No group' : g.name, g.count));
+const fNotes = [['n:any','Any'],['n:with','With'],['n:without','Without']].map(([k, l]) => { const c = chip(k, l, undefined, 'n:'); if (k === 'n:any' && !any('n:w')) { c.on = 'on'; c.pressed = 'true'; } return c; });
+const clearF = up({ f: {}, searchOn: false, scn: noMatch ? 'editor' : scn });
+
+const sel = s.sel || [];
+const hid = s.hid || {}, hidG = s.hidG || {}, col = s.col || {};
+const viewing = s.viewing || '';
+const one = sel.length === 1 ? sel[0] : '';
+const mkRow = (a) => {
+ const isV = viewing === a.id, isS = sel.includes(a.id), hidden = !!(hid[a.id] || hidG[a.g]);
+ const facts = [['Shape', SH[a.shape][0]], ['Line', a.t + 'px ' + a.st]];
+ if (volume) facts.push(['Slices', a.slice]);
+ if (a.notes) facts.push(['Notes', a.notes]);
+ facts.push(['Saved by', a.by], ['Saved', a.long]);
+ const viewFn = up({ viewing: isV ? '' : a.id, menu: '' });
+ const histFn = up({ view: 'history', histOf: a.id, histPrev: false, menu: '' });
+ const sendFn = toastFn('Pick who gets ' + a.name + ' in Messages');
+ const editFn = canEdit ? up({ view: 'edit', editId: a.id, eColour: a.colour, eEmpty: false, menu: '', sel: [] }) : () => {};
+ return { id: a.id, name: a.name, colour: a.colour, d: SH[a.shape][1], lw: Math.min(a.t, 6), dash: a.st === 'dashed' ? '4 3' : 'none',
+  meta: [a.t + 'px ' + a.st, volume ? a.slice : '', a.by, a.date].filter(Boolean).join(' · '),
+  viewing: isV, selCls: isS ? 'sel' : '', pressed: String(isS), hidCls: hidden ? 'an-hid' : '',
+  eye: hidden ? I.eyeOff : I.eye, eyeLbl: (hidden ? 'Show ' : 'Hide ') + a.name,
+  eyeFn: () => { const h = Object.assign({}, hid); h[a.id] = !h[a.id]; this.setState({ hid: h, sel: sel.filter(x => x !== a.id) }); },
+  kb: I.kebab, kebLbl: 'More for ' + a.name, kebFn: tgMenu('r:' + a.id), menuOn: menu === 'r:' + a.id, menuS: String(menu === 'r:' + a.id),
+  menuItems: [mi(isV ? 'Stop viewing' : 'View on map', viewFn), mi('History', histFn), mi('Send', sendFn), mi('Edit', editFn, false, !canEdit)],
+  inlineDet: one === a.id, facts: facts.map(([k, v]) => ({ k, v })), viewLbl: isV ? 'Stop viewing' : 'View on map', viewFn, histFn, sendFn, editFn, editDis: String(!canEdit),
+  pick: () => this.setState({ sel: !canEdit ? (one === a.id ? [] : [a.id]) : (isS ? sel.filter(x => x !== a.id) : sel.concat(a.id)), menu: '', bulk: null }) };
+};
+const groups = G.map(g => {
+ const exp = !col[g.id], gh = !!hidG[g.id], ung = g.id === 'none';
+ const only = () => this.setState({ f: { ['g:' + g.id]: true }, filterOn: true });
+ const menuItems = ung ? [mi('Show only ungrouped', only)] : [mi('Open group', up({ view: 'group', groupId: g.id, gColour: g.colour, sel: [] })), ...(canEdit ? [mi('Select on map', up({ view: 'select', picked: g.count }))] : []), mi('Show only this group', only), mi('Send group', toastFn('Pick who gets Group: ' + g.name + ' in Messages'))];
+ return { name: g.name, colour: g.colour, cnt: g.count.toLocaleString(), ungCls: ung ? 'an-ung' : '', exp, expS: String(exp), chev: exp ? I.down : I.right,
+  toggle: () => { const c = Object.assign({}, col); c[g.id] = !c[g.id]; this.setState({ col: c }); },
+  eye: gh ? I.eyeOff : I.eye, eyeLbl: (gh ? 'Show ' : 'Hide ') + g.name, eyeFn: () => { const h = Object.assign({}, hidG); h[g.id] = !h[g.id]; this.setState({ hidG: h }); },
+  kb: I.kebab, kebLbl: 'More for ' + g.name, kebFn: tgMenu('g:' + g.id), menuOn: menu === 'g:' + g.id, menuS: String(menu === 'g:' + g.id), menuItems,
+  rows: items.filter(a => a.g === g.id).map(mkRow) };
+}).filter(g => g.rows.length);
+
+const ready = !['loading','error','empty'].includes(scn);
+const totalNum = noMatch ? 0 : (fCount ? items.length : 1284);
+const hasTotal = ready && (totalNum > 0 || noMatch || fCount > 0);
+const totalTxt = totalNum.toLocaleString();
+const modes = canEdit ? [['draw','Draw'],['select','Select'],['saved','Saved']].map(([id, label]) => {
+ const on = id === 'saved' ? savedish : id === 'draw' ? (view === 'draw' || pend) : view === id;
+ const dis = pend && id !== 'draw';
+ return { label, hasCnt: id === 'saved' && hasTotal, cnt: totalTxt, on: on ? 'on' : '', pressed: String(on), dis: String(dis),
+  pick: dis ? () => {} : up({ view: id, sel: id === 'draw' ? [] : sel, viewing: id === 'saved' ? viewing : '', menu: '', bulk: null, confirm: null }) };
+}) : [];
+
+const tool = s.tool === undefined ? 'line' : s.tool;
+const qd = !!s.qd, qdLabel = s.qdLabel || '';
+const thick = s.thick || 2, lstyle = s.lstyle || 'solid', colour = s.colour || '#F9E006';
+const open = s.open || {};
+const sec = (k) => ({ on: !tallCompact || !!open[k], fn: tallCompact ? () => this.setState({ open: Object.assign({}, open, { [k]: !open[k] }) }) : () => {} });
+const L = sec('line'), C = sec('col'), Q = sec('qd');
+const drawHint = counting ? 'Stop counting to draw.' : qd && !qdLabel.trim() ? 'Quick draw needs a label.' : tool ? '' : 'Pick a shape.';
+const shapeBtns = ORDER.map(k => ({ label: SH[k][0], d: SH[k][1], on: tool === k ? 'on' : '', pressed: String(tool === k), dis: String(counting), pick: counting ? () => {} : up({ tool: tool === k ? null : k }) }));
+
+const smode = s.smode || 'box', picked = s.picked || 0;
+const selTools = [['box','Box',I.box],['lasso','Lasso',I.lasso]].map(([k, label, d]) => ({ label, d, on: smode === k ? 'on' : '', pressed: String(smode === k), pick: up({ smode: k }) }));
+const selHint = counting ? 'Stop counting to pick.' : 'Space or middle-drag to pan';
+const pickChips = G.filter(g => g.id !== 'none').map(g => ({ name: g.name, colour: g.colour, cnt: hidG[g.id] ? '0' : g.count.toLocaleString(), dis: String(!!hidG[g.id]), pick: hidG[g.id] ? () => {} : up({ picked: g.count }) }));
+
+const n = view === 'select' ? picked : (view === 'saved' && canEdit ? sel.length : 0);
+const nTxt = plural(n);
+const clearSel = view === 'select' ? { picked: 0 } : { sel: [] };
+const done = (t, undo) => () => this.setState(Object.assign({ toast: t, undo: !!undo, bulk: null, menu: '' }, clearSel));
+const cf = s.confirm || null;
+const fConfirm = !!cf;
+const fBulk = !cf && n > 0 && (view === 'select' || view === 'saved');
+const bulk = fBulk ? s.bulk : null;
+const ask = (t, m, b, ok, after) => () => this.setState({ menu: '', bulk: null, confirm: { t, m, b, ok, after: after || {} } });
+const bMenu = [mi('Recolour...', up({ bulk: 'colour' })), mi('Send ' + nTxt, toastFn('Pick who gets ' + nTxt + ' in Messages')), mi('Take them out of their groups', done('Took ' + nTxt + ' out of their groups')), mi('Delete ' + nTxt, ask('Delete ' + nTxt + '?', "They'll be gone for everyone in this collection. You'll have a few seconds to undo it.", 'Delete', 'Deleted ' + nTxt, clearSel), true)];
+const hideSel = () => { const h = Object.assign({}, hid); sel.forEach(id => { h[id] = true; }); this.setState(Object.assign({ hid: h, toast: view === 'select' ? 'Hid ' + nTxt : '', bulk: null }, clearSel)); };
+
+const ed = A.find(a => a.id === s.editId) || A[0];
+const hi = A.find(a => a.id === s.histOf) || A[0];
+const histPrev = view === 'history' && !!s.histPrev;
+const gpG = G.find(g => g.id === s.groupId) || G[0];
+const gpCnt = plural(gpG.count);
+const gp = { name: gpG.name, colour: gpG.colour, notes: gpG.notes || (canEdit ? '' : 'No notes.'), countTxt: gpCnt,
+ pickFn: up({ view: 'select', picked: gpG.count }), sendFn: toastFn('Pick who gets Group: ' + gpG.name + ' in Messages'),
+ recolFn: toastFn('Recoloured ' + gpCnt), others: G.filter(g => g.id !== gpG.id && g.id !== 'none'),
+ mergeFn: ask('Merge ' + gpG.name + ' into Necrosis?', 'Its ' + gpCnt + ' move into Necrosis, and ' + gpG.name + ' is deleted. Any notes are kept, added to Necrosis\'s.', 'Merge', 'Merged ' + gpG.name + ' into Necrosis', { view: 'saved' }) };
+const gpMenu = [mi('Delete its ' + gpCnt, ask('Delete the ' + gpCnt + ' in ' + gpG.name + '?', "They'll be gone for everyone in this collection - the group stays, empty. You'll have a few seconds to undo it.", 'Delete', 'Deleted ' + gpCnt), true),
+ mi('Delete the group, keep its annotations', ask('Delete ' + gpG.name + '?', 'The ' + gpCnt + ' in it stay - they just won\'t be in a group.', 'Delete group', 'Deleted ' + gpG.name, { view: 'saved' }), true)];
+
+const filtered = fCount > 0 || noMatch;
+const hMenu = [mi('Open Collections panel', null), ...(filtered ? [mi('Clear search and filters', clearF)] : [])];
+const searchOn = !!s.searchOn || noMatch, filterOn = !!s.filterOn;
+const TB = [['Annotations',I.pen],['Cell Count','M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6zM12 2v4M12 18v4M2 12h4M18 12h4'],['Rotate','M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5'],['Depth','M12 3l9 5-9 5-9-5zM3 13l9 5 9-5'],['Ruler','M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2'],['Adjustments','M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4'],['Collaboration','M9 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 5a3 3 0 0 1 0 6M18 14c2 .7 3 2.8 3 6'],['Collections','M3 6h6l2 2h10v11H3z'],['Messages','M4 5h16v11H9l-5 4z'],['Gallery','M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],['User','M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM4 21c0-4 3.6-7 8-7s8 3 8 7']];
+const page = s.page || 0;
+return {
+ themeClass: 't-' + theme, darkOn: theme === 'dark' ? 'on' : '', lightOn: theme === 'light' ? 'on' : '',
+ setDark: () => this.setState({ theme: 'dark' }), setLight: () => this.setState({ theme: 'light' }),
+ docks, dockClass: 'd-' + dock, isShared: isCompact, isCompact, isFull: !isCompact, isWide, isTall: !isWide,
+ tallFull: !isWide && !isCompact, tallCompact, wideFull, wideCompact: isWide && isCompact,
+ ghostA: 'Collaboration', ghostB: 'Cell Count',
+ I, scns, viewer, canEdit, volume, bodyCls: isWide ? 'cols' : '', colCls: isWide ? 'col' : '', flyClass: 'fly-' + dock,
+ toastOn: !!s.toast, toast: s.toast || '', undoOn: !!s.undo, closeToast: up({ toast: '', undo: false }),
+ hasTotal, totalTxt, segOn: canEdit, modes, presenterOn: viewer && view === 'saved',
+ searchCls: searchOn ? 'on' : '', searchP: String(searchOn), pendS: String(pend),
+ tgSearch: pend ? () => {} : up(view === 'saved' ? { searchOn: !searchOn } : { view: 'saved', searchOn: true, menu: '' }),
+ goDraw: up({ view: 'draw', sel: [], viewing: '', scn: viewer ? scn : (ready ? scn : 'editor'), menu: '' }),
+ filterCls: filterOn || fCount ? 'on' : '', filterP: String(filterOn), filterLbl: fCount ? 'Filter, ' + fCount + ' on' : 'Filter',
+ tgFilter: pend ? () => {} : up(view === 'saved' ? { filterOn: !filterOn } : { view: 'saved', filterOn: true, menu: '' }),
+ hMenuOn: menu === 'h', hMenuS: String(menu === 'h'), tgHMenu: tgMenu('h'), hMenu,
+ searchShow: searchOn && view === 'saved' && ready, searchVal: noMatch ? 'ki-67 hotspot' : '',
+ vDraw: view === 'draw' && canEdit, shapeBtns, drawHint, drawHintOn: !!drawHint, colour, colourName: (PAL.find(p => p[0] === colour) || [0, 'Custom'])[1],
+ dash: lstyle === 'dashed' ? '4 3' : 'none', lineSum: thick + 'px ' + lstyle,
+ pickThick: (e) => { if (e && e.target) this.setState({ thick: parseInt(e.target.value, 10) }); },
+ pickStyle: (e) => { if (e && e.target) this.setState({ lstyle: e.target.value.toLowerCase() }); },
+ lineOpen: L.on, lineOpenS: String(L.on), tgLine: L.fn, lineChev: L.on ? I.down : I.right,
+ colOpen: C.on, colOpenS: String(C.on), tgCol: C.fn, colChev: C.on ? I.down : I.right,
+ qdOpen: Q.on, qdOpenS: String(Q.on), tgQdSec: Q.fn, qdChev: Q.on ? I.down : I.right, qdSum: qd ? 'On' : 'Off',
+ qd, tgQd: up({ qd: !qd }), qdType: (e) => { if (e && e.target) this.setState({ qdLabel: e.target.value }); },
+ palD: pal(colour, 'colour'), palE: pal(s.eColour || ed.colour, 'eColour'), palB: pal(s.bColour || '#F9E006', 'bColour'), palG: pal(s.gColour || gpG.colour, 'gColour'),
+ vPend: pend, notesRows: tallCompact ? '2' : '3', pType: (e) => { if (e && e.target) this.setState({ pLabel: e.target.value }); },
+ fPend: !cf && pend, saveDis: String(!(s.pLabel || '').trim()),
+ redraw: up({ view: 'draw', pLabel: '', scn: 'editor' }),
+ savePend: (s.pLabel || '').trim() ? up({ view: 'draw', pLabel: '', scn: 'editor', toast: 'Saved ' + (s.pLabel || '').trim() }) : () => {},
+ vSel: view === 'select' && scn !== 'lostedit', vLost: view === 'select' && scn === 'lostedit', selTools, selHint,
+ pickedTxt: picked ? plural(picked) + ' picked' : 'Nothing picked', noPickS: String(!picked),
+ pickAll: up({ picked: 1284 }), pickClear: up({ picked: 0 }), pickChips,
+ sLoad: view === 'saved' && scn === 'loading', sErr: view === 'saved' && scn === 'error', sEmpty: view === 'saved' && scn === 'empty',
+ sList: view === 'saved' && ready, sNoMatch: items.length === 0, fltOn: filterOn && view === 'saved' && ready, closeF: up({ filterOn: false }),
+ fPeople, fShapes, fCols, fGroups, fNotes, clearF, groups,
+ pagerOn: items.length > 0 && !fCount, pageNo: String(page + 1), firstDis: String(page === 0), lastDis: String(page === 25),
+ pgFirst: up({ page: 0 }), pgPrev: up({ page: Math.max(0, page - 1) }), pgNext: up({ page: Math.min(25, page + 1) }), pgLast: up({ page: 25 }),
+ vEdit: view === 'edit', ed, eEmpty: !!s.eEmpty, eType: (e) => { if (e && e.target) this.setState({ eEmpty: !e.target.value.trim() }); },
+ backSaved: up({ view: 'saved', menu: '', confirm: null }),
+ fEdit: !cf && view === 'edit', eMenuOn: menu === 'e', eMenuS: String(menu === 'e'), tgEMenu: tgMenu('e'),
+ delEdit: up({ view: 'saved', menu: '', toast: 'Deleted ' + ed.name, undo: false }),
+ vHist: view === 'history', hi, histPrev, histList: !histPrev || isWide,
+ histBackLbl: histPrev && !isWide ? 'Timeline' : 'Saved', histBack: histPrev && !isWide ? up({ histPrev: false }) : up({ view: 'saved', histPrev: false }),
+ openPrev: up({ histPrev: true }), closePrev: up({ histPrev: false }), fHist: !cf && histPrev,
+ goBackVer: up({ histPrev: false, toast: 'Went back to how it was' }),
+ vGroup: view === 'group', gp, gpMenu, gpMenuOn: menu === 'gp', gpMenuS: String(menu === 'gp'), tgGpMenu: tgMenu('gp'),
+ n, nTxt, fBulk, bulkPanel: !!bulk, bulkMove: bulk === 'move', bulkColour: bulk === 'colour',
+ moveCls: bulk === 'move' ? 'btn-p' : '', moveP: String(bulk === 'move'), tgMove: up({ bulk: bulk === 'move' ? null : 'move', menu: '' }),
+ moveChips: G.filter(g => g.id !== 'none').map(g => ({ name: g.name, colour: g.colour, pick: done('Added ' + nTxt + ' to ' + g.name) })),
+ newGroup: done('Made a group of ' + nTxt), takeOut: done('Took ' + nTxt + ' out of their groups'), recolour: done('Recoloured ' + nTxt),
+ hideSel, bMenu, bMenuOn: menu === 'b', bMenuS: String(menu === 'b'), tgBMenu: tgMenu('b'),
+ fConfirm, cf: cf || { t: '', m: '', b: '' }, cfCancel: up({ confirm: null }),
+ cfOk: cf ? () => this.setState(Object.assign({ confirm: null, toast: cf.ok, undo: cf.b === 'Delete' }, cf.after)) : () => {},
+ tbs: TB.map(([label, d], i) => ({ label, d, on: i === 0 ? 'on' : '', st: i === TB.length - 1 ? 'margin-left:auto' : '' })),
+};
+}
+}
+run(Component);
+</script>
+</body>
+</html>

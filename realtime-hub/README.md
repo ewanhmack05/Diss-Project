@@ -44,6 +44,14 @@ cd realtime-hub/
 dotnet build && dotnet run --urls http://localhost:5180
 ```
 
+Settings are in `appsettings.json`. `Auth:MetadataAddress`, `Auth:Realm` and
+`Auth:Audience` are who it trusts to sign people in, the same as
+[annotation-store's](../annotation-store/README.md#pointing-it-at-your-database).
+It also signs in to Keycloak itself, as two clients: `Auth:AdminClientId` with
+`Auth:AdminClientSecret` to list everyone, and `Auth:DeactivationClientId` with
+`Auth:DeactivationClientSecret` to turn off an account when its owner asks. The
+secrets in the file are dev ones, so replace them before deploying.
+
 In Docker - easiest through the root `docker-compose.yml`, which points it
 at annotation-store and Keycloak (`AnnotationStore__BaseUrl`,
 `Auth__MetadataAddress`). Only ever run one copy - rooms live in memory.

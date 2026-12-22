@@ -3,6 +3,7 @@ import { useAuthContext } from "../../context/AuthContext";
 import { useDialogContext } from "../../context/DialogContext";
 import { useGalleryViewContext, useMessagesViewContext, useSmoothEdgesContext, useThemeContext } from "../../context/ChoicePreference";
 import Icon from "../../icons/Icon";
+import bookSvg from "../../icons/book.svg?raw";
 import keySvg from "../../icons/key.svg?raw";
 import pencilSvg from "../../icons/pencil.svg?raw";
 import signOutSvg from "../../icons/sign-out.svg?raw";
@@ -21,7 +22,7 @@ type UserTab = "account" | "wheel";
 // shortcuts. Along the top or bottom on its own it shows both. The tab is kept
 // here rather than in the toolbar's context - it's your own, so Present
 // doesn't follow the host's.
-function UserPanel() {
+function UserPanel({ docsUrl }: { docsUrl?: string }) {
 	const { user, signOut, switchUser, signIn, changePassword, deactivateAccount } = useAuthContext();
 	const { showDialog } = useDialogContext();
 	const layout = usePanelLayout();
@@ -154,6 +155,17 @@ function UserPanel() {
 								</section>
 							)}
 							<Preferences />
+							{docsUrl && (
+								<section className="pn-sec" aria-labelledby="user-panel-help">
+									<h3 id="user-panel-help" className="pn-sec-h">
+										Help
+									</h3>
+									<a className="user-panel-action" href={docsUrl} target="_blank" rel="noreferrer" title="Opens in a new tab">
+										<Icon svg={bookSvg} size={16} />
+										Documentation
+									</a>
+								</section>
+							)}
 						</div>
 						<div className="pn-foot">
 							{user.guest ? (

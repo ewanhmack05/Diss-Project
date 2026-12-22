@@ -15,7 +15,7 @@ A toolbar button, second after fullscreen, opens a panel like any other.
 | Docked left or right    | Cards in one column, picture on top, or a filmstrip, running down the edge                                               |
 | Docked top or bottom    | Cards in one row (21em each, scrolling sideways), or a filmstrip, running along the edge, with search and Filter down its left |
 
-Cards or filmstrip is your own setting - **Gallery view** under Preferences
+Cards or filmstrip is your own setting - **Gallery** under Preferences
 in the user panel's Account tab, cards to start with. It's the
 `galleryView` preference in annotation-store (`context/ChoicePreference.tsx`,
 saved the same way as the shortcut wheel): signed in it follows you to any

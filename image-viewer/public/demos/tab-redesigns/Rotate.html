@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en" data-width="1440">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rotate redesign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.t-dark{--app:#121414;--canvas:#2a2d2d;--chrome:#1b1d1d;--panel:#1f2222;--raised:#272b2b;--hover:#2e3333;--line:#353b3b;--text:#eef1f1;--text2:#a9b2b2;--text3:#8a9494;--accent:#76aeae;--accent-ink:#0f1a1a;--accent-soft:rgba(118,174,174,.16);--danger:#e66b6b;--warn:#e0b25a;--ok:#7cc29a;--shadow:0 12px 32px rgba(0,0,0,.45)}
+.t-light{--app:#e9ecec;--canvas:#d6dbdb;--chrome:#ffffff;--panel:#ffffff;--raised:#f3f6f6;--hover:#e8eeee;--line:#d9e0e0;--text:#152020;--text2:#4b5959;--text3:#5f6d6d;--accent:#2f6f6f;--accent-ink:#ffffff;--accent-soft:rgba(47,111,111,.12);--danger:#b83a3a;--warn:#9a6a10;--ok:#2d7a4e;--shadow:0 12px 32px rgba(20,40,40,.16)}
+.root{width:1440px;height:900px;background:var(--app);color:var(--text);font:13px/1.4 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+:where(.root button){font:inherit;color:inherit}
+.pv{height:56px;flex:none;display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--chrome)}
+.pv h1{margin:0;font-size:15px;font-weight:600;margin-right:auto}
+.pv-seg{display:flex;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px}
+.pv-seg button{border:0;background:none;padding:6px 12px;border-radius:6px;cursor:pointer;color:var(--text2);font-size:12px;min-height:32px}
+.pv-seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.stage{position:relative;flex:1;overflow:hidden}
+.viewer{position:absolute;inset:0 0 44px 0;background:var(--canvas)}
+.tb{position:absolute;left:0;right:0;bottom:0;height:44px;background:var(--chrome);border-top:1px solid var(--line);display:flex;align-items:center;gap:2px;padding:0 8px}
+.tb-b{width:40px;height:40px;border:0;background:none;border-radius:8px;display:grid;place-items:center;color:var(--text2);cursor:pointer}
+.tb-b.on{color:var(--accent);background:var(--accent-soft)}
+.dock{position:absolute;display:flex;gap:1px;background:var(--line);z-index:2}
+.d-float{left:24px;top:24px;width:320px;max-height:740px;background:none;border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.d-right,.d-sright{top:0;right:0;bottom:44px;width:320px;flex-direction:column;border-left:1px solid var(--line)}
+.d-bottom,.d-sbottom{left:0;right:0;bottom:44px;height:336px;flex-direction:row;border-top:1px solid var(--line)}
+.d-sbottom .panel,.d-sbottom .ghost{flex:1 1 0}
+.d-sright .panel,.d-sright .ghost{flex:1 1 0}
+.d-right .panel,.d-bottom .panel{flex:1 1 0}
+.panel,.ghost{display:flex;flex-direction:column;background:var(--panel);min-width:0;min-height:0;overflow:hidden}
+.d-float .panel{flex:1 1 0;max-height:740px}
+.ghost{opacity:.55}
+.ph{height:44px;flex:none;display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;border-bottom:1px solid var(--line)}
+.ph-t{font-weight:600;font-size:13px;margin-right:auto;display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.cnt{font:500 11px/1 'JetBrains Mono',monospace;color:var(--text2);background:var(--raised);border:1px solid var(--line);border-radius:999px;padding:3px 7px}
+.ib{width:32px;height:32px;border:0;background:none;border-radius:7px;display:grid;place-items:center;color:var(--text2);cursor:pointer;flex:none}
+.ib:hover{background:var(--hover);color:var(--text)}
+.ib.on{color:var(--accent);background:var(--accent-soft)}
+.pb{flex:1;overflow:auto;min-height:0}
+.seg{display:flex;gap:2px;margin:10px 12px 0;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px}
+.seg button{flex:1;border:0;background:none;border-radius:6px;padding:6px 8px;min-height:30px;cursor:pointer;color:var(--text2);font-size:12px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button.on{background:var(--panel);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sec{padding:12px;border-bottom:1px solid var(--line)}
+.sec-h{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);margin:0 0 8px;display:flex;align-items:center;gap:6px}
+.field{width:100%;box-sizing:border-box;height:34px;border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:0 10px;color:var(--text);font:inherit}
+.btn{height:34px;border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:0 12px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn-p{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn-d{color:var(--danger)}
+.grp-h{display:flex;align-items:center;gap:8px;height:36px;padding:0 6px 0 8px;cursor:pointer;border:0;background:none;width:100%;text-align:left}
+.grp-h:hover,.row:hover{background:var(--hover)}
+.row{display:flex;align-items:center;gap:8px;min-height:34px;padding:0 6px 0 28px}
+.row.sel{background:var(--accent-soft)}
+.sw{width:12px;height:12px;border-radius:3px;flex:none}
+.nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{color:var(--text3);font-size:11px;white-space:nowrap}
+.num{font-family:'JetBrains Mono',monospace;font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:999px;border:1px solid var(--line);background:var(--raised);font-size:11px;color:var(--text2)}
+.chip.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.sl{display:grid;grid-template-columns:88px 1fr 48px;align-items:center;gap:10px;min-height:32px}
+.sl input{accent-color:var(--accent);width:100%}
+.empty{padding:24px 16px;text-align:center;color:var(--text3)}
+.foot{flex:none;display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);background:var(--panel)}
+.cols{display:flex;height:100%}
+.cols>.col{flex:1 1 0;min-width:0;overflow:auto;border-right:1px solid var(--line)}
+.cols>.col:last-child{border-right:0}
+.ro-dial{display:block;margin:0 auto;touch-action:none;cursor:grab;flex:none}
+.ro-lg{width:168px;height:168px}.ro-md{width:112px;height:112px}.ro-xl{width:212px;height:212px}
+.ro-trk{fill:var(--raised);stroke:var(--line);stroke-width:2}
+.ro-tk{stroke:var(--text3);stroke-width:1.5;stroke-linecap:round}.ro-tk0{stroke:var(--text);stroke-width:2.5}
+.ro-ndl{stroke:var(--accent);stroke-width:2.5;stroke-linecap:round}
+.ro-hdl{fill:var(--accent);stroke:var(--panel);stroke-width:2}.ro-hub{fill:var(--accent)}
+.ro-n{width:48px;height:30px;box-sizing:border-box;border:1px solid var(--line);background:var(--raised);border-radius:6px;color:var(--text);padding:0 4px;text-align:right}
+.ro-n:focus,.ro-q .btn:focus-visible,.ib:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ro-q{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.ro-q2{grid-template-columns:1fr 1fr}
+.ro-q .btn{padding:0;font-family:'JetBrains Mono',monospace;font-size:12px}.ro-q .btn:hover{border-color:var(--accent);color:var(--accent)}
+.ro-rs{margin:-8px 0 -8px auto}
+.ro-row{display:flex;gap:14px;align-items:center;padding:12px}.ro-side{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.ro-deg{display:flex;align-items:center;gap:8px;color:var(--text2)}.ro-deg label{margin-right:auto}
+.ro-dcol{flex:0 0 280px!important;display:grid;place-items:center}.ro-dcol2{flex:0 0 190px!important}
+.ro-tis{position:absolute;left:50%;top:50%;width:520px;height:520px;opacity:.9}
+.t-dark{--scroll:#4a5353}.t-light{--scroll:#b3bfbf}
+.root *{scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+.root ::-webkit-scrollbar{width:8px;height:8px}.root ::-webkit-scrollbar-track{background:transparent}
+.root ::-webkit-scrollbar-thumb{background:var(--scroll);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+.fly{position:absolute;z-index:3;width:280px;max-height:740px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.fly-float{left:352px;top:24px}.fly-right,.fly-sright{right:328px;top:8px;max-height:780px}
+.fly-bottom{right:8px;bottom:388px;max-height:440px}.fly-sbottom{left:488px;bottom:388px;max-height:440px}
+</style>
+<script src="../runner.js"></script>
+</head>
+<body>
+<template id="view">
+<div class="root {{themeClass}}">
+<div class="pv">
+<h1>Rotate</h1>
+<div class="pv-seg" role="group" aria-label="Theme">
+<button type="button" class="{{darkOn}}" onClick="{{setDark}}">Dark</button>
+<button type="button" class="{{lightOn}}" onClick="{{setLight}}">Light</button>
+</div>
+<div class="pv-seg" role="group" aria-label="Docking">
+<template data-for="docks" data-as="d">
+<button type="button" class="{{d.on}}" onClick="{{d.pick}}">{{d.label}}</button>
+</template>
+</div>
+</div>
+<div class="stage">
+<div class="viewer" aria-hidden="true"><div class="ro-tis" style="{{tisStyle}}"><svg viewBox="0 0 200 200" width="520" height="520"><path d="M60 30c30-14 70-6 92 16s30 58 14 86-44 50-80 48-58-28-62-60 6-76 36-90z" fill="#d9a3c0"/><path d="M80 60c18-8 40 0 50 16s6 40-10 52-40 10-52-6-8-54 12-62z" fill="#b8679a"/><circle cx="140" cy="120" r="9" fill="#8e4a7c"/><circle cx="70" cy="140" r="6" fill="#8e4a7c"/><path d="M96 18v18" stroke="#2a2d2d" stroke-width="3"/></svg></div></div>
+<div class="dock {{dockClass}}">
+<template data-if="isShared">
+<div class="ghost"><div class="ph"><span class="ph-t">{{ghostA}}</span></div></div>
+</template>
+<section class="panel" aria-label="Rotate">
+<div class="ph">
+<span class="ph-t">Rotate</span>
+<span class="meta num" aria-live="polite">{{degR}}°</span><template data-if="tallCompact"><button type="button" class="ib " aria-label="Reset rotation to 0 degrees" title="Reset" onClick="{{reset}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button></template>
+</div>
+<div class="pb">
+<template data-if="tallFull">
+<div class="sec"><div class="sec-h">Angle<button type="button" class="ib ro-rs" aria-label="Reset rotation to 0 degrees" title="Reset" onClick="{{reset}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button></div><svg class="ro-dial ro-lg" viewBox="0 0 100 100" role="img" aria-label="{{dialLabel}}" onPointerDown="{{dialDown}}" onPointerMove="{{dialMove}}" onPointerUp="{{dialUp}}" onPointerCancel="{{dialUp}}"><circle class="ro-trk" cx="50" cy="50" r="38"></circle><line class="ro-tk ro-tk0" x1="50" y1="8" x2="50" y2="17"></line><line class="ro-tk" x1="92" y1="50" x2="86" y2="50"></line><line class="ro-tk" x1="50" y1="92" x2="50" y2="86"></line><line class="ro-tk" x1="8" y1="50" x2="14" y2="50"></line><line class="ro-ndl" x1="50" y1="50" x2="{{hx}}" y2="{{hy}}"></line><circle class="ro-hub" cx="50" cy="50" r="3"></circle><circle class="ro-hdl" cx="{{hx}}" cy="{{hy}}" r="6"></circle></svg><div style="height:10px"></div><div class="sl"><label for="ro-r1">Degrees</label><input id="ro-r1" type="range" min="0" max="359" step="1" value="{{degR}}" onInput="{{onAngle}}"/><input class="ro-n num" type="number" min="0" max="359" step="1" aria-label="Degrees" value="{{degR}}" onInput="{{onAngle}}"/></div></div>
+<div class="sec"><div class="sec-h">Quick turn</div><div class="ro-q"><template data-for="quick" data-as="q"><button type="button" class="btn" aria-label="{{q.aria}}" onClick="{{q.go}}">{{q.label}}</button></template></div></div>
+</template>
+<template data-if="tallCompact">
+<div class="ro-row"><svg class="ro-dial ro-md" viewBox="0 0 100 100" role="img" aria-label="{{dialLabel}}" onPointerDown="{{dialDown}}" onPointerMove="{{dialMove}}" onPointerUp="{{dialUp}}" onPointerCancel="{{dialUp}}"><circle class="ro-trk" cx="50" cy="50" r="38"></circle><line class="ro-tk ro-tk0" x1="50" y1="8" x2="50" y2="17"></line><line class="ro-tk" x1="92" y1="50" x2="86" y2="50"></line><line class="ro-tk" x1="50" y1="92" x2="50" y2="86"></line><line class="ro-tk" x1="8" y1="50" x2="14" y2="50"></line><line class="ro-ndl" x1="50" y1="50" x2="{{hx}}" y2="{{hy}}"></line><circle class="ro-hub" cx="50" cy="50" r="3"></circle><circle class="ro-hdl" cx="{{hx}}" cy="{{hy}}" r="6"></circle></svg><div class="ro-side"><div class="ro-deg"><label for="ro-n2">Degrees</label><input id="ro-n2" class="ro-n num" type="number" min="0" max="359" step="1" value="{{degR}}" onInput="{{onAngle}}"/><span class="meta">°</span></div><div class="ro-q ro-q2"><template data-for="quick" data-as="q"><button type="button" class="btn" aria-label="{{q.aria}}" onClick="{{q.go}}">{{q.label}}</button></template></div></div></div>
+</template>
+<template data-if="wideFull">
+<div class="cols"><div class="col ro-dcol"><svg class="ro-dial ro-xl" viewBox="0 0 100 100" role="img" aria-label="{{dialLabel}}" onPointerDown="{{dialDown}}" onPointerMove="{{dialMove}}" onPointerUp="{{dialUp}}" onPointerCancel="{{dialUp}}"><circle class="ro-trk" cx="50" cy="50" r="38"></circle><line class="ro-tk ro-tk0" x1="50" y1="8" x2="50" y2="17"></line><line class="ro-tk" x1="92" y1="50" x2="86" y2="50"></line><line class="ro-tk" x1="50" y1="92" x2="50" y2="86"></line><line class="ro-tk" x1="8" y1="50" x2="14" y2="50"></line><line class="ro-ndl" x1="50" y1="50" x2="{{hx}}" y2="{{hy}}"></line><circle class="ro-hub" cx="50" cy="50" r="3"></circle><circle class="ro-hdl" cx="{{hx}}" cy="{{hy}}" r="6"></circle></svg></div>
+<div class="col"><div class="sec" style="border:0"><div class="sec-h">Angle<button type="button" class="ib ro-rs" aria-label="Reset rotation to 0 degrees" title="Reset" onClick="{{reset}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button></div><div class="sl"><label for="ro-r3">Degrees</label><input id="ro-r3" type="range" min="0" max="359" step="1" value="{{degR}}" onInput="{{onAngle}}"/><input class="ro-n num" type="number" min="0" max="359" step="1" aria-label="Degrees" value="{{degR}}" onInput="{{onAngle}}"/></div></div></div>
+<div class="col"><div class="sec" style="border:0"><div class="sec-h">Quick turn</div><div class="ro-q"><template data-for="quick" data-as="q"><button type="button" class="btn" aria-label="{{q.aria}}" onClick="{{q.go}}">{{q.label}}</button></template></div></div></div></div>
+</template>
+<template data-if="wideCompact">
+<div class="cols"><div class="col ro-dcol ro-dcol2"><svg class="ro-dial ro-lg" viewBox="0 0 100 100" role="img" aria-label="{{dialLabel}}" onPointerDown="{{dialDown}}" onPointerMove="{{dialMove}}" onPointerUp="{{dialUp}}" onPointerCancel="{{dialUp}}"><circle class="ro-trk" cx="50" cy="50" r="38"></circle><line class="ro-tk ro-tk0" x1="50" y1="8" x2="50" y2="17"></line><line class="ro-tk" x1="92" y1="50" x2="86" y2="50"></line><line class="ro-tk" x1="50" y1="92" x2="50" y2="86"></line><line class="ro-tk" x1="8" y1="50" x2="14" y2="50"></line><line class="ro-ndl" x1="50" y1="50" x2="{{hx}}" y2="{{hy}}"></line><circle class="ro-hub" cx="50" cy="50" r="3"></circle><circle class="ro-hdl" cx="{{hx}}" cy="{{hy}}" r="6"></circle></svg></div>
+<div class="col"><div class="sec"><div class="sec-h">Angle<button type="button" class="ib ro-rs" aria-label="Reset rotation to 0 degrees" title="Reset" onClick="{{reset}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button></div><div class="sl"><label for="ro-r4">Degrees</label><input id="ro-r4" type="range" min="0" max="359" step="1" value="{{degR}}" onInput="{{onAngle}}"/><input class="ro-n num" type="number" min="0" max="359" step="1" aria-label="Degrees" value="{{degR}}" onInput="{{onAngle}}"/></div></div><div class="sec" style="border:0"><div class="sec-h">Quick turn</div><div class="ro-q ro-q2"><template data-for="quick" data-as="q"><button type="button" class="btn" aria-label="{{q.aria}}" onClick="{{q.go}}">{{q.label}}</button></template></div></div></div></div>
+</template>
+</div>
+</section>
+<template data-if="isShared">
+<div class="ghost"><div class="ph"><span class="ph-t">{{ghostB}}</span></div></div>
+</template>
+</div>
+<nav class="tb" aria-label="Tools">
+<button type="button" class="tb-b" aria-label="Annotations"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button><button type="button" class="tb-b" aria-label="Cell Count"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="8" r="3"/><circle cx="17" cy="7" r="2.5"/><circle cx="12" cy="17" r="3.5"/></svg></button><button type="button" class="tb-b on" aria-label="Rotate" aria-pressed="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button><button type="button" class="tb-b" aria-label="Depth"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5z"/><path d="m2 13 10 5 10-5"/></svg></button><button type="button" class="tb-b" aria-label="Ruler"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg></button><button type="button" class="tb-b" aria-label="Adjustments"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button><button type="button" class="tb-b" aria-label="Collaboration"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.5.6 4 2.8 4 6"/></svg></button><button type="button" class="tb-b" aria-label="Collections"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg></button><button type="button" class="tb-b" aria-label="Messages"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></button><button type="button" class="tb-b" aria-label="Gallery"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button><button type="button" class="tb-b" aria-label="User" style="margin-left:auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></button>
+</nav>
+</div>
+</div>
+</template>
+<script>
+class Component extends Demo {
+renderVals() {
+const s = this.state || {};
+const theme = s.theme || this.props.theme || 'dark';
+const dock = s.dock || this.props.dock || 'float';
+const docks = [['float','Floating'],['right','Docked right'],['bottom','Docked bottom'],['sright','Shared right'],['sbottom','Shared bottom']]
+.map(([id,label]) => ({ label, on: id === dock ? 'on' : '', pick: () => this.setState({ dock: id }) }));
+const isWide = dock === 'bottom' || dock === 'sbottom';
+const isCompact = dock === 'sright' || dock === 'sbottom';
+const deg = typeof s.deg === 'number' ? s.deg : 30;
+const norm = v => ((v % 360) + 360) % 360;
+const setDeg = v => this.setState({ deg: norm(v) });
+const stop = () => { if (this._raf) { cancelAnimationFrame(this._raf); this._raf = null; } };
+const animateTo = target => {
+stop();
+const from = deg, delta = ((((norm(target) - from) + 180) % 360) + 360) % 360 - 180, t0 = performance.now();
+const step = now => { const t = Math.min(1, (now - t0) / 250); setDeg(from + delta * t); this._raf = t < 1 ? requestAnimationFrame(step) : null; };
+this._raf = requestAnimationFrame(step);
+};
+const fromEvent = e => { const r = e.currentTarget.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI + 90; };
+const rad = (deg - 90) * Math.PI / 180;
+const quick = [[-90, 'anticlockwise'], [-15, 'anticlockwise'], [15, 'clockwise'], [90, 'clockwise']].map(([d, dir]) => ({
+label: (d < 0 ? '\u2212' : '+') + Math.abs(d) + '\u00b0', aria: 'Turn ' + Math.abs(d) + ' degrees ' + dir, go: () => animateTo(deg + d) }));
+return {
+deg, degR: Math.round(deg) % 360, quick,
+hx: (50 + 38 * Math.cos(rad)).toFixed(2), hy: (50 + 38 * Math.sin(rad)).toFixed(2),
+dialLabel: 'Rotation dial, ' + Math.round(deg) + ' degrees',
+tisStyle: 'transform: translate(-50%,-50%) rotate(' + deg + 'deg)',
+reset: () => animateTo(0),
+onAngle: e => { const v = Number(e.target.value); if (e.target.value !== '' && Number.isFinite(v)) { stop(); setDeg(v); } },
+dialDown: e => { stop(); this._drag = true; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {} setDeg(fromEvent(e)); },
+dialMove: e => { if (this._drag) setDeg(fromEvent(e)); },
+dialUp: () => { this._drag = false; },
+themeClass: 't-' + theme,
+darkOn: theme === 'dark' ? 'on' : '', lightOn: theme === 'light' ? 'on' : '',
+setDark: () => this.setState({ theme: 'dark' }), setLight: () => this.setState({ theme: 'light' }),
+docks, dockClass: 'd-' + dock,
+isShared: isCompact, isCompact, isFull: !isCompact,
+isWide, isTall: !isWide,
+tallFull: !isWide && !isCompact, tallCompact: !isWide && isCompact,
+wideFull: isWide && !isCompact, wideCompact: isWide && isCompact,
+ghostA: 'Depth', ghostB: 'Adjustments',
+};
+}
+}
+run(Component);
+</script>
+</body>
+</html>

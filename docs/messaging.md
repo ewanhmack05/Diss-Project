@@ -258,7 +258,7 @@ part in them.
 - **A conversation** has its messages, a box to type in, and anything sent as a card with
   **Add to my collection**, or **Have a look** for an invite. You don't get those on your own.
 - **Send** is where things are saved: on a row of the Saved tabs, a group of annotations or cell
-  counts, what's picked on the Select tab, and a collection. It asks who to, opens that conversation
+  counts, what's picked on the Groups tab, and a collection. It asks who to, opens that conversation
   with it attached, and you can add words before it goes. The rows are read when it goes, and
   something over the limit is turned down before uploading.
 - **Attach** by the box has everything that can be sent, for when you're already writing:

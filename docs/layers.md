@@ -177,7 +177,7 @@ Over this - a guest's token only opens their session.
 6. **Overlays are snapshots.** They load when turned on and when the tab
    opens, with a refresh button in the Over this heading. They aren't live:
    someone working alone in their own collection has no realtime room to hear
-   from (see [section 7](#overlays)).
+   from (see [section 7](#map)).
 
 ## 6. What moves where
 
@@ -231,7 +231,7 @@ Shift+Enter and context menu handlers.
 
 - **Your collection** - the existing saved-annotations WebGL layer, unchanged
   apart from rule 4's visibility.
-- <a id="overlays"></a>**Overlays** - one more `WebGLVectorLayer` for all of
+- **Overlays** - one more `WebGLVectorLayer` for all of
   them together, features tagged with their collection, drawn under yours with
   a faded, dashed style. One layer, not one per collection: each WebGL layer
   holds its own GL context and browsers allow about 16 (the comment on the

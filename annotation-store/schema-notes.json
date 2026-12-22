@@ -145,7 +145,7 @@
 	},
 	"ImageAdjustments": {
 		"summary": "A saved preset of brightness, contrast, gamma and colour. Personal, so the viewer keeps them in your own collection whichever one you're working in, and putting a whole collection back leaves them alone.",
-		"make": "`POST /imageadjustments` with `collectionId`, `adjustmentName` and `adjustments`. Editors only.",
+		"make": "`POST /imageadjustments` with `collectionId`, `adjustmentName` and `adjustments`. Editors only. `PUT /imageadjustments/{id}` changes its `adjustmentName` and `adjustments`, `DELETE /imageadjustments/{id}` removes it (editors too), and `GET /imageadjustments?collectionId=` lists a collection's, for anyone in it.",
 		"columns": {
 			"AdjustmentName": ["client", "What it's called in the list"],
 			"Adjustments": ["client", "The settings, as JSON text"],

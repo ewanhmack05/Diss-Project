@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en" data-width="720">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saved lists - current</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Source Sans 3','Source Sans Pro',sans-serif}
+button{font-family:inherit}
+</style>
+<script src="../runner.js"></script>
+</head>
+<body>
+<template id="view">
+<div style="width: 720px; height: 640px; box-sizing: border-box; padding: 40px; display: flex; gap: 80px; align-items: flex-start; background: #ebe8e4; font-size: 14px">
+
+<div style="width: 20em; background: #262626; border-radius: 8px; color: #ffffff; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 6px 24px rgba(0,0,0,0.25)">
+  <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.6em 0.8em; border-bottom: 1px solid rgba(255,255,255,0.08)">
+    <span style="font-weight: 600">Cell Count</span>
+    <span style="color: #c7c4c4">×</span>
+  </div>
+  <div style="display: flex; border-bottom: 1px solid rgba(255,255,255,0.1)">
+    <span style="flex-grow: 1; text-align: center; padding: 0.55em; font-size: 0.9em; font-weight: 600; color: #c7c4c4">New</span>
+    <span style="flex-grow: 1; text-align: center; padding: 0.55em; font-size: 0.9em; font-weight: 600; color: #76aeae; border-bottom: 2px solid #76aeae">Saved (5)</span>
+  </div>
+  <div style="padding: 0.6em; display: flex; flex-direction: column; gap: 0.25em">
+    <div style="padding: 0.5em; margin-bottom: 0.25em; font-size: 0.95em; color: #9a9797; background: rgba(255,255,255,0.06); border-radius: 5px">Search saved counts</div>
+    <template data-for="counts" data-as="c">
+      <div style="display: flex; align-items: center; gap: 0.25em">
+        <button type="button" style="flex-grow: 1; min-width: 0; display: flex; align-items: center; gap: 0.5em; padding: 0.5em; color: #ffffff; background: none; border: none; text-align: left; font-size: 1em">
+          <span style="width: 0.9em; height: 0.9em; border-radius: 50%; flex-shrink: 0; background: {{c.pie}}"></span>
+          <span style="flex-grow: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{c.label}}</span>
+          <span style="font-size: 0.8em; color: #c7c4c4">{{c.count}}</span>
+        </button>
+        <button type="button" style="padding: 0.4em 0.7em; font-size: 0.85em; font-weight: 600; color: #ffffff; background: rgba(255,255,255,0.06); border: none; border-radius: 5px">View</button>
+      </div>
+    </template>
+  </div>
+</div>
+
+<div style="width: 20em; background: #262626; border-radius: 8px; color: #ffffff; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 6px 24px rgba(0,0,0,0.25)">
+  <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.6em 0.8em; border-bottom: 1px solid rgba(255,255,255,0.08)">
+    <span style="font-weight: 600">Annotations</span>
+    <span style="color: #c7c4c4">×</span>
+  </div>
+  <div style="display: flex; border-bottom: 1px solid rgba(255,255,255,0.1)">
+    <span style="flex-grow: 1; text-align: center; padding: 0.55em; font-size: 0.9em; font-weight: 600; color: #c7c4c4">New</span>
+    <span style="flex-grow: 1; text-align: center; padding: 0.55em; font-size: 0.9em; font-weight: 600; color: #76aeae; border-bottom: 2px solid #76aeae">Saved (5)</span>
+  </div>
+  <div style="padding: 0.6em; display: flex; flex-direction: column; gap: 0.25em">
+    <div style="padding: 0.5em; margin-bottom: 0.25em; font-size: 0.95em; color: #9a9797; background: rgba(255,255,255,0.06); border-radius: 5px">Search saved annotations</div>
+    <template data-for="annotations" data-as="a">
+      <button type="button" style="display: flex; align-items: center; gap: 0.5em; padding: 0.5em; color: #ffffff; background: none; border: none; text-align: left; font-size: 1em">
+        <span style="width: 0.9em; height: 0.9em; border-radius: 3px; flex-shrink: 0; background: {{a.colour}}"></span>
+        <span style="flex-grow: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{a.label}}</span>
+        <span style="font-size: 0.8em; color: #c7c4c4">{{a.shape}}</span>
+      </button>
+    </template>
+  </div>
+</div>
+
+</div>
+</template>
+<script>
+class Component extends Demo {
+  renderVals() {
+    const pie = (colours) => {
+      const total = colours.reduce((s, c) => s + c.count, 0);
+      if (!total) return '#6b6969';
+      if (colours.length === 1) return colours[0].colour;
+      let at = 0;
+      return 'conic-gradient(' + colours.map((c) => { const from = at; at += (c.count / total) * 100; return c.colour + ' ' + from + '% ' + at + '%'; }).join(', ') + ')';
+    };
+    const counts = [
+      { label: 'Mitotic figures - tumour edge', count: 42, colours: [{ colour: '#fff614', count: 30 }, { colour: '#e6194b', count: 12 }] },
+      { label: 'Lymphocytes - stroma', count: 118, colours: [{ colour: '#4363d8', count: 118 }] },
+      { label: 'Ki-67 positive', count: 64, colours: [{ colour: '#e6194b', count: 40 }, { colour: '#3cb44b', count: 24 }] },
+      { label: 'Quick tally', count: 17, colours: [] },
+      { label: 'Shared count test', count: 5, colours: [{ colour: '#fff614', count: 5 }] },
+    ].map((c) => ({ ...c, pie: pie(c.colours) }));
+    const annotations = [
+      { label: 'Tumour boundary', colour: '#e6194b', shape: 'Polygon' },
+      { label: 'Necrotic core', colour: '#f58231', shape: 'Freehand' },
+      { label: 'Scale reference', colour: '#fff614', shape: 'Arrow' },
+      { label: 'Mitosis cluster', colour: '#42d4f4', shape: 'Circle' },
+      { label: 'Area of interest', colour: '#3cb44b', shape: 'Rectangle' },
+    ];
+    return { counts, annotations };
+  }
+}
+run(Component);
+</script>
+</body>
+</html>

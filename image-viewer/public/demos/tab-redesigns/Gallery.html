@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en" data-width="1440">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gallery redesign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.t-dark{--app:#121414;--canvas:#2a2d2d;--chrome:#1b1d1d;--panel:#1f2222;--raised:#272b2b;--hover:#2e3333;--line:#353b3b;--text:#eef1f1;--text2:#a9b2b2;--text3:#8a9494;--accent:#76aeae;--accent-ink:#0f1a1a;--accent-soft:rgba(118,174,174,.16);--danger:#e66b6b;--warn:#e0b25a;--ok:#7cc29a;--shadow:0 12px 32px rgba(0,0,0,.45)}
+.t-light{--app:#e9ecec;--canvas:#d6dbdb;--chrome:#ffffff;--panel:#ffffff;--raised:#f3f6f6;--hover:#e8eeee;--line:#d9e0e0;--text:#152020;--text2:#4b5959;--text3:#5f6d6d;--accent:#2f6f6f;--accent-ink:#ffffff;--accent-soft:rgba(47,111,111,.12);--danger:#b83a3a;--warn:#9a6a10;--ok:#2d7a4e;--shadow:0 12px 32px rgba(20,40,40,.16)}
+.root{width:1440px;height:900px;background:var(--app);color:var(--text);font:13px/1.4 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+:where(.root button){font:inherit;color:inherit}
+.pv{height:56px;flex:none;display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--chrome)}
+.pv h1{margin:0;font-size:15px;font-weight:600;margin-right:auto}
+.pv-seg{display:flex;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px}
+.pv-seg button{border:0;background:none;padding:6px 12px;border-radius:6px;cursor:pointer;color:var(--text2);font-size:12px;min-height:32px}
+.pv-seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.stage{position:relative;flex:1;overflow:hidden}
+.viewer{position:absolute;inset:0 0 44px 0;background:var(--canvas)}
+.tb{position:absolute;left:0;right:0;bottom:0;height:44px;background:var(--chrome);border-top:1px solid var(--line);display:flex;align-items:center;gap:2px;padding:0 8px}
+.tb-b{width:40px;height:40px;border:0;background:none;border-radius:8px;display:grid;place-items:center;color:var(--text2);cursor:pointer}
+.tb-b.on{color:var(--accent);background:var(--accent-soft)}
+.dock{position:absolute;display:flex;gap:1px;background:var(--line);z-index:2}
+.d-float{left:24px;top:24px;width:320px;max-height:740px;background:none;border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.d-right,.d-sright{top:0;right:0;bottom:44px;width:320px;flex-direction:column;border-left:1px solid var(--line)}
+.d-bottom,.d-sbottom{left:0;right:0;bottom:44px;height:336px;flex-direction:row;border-top:1px solid var(--line)}
+.d-sbottom .panel,.d-sbottom .ghost{flex:1 1 0}
+.d-sright .panel,.d-sright .ghost{flex:1 1 0}
+.d-right .panel,.d-bottom .panel{flex:1 1 0}
+.panel,.ghost{display:flex;flex-direction:column;background:var(--panel);min-width:0;min-height:0;overflow:hidden}
+.d-float .panel{flex:1 1 0;max-height:740px}
+.ghost{opacity:.55}
+.ph{height:44px;flex:none;display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;border-bottom:1px solid var(--line)}
+.ph-t{font-weight:600;font-size:13px;margin-right:auto;display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.cnt{font:500 11px/1 'JetBrains Mono',monospace;color:var(--text2);background:var(--raised);border:1px solid var(--line);border-radius:999px;padding:3px 7px}
+.ib{width:32px;height:32px;border:0;background:none;border-radius:7px;display:grid;place-items:center;color:var(--text2);cursor:pointer;flex:none}
+.ib:hover{background:var(--hover);color:var(--text)}
+.ib.on{color:var(--accent);background:var(--accent-soft)}
+.pb{flex:1;overflow:auto;min-height:0}
+.seg{display:flex;gap:2px;margin:10px 12px 0;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px}
+.seg button{flex:1;border:0;background:none;border-radius:6px;padding:6px 8px;min-height:30px;cursor:pointer;color:var(--text2);font-size:12px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button.on{background:var(--panel);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sec{padding:12px;border-bottom:1px solid var(--line)}
+.sec-h{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);margin:0 0 8px;display:flex;align-items:center;gap:6px}
+.field{width:100%;box-sizing:border-box;height:34px;border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:0 10px;color:var(--text);font:inherit}
+.btn{height:34px;border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:0 12px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn-p{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn-d{color:var(--danger)}
+.grp-h{display:flex;align-items:center;gap:8px;height:36px;padding:0 6px 0 8px;cursor:pointer;border:0;background:none;width:100%;text-align:left}
+.grp-h:hover,.row:hover{background:var(--hover)}
+.row{display:flex;align-items:center;gap:8px;min-height:34px;padding:0 6px 0 28px}
+.row.sel{background:var(--accent-soft)}
+.sw{width:12px;height:12px;border-radius:3px;flex:none}
+.nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{color:var(--text3);font-size:11px;white-space:nowrap}
+.num{font-family:'JetBrains Mono',monospace;font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:999px;border:1px solid var(--line);background:var(--raised);font-size:11px;color:var(--text2)}
+.chip.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.sl{display:grid;grid-template-columns:88px 1fr 48px;align-items:center;gap:10px;min-height:32px}
+.sl input{accent-color:var(--accent);width:100%}
+.empty{padding:24px 16px;text-align:center;color:var(--text3)}
+.foot{flex:none;display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);background:var(--panel)}
+.cols{display:flex;height:100%}
+.cols>.col{flex:1 1 0;min-width:0;overflow:auto;border-right:1px solid var(--line)}
+.cols>.col:last-child{border-right:0}
+.gl-p{position:relative}.root svg{stroke-linecap:round;stroke-linejoin:round}.gl-fill{display:flex;flex-direction:column;height:100%}.gl-main{display:flex;flex-direction:column;flex:1;min-height:0}.cols>.gl-side{flex:0 0 300px;padding-bottom:12px}
+.gl-st{padding:8px 12px 0;color:var(--text2);font-size:12px}.gl-q{padding:10px 12px 0}.gl-pad{padding:10px 12px 0}
+.gl-cards{list-style:none;margin:0;padding:8px;display:flex;flex-direction:column;gap:6px}
+.gl-card{display:flex;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--raised);border-radius:8px;padding:8px;cursor:pointer}
+.gl-card.cur,.gl-tile.cur .gl-th{outline:2px solid var(--accent);outline-offset:-1px}.gl-card.pk,.gl-tile.pk{background:var(--accent-soft);border-color:var(--accent)}
+.gl-th{display:block;flex:none;width:64px;height:64px;border-radius:6px;border:1px solid var(--line);box-sizing:border-box}
+.gl-ab{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}.gl-nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gl-ln{font-size:11px;color:var(--text2)}.gl-live{color:var(--ok)}.gl-now{color:var(--accent);font-weight:600}
+.gl-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.gl-tag{font-size:10px;padding:1px 6px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+.d-bottom .gl-main>.gl-cards,.d-sbottom .gl-main>.gl-cards{flex-direction:row;overflow-x:auto;flex:1;min-height:0}.d-bottom .gl-main>.gl-cards>li,.d-sbottom .gl-main>.gl-cards>li{flex:none;width:280px}.d-bottom .gl-main .gl-card,.d-sbottom .gl-main .gl-card{height:100%;overflow:hidden}
+.gl-strip{display:flex;flex-direction:column;flex:1;min-height:0}.gl-sl{list-style:none;margin:0;padding:8px;display:flex;gap:8px;flex:1;min-height:0}
+.v .gl-sl{display:grid;grid-template-columns:1fr 1fr;align-content:start;overflow-y:auto}.v .gl-th{height:120px}.d-sright .v .gl-th{height:88px}
+.h .gl-sl{overflow-x:auto}.h .gl-sl>li{flex:none;width:184px;display:flex}.h .gl-tile{height:100%}.h .gl-tile .gl-th{flex:1;min-height:0}
+.gl-tile{display:flex;flex-direction:column;gap:4px;width:100%;border:1px solid transparent;background:none;border-radius:8px;padding:4px;cursor:pointer;position:relative}
+.gl-tile .gl-th{width:100%}.gl-tile .nm{font-size:11px;text-align:left;flex:none}
+.gl-tile.live::after{content:"";position:absolute;top:10px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--panel)}
+.gl-rib{flex:none;display:flex;align-items:center;justify-content:space-between;padding:2px 6px;border-top:1px solid var(--line)}.v .gl-rib svg{transform:rotate(90deg)}.gl-off{opacity:.4;pointer-events:none}
+.gl-sent{margin:10px 12px 0;padding:10px;border:1px solid var(--warn);border-radius:8px;font-size:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.gl-sent p{margin:0}
+.gl-menu{position:absolute;right:6px;top:42px;z-index:3;background:var(--raised);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:4px;display:flex;flex-direction:column;min-width:180px}
+.gl-menu button,.gl-im button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:6px;cursor:pointer;display:flex;gap:8px;align-items:center}.gl-menu button:hover,.gl-im button:hover{background:var(--hover)}
+.gl-fb{position:relative}.gl-badge{position:absolute;top:1px;right:0;font:600 9px/14px Inter,sans-serif;min-width:14px;border-radius:7px;background:var(--accent);color:var(--accent-ink)}
+.gl-ch{display:flex;flex-wrap:wrap;gap:6px}.gl-ch .chip{cursor:pointer}
+.gl-foot{flex-wrap:wrap;align-items:center}.gl-foot .field{flex:1;min-width:110px;width:auto}.gl-bar{display:flex;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.gl-tl .row{padding-left:12px}.gl-im{display:flex;gap:2px;padding:0 12px 6px 34px}.gl-hl .row{padding:6px 6px 6px 12px}.gl-hl .gl-ab{gap:2px}
+.gl-dbg{position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.45);display:grid;place-items:center}.gl-dlg{width:380px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:16px}.gl-dlg h2{margin:0 0 8px;font-size:15px}.gl-dlg p{margin:0 0 14px;color:var(--text2)}
+.gl-demo{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2)}.gl-demo select{height:32px;width:auto}
+.t-dark{--scroll:#4a5353}.t-light{--scroll:#b3bfbf}
+.root *{scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+.root ::-webkit-scrollbar{width:8px;height:8px}.root ::-webkit-scrollbar-track{background:transparent}
+.root ::-webkit-scrollbar-thumb{background:var(--scroll);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+.fly{position:absolute;z-index:3;width:280px;max-height:740px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.fly-float{left:352px;top:24px}.fly-right,.fly-sright{right:328px;top:8px;max-height:780px}
+.fly-bottom{right:8px;bottom:388px;max-height:440px}.fly-sbottom{left:488px;bottom:388px;max-height:440px}
+</style>
+<script src="../runner.js"></script>
+</head>
+<body>
+<template id="view">
+<div class="root {{themeClass}}">
+<div class="pv">
+<h1>Gallery</h1>
+<label class="gl-demo">State <select class="field" onChange="{{pickDemo}}"><template data-for="demos" data-as="d"><option value="{{d.id}}">{{d.label}}</option></template></select></label>
+<div class="pv-seg" role="group" aria-label="Theme">
+<button type="button" class="{{darkOn}}" onClick="{{setDark}}">Dark</button>
+<button type="button" class="{{lightOn}}" onClick="{{setLight}}">Light</button>
+</div>
+<span class="gl-demo">Preference</span><div class="pv-seg" role="group" aria-label="Preference: gallery view">
+<button type="button" class="{{cardsOn}}" aria-pressed="{{cardsA}}" onClick="{{setCards}}">Cards</button>
+<button type="button" class="{{stripOn}}" aria-pressed="{{stripA}}" onClick="{{setStrip}}">Filmstrip</button>
+</div>
+<div class="pv-seg" role="group" aria-label="Docking">
+<template data-for="docks" data-as="d"><button type="button" class="{{d.on}}" onClick="{{d.pick}}">{{d.label}}</button></template>
+</div>
+</div>
+<div class="stage">
+<div class="viewer" aria-hidden="true"></div>
+<div class="dock {{dockClass}}">
+<template data-if="isShared"><div class="ghost"><div class="ph"><span class="ph-t">{{ghostA}}</span></div></div></template>
+<section class="panel gl-p" aria-label="Gallery">
+<div class="ph">
+<span class="ph-t">Gallery <template data-if="ready"><span class="cnt">{{cntText}}</span></template></span>
+<button type="button" class="ib {{searchCls}}" aria-label="Search slides" aria-pressed="{{searchOnA}}" onClick="{{toggleSearch}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg></button>
+<button type="button" class="ib gl-fb {{filterCls}}" aria-label="{{filterLabel}}" aria-pressed="{{filterOnA}}" onClick="{{toggleFilter}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M2 3.5h12l-4.5 5v4l-3 1.5v-5.5z"/></svg><template data-if="fCount"><span class="gl-badge">{{fCount}}</span></template></button>
+<template data-if="canTag"><button type="button" class="ib {{menuCls}}" aria-label="More" aria-expanded="{{menuA}}" onClick="{{toggleMenu}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="3.5" r=".8"/><circle cx="8" cy="8" r=".8"/><circle cx="8" cy="12.5" r=".8"/></svg></button></template>
+</div>
+<template data-if="menuOpen"><div class="gl-menu">
+<button type="button" onClick="{{menuSelect}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="m5.5 8 2 2 3-4"/></svg>{{selectText}}</button>
+<button type="button" onClick="{{menuTags}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M2.5 2.5h5l6 6-5 5-6-6z"/><circle cx="5.5" cy="5.5" r=".8"/></svg>Manage tags</button>
+<button type="button" onClick="{{menuHist}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>Tag history</button>
+</div></template>
+<div class="pb">
+
+<template data-if="vTags"><div class="gl-tl">
+<div class="gl-bar"><button type="button" class="btn" onClick="{{backSlides}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M13 8H3m4-4.5L2.5 8 7 12.5"/></svg>Back to slides</button><button type="button" class="btn" onClick="{{menuHist}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>Tag history</button></div>
+<template data-if="noTags"><p class="empty">No tags yet.</p></template>
+<template data-for="tagRows" data-as="t">
+<template data-if="t.plain"><div class="row"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M2.5 2.5h5l6 6-5 5-6-6z"/><circle cx="5.5" cy="5.5" r=".8"/></svg><span class="gl-ab"><span class="nm">{{t.t}}</span><span class="meta">{{t.meta}}</span></span>
+<button type="button" class="ib" aria-label="{{t.showLabel}}" onClick="{{t.show}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg></button>
+<button type="button" class="ib {{t.kCls}}" aria-label="{{t.kLabel}}" aria-expanded="{{t.kA}}" onClick="{{t.kebab}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="3.5" r=".8"/><circle cx="8" cy="8" r=".8"/><circle cx="8" cy="12.5" r=".8"/></svg></button></div>
+<template data-if="t.menuOpen"><div class="gl-im"><button type="button" onClick="{{t.rename}}">Rename</button><button type="button" onClick="{{t.send}}">Send</button><button type="button" class="btn-d" onClick="{{t.del}}">Delete</button></div></template>
+</template>
+<template data-if="t.renaming"><div class="foot gl-foot"><input class="field" aria-label="New name" placeholder="New name" maxlength="64" value="{{t.t}}" list="gl-sug" onInput="{{t.type}}"><button type="button" class="btn btn-p" onClick="{{t.save}}">Rename</button><button type="button" class="btn" onClick="{{t.cancel}}">Cancel</button></div></template>
+</template>
+</div></template>
+
+<template data-if="vHistory"><div class="gl-hl">
+<div class="gl-bar"><button type="button" class="btn" onClick="{{menuTags}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M13 8H3m4-4.5L2.5 8 7 12.5"/></svg>Back to tags</button><button type="button" class="btn" onClick="{{noop}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5V5h-2.5"/></svg>Refresh</button></div>
+<template data-if="histNote"><p class="empty">{{histNote}}</p></template>
+<template data-for="hist" data-as="h"><div class="row"><span class="gl-ab"><span>{{h.line}}</span><span class="meta">{{h.when}}</span></span><template data-if="h.back"><button type="button" class="btn" onClick="{{noop}}">Put back</button></template></div></template>
+</div></template>
+
+<template data-if="vSlides"><div class="{{bodyCls}}">
+<template data-if="wideFull"><div class="col gl-side">
+<template data-if="searchShown"><div class="gl-q"><input class="field" type="search" placeholder="Search slides" aria-label="Search slides by name" value="{{q}}" onInput="{{onSearch}}"></div></template>
+<template data-if="ready"><div class="gl-pad"><div class="sec-h">Open now</div></div></template>
+<ul class="gl-cards"><template data-for="curList" data-as="c"><li><button type="button" class="gl-card" title="{{c.scan}}" aria-current="true"><span class="gl-th" style="background: {{c.bg}}"></span><span class="gl-ab"><span class="gl-nm">{{c.nm}}</span><template data-if="c.showId"><span class="meta">{{c.id}}</span></template><template data-for="c.lines" data-as="l"><span class="gl-ln">{{l.t}}</span></template><span class="gl-ln">{{c.collText}}</span><template data-if="c.liveText"><span class="gl-ln gl-live">{{c.liveText}}</span></template><template data-if="c.pplText"><span class="gl-ln gl-live">{{c.pplText}}</span></template><template data-if="c.hasTags"><span class="gl-tags" aria-label="{{c.tagLabel}}"><template data-for="c.tagList" data-as="g"><span class="gl-tag">{{g.t}}</span></template></span></template></span></button></li></template></ul>
+</div></template>
+<div class="col gl-main">
+<template data-if="statusText"><div class="gl-st">{{statusText}}</div></template>
+<template data-if="searchInMain"><div class="gl-q"><input class="field" type="search" placeholder="Search slides" aria-label="Search slides by name" value="{{q}}" onInput="{{onSearch}}"></div></template>
+<template data-if="showSent"><div class="gl-sent"><p>{{sentText}}</p><template data-if="canTag"><button type="button" class="btn" onClick="{{noop}}">Tag them again</button></template><button type="button" class="btn" onClick="{{clearAll}}">Show all slides</button></div></template>
+<template data-if="note"><p class="empty">{{note}}</p></template>
+<template data-if="noMatch"><div class="empty"><p>No slides match.</p><button type="button" class="btn" onClick="{{clearAll}}">Clear search and filters</button></div></template>
+<template data-if="showCards"><ul class="gl-cards"><template data-for="items" data-as="c"><li><button type="button" class="gl-card{{c.cls}}" title="{{c.scan}}" aria-current="{{c.curA}}" onClick="{{c.open}}"><span class="gl-th" style="background: {{c.bg}}"></span><span class="gl-ab"><span class="gl-nm">{{c.nm}}</span><template data-if="c.showId"><span class="meta">{{c.id}}</span></template><template data-for="c.lines" data-as="l"><span class="gl-ln">{{l.t}}</span></template><span class="gl-ln">{{c.collText}}</span><template data-if="c.liveText"><span class="gl-ln gl-live">{{c.liveText}}</span></template><template data-if="c.pplText"><span class="gl-ln gl-live">{{c.pplText}}</span></template><template data-if="c.hasTags"><span class="gl-tags" aria-label="{{c.tagLabel}}"><template data-for="c.tagList" data-as="g"><span class="gl-tag">{{g.t}}</span></template></span></template><template data-if="c.isCur"><span class="gl-ln gl-now">Open now</span></template></span></button></li></template></ul></template>
+<template data-if="showStrip"><div class="gl-strip {{stripCls}}">
+<ul class="gl-sl"><template data-for="items" data-as="c"><li><button type="button" class="gl-tile{{c.cls}}" title="{{c.tip}}" aria-label="{{c.label}}" aria-current="{{c.curA}}" onClick="{{c.open}}"><span class="gl-th" style="background: {{c.bg}}"></span><span class="nm">{{c.nm}}</span></button></li></template></ul>
+<div class="gl-rib">
+<button type="button" class="ib {{prevCls}}" aria-label="{{prevLabel}}" aria-disabled="{{prevDis}}" onClick="{{goPrev}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m10 3.5-4.5 4.5 4.5 4.5"/></svg></button>
+<span class="meta">{{ribText}}</span>
+<button type="button" class="ib {{nextCls}}" aria-label="{{nextLabel}}" aria-disabled="{{nextDis}}" onClick="{{goNext}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m6 3.5 4.5 4.5-4.5 4.5"/></svg></button>
+</div>
+</div></template>
+</div>
+</div></template>
+</div>
+<datalist id="gl-sug"><template data-for="tagNames" data-as="o"><option value="{{o.t}}"></option></template></datalist>
+
+<template data-if="showPick"><div class="foot gl-foot" role="toolbar" aria-label="Picked slides">
+<span class="meta">{{pickText}}</span>
+<template data-if="hasPicked"><input class="field" aria-label="Tag them" placeholder="Tag them" maxlength="64" list="gl-sug"><button type="button" class="btn btn-p" onClick="{{noop}}">Add tag</button></template>
+<template data-if="hasOn"><select class="field" aria-label="Take a tag off the picked slides"><option value="">Take off…</option><template data-for="onTags" data-as="o"><option value="{{o.t}}">{{o.label}}</option></template></select></template>
+<button type="button" class="btn" onClick="{{stopPick}}">Done</button>
+</div></template>
+<template data-if="showPager"><div class="foot gl-foot"><span class="meta" style="margin-right:auto">{{pagerText}}</span><button type="button" class="ib gl-off" aria-label="Previous page" aria-disabled="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m10 3.5-4.5 4.5 4.5 4.5"/></svg></button><button type="button" class="ib gl-off" aria-label="Next page" aria-disabled="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m6 3.5 4.5 4.5-4.5 4.5"/></svg></button></div></template>
+</section>
+<template data-if="isShared"><div class="ghost"><div class="ph"><span class="ph-t">{{ghostB}}</span></div></div></template>
+</div>
+<template data-if="flyOpen"><section class="fly {{flyClass}}" aria-label="Filters">
+<div class="ph"><span class="ph-t">Filters</span><button type="button" class="ib" aria-label="Close filters" onClick="{{closeFly}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div>
+<div class="pb">
+<div class="sec"><div class="sec-h">Tags</div>
+<template data-if="tagsOk"><div class="gl-ch"><template data-for="fTags" data-as="c"><button type="button" class="chip {{c.cls}}" aria-pressed="{{c.pr}}" onClick="{{c.tap}}">{{c.label}} <span class="num">{{c.n}}</span></button></template></div></template>
+<template data-if="tagsNote"><div class="meta">{{tagsNote}}</div></template>
+</div>
+<div class="sec"><div class="sec-h">Kind</div><div class="gl-ch"><template data-for="fKinds" data-as="c"><button type="button" class="chip {{c.cls}}" aria-pressed="{{c.pr}}" onClick="{{c.tap}}">{{c.label}} <span class="num">{{c.n}}</span></button></template></div></div>
+<div class="sec"><div class="sec-h">Z-stack</div><div class="gl-ch"><template data-for="fStack" data-as="c"><button type="button" class="chip {{c.cls}}" aria-pressed="{{c.pr}}" onClick="{{c.tap}}">{{c.label}}</button></template></div></div>
+<div class="sec"><div class="sec-h">Objective</div><div class="gl-ch"><template data-for="fObj" data-as="c"><button type="button" class="chip {{c.cls}}" aria-pressed="{{c.pr}}" onClick="{{c.tap}}">{{c.label}} <span class="num">{{c.n}}</span></button></template></div></div>
+<div class="sec"><div class="sec-h">Channel</div><div class="gl-ch"><template data-for="fCh" data-as="c"><button type="button" class="chip {{c.cls}}" aria-pressed="{{c.pr}}" onClick="{{c.tap}}">{{c.label}} <span class="num">{{c.n}}</span></button></template></div></div>
+<div class="sec"><div class="sec-h">Collections</div>
+<template data-if="collOk"><div class="gl-ch"><template data-for="fColl" data-as="c"><button type="button" class="chip {{c.cls}}" aria-pressed="{{c.pr}}" onClick="{{c.tap}}">{{c.label}}</button></template></div></template>
+<template data-if="storeDown"><div class="meta">Couldn't load collections.</div></template>
+</div>
+<div class="sec"><div class="sec-h">People on it now</div><div class="gl-ch"><template data-for="fPpl" data-as="c"><button type="button" class="chip {{c.cls}}" aria-pressed="{{c.pr}}" onClick="{{c.tap}}">{{c.label}}</button></template></div></div>
+</div>
+<div class="foot"><button type="button" class="btn" onClick="{{clearFilters}}">{{clearText}}</button><button type="button" class="btn btn-p" style="margin-left:auto" onClick="{{closeFly}}">Done</button></div>
+</section></template>
+<template data-if="hasDlg"><div class="gl-dbg"><div class="gl-dlg" role="dialog" aria-modal="true" aria-labelledby="gl-dt"><h2 id="gl-dt">{{dlgTitle}}</h2><p>{{dlgMsg}}</p><div style="display:flex;gap:8px"><template data-for="dlgActs" data-as="a"><button type="button" class="btn {{a.cls}}" onClick="{{a.go}}">{{a.label}}</button></template></div></div></div></template>
+<nav class="tb" aria-label="Tools">
+<button type="button" class="tb-b" aria-label="Annotations" title="Annotations"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3 13l1-3.5L11 2.5l2.5 2.5L6.5 12z"/></svg></button>
+<button type="button" class="tb-b" aria-label="Cell Count" title="Cell Count"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="5" cy="5" r="1.5"/><circle cx="11" cy="6" r="1.5"/><circle cx="7" cy="11" r="1.5"/></svg></button>
+<button type="button" class="tb-b" aria-label="Rotate" title="Rotate"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5V5h-2.5"/></svg></button>
+<button type="button" class="tb-b" aria-label="Depth" title="Depth"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M8 2.5 14 6 8 9.5 2 6z"/><path d="m2 9.5 6 3.5 6-3.5"/></svg></button>
+<button type="button" class="tb-b" aria-label="Ruler" title="Ruler"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M2 11 11 2l3 3-9 9z"/><path d="m5 8 1.5 1.5M7.5 5.5 9 7"/></svg></button>
+<button type="button" class="tb-b" aria-label="Adjustments" title="Adjustments"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h10"/><circle cx="6" cy="4" r="1.3"/><circle cx="10" cy="8" r="1.3"/><circle cx="5" cy="12" r="1.3"/></svg></button>
+<button type="button" class="tb-b" aria-label="Collaboration" title="Collaboration"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="6" cy="6" r="2.2"/><path d="M2 13c0-2.2 1.8-3.5 4-3.5s4 1.3 4 3.5"/><circle cx="11.5" cy="5.5" r="1.8"/><path d="M11 9.5c1.8 0 3 1.2 3 3"/></svg></button>
+<button type="button" class="tb-b" aria-label="Collections" title="Collections"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M2 4.5h4l1.5 1.5H14v7H2z"/></svg></button>
+<button type="button" class="tb-b" aria-label="Messages" title="Messages"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M2.5 3.5h11v7H7l-3 2.5v-2.5H2.5z"/></svg></button>
+<button type="button" class="tb-b on" aria-label="Gallery" title="Gallery" aria-pressed="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg></button>
+<button type="button" class="tb-b" aria-label="User" title="User" style="margin-left:auto"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c0-2.8 2.2-4.5 5-4.5s5 1.7 5 4.5"/></svg></button>
+</nav>
+</div>
+</div>
+</template>
+<script>
+const T=(id,name,bg,px,zoom,mm,kt,kind,ch,file,obj,z,coll,live,ppl,tags,scan)=>({id,name,bg,px,zoom,mm,kt,kind,ch,file,obj,z,coll,live,ppl,tags,scan});
+const X40='Max zoom x40 · 0.25 µm/px', BF='Brightfield', AP='Aperio GT 450 · x40 Plan Apo';
+const SL=[
+T('Breast_HE_014.svs','Breast core, case 14','#efd3dd','98,304 x 76,800 px',X40,'24.6 x 19.2 mm',BF,'b',[],'9 zoom levels · 1.8 GB',40,false,3,1,2,['Teaching set A','Tumour margin'],AP),
+T('Breast_HE_015.svs','','#ead0e0','92,160 x 71,680 px',X40,'23.0 x 17.9 mm',BF,'b',[],'9 zoom levels · 1.6 GB',40,false,1,0,0,['Teaching set A'],AP),
+T('Lung_TMA_03.svs','Lung TMA, block 3','#e6cbd8','61,440 x 49,152 px','Max zoom x20 · 0.50 µm/px','30.7 x 24.6 mm',BF,'b',[],'8 zoom levels · 720 MB',20,false,2,0,1,['Needs review'],'Aperio AT2 · x20 Plan Apo'),
+T('Colon_IHC_Ki67_07.svs','','#e9e0cf','81,920 x 65,536 px',X40,'20.5 x 16.4 mm',BF,'b',[],'9 zoom levels · 1.2 GB',40,false,0,0,0,['Tumour margin'],AP),
+T('Kidney_PAS_02.ndpi','','#ecd6e4','65,536 x 40,960 px','Max zoom x20 · 0.46 µm/px','30.1 x 18.8 mm',BF,'b',[],'8 zoom levels · 540 MB',20,false,1,0,0,[],'Hamamatsu S360'),
+T('Tonsil_IF_01.tif','Tonsil, 3-channel IF','#1d2340','40,960 x 32,768 px','Max zoom x20 · 0.33 µm/px','13.5 x 10.8 mm','Fluorescence · DAPI, FITC, TRITC','f',['DAPI','FITC','TRITC'],'7 zoom levels · 2.4 GB',20,true,0,0,0,['Needs review'],'Zeiss Axioscan 7'),
+T('Liver_IF_04.tif','','#1a2a2c','36,864 x 28,672 px','Max zoom x40 · 0.17 µm/px','6.3 x 4.9 mm','Fluorescence · DAPI, FITC','f',['DAPI','FITC'],'7 zoom levels · 1.1 GB',40,false,1,1,1,[],'Zeiss Axioscan 7'),
+T('Skin_HE_22.svs','Skin punch, melanoma query','#f1d8e2','52,224 x 40,960 px',X40,'13.1 x 10.2 mm',BF,'b',[],'8 zoom levels · 610 MB',40,true,2,0,0,['Teaching set A','Tumour margin'],AP),
+T('Lymph_node_HE_09.svs','','#eccfdc','87,040 x 69,632 px',X40,'21.8 x 17.4 mm',BF,'b',[],'9 zoom levels · 1.4 GB',40,false,0,0,0,['Teaching set A'],AP),
+T('Scan_0412.tiff','','#dcd8d4','24,576 x 18,432 px','','','','n',[],'6 zoom levels · 210 MB',null,false,0,0,0,[],''),
+];
+const SENT=['Breast_HE_015.svs','Skin_HE_22.svs','Lymph_node_HE_09.svs','Breast_HE_031.svs'];
+const TAGS=['Needs review','Teaching set A','Tumour margin'];
+const HIST=[['Dr A. Patel tagged slides with Needs review, 2 slides','14 Dec 2026, 10:42',0],['J. Okafor deleted Teaching set B, 4 slides','13 Dec 2026, 16:05',1],['Dr A. Patel renamed Margins and Tumour margin','12 Dec 2026, 09:18',1],['M. Chen took off Teaching set A, 1 slide','11 Dec 2026, 14:51',1],['J. Okafor tagged slides with Teaching set A, 5 slides','10 Dec 2026, 11:30',0]];
+const DEMOS=[['normal','Normal'],['loading','Loading'],['error','Tile server down'],['empty','No slides, no tags'],['nomatch','No matches'],['sent','Sent tag, gone'],['sentNone','Sent tag, none here'],['guest','Guest'],['tagsErr','Tags failed'],['storeDown','Store down'],['move','Move warning']];
+const KL={b:'Brightfield',f:'Fluorescence',n:'Not stated'};
+const F0={tags:[],kinds:[],stacks:'any',obj:[],ch:[],coll:'any',ppl:'any'};
+const pl=(n,a,b)=>n+' '+(n===1?a:b);
+class Component extends Demo {
+renderVals() {
+const s = this.state || {};
+const theme = s.theme || this.props.theme || 'dark';
+const dock = s.dock || this.props.dock || 'float';
+const docks = [['float','Floating'],['right','Docked right'],['bottom','Docked bottom'],['sright','Shared right'],['sbottom','Shared bottom']]
+.map(([id,label]) => ({ label, on: id === dock ? 'on' : '', pick: () => this.setState({ dock: id, menu: false }) }));
+const isWide = dock === 'bottom' || dock === 'sbottom';
+const isCompact = dock === 'sright' || dock === 'sbottom';
+const set = o => this.setState(o);
+const demo = s.demo || 'normal';
+const docked = dock !== 'float';
+const tStat = demo === 'guest' ? 'guest' : demo === 'tagsErr' ? 'error' : 'ready';
+const canTag = !docked && tStat === 'ready';
+let view = s.view || 'slides';
+if (!canTag) view = 'slides';
+const cards = s.cards !== false;
+const flyOpen = !!s.fly;
+const f = Object.assign({}, F0, s.f || {});
+const sent = demo === 'sent', sentNone = demo === 'sentNone';
+const q = demo === 'nomatch' ? 'Prostate' : (s.q || '');
+const yn = (v, b) => v === 'any' || (v === 'yes') === b;
+const has = (a, v) => !a.length || a.includes(v);
+const cur = s.cur || 'Lung_TMA_03.svs';
+const loading = demo === 'loading', failed = demo === 'error';
+const all = demo === 'empty' || loading || failed ? [] : SL;
+let shown = (sent ? SL.filter(x => SENT.includes(x.id)) : all).filter(x => (x.name + ' ' + x.id).toLowerCase().includes(q.toLowerCase())
+&& (sent || !f.tags.length || f.tags.some(t => x.tags.includes(t))) && has(f.kinds, x.kind) && yn(f.stacks, x.z) && has(f.obj, x.obj)
+&& (!f.ch.length || f.ch.some(c => x.ch.includes(c))) && yn(f.coll, x.coll > 0) && yn(f.ppl, x.ppl + x.live > 0));
+if (sentNone) shown = [];
+const fCount = f.tags.length + f.kinds.length + (f.stacks !== 'any') + f.obj.length + f.ch.length + (f.coll !== 'any') + (f.ppl !== 'any') + (sent || sentNone ? 1 : 0);
+const filtered = !!q || fCount > 0;
+const ready = all.length > 0;
+let note = '';
+if (loading) note = 'Loading slides…';
+else if (failed) note = "Couldn't reach the tile server.";
+else if (!all.length) note = 'The tile server has no slides.';
+else if (sentNone) note = 'None of the Teaching set B slides are on this tile server.';
+const noMatch = !note && shown.length === 0;
+const ok = !note && !noMatch;
+const idx = shown.findIndex(x => x.id === cur);
+const ai = all.findIndex(x => x.id === cur);
+const statusText = !ready || docked || view !== 'slides' ? '' : filtered ? (idx < 0 ? shown.length + ' showing' : (idx + 1) + ' of ' + shown.length) + ' · ' + all.length + ' in all' : (ai < 0 ? pl(all.length, 'slide', 'slides') : (ai + 1) + ' of ' + all.length);
+const picking = canTag && !!s.picking, picked = s.picked || [];
+const ask = c => set({ confirm: c, menu: false, tm: null });
+const go = id => set({ cur: id, confirm: null });
+const open = x => () => {
+if (picking) { set({ picked: picked.includes(x.id) ? picked.filter(i => i !== x.id) : picked.concat(x.id) }); return; }
+if (x.id === cur) return;
+if (demo === 'move') ask({ k: 'move', id: x.id }); else go(x.id);
+};
+const storeDown = demo === 'storeDown';
+const item = x => {
+const isCur = x.id === cur, pk = picking && picked.includes(x.id), nm = x.name || x.id;
+return { ...x, nm, showId: !!x.name, isCur, curA: isCur ? 'true' : 'false',
+lines: [x.px, x.zoom, x.mm, x.kt, x.file].filter(Boolean).map(t => ({ t })),
+collText: storeDown ? "Couldn't load collections" : x.coll ? pl(x.coll, 'collection', 'collections') : 'No collections yet',
+liveText: x.live ? pl(x.live, 'live session', 'live sessions') : '', pplText: x.ppl ? pl(x.ppl, 'person', 'people') + ' here now' : '',
+hasTags: x.tags.length > 0, tagList: x.tags.map(t => ({ t })), tagLabel: 'Tags: ' + x.tags.join(', '),
+cls: (isCur ? ' cur' : '') + (x.live + x.ppl > 0 ? ' live' : '') + (pk ? ' pk' : ''),
+label: picking ? (pk ? nm + ', picked' : 'Pick ' + nm) : isCur ? nm + ', open now' : 'Open ' + nm,
+tip: [nm, x.px, x.zoom, x.tags.join(', ')].filter(Boolean).join('\n'), open: open(x) };
+};
+const prevS = idx < 0 ? null : shown[idx - 1] || null, nextS = idx < 0 ? shown[0] || null : shown[idx + 1] || null;
+const nameOf = x => x.name || x.id;
+const tog = (k, v) => () => { const a = f[k]; set({ f: { ...f, [k]: a.includes(v) ? a.filter(i => i !== v) : a.concat(v) } }); };
+const cnt = (k, v) => SL.filter(x => k === 'tags' ? x.tags.includes(v) : k === 'ch' ? x.ch.includes(v) : x[k === 'kinds' ? 'kind' : k] === v).length;
+const chips = (k, vals, lab) => vals.map(v => ({ label: lab ? lab(v) : v, n: cnt(k, v), cls: f[k].includes(v) ? 'on' : '', pr: f[k].includes(v) ? 'true' : 'false', tap: tog(k, v) }));
+const either = (k, ch) => ch.map(([v, l]) => ({ label: l, cls: f[k] === v ? 'on' : '', pr: f[k] === v ? 'true' : 'false', tap: () => set({ f: { ...f, [k]: v } }) }));
+const YN = [['any', 'Any'], ['yes', 'Yes'], ['no', 'No']];
+const tagsNote = tStat === 'guest' ? 'Sign in to use tags.' : tStat === 'error' ? "Couldn't load the tags." : '';
+const tagRows = demo === 'empty' ? [] : TAGS.map(t => {
+const n = cnt('tags', t) + (t === 'Tumour margin' ? 1 : 0), renaming = s.rn === t;
+return { t, plain: !renaming, renaming, menuOpen: s.tm === t, kCls: s.tm === t ? 'on' : '', kA: s.tm === t ? 'true' : 'false',
+meta: pl(n, 'slide', 'slides') + (t === 'Tumour margin' ? ' · 1 not on this server' : ''),
+showLabel: 'Show slides tagged ' + t, kLabel: 'More for ' + t,
+show: () => set({ view: 'slides', f: { ...F0, tags: [t] }, q: '' }),
+kebab: () => set({ tm: s.tm === t ? null : t }),
+rename: () => { this.rv = t; set({ rn: t, tm: null }); },
+cancel: () => set({ rn: null }), type: e => { this.rv = e.target.value; },
+save: () => { const v = (this.rv || t).trim(), into = TAGS.find(o => o !== t && o.toLowerCase() === v.toLowerCase()); if (into) ask({ k: 'merge', from: t, into }); else set({ rn: null }); },
+send: () => set({ tm: null }), del: () => ask({ k: 'del', t, n }) };
+});
+const c = s.confirm, close = () => set({ confirm: null });
+let dlg = null;
+if (c && c.k === 'move') dlg = { title: 'Go to slide ' + c.id + '?', msg: 'Your unsaved annotation is lost. You can rejoin Tumour board review from its slide.', a: [{ label: 'Go to it', cls: 'btn-p', go: () => go(c.id) }, { label: 'Stay here', cls: '', go: close }] };
+if (c && c.k === 'merge') dlg = { title: 'Merge ' + c.from + ' into ' + c.into + '?', msg: c.from + ' slides become ' + c.into + '. Can be put back.', a: [{ label: 'Merge', cls: 'btn-p', go: () => set({ confirm: null, rn: null }) }, { label: 'Cancel', cls: '', go: close }] };
+if (c && c.k === 'del') dlg = { title: 'Delete ' + c.t + '?', msg: 'Comes off ' + pl(c.n, 'slide', 'slides') + ' for everyone. Can be put back.', a: [{ label: 'Delete tag', cls: 'btn-d', go: close }, { label: 'Cancel', cls: '', go: close }] };
+const onTags = TAGS.map(t => ({ t, n: SL.filter(x => picked.includes(x.id) && x.tags.includes(t)).length })).filter(o => o.n).map(o => ({ t: o.t, label: o.t + ' (' + o.n + ')' }));
+const searchOn = s.searchOn === undefined ? !isCompact : s.searchOn;
+const vSlides = view === 'slides';
+const wideFull = isWide && !isCompact;
+const curS = SL.find(x => x.id === cur);
+return {
+themeClass: 't-' + theme,
+darkOn: theme === 'dark' ? 'on' : '', lightOn: theme === 'light' ? 'on' : '',
+setDark: () => this.setState({ theme: 'dark' }), setLight: () => this.setState({ theme: 'light' }),
+docks, dockClass: 'd-' + dock,
+isShared: isCompact, isCompact, isFull: !isCompact,
+isWide, isTall: !isWide,
+tallFull: !isWide && !isCompact, tallCompact: !isWide && isCompact,
+wideFull, wideCompact: isWide && isCompact,
+ghostA: 'Collections', ghostB: 'Messages',
+demos: DEMOS.map(([id, label]) => ({ id, label })),
+pickDemo: e => set({ demo: e.target.value, view: 'slides', picking: false, picked: [], confirm: null, f: F0, q: '', menu: false }),
+noop: () => {},
+ready, cntText: String(shown.length), canTag, storeDown, collOk: !storeDown,
+searchCls: searchOn ? 'on' : '', searchOnA: searchOn ? 'true' : 'false', toggleSearch: () => set({ searchOn: !searchOn, view: 'slides' }),
+filterCls: flyOpen ? 'on' : '', filterOnA: flyOpen ? 'true' : 'false', fCount, filterLabel: fCount ? 'Filter slides, ' + fCount + ' on' : 'Filter slides',
+toggleFilter: () => set({ fly: !flyOpen, menu: false }), flyOpen, flyClass: 'fly-' + dock, closeFly: () => set({ fly: false }),
+menuOpen: canTag && !!s.menu, menuCls: s.menu ? 'on' : '', menuA: s.menu ? 'true' : 'false', toggleMenu: () => set({ menu: !s.menu }),
+selectText: picking ? 'Stop selecting' : 'Select slides',
+menuSelect: () => set({ picking: !picking, picked: [], menu: false, view: 'slides' }),
+menuTags: () => set({ view: 'tags', menu: false, picking: false, picked: [] }), menuHist: () => set({ view: 'history', menu: false, picking: false, picked: [] }),
+backSlides: () => set({ view: 'slides' }),
+cardsOn: cards ? 'on' : '', stripOn: cards ? '' : 'on', cardsA: cards ? 'true' : 'false', stripA: cards ? 'false' : 'true',
+setCards: () => set({ cards: true }), setStrip: () => set({ cards: false }),
+vTags: view === 'tags', vHistory: view === 'history', vSlides,
+fTags: chips('tags', TAGS), tagsOk: !tagsNote, tagsNote,
+fKinds: chips('kinds', ['b', 'f', 'n'], v => KL[v]), fStack: either('stacks', [['any', 'Any'], ['yes', 'Z-stacks'], ['no', 'Flat']]),
+fObj: chips('obj', [20, 40], v => 'x' + v), fCh: chips('ch', ['DAPI', 'FITC', 'TRITC']), fColl: either('coll', YN), fPpl: either('ppl', YN),
+clearText: fCount ? 'Clear filters (' + fCount + ')' : 'Clear filters', clearFilters: () => set({ f: F0 }),
+tagRows, noTags: !tagRows.length, tagNames: TAGS.map(t => ({ t })),
+histNote: demo === 'loading' ? 'Loading…' : demo === 'error' ? "Couldn't load the tag history." : demo === 'empty' ? 'No tag changes yet.' : '',
+hist: ['loading', 'error', 'empty'].includes(demo) ? [] : HIST.map(([line, when, back]) => ({ line, when, back: !!back })),
+bodyCls: wideFull ? 'cols' : 'gl-fill',
+searchShown: searchOn && ready, searchInMain: searchOn && ready && !wideFull, q, onSearch: e => set({ q: e.target.value }),
+curList: ready && curS ? [item(curS)] : [],
+statusText, showSent: sent,
+sentText: 'Teaching set B is gone. Showing the 4 slides that had it (1 not on this server).',
+clearAll: () => set({ demo: 'normal', q: '', f: F0 }),
+note, noMatch, items: ok ? shown.map(item) : [],
+showCards: ok && cards, showStrip: ok && !cards, stripCls: isWide ? 'h' : 'v',
+ribText: idx < 0 ? pl(shown.length, 'slide', 'slides') : (idx + 1) + ' of ' + shown.length,
+prevCls: prevS ? '' : 'gl-off', prevDis: prevS ? 'false' : 'true', prevLabel: prevS ? 'Previous slide, ' + nameOf(prevS) : 'Previous slide', goPrev: () => prevS && open(prevS)(),
+nextCls: nextS ? '' : 'gl-off', nextDis: nextS ? 'false' : 'true', nextLabel: nextS ? 'Next slide, ' + nameOf(nextS) : 'Next slide', goNext: () => nextS && open(nextS)(),
+showPick: picking && vSlides && ok, pickText: picked.length ? pl(picked.length, 'slide', 'slides') + ' picked' : 'Pick slides to tag', hasPicked: picked.length > 0,
+hasOn: onTags.length > 0, onTags, stopPick: () => set({ picking: false, picked: [] }),
+showPager: (ok && cards && vSlides && !picking) || view === 'history', pagerText: view === 'history' ? (demo === 'normal' ? '1-5 of 5' : '') : '1-' + shown.length + ' of ' + shown.length,
+hasDlg: !!dlg, dlgTitle: dlg ? dlg.title : '', dlgMsg: dlg ? dlg.msg : '', dlgActs: dlg ? dlg.a : [],
+};
+}
+}
+run(Component);
+</script>
+</body>
+</html>

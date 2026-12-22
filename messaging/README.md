@@ -58,7 +58,7 @@ interface Message {
 	id: string;
 	conversationId: string;
 	fromUserId: string;
-	// Their name when they sent it.
+	// Their name. Changes on old messages too if they change it - see KnownNames.
 	fromName: string;
 	body: string;
 	sent: string;

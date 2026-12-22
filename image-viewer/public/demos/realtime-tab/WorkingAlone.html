@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" data-width="380">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RealTime - working alone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Source Sans 3','Source Sans Pro',sans-serif}
+button{font-family:inherit;cursor:pointer}
+</style>
+<script src="../runner.js"></script>
+</head>
+<body>
+<div style="width: 380px; height: 600px; box-sizing: border-box; padding: 40px 50px; background: #ebe8e4; font-size: 14px">
+  <div style="width: 20em; background: #262626; border-radius: 8px; color: #ffffff; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 6px 24px rgba(0,0,0,0.25)">
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.6em 0.8em; border-bottom: 1px solid rgba(255,255,255,0.08)">
+      <span style="font-weight: 600">RealTime</span>
+      <button type="button" aria-label="Close" style="padding: 0; color: #c7c4c4; background: none; border: none; font-size: 1em">×</button>
+    </div>
+    <div style="padding: 0.8em; display: flex; flex-direction: column; gap: 1.1em">
+
+      <div style="display: flex; flex-direction: column; gap: 0.5em">
+        <span style="font-size: 0.72em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #a8a5a5">Work together</span>
+        <p style="margin: 0; font-size: 0.85em; line-height: 1.45; color: #c7c4c4">Start a session to work on this slide with other people. You'll get an invite link to send them - nobody can join without it.</p>
+        <button type="button" style="padding: 0.6em; font-size: 0.95em; font-weight: 600; color: #76aeae; background: rgba(255,255,255,0.08); border: none; border-radius: 5px">Start a session</button>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 0.4em">
+        <span style="font-size: 0.72em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #a8a5a5">Your sessions on this slide</span>
+        <div style="display: flex; align-items: center; gap: 0.5em; padding: 0.45em 0; border-bottom: 1px solid rgba(255,255,255,0.06)">
+          <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1em">
+            <span style="font-weight: 600">Ki-67 review</span>
+            <span style="font-size: 0.78em; color: #c7c4c4">You're hosting · 3 people · 29 Sept</span>
+          </div>
+          <button type="button" style="padding: 0.35em 0.7em; font-size: 0.82em; font-weight: 600; color: #ffffff; background: rgba(255,255,255,0.08); border: none; border-radius: 5px">Rejoin</button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.5em; padding: 0.45em 0; border-bottom: 1px solid rgba(255,255,255,0.06)">
+          <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1em">
+            <span style="font-weight: 600">Teaching set</span>
+            <span style="font-size: 0.78em; color: #c7c4c4">Hosted by Alice Moore · you can view</span>
+          </div>
+          <button type="button" style="padding: 0.35em 0.7em; font-size: 0.82em; font-weight: 600; color: #ffffff; background: rgba(255,255,255,0.08); border: none; border-radius: 5px">Rejoin</button>
+        </div>
+        <p style="margin: 0.2em 0 0; font-size: 0.78em; color: #a8a5a5">Anything you add on your own stays in your own collection.</p>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 0.45em; padding-top: 0.8em; border-top: 1px solid rgba(255,255,255,0.08)">
+        <span style="font-size: 0.85em; color: #c7c4c4">Signed in as <strong style="color: #ffffff; font-weight: 600">Ewan MacKerracher</strong></span>
+        <div style="display: flex; gap: 0.4em">
+          <button type="button" style="flex-grow: 1; padding: 0.4em; font-size: 0.85em; font-weight: 600; color: #ffffff; background: rgba(255,255,255,0.08); border: none; border-radius: 5px">Switch user</button>
+          <button type="button" style="flex-grow: 1; padding: 0.4em; font-size: 0.85em; font-weight: 600; color: #ffffff; background: rgba(255,255,255,0.08); border: none; border-radius: 5px">Sign out</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+</body>
+</html>
