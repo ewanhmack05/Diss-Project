@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Realtime Hub Walkthrough</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column (~70ch) with wide tables and diagrams allowed to scroll inside their own boxes. */
+:root {
+  --bg: #f6f5f8;
+  --surface: #ffffff;
+  --fg: #1d1a24;
+  --muted: #5d5868;
+  --line: #dcd8e2;
+  --accent: #7b2d8e;      /* haematoxylin purple */
+  --accent-2: #c2416b;    /* eosin pink */
+  --code-bg: #efecf3;
+  --tag-bg: #f1e6f5;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16141b; --surface: #1f1c26; --fg: #ebe8f0; --muted: #a39db0; --line: #34303d;
+    --accent: #c98ada; --accent-2: #ec7d9f; --code-bg: #26222f; --tag-bg: #2e2438;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16141b; --surface: #1f1c26; --fg: #ebe8f0; --muted: #a39db0; --line: #34303d;
+  --accent: #c98ada; --accent-2: #ec7d9f; --code-bg: #26222f; --tag-bg: #2e2438;
+  color-scheme: dark;
+}
+
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.6; }
+.wrap { max-width: 760px; margin: 0 auto; padding-inline: 20px; padding-block: 48px 80px; display: flex; flex-direction: column; gap: 56px; }
+section { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(2rem, 6vw, 2.9rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.55rem; font-weight: 700; }
+h3 { font-size: 1.15rem; font-weight: 500; margin-top: 10px; }
+p, ul, ol { margin: 0; }
+ul, ol { padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+a { color: var(--accent); }
+strong { font-weight: 600; }
+code { font-family: var(--font-mono); font-size: 0.86em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-2); }
+.lede { font-size: 1.12rem; color: var(--muted); max-width: 62ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag { font-family: var(--font-mono); font-size: 0.78rem; background: var(--tag-bg); color: var(--accent); padding: 3px 9px; border-radius: 999px; }
+.toc { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.92rem; }
+.toc a { text-decoration: none; border-bottom: 1px solid var(--line); }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--font-mono); font-size: 0.74rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--code-bg); }
+tr:last-child td { border-bottom: none; }
+td code { white-space: nowrap; }
+.num { font-variant-numeric: tabular-nums; }
+pre.code { font-family: var(--font-mono); font-size: 0.84rem; background: var(--code-bg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; margin: 0; line-height: 1.5; }
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; overflow-x: auto; }
+.diagram svg { display: block; margin: 0 auto; }
+.note { border-left: 3px solid var(--accent-2); padding: 4px 0 4px 14px; color: var(--muted); }
+.steps { counter-reset: s; list-style: none; padding: 0; gap: 10px; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: 10px; }
+.steps li::before { content: counter(s); font-family: var(--font-mono); font-size: 0.8rem; color: var(--accent); background: var(--tag-bg); border-radius: 50%; width: 24px; height: 24px; display: grid; place-items: center; margin-top: 2px; }
+.steps li > div { min-width: 0; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0; }
+dt { font-weight: 600; }
+dd { margin: 0; color: var(--muted); min-width: 0; }
+@media (max-width: 520px) { dl { grid-template-columns: 1fr; gap: 2px; } dd { margin-bottom: 10px; } }
+footer { font-size: 0.85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+<script>
+// The documentation page says which theme it's in.
+document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") ?? "";
+</script>
+</head>
+<body>
+<div class="wrap">
+
+<header style="display:flex;flex-direction:column;gap:16px">
+  <span class="eyebrow">Diss-Project · realtime-hub/</span>
+  <h1>How the realtime hub works</h1>
+  <p class="lede">The realtime hub is a small .NET service that lets several people look at and annotate the same microscope slide at the same time. It does not store anything permanently. Its job is to pass live changes between everyone viewing a slide, and to remember just enough so someone who joins late can catch up.</p>
+  <div class="meta">
+    <span class="tag">.NET 10</span><span class="tag">ASP.NET Core SignalR</span><span class="tag">Yjs (CRDT)</span><span class="tag">In memory</span><span class="tag">Port 5180</span>
+  </div>
+  <nav class="toc" aria-label="Contents">
+    <a href="#picture">Big picture</a><a href="#files">Files</a><a href="#rooms">Rooms</a><a href="#traffic">Five kinds of traffic</a><a href="#join">Joining</a><a href="#draw">Drawing</a><a href="#docs">Shared text</a><a href="#client">Viewer side</a><a href="#limits">Limits</a><a href="#gaps">Known gaps</a><a href="#glossary">Glossary</a>
+  </nav>
+</header>
+
+<section id="picture">
+  <span class="eyebrow">1 · Big picture</span>
+  <h2>Where it sits</h2>
+  <p>The project is split into separate services. The image viewer (React + OpenLayers) talks to three of them:</p>
+  <ul>
+    <li><strong>tiler</strong> serves image tiles for the slide. Stateless, cached, and it has nothing to do with realtime.</li>
+    <li><strong>annotation-store</strong> is the database-backed REST API. It is the <em>source of truth</em>: every annotation and cell count is saved here.</li>
+    <li><strong>realtime-hub</strong> holds an open WebSocket to every viewer and relays live changes. If it goes down, the viewer still works, you just stop seeing other people live.</li>
+  </ul>
+  <div class="diagram">
+<svg xmlns="http://www.w3.org/2000/svg" id="hub-diagram-1" class="mermaid mermaid-flowchart" viewBox="0 0 941 266" width="100%" role="img" aria-roledescription="flowchart" data-mermaid-version="13.0.0" style="max-width:941px;--_ff:var(--mermaid-fontFamily,sans-serif);--_fs:var(--mermaid-fontSize,16px);--_mb:var(--mermaid-mainBkg,var(--code-bg));--_nb:var(--mermaid-nodeBorder,var(--accent));--_nt:var(--mermaid-nodeTextColor,var(--fg));--_sw:var(--mermaid-strokeWidth,1px);--_l:var(--mermaid-lineColor,var(--muted));--_ah:var(--mermaid-arrowheadColor,var(--_l));--_feb:var(--mermaid-flowchartEdgeLabelBackground,var(--_el));--_el:var(--mermaid-edgeLabelBackground,var(--surface));--_fel:var(--mermaid-flowchartEdgeLabelColor,color(from color(from var(--_feb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.175)*1e9,1) clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.181638)*1e9,1) 0 / 1) srgb calc(1 + -1*r + 0.015686*g) calc(1 + -1*r + 0.019608*g) calc(1 + -1*r + 0.023529*g)))" font-family="var(--_ff)" font-size="var(--_fs)"><g class="edgePaths" fill="none" stroke="var(--_l)" stroke-width="var(--_sw)" stroke-linecap="round"><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_A_H_0" data-ast="e:A&gt;H"><path d="M483.95,28L712.41,28A5,5 0 0,1 717.41,33L717.41,49.5A5,5 0 0,0 722.41,54.5L745.41,54.5" fill="none"/><path class="marker" d="M476.95,28L484.95,24L484.95,32Z" fill="var(--_ah)" stroke="none"/><path class="marker" d="M752.41,54.5L744.41,58.5L744.41,50.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_B_H_0" data-ast="e:B&gt;H"><path d="M483.95,214.96L489.95,214.96A5,5 0 0,0 494.95,209.96L494.95,205.46A5,5 0 0,1 499.95,200.46L712.41,200.46A5,5 0 0,0 717.41,195.46L717.41,75.5A5,5 0 0,1 722.41,70.5L745.41,70.5" fill="none"/><path class="marker" d="M476.95,214.96L484.95,210.96L484.95,218.96Z" fill="var(--_ah)" stroke="none"/><path class="marker" d="M752.41,70.5L744.41,74.5L744.41,66.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_A_S_0" data-ast="e:A&gt;S"><path d="M476.95,44L489.95,44A5,5 0 0,1 494.95,49L494.95,72A5,5 0 0,0 499.95,77L722.41,77A5,5 0 0,1 727.41,82L727.41,187.46A5,5 0 0,0 732.41,192.46L745.41,192.46" fill="none"/><path class="marker" d="M752.41,192.46L744.41,196.46L744.41,188.46Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_B_S_0" data-ast="e:B&gt;S"><path d="M476.95,230.96L489.95,230.96A5,5 0 0,1 494.95,235.96L494.95,240.46A5,5 0 0,0 499.95,245.46L712.41,245.46A5,5 0 0,0 717.41,240.46L717.41,213.46A5,5 0 0,1 722.41,208.46L745.41,208.46" fill="none"/><path class="marker" d="M752.41,208.46L744.41,212.46L744.41,204.46Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-dotted" data-id="L_T_A_0" data-ast="e:T&gt;A"><path d="M188,123.48L201,123.48A5,5 0 0,0 206,118.48L206,45A5,5 0 0,1 211,40L289.95,40" stroke-dasharray="2" stroke-linecap="butt" fill="none"/><path class="marker" d="M296.95,40L288.95,44L288.95,36Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-dotted" data-id="L_T_B_0" data-ast="e:T&gt;B"><path d="M188,139.48L201,139.48A5,5 0 0,1 206,144.48L206,217.96A5,5 0 0,0 211,222.96L289.95,222.96" stroke-dasharray="2" stroke-linecap="butt" fill="none"/><path class="marker" d="M296.95,222.96L288.95,226.96L288.95,218.96Z" fill="var(--_ah)" stroke="none"/></g></g><g class="edgeLabels"><g class="edgeLabel" data-id="L_A_H_0"><rect x="512.95" y="15.5" width="186.46" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="606.18" y="33.5" text-anchor="middle">WebSocket /hubs/slides</text></g><g class="edgeLabel" data-id="L_B_H_0"><rect x="512.95" y="187.96" width="186.46" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="606.18" y="205.96" text-anchor="middle">WebSocket /hubs/slides</text></g><g class="edgeLabel" data-id="L_A_S_0"><rect x="552.85" y="64.5" width="106.67" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="606.18" y="82.5" text-anchor="middle">save (HTTP)</text></g><g class="edgeLabel" data-id="L_B_S_0"><rect x="552.85" y="232.96" width="106.67" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="606.18" y="250.96" text-anchor="middle">save (HTTP)</text></g><g class="edgeLabel" data-id="L_T_A_0"><rect x="224" y="27.5" width="44.45" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="246.23" y="45.5" text-anchor="middle">tiles</text></g><g class="edgeLabel" data-id="L_T_B_0"><rect x="224" y="210.46" width="44.45" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="246.23" y="228.46" text-anchor="middle">tiles</text></g></g><g class="nodes" fill="var(--_nt)"><g class="node default" data-id="A" data-ast="n:A" transform="translate(386.95,40)"><rect x="-90" y="-32" width="180" height="64" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">Viewer A</tspan><tspan x="0" y="14">(browser tab)</tspan></text></g><g class="node default" data-id="B" data-ast="n:B" transform="translate(386.95,222.96)"><rect x="-90" y="-32" width="180" height="64" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">Viewer B</tspan><tspan x="0" y="14">(browser tab)</tspan></text></g><g class="node default" data-id="H" data-ast="n:H" transform="translate(842.41,62.5)"><rect x="-90" y="-40.5" width="180" height="81" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-11.5">realtime-hub</tspan><tspan x="0" y="5.5">SignalR, in</tspan><tspan x="0" y="22.5">memory</tspan></text></g><g class="node default" data-id="S" data-ast="n:S" transform="translate(819.91,200.46)"><path d="M-67.5,-37.82A67.5,9.64 0 0,1 67.5,-37.82L67.5,37.82A67.5,9.64 0 0,1 -67.5,37.82Z" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><path d="M-67.5,-37.82A67.5,9.64 0 0,0 67.5,-37.82" stroke="var(--_nb)" stroke-width="var(--_sw)" fill="none"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-6.68">annotation-store</tspan><tspan x="0" y="10.32">REST +</tspan><tspan x="0" y="27.32">Postgres</tspan></text></g><g class="node default" data-id="T" data-ast="n:T" transform="translate(98,131.48)"><rect x="-90" y="-32" width="180" height="64" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">tiler</tspan><tspan x="0" y="14">image tiles</tspan></text></g></g></svg>
+  </div>
+  <p class="note">The hub never talks to annotation-store. Each viewer saves its own changes over HTTP as normal, and also tells the hub so everyone else sees the change straight away. That keeps the hub simple and means it does not break when annotation-store's data model changes.</p>
+</section>
+
+<section id="files">
+  <span class="eyebrow">2 · The code</span>
+  <h2>Files and what each one does</h2>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>File</th><th>Lines</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>Program.cs</code></td><td class="num">69</td><td>Startup. Registers SignalR at <code>/hubs/slides</code>, raises the max message size to 1MB, allows any origin (CORS) so phones and other PCs on the LAN can connect, wires up OpenTelemetry, and adds three read-only HTTP endpoints for debugging.</td></tr>
+      <tr><td><code>Slides/SlideHub.cs</code></td><td class="num">190</td><td>The hub itself. Every method a browser can call lives here (<code>JoinSlide</code>, <code>UpdateViewport</code>, <code>OpenDoc</code>…). It validates input, updates the room state, then broadcasts to the right group.</td></tr>
+      <tr><td><code>Slides/SlideRooms.cs</code></td><td class="num">218</td><td>The in-memory state: which connections are in which slide, their viewports and sketches, the op counter, and the shared text documents. All access goes through one lock, so it is thread safe.</td></tr>
+      <tr><td><code>Slides/Messages.cs</code></td><td class="num">66</td><td>The wire format. C# records for every message shape, plus a JSON setting so enums go over the wire as <code>"create"</code> rather than <code>0</code>.</td></tr>
+      <tr><td><code>Tests/SlideHubTests.cs</code></td><td class="num">458</td><td>18 integration tests. They boot the real app in memory and connect real SignalR clients to it.</td></tr>
+      <tr><td><code>README.md</code></td><td class="num">117</td><td>The contract: every method, event and message shape.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>On the viewer side the matching code is <code>image-viewer/src/context/RealtimeContext.tsx</code> (the connection) and <code>image-viewer/src/components/realtime/</code> (message types, sketches and shared text fields).</p>
+</section>
+
+<section id="rooms">
+  <span class="eyebrow">3 · Core idea</span>
+  <h2>One room per slide</h2>
+  <p>Everyone looking at the same slide is in the same <strong>room</strong>. A room is created when the first person joins and thrown away when the last person leaves. Nothing survives a restart, which is fine because clients reconnect and rejoin on their own.</p>
+  <p>Inside the hub, a room is:</p>
+<pre class="code">Room
+ ├─ Participants   connectionId → Participant (name, colour, viewport, sketch)
+ ├─ Docs           docId → SharedDoc (list of Yjs updates, list of editors)
+ └─ Seq            a counter that goes up by 1 for every annotation op</pre>
+  <p>A few rules that fall out of this:</p>
+  <ul>
+    <li><strong>A participant is a connection, not a user.</strong> The same person in two tabs shows up twice. Each connection can only be in one slide at a time; joining another slide moves it.</li>
+    <li><strong>Each participant gets a colour</strong> from a fixed 10-colour palette. The hub picks the first one nobody in the room is using, and wraps round if there are more than 10 people.</li>
+    <li><strong>SignalR groups</strong> do the broadcasting. Each slide is a group called <code>slide:{slideId}</code>, and each open text document is its own smaller group <code>doc:{slideId}:{docId}</code>, so typing in one annotation's notes only goes to the people who have that annotation open.</li>
+    <li><strong>Nothing is echoed back.</strong> Every broadcast uses <code>OthersInGroup</code>, so the sender never receives its own message.</li>
+  </ul>
+</section>
+
+<section id="traffic">
+  <span class="eyebrow">4 · What goes over the wire</span>
+  <h2>Five kinds of traffic</h2>
+  <p>Not all live data is the same. Some of it is throwaway (where your screen is looking), some of it is an actual change to saved data. Each kind is handled differently on purpose.</p>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Kind</th><th>Example</th><th>Hub method</th><th>Kept on hub?</th><th>How conflicts are handled</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Presence</strong></td><td>"Guest 3f2a joined"</td><td><code>JoinSlide</code>, <code>LeaveSlide</code></td><td>Yes, while connected</td><td>None needed</td></tr>
+      <tr><td><strong>Viewport</strong></td><td>The box on the map showing where someone is looking</td><td><code>UpdateViewport</code></td><td>Latest only</td><td>Latest wins. Sent at most 10 times a second.</td></tr>
+      <tr><td><strong>Sketch</strong></td><td>A shape someone is part way through drawing, with their name next to the pen</td><td><code>UpdateSketch</code></td><td>Latest only, cleared on finish</td><td>Latest wins. Never saved.</td></tr>
+      <tr><td><strong>Annotation op</strong></td><td>Create, update or delete an annotation or cell count</td><td><code>SendAnnotationOp</code></td><td>No (just stamped with a number)</td><td>Last write wins, ordered by <code>seq</code></td></tr>
+      <tr><td><strong>Shared doc</strong></td><td>Two people typing in the same annotation's label or notes</td><td><code>OpenDoc</code>, <code>SendDocUpdate</code>, <code>CloseDoc</code></td><td>Yes, while anyone has it open</td><td>Merged character by character with Yjs</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Why two different conflict strategies? Two people dragging the same polygon at the same moment is rare, so simple "last write wins" is enough for shapes and colours. Free text is where people really do collide: if Alice and Bob both type into the notes box, last write wins would silently throw one person's words away. So text uses a CRDT (Yjs), which merges both sets of edits. Comparing the two approaches is planned as part of the evaluation.</p>
+
+  <h3>Events the hub sends back to browsers</h3>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Event</th><th>Sent when</th></tr></thead>
+    <tbody>
+      <tr><td><code>UserJoined</code></td><td>Someone joins your slide</td></tr>
+      <tr><td><code>UserLeft</code></td><td>Someone leaves, switches slide, or their connection drops</td></tr>
+      <tr><td><code>ViewportUpdated</code></td><td>Someone else pans, zooms or rotates</td></tr>
+      <tr><td><code>SketchUpdated</code></td><td>Someone else draws, or finishes (sketch is <code>null</code>)</td></tr>
+      <tr><td><code>AnnotationOp</code></td><td>Someone else creates, changes or deletes an annotation or cell count</td></tr>
+      <tr><td><code>DocUpdated</code></td><td>Another editor types in a text doc you have open</td></tr>
+      <tr><td><code>DocEditorsChanged</code></td><td>Someone opens or closes a doc you have open (drives the "also editing" list)</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="join">
+  <span class="eyebrow">5 · Walkthrough</span>
+  <h2>What happens when someone opens a slide</h2>
+  <div class="diagram">
+<svg xmlns="http://www.w3.org/2000/svg" id="hub-diagram-2" class="mermaid mermaid-sequence" viewBox="-95.28 -10 922 597" width="100%" role="img" aria-roledescription="sequence" data-mermaid-version="13.0.0" style="max-width:922px;--_ab:var(--mermaid-actorBkg,var(--code-bg));--_ar:var(--mermaid-actorBorder,var(--accent));--_sw:var(--mermaid-strokeWidth,1px);--_at:var(--mermaid-actorTextColor,var(--fg));--_alc:var(--mermaid-actorLineColor,var(--muted));--_sc:var(--mermaid-signalColor,var(--muted));--_stc:var(--mermaid-signalTextColor,var(--fg));--_nk:var(--mermaid-noteBkgColor,var(--code-bg));--_no:var(--mermaid-noteBorderColor,var(--muted));--_nx:var(--mermaid-noteTextColor,var(--fg));--_ff:var(--mermaid-fontFamily,sans-serif);--_fs:var(--mermaid-fontSize,16px)" font-family="var(--_ff)" font-size="var(--_fs)"><g class="participants"><g class="participant participant-participant" data-id="B" data-ast="p:B"><line class="actor-line" data-id="B" x1="75" y1="65" x2="75" y2="511" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="B"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="0" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="B" fill="var(--_at)" x="75" y="38" text-anchor="middle">Viewer B (new)</text></g><g class="actor-bottom" data-id="B"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="0" y="511" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="B" fill="var(--_at)" x="75" y="549" text-anchor="middle">Viewer B (new)</text></g></g><g class="participant participant-participant" data-id="H" data-ast="p:H"><line class="actor-line" data-id="H" x1="418.72" y1="65" x2="418.72" y2="511" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="H"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="343.72" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="H" fill="var(--_at)" x="418.72" y="38" text-anchor="middle">realtime-hub</text></g><g class="actor-bottom" data-id="H"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="343.72" y="511" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="H" fill="var(--_at)" x="418.72" y="549" text-anchor="middle">realtime-hub</text></g></g><g class="participant participant-participant" data-id="A" data-ast="p:A"><line class="actor-line" data-id="A" x1="680.3" y1="65" x2="680.3" y2="511" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="A"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="584.18" y="0" width="192.23" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="A" fill="var(--_at)" x="680.3" y="38" text-anchor="middle">Viewer A (already there)</text></g><g class="actor-bottom" data-id="A"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="584.18" y="511" width="192.23" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="A" fill="var(--_at)" x="680.3" y="549" text-anchor="middle">Viewer A (already there)</text></g></g></g><g class="notes"><g class="note-over" data-id="note:1" data-ast="note:1"><rect class="note" x="327.79" y="163" width="181.86" height="71" fill="var(--_nk)" stroke="var(--_no)"/><text class="noteText" data-id="note:1" fill="var(--_nx)" text-anchor="middle" xml:space="preserve"><tspan x="418.72" y="187">leave any old slide first</tspan><tspan x="418.72" y="204">create room if needed</tspan><tspan x="418.72" y="221">pick a free colour</tspan></text></g><g class="note-over" data-id="note:2" data-ast="note:2"><rect class="note" x="-45.28" y="332" width="240.55" height="71" fill="var(--_nk)" stroke="var(--_no)"/><text class="noteText" data-id="note:2" fill="var(--_nx)" text-anchor="middle" xml:space="preserve"><tspan x="75" y="356">others includes A's current</tspan><tspan x="75" y="373">viewport and sketch, so B sees</tspan><tspan x="75" y="390">A's box straight away</tspan></text></g></g><g class="messages"><g class="message" data-id="m:B&gt;H" data-ast="m:B&gt;H"><text class="messageText" data-id="m:B&gt;H" fill="var(--_stc)" x="245.36" y="98" text-anchor="middle">connect WebSocket /hubs/slides</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="76" y1="109" x2="414.72" y2="109"/><polygon class="arrowhead" points="406.82,104 416.82,109 406.82,114" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:B&gt;H#2" data-ast="m:B&gt;H#2"><text class="messageText" data-id="m:B&gt;H#2" fill="var(--_stc)" x="245.36" y="142" text-anchor="middle">JoinSlide(slideId, userId, &quot;Guest 3f2a&quot;)</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="76" y1="153" x2="414.72" y2="153"/><polygon class="arrowhead" points="406.82,148 416.82,153 406.82,158" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:H&gt;A" data-ast="m:H&gt;A"><text class="messageText" data-id="m:H&gt;A" fill="var(--_stc)" x="548.01" y="267" text-anchor="middle">UserJoined(B's participant)</text><line class="messageLine1" fill="none" stroke="var(--_sc)" stroke-width="1.5" stroke-dasharray="3, 3" x1="419.72" y1="278" x2="676.3" y2="278"/><polygon class="arrowhead" points="668.4,273 678.4,278 668.4,283" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:H&gt;B" data-ast="m:H&gt;B"><text class="messageText" data-id="m:H&gt;B" fill="var(--_stc)" x="248.36" y="311" text-anchor="middle">JoinResult { me, others, seq }</text><line class="messageLine1" fill="none" stroke="var(--_sc)" stroke-width="1.5" stroke-dasharray="3, 3" x1="417.72" y1="322" x2="79" y2="322"/><polygon class="arrowhead" points="86.9,327 76.9,322 86.9,317" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:B&gt;H#3" data-ast="m:B&gt;H#3"><text class="messageText" data-id="m:B&gt;H#3" fill="var(--_stc)" x="245.36" y="436" text-anchor="middle">UpdateViewport(B's view)</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="76" y1="447" x2="414.72" y2="447"/><polygon class="arrowhead" points="406.82,442 416.82,447 406.82,452" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:H&gt;A#2" data-ast="m:H&gt;A#2"><text class="messageText" data-id="m:H&gt;A#2" fill="var(--_stc)" x="548.01" y="480" text-anchor="middle">ViewportUpdated</text><line class="messageLine1" fill="none" stroke="var(--_sc)" stroke-width="1.5" stroke-dasharray="3, 3" x1="419.72" y1="491" x2="676.3" y2="491"/><polygon class="arrowhead" points="668.4,486 678.4,491 668.4,496" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g></g></svg>
+  </div>
+  <ol class="steps">
+    <li><div>The viewer opens a SignalR connection to <code>/hubs/slides</code>. SignalR uses WebSockets and falls back to other transports if it has to.</div></li>
+    <li><div>It calls <code>JoinSlide</code>. There is no login yet, so each tab makes up a guest id and stores it in <code>sessionStorage</code>: a reload is the same person, a second tab is a new one.</div></li>
+    <li><div>The hub adds the connection to the room and to the SignalR group, tells everyone else <code>UserJoined</code>, and returns a <code>JoinResult</code> containing you, everyone already there (with their last viewport and sketch), and the room's current <code>seq</code>.</div></li>
+    <li><div>When the connection closes (tab closed, Wi-Fi drops), SignalR calls <code>OnDisconnectedAsync</code>. The hub removes the participant, closes any text docs they had open, and tells the room <code>UserLeft</code>.</div></li>
+  </ol>
+</section>
+
+<section id="draw">
+  <span class="eyebrow">6 · Walkthrough</span>
+  <h2>What happens when someone draws an annotation</h2>
+  <div class="diagram">
+<svg xmlns="http://www.w3.org/2000/svg" id="hub-diagram-3" class="mermaid mermaid-sequence" viewBox="-50 -10 1171 672" width="100%" role="img" aria-roledescription="sequence" data-mermaid-version="13.0.0" style="max-width:1171px;--_ab:var(--mermaid-actorBkg,var(--code-bg));--_ar:var(--mermaid-actorBorder,var(--accent));--_sw:var(--mermaid-strokeWidth,1px);--_at:var(--mermaid-actorTextColor,var(--fg));--_alc:var(--mermaid-actorLineColor,var(--muted));--_sc:var(--mermaid-signalColor,var(--muted));--_stc:var(--mermaid-signalTextColor,var(--fg));--_nk:var(--mermaid-noteBkgColor,var(--code-bg));--_no:var(--mermaid-noteBorderColor,var(--muted));--_nx:var(--mermaid-noteTextColor,var(--fg));--_lbr:var(--mermaid-labelBoxBorderColor,var(--accent));--_lbb:var(--mermaid-labelBoxBkgColor,var(--code-bg));--_ltc:var(--mermaid-labelTextColor,var(--fg));--_lpt:var(--mermaid-loopTextColor,var(--fg));--_ff:var(--mermaid-fontFamily,sans-serif);--_fs:var(--mermaid-fontSize,16px)" font-family="var(--_ff)" font-size="var(--_fs)"><g class="participants"><g class="participant participant-participant" data-id="A" data-ast="p:A"><line class="actor-line" data-id="A" x1="77.43" y1="65" x2="77.43" y2="586" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="A"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="0" y="0" width="154.87" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="A" fill="var(--_at)" x="77.43" y="38" text-anchor="middle">Viewer A (drawing)</text></g><g class="actor-bottom" data-id="A"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="0" y="586" width="154.87" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="A" fill="var(--_at)" x="77.43" y="624" text-anchor="middle">Viewer A (drawing)</text></g></g><g class="participant participant-participant" data-id="H" data-ast="p:H"><line class="actor-line" data-id="H" x1="456.97" y1="65" x2="456.97" y2="586" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="H"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="381.97" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="H" fill="var(--_at)" x="456.97" y="38" text-anchor="middle">realtime-hub</text></g><g class="actor-bottom" data-id="H"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="381.97" y="586" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="H" fill="var(--_at)" x="456.97" y="624" text-anchor="middle">realtime-hub</text></g></g><g class="participant participant-participant" data-id="B" data-ast="p:B"><line class="actor-line" data-id="B" x1="795.56" y1="65" x2="795.56" y2="586" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="B"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="720.56" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="B" fill="var(--_at)" x="795.56" y="38" text-anchor="middle">Viewer B</text></g><g class="actor-bottom" data-id="B"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="720.56" y="586" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="B" fill="var(--_at)" x="795.56" y="624" text-anchor="middle">Viewer B</text></g></g><g class="participant participant-participant" data-id="S" data-ast="p:S"><line class="actor-line" data-id="S" x1="995.56" y1="65" x2="995.56" y2="586" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="S"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="920.56" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="S" fill="var(--_at)" x="995.56" y="38" text-anchor="middle">annotation-store</text></g><g class="actor-bottom" data-id="S"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="920.56" y="586" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="S" fill="var(--_at)" x="995.56" y="624" text-anchor="middle">annotation-store</text></g></g></g><g class="fragments"><g class="fragment fragment-loop" data-id="f:loop#1" data-ast="f:loop#1"><line class="loopLine" stroke="var(--_lbr)" stroke-width="2" stroke-dasharray="2, 2" x1="66.43" y1="75" x2="806.56" y2="75"/><line class="loopLine" stroke="var(--_lbr)" stroke-width="2" stroke-dasharray="2, 2" x1="806.56" y1="75" x2="806.56" y2="208"/><line class="loopLine" stroke="var(--_lbr)" stroke-width="2" stroke-dasharray="2, 2" x1="66.43" y1="208" x2="806.56" y2="208"/><line class="loopLine" stroke="var(--_lbr)" stroke-width="2" stroke-dasharray="2, 2" x1="66.43" y1="75" x2="66.43" y2="208"/><polygon class="labelBox" points="66.43,75 116.43,75 116.43,88 108.03,95 66.43,95" fill="var(--_lbb)" stroke="var(--_lbr)"/><text class="labelText" data-id="f:loop#1" fill="var(--_ltc)" x="91.43" y="90.5" text-anchor="middle">loop</text><text class="loopText" data-id="f:loop#1" fill="var(--_lpt)" x="461.5" y="92.5" text-anchor="middle">[while the mouse moves (max 10/sec)]</text></g></g><g class="notes"><g class="note-over" data-id="note:1" data-ast="note:1"><rect class="note" x="344.79" y="394" width="224.36" height="37" fill="var(--_nk)" stroke="var(--_no)"/><text class="noteText" data-id="note:1" fill="var(--_nx)" x="456.97" y="418" text-anchor="middle">stamp with seq + serverTime</text></g><g class="note-over" data-id="note:2" data-ast="note:2"><rect class="note" x="695.99" y="529" width="199.14" height="37" fill="var(--_nk)" stroke="var(--_no)"/><text class="noteText" data-id="note:2" fill="var(--_nx)" x="795.56" y="553" text-anchor="middle">applyOp adds it to B's list</text></g></g><g class="messages"><g class="message" data-id="m:A&gt;H" data-ast="m:A&gt;H"><text class="messageText" data-id="m:A&gt;H" fill="var(--_stc)" x="265.7" y="143" text-anchor="middle">UpdateSketch({ tool: &quot;annotation&quot;, data })</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="78.43" y1="154" x2="452.97" y2="154"/><polygon class="arrowhead" points="445.07,149 455.07,154 445.07,159" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:H&gt;B" data-ast="m:H&gt;B"><text class="messageText" data-id="m:H&gt;B" fill="var(--_stc)" x="624.77" y="187" text-anchor="middle">SketchUpdated (B sees the line grow)</text><line class="messageLine1" fill="none" stroke="var(--_sc)" stroke-width="1.5" stroke-dasharray="3, 3" x1="457.97" y1="198" x2="791.56" y2="198"/><polygon class="arrowhead" points="783.66,193 793.66,198 783.66,203" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:A&gt;H#2" data-ast="m:A&gt;H#2"><text class="messageText" data-id="m:A&gt;H#2" fill="var(--_stc)" x="265.7" y="241" text-anchor="middle">UpdateSketch(null)</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="78.43" y1="252" x2="452.97" y2="252"/><polygon class="arrowhead" points="445.07,247 455.07,252 445.07,257" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:H&gt;B#2" data-ast="m:H&gt;B#2"><text class="messageText" data-id="m:H&gt;B#2" fill="var(--_stc)" x="624.77" y="285" text-anchor="middle">SketchUpdated(null)</text><line class="messageLine1" fill="none" stroke="var(--_sc)" stroke-width="1.5" stroke-dasharray="3, 3" x1="457.97" y1="296" x2="791.56" y2="296"/><polygon class="arrowhead" points="783.66,291 793.66,296 783.66,301" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:A&gt;S" data-ast="m:A&gt;S"><text class="messageText" data-id="m:A&gt;S" fill="var(--_stc)" x="535" y="329" text-anchor="middle">POST /annotations</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="78.43" y1="340" x2="991.56" y2="340"/><polygon class="arrowhead" points="983.66,335 993.66,340 983.66,345" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:A&gt;H#3" data-ast="m:A&gt;H#3"><text class="messageText" data-id="m:A&gt;H#3" fill="var(--_stc)" x="265.7" y="373" text-anchor="middle">SendAnnotationOp({ kind: create, id, data })</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="78.43" y1="384" x2="452.97" y2="384"/><polygon class="arrowhead" points="445.07,379 455.07,384 445.07,389" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:H&gt;B#3" data-ast="m:H&gt;B#3"><text class="messageText" data-id="m:H&gt;B#3" fill="var(--_stc)" x="624.77" y="464" text-anchor="middle">AnnotationOp(stamped)</text><line class="messageLine1" fill="none" stroke="var(--_sc)" stroke-width="1.5" stroke-dasharray="3, 3" x1="457.97" y1="475" x2="791.56" y2="475"/><polygon class="arrowhead" points="783.66,470 793.66,475 783.66,480" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:H&gt;A" data-ast="m:H&gt;A"><text class="messageText" data-id="m:H&gt;A" fill="var(--_stc)" x="268.7" y="508" text-anchor="middle">returns stamped op</text><line class="messageLine1" fill="none" stroke="var(--_sc)" stroke-width="1.5" stroke-dasharray="3, 3" x1="455.97" y1="519" x2="81.43" y2="519"/><polygon class="arrowhead" points="89.33,524 79.33,519 89.33,514" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g></g></svg>
+  </div>
+  <p><strong>Sketches</strong> are the in-progress line. Before sending, the viewer simplifies the geometry to half a screen pixel, since a long freehand stroke can have thousands of points nobody could tell apart. The hub keeps only the latest sketch per person, so a late joiner sees a half-drawn shape too. Finishing sends <code>null</code> immediately (skipping the throttle) so the sketch and the saved shape are never on screen together.</p>
+  <p><strong>Ops</strong> are the real change. The hub checks the op has an id (and data, unless it is a delete), then <em>stamps</em> it:</p>
+<pre class="code">StampedOp { seq: 42, serverTime, connectionId, userId, op: { kind, entity, id, data } }</pre>
+  <p><code>seq</code> goes up by one for every op in the room. It lets a client notice a gap (a missed op) and put two edits to the same thing in order. The <code>data</code> is passed through without being read, so the hub does not care what an annotation looks like inside. On the receiving side, <code>applyOp</code> in <code>realtime.ts</code> adds, merges or removes the item, and ignores a create for an id it already has.</p>
+  <p class="note">The op send is fire and forget. If it gets lost, nothing breaks: the change is already saved in annotation-store, so the other person sees it next time they load the slide.</p>
+</section>
+
+<section id="docs">
+  <span class="eyebrow">7 · The interesting part</span>
+  <h2>Two people typing in the same box</h2>
+  <p>An annotation's label and notes (and a cell count's label and notes) are shared text fields. Each field is a <code>Y.Text</code> inside a Yjs document. Every keystroke produces a small binary <em>update</em>. Yjs guarantees that if everyone ends up with the same set of updates, in any order, they all end up with the same text. That property is what makes it a CRDT.</p>
+  <p>The hub does not understand Yjs at all. It stores each doc as a plain list of byte arrays and relays new ones. The doc id is something like <code>annotation:{guid}</code>.</p>
+
+  <h3>Life of a shared doc</h3>
+  <ol class="steps">
+    <li><div><strong>Open.</strong> When you open the edit form, the viewer builds a local Yjs doc from the saved values and calls <code>OpenDoc(docId, seed)</code>, where the seed is that whole doc encoded as one update.</div></li>
+    <li><div><strong>Seeding.</strong> If nobody has the doc open, the hub creates it with your seed as the first update and replies <code>seeded: true</code>. If someone already has it open, your seed is ignored and you get back every update so far, so you can catch up.</div></li>
+    <li><div><strong>Typing.</strong> Each local change goes out via <code>SendDocUpdate</code>. The hub appends it to the list and relays it to the doc's group as <code>DocUpdated</code>. The receiver applies it with <code>Y.applyUpdate</code>.</div></li>
+    <li><div><strong>Closing.</strong> When the last editor closes the form, leaves or drops, the doc is deleted from memory. The next person to open it seeds it fresh from the saved values.</div></li>
+  </ol>
+
+  <h3>Edge cases the code handles</h3>
+  <dl>
+    <dt>Join group before snapshot</dt>
+    <dd><code>OpenDoc</code> adds you to the SignalR group <em>before</em> taking the snapshot of updates. An update that lands in between reaches you twice, which Yjs ignores. Doing it the other way round could lose it.</dd>
+    <dt>Updates during open</dt>
+    <dd>While the <code>OpenDoc</code> call is in flight, any <code>DocUpdated</code> that arrives is buffered and applied after the snapshot.</dd>
+    <dt>Seed text appearing twice</dt>
+    <dd>Two independently seeded docs with the same starting text would merge into "Label Label". Each doc on the hub gets a fresh <code>instanceId</code> when it is created. On reconnect the viewer compares it with the one it had. Same id means same history, so it merges both ways. Different id means the hub's copy started from someone else's seed, so the viewer throws its local doc away, adopts the hub's, then replays only the fields you typed in while offline on top.</dd>
+    <dt>Caret jumping</dt>
+    <dd>When someone else's edit arrives while you are typing, <code>transformIndex</code> works out where your cursor should move to, and <code>useSharedFields</code> puts it back after React re-renders the input.</dd>
+    <dt>Saving</dt>
+    <dd>There is no Save button any more. The form autosaves to annotation-store 500ms after typing stops. Remote changes trigger a save too, so whoever saves last always writes the fully merged text.</dd>
+  </dl>
+  <p>The endpoint <code>GET /rooms/{slideId}/docs</code> shows each open doc's editor count, number of updates and total bytes. That is there for measuring doc growth during evaluation.</p>
+</section>
+
+<section id="client">
+  <span class="eyebrow">8 · Viewer side</span>
+  <h2>How the browser stays connected</h2>
+  <p><code>RealtimeContext.tsx</code> owns the single SignalR connection and hands everything else to the rest of the viewer through React context.</p>
+  <ul>
+    <li><strong>Optional.</strong> If no hub URL is configured, the viewer runs without realtime.</li>
+    <li><strong>Reconnect.</strong> SignalR's automatic reconnect handles short drops. A reconnect is a new connection id to the hub, so the viewer calls <code>JoinSlide</code> again and re-sends its last viewport and sketch. If automatic reconnect gives up, a retry loop takes over, starting at 2 seconds and doubling up to 30 seconds. Only the first failure shows a toast.</li>
+    <li><strong>Rate limits.</strong> Viewport and sketch sends are throttled to one per 100ms. The throttle always sends the final value in a burst, so other people see you stop exactly where you stopped.</li>
+    <li><strong>Colour changes</strong> on an annotation go out every 200ms while you drag the picker, so others see it change live.</li>
+  </ul>
+</section>
+
+<section id="limits">
+  <span class="eyebrow">9 · Guard rails</span>
+  <h2>Limits and validation</h2>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Limit</th><th>Value</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Max SignalR message</td><td class="num">1 MB</td><td>The 32KB default silently dropped long freehand annotations.</td></tr>
+      <tr><td>Max single doc update / seed</td><td class="num">64 KB</td><td>Label and notes are short. Stops one client filling the hub's memory.</td></tr>
+      <tr><td>Max doc id length</td><td class="num">128 chars</td><td>Same reason.</td></tr>
+      <tr><td>Required fields</td><td>slideId, userId, op id, op data (except delete), sketch tool and data</td><td>A bad call throws a <code>HubException</code> back to the caller only. It never reaches other users.</td></tr>
+      <tr><td>Must join first</td><td>Every method except <code>JoinSlide</code></td><td>Returns "Join a slide first".</td></tr>
+      <tr><td>Must open doc first</td><td><code>SendDocUpdate</code></td><td>Returns "Open the doc first".</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><strong>Debug endpoints:</strong> <code>GET /rooms</code> (slide → number of people), <code>GET /rooms/{slideId}</code> (who is in it), <code>GET /rooms/{slideId}/docs</code> (open text docs). In development there is also an API browser at <code>/scalar</code>.</p>
+  <p><strong>Telemetry:</strong> traces, metrics and logs go to the same Grafana dashboard as the other services, including each hub method call and the number of open connections. If Grafana is not running, nothing breaks.</p>
+</section>
+
+<section id="gaps">
+  <span class="eyebrow">10 · Honest status</span>
+  <h2>Known gaps and what comes next</h2>
+  <ul>
+    <li><strong>No authentication.</strong> The hub trusts whatever user id the browser sends. Users are "Guest xxxx" for now. Sessions, invite links and host / editor / viewer roles are the next step (likely Keycloak).</li>
+    <li><strong>One copy only.</strong> State lives in memory, so running two copies of the hub would split users between them. Scaling out needs a Redis backplane or Azure SignalR Service.</li>
+    <li><strong>CORS allows any origin.</strong> Deliberate for LAN testing. Needs a real origin list before deploying.</li>
+    <li><strong>Ops are relay only.</strong> The hub does not replay missed ops. A client that misses one catches up on the next load. <code>seq</code> also resets when a room empties.</li>
+    <li><strong>No doc compaction.</strong> A doc's update list grows until the last editor leaves. Fine for short fields that live for one editing session.</li>
+    <li><strong>Cell counting.</strong> Cell count label and notes are live, but viewing a count and several people counting at once still need design work.</li>
+  </ul>
+</section>
+
+<section id="glossary">
+  <span class="eyebrow">Glossary</span>
+  <h2>Terms used above</h2>
+  <dl>
+    <dt>SignalR</dt><dd>Microsoft's library for real-time messaging in ASP.NET. Handles WebSockets, reconnects and groups, and has a JavaScript client.</dd>
+    <dt>Hub</dt><dd>A SignalR class whose public methods browsers can call, and which can call methods back on browsers.</dd>
+    <dt>Group</dt><dd>A named set of connections in SignalR. Sending to a group sends to everyone in it.</dd>
+    <dt>Connection id</dt><dd>A unique id SignalR gives each live connection. New on every reconnect.</dd>
+    <dt>Viewport</dt><dd>What part of the slide someone can see: centre, zoom (resolution), rotation and the bounding box.</dd>
+    <dt>Op</dt><dd>Short for operation. One create, update or delete of an annotation or cell count.</dd>
+    <dt>Last write wins</dt><dd>When two changes clash, the later one replaces the earlier one.</dd>
+    <dt>CRDT</dt><dd>Conflict-free replicated data type. A data structure where edits from different people can be merged in any order and everyone ends up with the same result.</dd>
+    <dt>Yjs</dt><dd>A JavaScript CRDT library. Used here for shared text fields.</dd>
+  </dl>
+</section>
+
+<footer>As the hub was on 29 September 2026, at commit <code>9a7b798</code>.</footer>
+
+</div>
+</body>
+</html>

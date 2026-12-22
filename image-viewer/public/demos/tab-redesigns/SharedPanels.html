@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en" data-width="1440">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared panel system</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.t-dark{--app:#121414;--canvas:#2a2d2d;--chrome:#1b1d1d;--panel:#1f2222;--raised:#272b2b;--hover:#2e3333;--line:#353b3b;--text:#eef1f1;--text2:#a9b2b2;--text3:#8a9494;--accent:#76aeae;--accent-ink:#0f1a1a;--accent-soft:rgba(118,174,174,.16);--danger:#e66b6b;--warn:#e0b25a;--ok:#7cc29a;--shadow:0 12px 32px rgba(0,0,0,.45)}
+.t-light{--app:#e9ecec;--canvas:#d6dbdb;--chrome:#ffffff;--panel:#ffffff;--raised:#f3f6f6;--hover:#e8eeee;--line:#d9e0e0;--text:#152020;--text2:#4b5959;--text3:#5f6d6d;--accent:#2f6f6f;--accent-ink:#ffffff;--accent-soft:rgba(47,111,111,.12);--danger:#b83a3a;--warn:#9a6a10;--ok:#2d7a4e;--shadow:0 12px 32px rgba(20,40,40,.16)}
+.root{width:1440px;height:900px;background:var(--app);color:var(--text);font:13px/1.4 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+:where(.root button){font:inherit;color:inherit}
+.pv{height:56px;flex:none;display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--chrome)}
+.pv h1{margin:0;font-size:15px;font-weight:600;margin-right:auto}
+.pv-seg{display:flex;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px}
+.pv-seg button{border:0;background:none;padding:6px 12px;border-radius:6px;cursor:pointer;color:var(--text2);font-size:12px;min-height:32px}
+.pv-seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.stage{position:relative;flex:1;overflow:hidden}
+.viewer{position:absolute;inset:0 0 44px 0;background:var(--canvas)}
+.tb{position:absolute;left:0;right:0;bottom:0;height:44px;background:var(--chrome);border-top:1px solid var(--line);display:flex;align-items:center;gap:2px;padding:0 8px}
+.tb-b{width:40px;height:40px;border:0;background:none;border-radius:8px;display:grid;place-items:center;color:var(--text2);cursor:pointer}
+.tb-b.on{color:var(--accent);background:var(--accent-soft)}
+.dock{position:absolute;display:flex;gap:1px;background:var(--line);z-index:2}
+.d-float{left:24px;top:24px;width:320px;max-height:740px;background:none;border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.d-right,.d-sright{top:0;right:0;bottom:44px;width:320px;flex-direction:column;border-left:1px solid var(--line)}
+.d-bottom,.d-sbottom{left:0;right:0;bottom:44px;height:336px;flex-direction:row;border-top:1px solid var(--line)}
+.d-sbottom .panel,.d-sbottom .ghost{flex:1 1 0}
+.d-sright .panel,.d-sright .ghost{flex:1 1 0}
+.d-right .panel,.d-bottom .panel{flex:1 1 0}
+.panel,.ghost{display:flex;flex-direction:column;background:var(--panel);min-width:0;min-height:0;overflow:hidden}
+.d-float .panel{flex:1 1 0;max-height:740px}
+.ghost{opacity:.55}
+.ph{height:44px;flex:none;display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;border-bottom:1px solid var(--line)}
+.ph-t{font-weight:600;font-size:13px;margin-right:auto;display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.cnt{font:500 11px/1 'JetBrains Mono',monospace;color:var(--text2);background:var(--raised);border:1px solid var(--line);border-radius:999px;padding:3px 7px}
+.ib{width:32px;height:32px;border:0;background:none;border-radius:7px;display:grid;place-items:center;color:var(--text2);cursor:pointer;flex:none}
+.ib:hover{background:var(--hover);color:var(--text)}
+.ib.on{color:var(--accent);background:var(--accent-soft)}
+.pb{flex:1;overflow:auto;min-height:0}
+.seg{display:flex;gap:2px;margin:10px 12px 0;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px}
+.seg button{flex:1;border:0;background:none;border-radius:6px;padding:6px 8px;min-height:30px;cursor:pointer;color:var(--text2);font-size:12px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button.on{background:var(--panel);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sec{padding:12px;border-bottom:1px solid var(--line)}
+.sec-h{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);margin:0 0 8px;display:flex;align-items:center;gap:6px}
+.field{width:100%;box-sizing:border-box;height:34px;border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:0 10px;color:var(--text);font:inherit}
+.btn{height:34px;border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:0 12px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn-p{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn-d{color:var(--danger)}
+.grp-h{display:flex;align-items:center;gap:8px;height:36px;padding:0 6px 0 8px;cursor:pointer;border:0;background:none;width:100%;text-align:left}
+.grp-h:hover,.row:hover{background:var(--hover)}
+.row{display:flex;align-items:center;gap:8px;min-height:34px;padding:0 6px 0 28px}
+.row.sel{background:var(--accent-soft)}
+.sw{width:12px;height:12px;border-radius:3px;flex:none}
+.nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{color:var(--text3);font-size:11px;white-space:nowrap}
+.num{font-family:'JetBrains Mono',monospace;font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:999px;border:1px solid var(--line);background:var(--raised);font-size:11px;color:var(--text2)}
+.chip.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.sl{display:grid;grid-template-columns:88px 1fr 48px;align-items:center;gap:10px;min-height:32px}
+.sl input{accent-color:var(--accent);width:100%}
+.empty{padding:24px 16px;text-align:center;color:var(--text3)}
+.foot{flex:none;display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);background:var(--panel)}
+.cols{display:flex;height:100%}
+.cols>.col{flex:1 1 0;min-width:0;overflow:auto;border-right:1px solid var(--line)}
+.cols>.col:last-child{border-right:0}
+.t-dark{--scroll:#4a5353}.t-light{--scroll:#b3bfbf}
+.root *{scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+.root ::-webkit-scrollbar{width:8px;height:8px}.root ::-webkit-scrollbar-track{background:transparent}
+.root ::-webkit-scrollbar-thumb{background:var(--scroll);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+.fly{position:absolute;z-index:3;width:280px;max-height:740px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.fly-float{left:352px;top:24px}.fly-right,.fly-sright{right:328px;top:8px;max-height:780px}
+.fly-bottom{right:8px;bottom:388px;max-height:440px}.fly-sbottom{left:488px;bottom:388px;max-height:440px}
+</style>
+<script src="../runner.js"></script>
+</head>
+<body>
+<template id="view">
+<div class="root {{themeClass}}">
+<div class="pv">
+<h1>Shared panel system: every tab is built from these parts</h1>
+<div class="pv-seg" role="group" aria-label="Theme">
+<button type="button" class="{{darkOn}}" onClick="{{setDark}}">Dark</button>
+<button type="button" class="{{lightOn}}" onClick="{{setLight}}">Light</button>
+</div>
+</div>
+<div style="flex: 1; display: grid; grid-template-columns: 340px 1fr; gap: 32px; padding: 28px 32px; min-height: 0">
+<section class="panel" aria-label="Pattern sample" style="border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow)">
+<div class="ph">
+<span class="ph-t">Panel header <span class="cnt">24</span></span>
+<button type="button" class="ib" aria-label="Search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg></button>
+<button type="button" class="ib" aria-label="New"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+<button type="button" class="ib" aria-label="Filter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 5h16l-6 8v6l-4-2v-4z"></path></svg></button>
+<button type="button" class="ib" aria-label="More"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button>
+</div>
+<div class="seg" role="group" aria-label="Mode"><button type="button" class="on">Draw</button><button type="button">Saved</button><button type="button">Compare</button></div>
+<div class="pb" style="padding-top: 6px">
+<div class="sec">
+<p class="sec-h">Tool row</p>
+<div style="display: flex; gap: 4px">
+<button type="button" class="ib on" aria-label="Rectangle" style="width: 36px; height: 36px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1"></rect></svg></button>
+<button type="button" class="ib" aria-label="Ellipse" style="width: 36px; height: 36px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><ellipse cx="12" cy="12" rx="8" ry="6"></ellipse></svg></button>
+<button type="button" class="ib" aria-label="Polygon" style="width: 36px; height: 36px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M12 4l8 6-3 9H7l-3-9z"></path></svg></button>
+<button type="button" class="ib" aria-label="Free draw" style="width: 36px; height: 36px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 16c3-6 5 2 8-3s4-6 8-2"></path></svg></button>
+</div>
+</div>
+<div style="padding: 6px 0">
+<button type="button" class="grp-h"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg><span class="sw" style="background: #d9534f"></span><span class="nm">Tumour margin</span><span class="cnt">3</span></button>
+<div class="row sel"><span class="sw" style="background: #d9534f; border-radius: 50%"></span><span class="nm">Margin A, superior</span><span class="meta">Dr A. Patel</span></div>
+<div class="row"><span class="sw" style="background: #d9534f; border-radius: 50%"></span><span class="nm">Margin B</span><span class="meta">2h ago</span></div>
+<button type="button" class="grp-h"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg><span class="sw" style="background: #4f8fd9"></span><span class="nm">Mitotic figures</span><span class="cnt">18</span></button>
+<button type="button" class="grp-h"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg><span class="sw" style="background: var(--text3)"></span><span class="nm">Ungrouped</span><span class="cnt">2</span></button>
+</div>
+<div class="sec" style="border-top: 1px solid var(--line)">
+<p class="sec-h">Slider rows</p>
+<div class="sl"><label for="m-b">Brightness</label><input id="m-b" type="range" value="60"><span class="num">+12</span></div>
+<div class="sl"><label for="m-c">Contrast</label><input id="m-c" type="range" value="45"><span class="num">-4</span></div>
+<div style="display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap"><span class="chip on">Mine</span><span class="chip">This slice</span><span class="chip">Shared</span></div>
+</div>
+</div>
+<div class="foot"><span class="meta" style="margin-right: auto; align-self: center">1 selected</span><button type="button" class="btn">Move</button><button type="button" class="btn btn-p">Save</button></div>
+</section>
+<div style="display: flex; flex-direction: column; gap: 24px; min-width: 0">
+<div>
+<p class="sec-h" style="font-size: 12px">One rule set, eleven tabs</p>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<div style="background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px"><strong>Header</strong><br><span style="color: var(--text2)">Title, count, then search, new, filter, more. Same order and icons everywhere.</span></div>
+<div style="background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px"><strong>Modes</strong><br><span style="color: var(--text2)">Draw / Saved / Compare and the like are always a segmented switch under the header.</span></div>
+<div style="background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px"><strong>Grouped list</strong><br><span style="color: var(--text2)">Annotations and Cell Count share it exactly: group header, indented rows, bulk bar on select.</span></div>
+<div style="background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px"><strong>Sliders</strong><br><span style="color: var(--text2)">Rotate, Depth, Adjustments, Ruler: label, range, mono value, reset per section.</span></div>
+<div style="background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px"><strong>One primary action</strong><br><span style="color: var(--text2)">Pinned in the footer. Delete and other destructive actions live in the kebab.</span></div>
+<div style="background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px"><strong>People</strong><br><span style="color: var(--text2)">Initials avatar, name, presence dot. Same in Collaboration, Messages and Account.</span></div>
+</div>
+</div>
+<div>
+<p class="sec-h" style="font-size: 12px">Five docking states, four layouts</p>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px">
+<template data-for="modes" data-as="m">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="position: relative; height: 104px; background: var(--canvas); border: 1px solid var(--line); border-radius: 8px; overflow: hidden">
+<template data-for="m.boxes" data-as="b">
+<div style="position: absolute; background: {{b.bg}}; left: {{b.l}}; top: {{b.t}}; width: {{b.w}}; height: {{b.h}}; border-radius: 3px"></div>
+</template>
+</div>
+<strong style="font-size: 12px">{{m.name}}</strong>
+<span class="meta" style="white-space: normal">{{m.note}}</span>
+</div>
+</template>
+</div>
+</div>
+<div>
+<p class="sec-h" style="font-size: 12px">Open a tab (each board has its own theme and docking switches)</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<a class="btn" href="Annotations.dc.html">Annotations</a>
+<a class="btn" href="CellCount.dc.html">Cell Count</a>
+<a class="btn" href="Collections.dc.html">Collections</a>
+<a class="btn" href="Gallery.dc.html">Gallery</a>
+<a class="btn" href="Collaboration.dc.html">Collaboration</a>
+<a class="btn" href="Messages.dc.html">Messages</a>
+<a class="btn" href="User.dc.html">Account</a>
+<a class="btn" href="Rotate.dc.html">Rotate</a>
+<a class="btn" href="Depth.dc.html">Depth</a>
+<a class="btn" href="Ruler.dc.html">Ruler</a>
+<a class="btn" href="Adjustments.dc.html">Adjustments</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+</template>
+<script>
+class Component extends Demo {
+renderVals() {
+const s = this.state || {};
+const theme = s.theme || this.props.theme || 'dark';
+const P = 'var(--accent)', G = 'var(--text3)';
+const box = (bg, l, t, w, h) => ({ bg, l, t, w, h });
+const modes = [
+{ name: 'Floating', note: 'Tall, full. 320 wide, up to 740 tall.', boxes: [box(P, '8%', '10%', '26%', '62%')] },
+{ name: 'Docked right', note: 'Tall, full. Whole edge, scrolls.', boxes: [box(P, '74%', '0', '26%', '88%')] },
+{ name: 'Docked bottom', note: 'Wide, full. Sections become columns.', boxes: [box(P, '0', '52%', '100%', '36%')] },
+{ name: 'Shared right', note: 'Tall, compact. Key controls, rest in the kebab.', boxes: [box(G, '74%', '0', '26%', '28%'), box(P, '74%', '30%', '26%', '28%'), box(G, '74%', '60%', '26%', '28%')] },
+{ name: 'Shared bottom', note: 'Wide, compact. One or two dense columns.', boxes: [box(G, '0', '52%', '32.6%', '36%'), box(P, '33.6%', '52%', '32.6%', '36%'), box(G, '67.2%', '52%', '32.8%', '36%')] },
+];
+return {
+themeClass: 't-' + theme, modes,
+darkOn: theme === 'dark' ? 'on' : '', lightOn: theme === 'light' ? 'on' : '',
+setDark: () => this.setState({ theme: 'dark' }), setLight: () => this.setState({ theme: 'light' }),
+};
+}
+}
+run(Component);
+</script>
+</body>
+</html>

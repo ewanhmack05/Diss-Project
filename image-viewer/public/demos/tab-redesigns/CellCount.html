@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en" data-width="1440">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cell Count redesign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.t-dark{--app:#121414;--canvas:#2a2d2d;--chrome:#1b1d1d;--panel:#1f2222;--raised:#272b2b;--hover:#2e3333;--line:#353b3b;--text:#eef1f1;--text2:#a9b2b2;--text3:#8a9494;--accent:#76aeae;--accent-ink:#0f1a1a;--accent-soft:rgba(118,174,174,.16);--danger:#e66b6b;--warn:#e0b25a;--ok:#7cc29a;--shadow:0 12px 32px rgba(0,0,0,.45)}
+.t-light{--app:#e9ecec;--canvas:#d6dbdb;--chrome:#ffffff;--panel:#ffffff;--raised:#f3f6f6;--hover:#e8eeee;--line:#d9e0e0;--text:#152020;--text2:#4b5959;--text3:#5f6d6d;--accent:#2f6f6f;--accent-ink:#ffffff;--accent-soft:rgba(47,111,111,.12);--danger:#b83a3a;--warn:#9a6a10;--ok:#2d7a4e;--shadow:0 12px 32px rgba(20,40,40,.16)}
+.root{width:1440px;height:900px;background:var(--app);color:var(--text);font:13px/1.4 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+:where(.root button){font:inherit;color:inherit}
+.pv{height:56px;flex:none;display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--chrome)}
+.pv h1{margin:0;font-size:15px;font-weight:600;margin-right:auto}
+.pv-seg{display:flex;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px}
+.pv-seg button{border:0;background:none;padding:6px 12px;border-radius:6px;cursor:pointer;color:var(--text2);font-size:12px;min-height:32px}
+.pv-seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.stage{position:relative;flex:1;overflow:hidden}
+.viewer{position:absolute;inset:0 0 44px 0;background:var(--canvas)}
+.tb{position:absolute;left:0;right:0;bottom:0;height:44px;background:var(--chrome);border-top:1px solid var(--line);display:flex;align-items:center;gap:2px;padding:0 8px}
+.tb-b{width:40px;height:40px;border:0;background:none;border-radius:8px;display:grid;place-items:center;color:var(--text2);cursor:pointer}
+.tb-b.on{color:var(--accent);background:var(--accent-soft)}
+.dock{position:absolute;display:flex;gap:1px;background:var(--line);z-index:2}
+.d-float{left:24px;top:24px;width:320px;max-height:740px;background:none;border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.d-right,.d-sright{top:0;right:0;bottom:44px;width:320px;flex-direction:column;border-left:1px solid var(--line)}
+.d-bottom,.d-sbottom{left:0;right:0;bottom:44px;height:336px;flex-direction:row;border-top:1px solid var(--line)}
+.d-sbottom .panel,.d-sbottom .ghost{flex:1 1 0}
+.d-sright .panel,.d-sright .ghost{flex:1 1 0}
+.d-right .panel,.d-bottom .panel{flex:1 1 0}
+.panel,.ghost{display:flex;flex-direction:column;background:var(--panel);min-width:0;min-height:0;overflow:hidden}
+.d-float .panel{flex:1 1 0;max-height:740px}
+.ghost{opacity:.55}
+.ph{height:44px;flex:none;display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;border-bottom:1px solid var(--line)}
+.ph-t{font-weight:600;font-size:13px;margin-right:auto;display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.cnt{font:500 11px/1 'JetBrains Mono',monospace;color:var(--text2);background:var(--raised);border:1px solid var(--line);border-radius:999px;padding:3px 7px}
+.ib{width:32px;height:32px;border:0;background:none;border-radius:7px;display:grid;place-items:center;color:var(--text2);cursor:pointer;flex:none}
+.ib:hover{background:var(--hover);color:var(--text)}
+.ib.on{color:var(--accent);background:var(--accent-soft)}
+.pb{flex:1;overflow:auto;min-height:0}
+.seg{display:flex;gap:2px;margin:10px 12px 0;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px}
+.seg button{flex:1;border:0;background:none;border-radius:6px;padding:6px 8px;min-height:30px;cursor:pointer;color:var(--text2);font-size:12px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button.on{background:var(--panel);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sec{padding:12px;border-bottom:1px solid var(--line)}
+.sec-h{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);margin:0 0 8px;display:flex;align-items:center;gap:6px}
+.field{width:100%;box-sizing:border-box;height:34px;border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:0 10px;color:var(--text);font:inherit}
+.btn{height:34px;border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:0 12px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn-p{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn-d{color:var(--danger)}
+.grp-h{display:flex;align-items:center;gap:8px;height:36px;padding:0 6px 0 8px;cursor:pointer;border:0;background:none;width:100%;text-align:left}
+.grp-h:hover,.row:hover{background:var(--hover)}
+.row{display:flex;align-items:center;gap:8px;min-height:34px;padding:0 6px 0 28px}
+.row.sel{background:var(--accent-soft)}
+.sw{width:12px;height:12px;border-radius:3px;flex:none}
+.nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{color:var(--text3);font-size:11px;white-space:nowrap}
+.num{font-family:'JetBrains Mono',monospace;font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:999px;border:1px solid var(--line);background:var(--raised);font-size:11px;color:var(--text2)}
+.chip.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.sl{display:grid;grid-template-columns:88px 1fr 48px;align-items:center;gap:10px;min-height:32px}
+.sl input{accent-color:var(--accent);width:100%}
+.empty{padding:24px 16px;text-align:center;color:var(--text3)}
+.foot{flex:none;display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);background:var(--panel)}
+.cols{display:flex;height:100%}
+.cols>.col{flex:1 1 0;min-width:0;overflow:auto;border-right:1px solid var(--line)}
+.cols>.col:last-child{border-right:0}
+.foot .btn{flex:1}
+.cc-rel{position:relative}.cc-strip{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.cc-grid{display:grid;grid-template-columns:1fr 1fr;align-content:start}.cc-span{grid-column:1/-1}.cols>.cc-w2{flex:2 1 0}.cc-wrap{white-space:normal}
+.cc-sh{border:0;background:none;padding:0;width:100%;cursor:pointer;text-align:left}.cc-p{margin:0 0 6px}.cc-warn{color:var(--warn)}
+.cc-f{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;color:var(--text2)}.cc-sel{height:30px;border:1px solid var(--line);background:var(--raised);color:var(--text);border-radius:6px;font:inherit;padding:0 6px}
+.cc-sws{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.cc-swb{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);cursor:pointer;padding:0}.cc-swb.on{outline:2px solid var(--accent);outline-offset:2px}
+.cc-chk{display:flex;align-items:center;gap:8px;min-height:30px;color:var(--text)}.cc-chk input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+.cc-hint{margin:0;padding:8px 12px;color:var(--text2);font-size:12px;border-top:1px solid var(--line)}.cc-note{margin:10px 12px;padding:8px 10px;border-left:3px solid;background:var(--raised);border-radius:0 6px 6px 0;font-size:12px}
+.cc-tally{display:flex;align-items:center;gap:6px}.cc-big{font-size:32px;font-weight:500;line-height:1.1;color:var(--text)}
+.cc-dot{width:12px;height:12px;border-radius:50%;flex:none;border:1px solid var(--line);box-sizing:border-box}.cc-pn{display:flex;align-items:center;gap:6px;min-width:0}
+.cc-dl{display:grid;grid-template-columns:96px 1fr;gap:4px 8px;margin:0;font-size:12px}.cc-dl dt{color:var(--text3)}.cc-dl dd{margin:0}.cc-av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:600;color:#fff;flex:none;position:relative}.cc-pres{position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;background:var(--ok);border:2px solid var(--panel)}
+.an-rb,.an-gb{display:flex;align-items:center;gap:8px;flex:1;min-width:0;border:0;background:none;padding:0;text-align:left;cursor:pointer;align-self:stretch}
+.an-tx{flex:1;min-width:0;display:flex;flex-direction:column;padding:4px 0}.an-tx .meta{overflow:hidden;text-overflow:ellipsis;display:flex;gap:6px;align-items:center}
+.row,.grp-h,.an-mw{position:relative}.an-ung .sw{border:1px dashed var(--text3);box-sizing:border-box}.an-hid .nm{color:var(--text3);text-decoration:line-through}
+.an-menu{position:absolute;right:6px;top:100%;z-index:5;background:var(--raised);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:4px;min-width:200px;display:flex;flex-direction:column}
+.an-menu button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:6px;cursor:pointer}.an-menu button:hover{background:var(--hover)}.an-up{top:auto;bottom:100%}
+.an-tag{border:1px solid var(--accent);color:var(--accent);border-radius:4px;padding:0 5px;font-size:10px;font-weight:600;flex:none}.an-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.an-ft{flex:1;min-width:0;font-size:12px}
+.an-det{margin:2px 6px 8px 28px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--raised);font-size:12px}.an-det dl{display:grid;grid-template-columns:70px 1fr;gap:4px 8px;margin:0 0 10px}.an-det dt{color:var(--text3)}.an-det dd{margin:0}
+.an-pg{display:flex;align-items:center;justify-content:center;gap:4px;padding:6px;color:var(--text2);font-size:12px}.an-pg input{width:36px;height:26px;text-align:center}
+.i{width:16px;height:16px;flex:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+.cc-tbl{display:grid;grid-template-columns:1fr 44px 48px 64px;gap:6px;font-size:12px;align-items:center;text-align:right}.cc-tbl .cc-pn{text-align:left}.cc-th{color:var(--text3)}
+.cc-sm{height:28px;padding:0 9px;font-size:12px;flex:none!important}.cc-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.cc-bn{margin-right:auto;align-self:center;font-size:12px;color:var(--text2)}
+.cc-ta{height:64px;padding:8px 10px;resize:vertical;display:block}.cc-lb{display:block;font-size:12px;color:var(--text2);margin:8px 0 4px}.cc-h2{font-size:15px;margin:0 0 4px}
+.an-gb .nm{flex:0 1 auto}.an-gb .cnt{margin-right:auto}.btn.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.cc-fly-d{display:grid;grid-template-columns:40px 1fr;align-items:center;gap:6px;color:var(--text2)}
+.cc-ring{display:inline-block;width:8px;height:8px;border-radius:50%;border:2px solid var(--danger);vertical-align:-2px}.cc-fs{margin-bottom:8px;display:flex;flex-wrap:wrap;gap:4px}.cc-fs .sec-h{width:100%;margin:0}
+.t-dark{--scroll:#4a5353}.t-light{--scroll:#b3bfbf}
+.root *{scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+.root ::-webkit-scrollbar{width:8px;height:8px}.root ::-webkit-scrollbar-track{background:transparent}
+.root ::-webkit-scrollbar-thumb{background:var(--scroll);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+.fly{position:absolute;z-index:3;width:280px;max-height:740px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.fly-float{left:352px;top:24px}.fly-right,.fly-sright{right:328px;top:8px;max-height:780px}
+.fly-bottom{right:8px;bottom:388px;max-height:440px}.fly-sbottom{left:488px;bottom:388px;max-height:440px}
+</style>
+<script src="../runner.js"></script>
+</head>
+<body>
+<template id="view">
+<div class="root {{themeClass}}">
+<div class="pv">
+<h1>Cell Count</h1>
+<label class="pv-seg"><span class="meta" style="padding:0 6px;align-self:center">State</span><select class="cc-sel" aria-label="Scenario" value="{{sc}}" onChange="{{pickSc}}">
+<option value="setup">New: set up</option><option value="invite">New: invites waiting</option><option value="busy">New: annotation tool active</option><option value="nohub">New: no live session, nothing saved</option><option value="roi">New: placing the box</option><option value="counting">Counting, with annotation</option><option value="tally">Counting, tally only</option><option value="elsewhere">Counting, on another slice</option><option value="shared">Shared count</option><option value="compare">Comparison count</option><option value="save">Save the count</option><option value="savedshared">Save a shared count</option><option value="waiting">Comparison: waiting</option><option value="results">Comparison: results</option><option value="saved">Saved list</option><option value="loading">Saved: loading</option><option value="error">Saved: store unreachable</option><option value="empty">Saved: nothing yet</option><option value="nomatch">Saved: no matches</option><option value="group">Group page</option><option value="edit">Edit a count</option><option value="history">Count history</option><option value="guest">Read only (view link)</option>
+</select></label>
+<div class="pv-seg" role="group" aria-label="Theme">
+<button type="button" class="{{darkOn}}" onClick="{{setDark}}">Dark</button>
+<button type="button" class="{{lightOn}}" onClick="{{setLight}}">Light</button>
+</div>
+<div class="pv-seg" role="group" aria-label="Docking">
+<template data-for="docks" data-as="d">
+<button type="button" class="{{d.on}}" onClick="{{d.pick}}">{{d.label}}</button>
+</template>
+</div>
+</div>
+<div class="stage">
+<div class="viewer" aria-hidden="true"></div>
+<div class="dock {{dockClass}}">
+<template data-if="isShared">
+<div class="ghost"><div class="ph an-mw"><span class="ph-t">{{ghostA}}</span></div></div>
+</template>
+<section class="panel cc-rel" aria-label="Cell Count">
+<div class="ph an-mw">
+<span class="ph-t">Cell Count<template data-if="isSaved"><span class="cnt">{{totalTxt}}</span></template></span>
+<template data-if="listTools">
+<button type="button" class="ib {{searchCls}}" aria-label="Search saved counts" aria-pressed="{{searchP}}" onClick="{{toggleSearch}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+<template data-if="canEdit"><button type="button" class="ib {{addCls}}" aria-label="New group" aria-pressed="{{addP}}" onClick="{{toggleAdd}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></template>
+<button type="button" class="ib {{filterCls}}" aria-label="Filter saved counts" aria-pressed="{{filterP}}" onClick="{{toggleFilter}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg></button>
+<button type="button" class="ib {{moreCls}}" aria-label="More" aria-expanded="{{moreP}}" onClick="{{toggleMore}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.kebab}}"/></svg></button>
+</template>
+<template data-if="moreOpen"><div class="an-menu">
+<template data-if="canEdit"><button type="button" onClick="{{toggleAdd}}">New group</button></template>
+<button type="button" onClick="{{collapseAll}}">Collapse all groups</button>
+<button type="button" onClick="{{expandAll}}">Expand all groups</button>
+</div></template>
+</div>
+<template data-if="showSeg">
+<div class="seg" role="group" aria-label="Mode">
+<button type="button" class="{{newOn}}" aria-pressed="{{newP}}" onClick="{{goNew}}">New</button>
+<button type="button" class="{{savedOn}}" aria-pressed="{{savedP}}" aria-disabled="{{savedOff}}" title="{{savedTitle}}" onClick="{{goSaved}}">{{savedTab}}</button>
+</div>
+</template>
+<template data-if="searchOpen"><div class="cc-strip"><input class="field" type="search" aria-label="Search saved counts" placeholder="Search saved counts" value="{{q}}" onChange="{{typeQ}}"/></div></template>
+<template data-if="addOpen"><div class="cc-strip"><input class="field" aria-label="New group name" placeholder="New group" maxlength="64" value="{{ng}}" onChange="{{typeNg}}"/><button type="button" class="btn btn-p" aria-disabled="{{ngOff}}" onClick="{{makeGroup}}">Add</button></div></template>
+<div class="pb">
+<template data-if="presenter"><p class="cc-note" style="border-left-color: #2f6f9f">Dr A. Patel is editing HPF 2 - hotspot</p></template>
+<div class="{{bodyCls}}">
+
+<template data-if="showInvites"><div class="sec col">
+<h3 class="sec-h">Invites</h3>
+<p class="cc-p cc-pn"><span class="cc-dot" style="background: #2f6f9f"></span><span><b>Comparison count</b> from Dr A. Patel</span></p>
+<div class="cc-acts"><button type="button" class="btn cc-sm" onClick="{{goSetup}}">Decline</button><button type="button" class="btn btn-p cc-sm" onClick="{{goCompare}}">Join</button></div>
+<p class="cc-p cc-pn" style="margin-top:10px"><span class="cc-dot" style="background: #8a4fb0"></span><span><b>Shared count</b> from J. Okafor</span></p>
+<div class="cc-acts"><button type="button" class="btn cc-sm" onClick="{{goSetup}}">Decline</button><button type="button" class="btn btn-p cc-sm" onClick="{{goShared}}">Join</button></div>
+</div></template>
+
+<template data-if="stRoi"><div class="sec col cc-span">
+<h3 class="sec-h">Region of interest</h3><p class="cc-p">{{roiHint}}</p><p class="meta">{{boxTxt}} box</p>
+</div></template>
+
+<template data-if="stCount"><div class="sec col">
+<div class="cc-tally"><span class="cc-big num">{{tallyBig}}</span><span class="meta nm">{{tallyLbl}}</span>
+<button type="button" class="ib" aria-label="Undo" onClick="{{undo}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3"/></svg></button>
+<button type="button" class="ib" aria-label="Redo" onClick="{{redo}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M15 14l5-5-5-5M20 9H9a5 5 0 000 10h3"/></svg></button></div>
+<template data-if="elsewhere"><p class="cc-p cc-warn">This count is on slice 3. <button type="button" class="btn cc-sm" onClick="{{goCount}}">Go back to it</button></p></template>
+<template data-if="modeHint"><p class="meta cc-wrap cc-p">{{modeHint}}</p></template>
+</div></template>
+
+<template data-if="showDots"><div class="sec col">
+<h3 class="sec-h">Dots</h3>
+<label class="cc-f">Dot size<select class="cc-sel" value="{{dot}}" onChange="{{pickDot}}"><option value="2">2px</option><option value="4">4px</option><option value="6">6px</option><option value="8">8px</option><option value="10">10px</option><option value="12">12px</option></select></label>
+<div class="cc-sws" role="group" aria-label="Colour">
+<template data-for="swatches" data-as="w"><button type="button" class="{{w.cls}}" style="background: {{w.c}}" aria-label="{{w.n}}" aria-pressed="{{w.pressed}}" onClick="{{w.pick}}"></button></template>
+<button type="button" class="cc-swb" style="background: conic-gradient(#e33,#ec3,#3c6,#3cc,#36e,#c3c,#e33)" aria-label="Custom colour"></button>
+</div>
+</div></template>
+
+<template data-if="stSetup">
+<div class="sec col">
+<button type="button" class="sec-h cc-sh" aria-expanded="{{sx.opts.exp}}" onClick="{{sx.opts.toggle}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{sx.opts.chev}}"/></svg>Options</button>
+<template data-if="sx.opts.open">
+<label class="cc-chk"><input type="checkbox" checked="{{wa}}" onChange="{{toggleWa}}"/>With annotation</label>
+<div class="cc-f"><label class="cc-chk"><input type="checkbox" checked="{{wr}}" onChange="{{toggleWr}}"/>With region of interest</label>
+<template data-if="wr"><select class="cc-sel" aria-label="Box size" value="{{box}}" onChange="{{pickBox}}"><option value="100">100 µm</option><option value="250">250 µm</option><option value="500">500 µm</option><option value="1000">1000 µm</option><option value="2000">2000 µm</option></select></template></div>
+</template>
+</div>
+<div class="sec col">
+<button type="button" class="sec-h cc-sh" aria-expanded="{{sx.recent.exp}}" onClick="{{sx.recent.toggle}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{sx.recent.chev}}"/></svg>Recent</button>
+<template data-if="sx.recent.open">
+<template data-if="hasRecent"><div class="cc-f"><span class="cc-dot" style="background: #F9E006"></span><span class="nm" style="color: var(--text)">HPF 1 - hotspot</span><span class="num">23</span></div></template>
+<template data-if="noRecent"><p class="meta cc-p">No counts saved yet</p></template>
+</template>
+</div>
+<template data-if="hub"><div class="sec col">
+<button type="button" class="sec-h cc-sh" aria-expanded="{{sx.together.exp}}" onClick="{{sx.together.toggle}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{sx.together.chev}}"/></svg>Count together</button>
+<template data-if="sx.together.open">
+<div class="cc-acts" style="margin:0"><button type="button" class="btn cc-sm" aria-disabled="{{busy}}" title="{{cmpTitle}}" onClick="{{hostCompare}}">Comparison</button><button type="button" class="btn cc-sm" aria-disabled="{{busy}}" title="{{shTitle}}" onClick="{{hostShared}}">Shared count</button></div>
+</template>
+</div></template>
+</template>
+
+<template data-if="showHist"><div class="sec col">
+<button type="button" class="sec-h cc-sh" aria-expanded="{{sx.hist.exp}}" onClick="{{sx.hist.toggle}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{sx.hist.chev}}"/></svg>{{histTitle}}</button>
+<template data-if="sx.hist.open">
+<template data-for="clicks" data-as="h"><div class="cc-f"><span class="cc-dot" style="background: {{h.c}}"></span><span class="nm num">{{h.xy}}</span></div></template>
+<template data-if="noClicks"><p class="meta cc-p">No clicks yet</p></template>
+<template data-for="people" data-as="p"><div class="cc-f"><span class="cc-av" style="background: {{p.c}}">{{p.ini}}<span class="cc-pres"></span></span><span class="nm" style="color: var(--text)">{{p.n}}</span><span class="meta num">{{p.v}}</span></div></template>
+</template>
+</div></template>
+
+<template data-if="stSave">
+<div class="sec col">
+<label class="cc-lb" for="cc-label" style="margin-top:0">Label</label><input id="cc-label" class="field" maxlength="64" placeholder="Name this count" value="{{label}}" onChange="{{typeLabel}}"/>
+<label class="cc-lb" for="cc-notes">Notes</label><textarea id="cc-notes" class="field cc-ta" maxlength="256" placeholder="Add any thoughts on this count"></textarea>
+</div>
+<div class="sec col">
+<button type="button" class="sec-h cc-sh" aria-expanded="{{sx.details.exp}}" onClick="{{sx.details.toggle}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{sx.details.chev}}"/></svg>Details</button>
+<template data-if="sx.details.open"><dl class="cc-dl"><template data-for="saveDet" data-as="d"><dt>{{d.k}}</dt><dd>{{d.v}}</dd></template></dl></template>
+</div>
+</template>
+
+<template data-if="stWait">
+<div class="sec col"><h3 class="sec-h">Waiting on</h3>
+<template data-for="waitList" data-as="p"><div class="cc-f"><span class="cc-av" style="background: {{p.c}}">{{p.ini}}<span class="cc-pres"></span></span><span class="nm" style="color: var(--text)">{{p.n}}</span><span class="meta">{{p.v}}</span></div></template>
+</div>
+<div class="sec col"><h3 class="sec-h">Your count</h3><p class="cc-p"><span class="cc-big num">23</span> handed in</p><p class="meta cc-p">Results once everyone hands in</p></div>
+</template>
+
+<template data-if="stResults">
+<div class="sec col"><h3 class="sec-h">Agreement</h3><p class="cc-p"><span class="cc-big num">82%</span> agreement</p><p class="meta">41 of 50 cells found by everyone</p></div>
+<div class="sec col cc-w2"><h3 class="sec-h">Counts</h3>
+<div class="cc-tbl"><span></span><span class="cc-th">Count</span><span class="cc-th" title="Cells someone else found that they didn't">Missed</span><span class="cc-th" title="Cells nobody else found">Only them</span>
+<template data-for="results" data-as="r"><span class="cc-pn"><span class="cc-dot" style="background: {{r.c}}"></span>{{r.n}}</span><span class="num">{{r.a}}</span><span class="num">{{r.b}}</span><span class="num">{{r.d}}</span></template>
+</div>
+<p class="meta" style="margin:8px 0 0"><span class="cc-ring"></span> not everyone found this cell</p>
+</div>
+</template>
+
+<template data-if="stList">
+<div class="col cc-w2 cc-span">
+<template data-if="listReady">
+<template data-for="groups" data-as="g">
+<div class="grp-h {{g.ungCls}}">
+<button type="button" class="an-gb" aria-expanded="{{g.exp}}" onClick="{{g.toggle}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{g.chev}}"/></svg><span class="sw" style="background: {{g.colour}}"></span><span class="nm">{{g.name}}</span><span class="cnt">{{g.count}}</span></button>
+<button type="button" class="ib" aria-label="{{g.eyeLabel}}" onClick="{{g.eyeFn}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{g.eye}}"/></svg></button>
+<button type="button" class="ib" aria-label="{{g.moreLabel}}" aria-expanded="{{g.menuS}}" onClick="{{g.more}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.kebab}}"/></svg></button>
+<template data-if="g.menuOpen"><div class="an-menu"><template data-for="g.items" data-as="m"><button type="button" class="{{m.cls}}" aria-disabled="{{m.off}}" title="{{m.title}}" onClick="{{m.fn}}">{{m.t}}</button></template></div></template>
+</div>
+<template data-if="g.open">
+<template data-for="g.rows" data-as="r">
+<div class="row {{r.selCls}}">
+<button type="button" class="an-rb" aria-pressed="{{r.pressed}}" onClick="{{r.pick}}"><span class="cc-dot" style="background: {{r.bg}}"></span><span class="an-tx"><span class="nm">{{r.label}}</span><span class="meta"><span class="num">{{r.count}}</span>{{r.meta}}</span></span></button>
+<template data-if="r.viewing"><span class="an-tag">On map</span></template>
+<button type="button" class="ib" aria-label="{{r.eyeLabel}}" title="{{r.eyeTitle}}" aria-disabled="{{r.noView}}" onClick="{{r.view}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{r.eye}}"/></svg></button>
+<button type="button" class="ib" aria-label="{{r.moreLabel}}" aria-expanded="{{r.menuS}}" onClick="{{r.more}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.kebab}}"/></svg></button>
+<template data-if="r.menuOpen"><div class="an-menu"><template data-for="r.items" data-as="m"><button type="button" class="{{m.cls}}" aria-disabled="{{m.off}}" onClick="{{m.fn}}">{{m.t}}</button></template></div></template>
+</div>
+<template data-if="r.open"><div class="an-det"><dl><template data-for="r.det" data-as="d"><dt>{{d.k}}</dt><dd>{{d.v}}</dd></template></dl>
+<template data-if="r.canMove"><label class="cc-f" style="margin:-4px 0 8px">Group<select class="cc-sel" aria-label="Move to a group" value="{{r.gval}}" onChange="{{r.moveTo}}"><option value="">No group</option><option value="g1">Hotspot fields</option><option value="g2">Tumour edge</option></select></label></template>
+<div class="an-chips"><button type="button" class="btn" aria-disabled="{{r.noView}}" title="{{r.viewTitle}}" onClick="{{r.view}}">{{r.viewTxt}}</button><button type="button" class="btn" onClick="{{r.history}}">History</button><button type="button" class="btn" onClick="{{r.send}}">Send</button><button type="button" class="btn btn-p" aria-disabled="{{r.noEdit}}" onClick="{{r.edit}}">Edit</button></div></div></template>
+</template>
+<template data-if="g.empty"><p class="row meta">Nothing in this group yet</p></template>
+</template>
+</template>
+<nav class="an-pg" aria-label="Pages">
+<button type="button" class="ib" aria-label="First page" aria-disabled="{{pgFirst}}" onClick="{{pgStart}}">«</button>
+<button type="button" class="ib" aria-label="Previous page" aria-disabled="{{pgFirst}}" onClick="{{pgPrev}}">‹</button>
+<input class="field num" aria-label="Page, of 3" value="{{pageNo}}"/><span>of 3</span>
+<button type="button" class="ib" aria-label="Next page" aria-disabled="{{pgLast}}" onClick="{{pgNext}}">›</button>
+<button type="button" class="ib" aria-label="Last page" aria-disabled="{{pgLast}}" onClick="{{pgEnd}}">»</button>
+</nav>
+</template>
+<template data-if="loading"><p class="empty">Loading...</p></template>
+<template data-if="errored"><p class="empty">Couldn't reach the store</p></template>
+<template data-if="nothing"><div class="empty"><p class="cc-p">Nothing saved yet</p><template data-if="canEdit"><button type="button" class="btn btn-p cc-sm" onClick="{{goSetup}}">Start counting</button></template></div></template>
+<template data-if="noMatch"><p class="empty">No matches</p></template>
+</div>
+<template data-if="detCol"><div class="col sec">
+<h3 class="sec-h">Details</h3>
+<template data-if="hasOne"><div class="an-det" style="margin:0"><h3 class="sec-h">{{one.label}}</h3><dl><template data-for="one.det" data-as="d"><dt>{{d.k}}</dt><dd>{{d.v}}</dd></template></dl>
+<template data-if="one.canMove"><label class="cc-f" style="margin:-4px 0 8px">Group<select class="cc-sel" aria-label="Move to a group" value="{{one.gval}}" onChange="{{one.moveTo}}"><option value="">No group</option><option value="g1">Hotspot fields</option><option value="g2">Tumour edge</option></select></label></template>
+<div class="an-chips"><button type="button" class="btn" aria-disabled="{{one.noView}}" title="{{one.viewTitle}}" onClick="{{one.view}}">{{one.viewTxt}}</button><button type="button" class="btn" onClick="{{one.history}}">History</button><button type="button" class="btn" onClick="{{one.send}}">Send</button><button type="button" class="btn btn-p" aria-disabled="{{one.noEdit}}" onClick="{{one.edit}}">Edit</button></div></div></template>
+<template data-if="noOne"><p class="meta">Pick a count</p></template>
+</div></template>
+</template>
+
+<template data-if="stGroup">
+<div class="cc-strip an-mw col cc-span"><button type="button" class="btn cc-sm" onClick="{{goSaved}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Saved</button><span class="nm"></span>
+<template data-if="canEdit"><button type="button" class="ib" aria-label="More for Hotspot fields" aria-expanded="{{subS}}" onClick="{{toggleSubMenu}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.kebab}}"/></svg></button></template>
+<template data-if="subMenu"><div class="an-menu"><button type="button" class="btn-d" onClick="{{deleteGroup}}">Delete group</button></div></template></div>
+<div class="sec col">
+<template data-if="canEdit"><label class="cc-lb" for="cc-gname" style="margin-top:0">Group name</label><input id="cc-gname" class="field" maxlength="64" value="Hotspot fields"/></template>
+<template data-if="guest"><h2 class="cc-h2">Hotspot fields</h2></template>
+<div class="cc-f"><span>64 counts</span><button type="button" class="btn cc-sm" onClick="{{showG1}}">Show in the list</button></div>
+</div>
+<div class="sec col"><h3 class="sec-h">Notes</h3>
+<template data-if="canEdit"><textarea class="field cc-ta" aria-label="Group notes" maxlength="10000">Ten x40 fields from the hotspot scan, one count per field.</textarea></template>
+<template data-if="guest"><p class="cc-p">Ten x40 fields from the hotspot scan, one count per field.</p></template>
+</div>
+<template data-if="canEdit"><div class="sec col"><h3 class="sec-h">Merge</h3>
+<div class="cc-f"><select class="cc-sel" aria-label="Merge into"><option value="">Into...</option><option value="g2">Tumour edge</option></select><button type="button" class="btn cc-sm">Merge</button></div>
+<p class="meta cc-p">History can undo this</p></div></template>
+</template>
+
+<template data-if="stEdit">
+<div class="cc-strip an-mw col cc-span"><button type="button" class="btn cc-sm" onClick="{{goSaved}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Saved</button><span class="nm"></span>
+<button type="button" class="ib" aria-label="More for this count" aria-expanded="{{subS}}" onClick="{{toggleSubMenu}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.kebab}}"/></svg></button>
+<template data-if="subMenu"><div class="an-menu"><button type="button" onClick="{{goHistory}}">History</button><button type="button" class="btn-d" onClick="{{deleteEd}}">Delete</button></div></template></div>
+<div class="sec col">
+<label class="cc-lb" for="cc-elabel" style="margin-top:0">Label</label><input id="cc-elabel" class="field" maxlength="64" value="{{elabel}}" onChange="{{typeElabel}}"/>
+<template data-if="elabelEmpty"><p class="meta cc-wrap cc-warn cc-p">Label needed</p></template>
+<label class="cc-lb" for="cc-enotes">Notes</label><textarea id="cc-enotes" class="field cc-ta" maxlength="256" placeholder="Add any thoughts on this count">Three of us split the field into thirds.</textarea>
+<div class="cc-f" style="margin-top:6px"><span class="cc-pn"><span class="cc-av" style="background: #8a4fb0">JO<span class="cc-pres"></span></span>J. Okafor is editing too</span><span class="meta">Saves as you go</span></div>
+</div>
+<div class="sec col"><h3 class="sec-h">Details</h3><dl class="cc-dl"><template data-for="edDet" data-as="d"><dt>{{d.k}}</dt><dd>{{d.v}}</dd></template></dl></div>
+</template>
+
+<template data-if="stHistory">
+<div class="cc-strip an-mw col cc-span"><button type="button" class="btn cc-sm" onClick="{{goSaved}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Saved</button><span class="nm">HPF 1 - hotspot</span></div>
+<div class="sec col"><h3 class="sec-h">History</h3>
+<template data-for="versions" data-as="v"><div class="row {{v.selCls}}" style="padding-left:0"><button type="button" class="an-rb" aria-pressed="{{v.pressed}}" onClick="{{v.pick}}"><span class="cc-av" style="background: {{v.c}}">{{v.ini}}</span><span class="an-tx"><span class="nm">{{v.t}}</span><span class="meta">{{v.m}}</span></span></button><template data-if="v.now"><span class="chip on">Now</span></template></div></template>
+</div>
+<div class="sec col"><h3 class="sec-h">Go back to how it was</h3><dl class="cc-dl"><dt>From</dt><dd>{{verFrom}}</dd><dt>Label</dt><dd>{{verChange}}</dd></dl></div>
+</template>
+
+</div>
+</div>
+<template data-if="setupHint"><p class="cc-hint">{{setupHint}}</p></template>
+<template data-if="bulkPanel">
+<div class="sec" style="border-top:1px solid var(--line);flex:none">
+<h3 class="sec-h">Move {{nTxt}} to a group</h3>
+<div class="an-chips"><template data-for="moveChips" data-as="c"><button type="button" class="chip" onClick="{{c.pick}}"><span class="sw" style="background: {{c.colour}}"></span>{{c.name}}</button></template></div>
+<button type="button" class="btn" style="margin-top:8px;width:100%" onClick="{{takeOut}}">Take them out of their groups</button>
+</div>
+</template>
+<template data-if="bulkOn">
+<div class="foot an-mw" style="align-items:center"><span class="an-ft num">{{nSel}} selected</span><template data-if="canEdit"><button type="button" class="btn {{moveCls}}" aria-pressed="{{moveP}}" onClick="{{tgMove}}">Move to group</button></template><button type="button" class="btn" onClick="{{hideSel}}">Hide</button><button type="button" class="ib" aria-label="More for selected" aria-expanded="{{bMenuS}}" onClick="{{tgBMenu}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="{{I.kebab}}"/></svg></button>
+<template data-if="bMenuOn"><div class="an-menu an-up"><template data-for="bMenu" data-as="m"><button type="button" class="{{m.cls}}" onClick="{{m.fn}}">{{m.t}}</button></template></div></template>
+</div>
+</template>
+<template data-if="hasFoot"><div class="foot">
+<template data-for="footBtns" data-as="b"><button type="button" class="{{b.cls}}" aria-disabled="{{b.off}}" title="{{b.title}}" onClick="{{b.fn}}">{{b.t}}</button></template>
+</div></template>
+</section>
+<template data-if="isShared">
+<div class="ghost"><div class="ph"><span class="ph-t">{{ghostB}}</span></div></div>
+</template>
+</div>
+<template data-if="filterOpen"><aside class="fly {{flyClass}}" aria-label="Filters">
+<div class="ph"><span class="ph-t">Filters</span><button type="button" class="ib" aria-label="Close filters" onClick="{{closeFilter}}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="pb">
+<template data-for="fsecs" data-as="fs"><div class="sec"><h3 class="sec-h">{{fs.t}}</h3><div class="an-chips">
+<template data-for="fs.chips" data-as="c"><button type="button" class="{{c.cls}}" aria-pressed="{{c.pressed}}" onClick="{{c.toggle}}"><template data-if="c.sw"><span class="cc-dot" style="background: {{c.sw}}"></span></template>{{c.label}}</button></template>
+</div></div></template>
+<div class="sec"><h3 class="sec-h">Saved dates</h3><label class="cc-fly-d">From<input class="field" type="date"/></label><label class="cc-fly-d" style="margin-top:6px">To<input class="field" type="date"/></label></div>
+</div>
+<div class="foot"><button type="button" class="btn" onClick="{{clearFilter}}">Clear</button><button type="button" class="btn btn-p" onClick="{{closeFilter}}">Done</button></div>
+</aside></template>
+<nav class="tb" aria-label="Tools">
+<button type="button" class="tb-b" aria-label="Annotations" title="Annotations"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button>
+<button type="button" class="tb-b on" aria-label="Cell Count" title="Cell Count" aria-pressed="true"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="7" cy="7" r="2"/><circle cx="17" cy="8" r="2"/><circle cx="8" cy="17" r="2"/><path d="M15 17h6M18 14v6"/></svg></button>
+<button type="button" class="tb-b" aria-label="Rotate" title="Rotate"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20 12a8 8 0 11-2.3-5.7L20 8.5M20 3.5v5h-5"/></svg></button>
+<button type="button" class="tb-b" aria-label="Depth" title="Depth"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg></button>
+<button type="button" class="tb-b" aria-label="Ruler" title="Ruler"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2"/></svg></button>
+<button type="button" class="tb-b" aria-label="Adjustments" title="Adjustments"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+<button type="button" class="tb-b" aria-label="Collaboration" title="Collaboration"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0112 0M16 5a3 3 0 010 6M21 20a6 6 0 00-4-5.6"/></svg></button>
+<button type="button" class="tb-b" aria-label="Collections" title="Collections"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
+<button type="button" class="tb-b" aria-label="Messages" title="Messages"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg></button>
+<button type="button" class="tb-b" aria-label="Gallery" title="Gallery"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg></button>
+<button type="button" class="tb-b" style="margin-left:auto" aria-label="User" title="User"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg></button>
+</nav>
+</div>
+</div>
+</template>
+<script>
+class Component extends Demo {
+renderVals() {
+const s = this.state || {};
+const theme = s.theme || this.props.theme || 'dark';
+const dock = s.dock || this.props.dock || 'float';
+const docks = [['float','Floating'],['right','Docked right'],['bottom','Docked bottom'],['sright','Shared right'],['sbottom','Shared bottom']]
+.map(([id,label]) => ({ label, on: id === dock ? 'on' : '', pick: () => this.setState({ dock: id }) }));
+const isWide = dock === 'bottom' || dock === 'sbottom';
+const isCompact = dock === 'sright' || dock === 'sbottom';
+const wideFull = isWide && !isCompact, wideCompact = isWide && isCompact;
+const set = (o) => this.setState(o);
+const I = { kebab: 'M12 4.5a1 1 0 1 0 0 2a1 1 0 0 0 0-2zM12 11a1 1 0 1 0 0 2a1 1 0 0 0 0-2zM12 17.5a1 1 0 1 0 0 2a1 1 0 0 0 0-2z', down: 'M6 9l6 6 6-6', right: 'M9 6l6 6-6 6',
+eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6z', eyeOff: 'M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.5-.6 4.9-1.4' };
+const noop = () => {};
+const sc = s.sc || 'setup';
+const RESET = { menu: null, sel: {}, sub: false, ver: null, u: 0, n: null, label: null, elabel: null };
+const go = (x, o) => () => set(Object.assign({}, RESET, { sc: x }, o || {}));
+const guest = sc === 'guest', canEdit = !guest;
+const STAGE = { setup: 'setup', invite: 'setup', busy: 'setup', nohub: 'setup', roi: 'roi', counting: 'count', tally: 'count', elsewhere: 'count', shared: 'count', compare: 'count', save: 'save', savedshared: 'save', waiting: 'wait', results: 'results' };
+const stage = STAGE[sc] || null, isNew = !!stage;
+const sub = isNew ? null : ({ group: 'group', edit: 'edit', history: 'history' }[sc] || 'list');
+const kind = sc === 'shared' ? 'shared' : sc === 'compare' ? 'compare' : 'solo';
+const wa = sc === 'tally' ? false : s.wa !== undefined ? s.wa : true;
+const wr = s.wr !== undefined ? s.wr : true;
+const busy = sc === 'busy', hub = sc !== 'nohub';
+const n = s.n != null ? s.n : 23, u = s.u || 0;
+const box = s.box || 500, dot = s.dot || 6;
+const sx = {};
+['opts', 'recent', 'together', 'hist', 'details'].forEach(k => {
+const open = s.sx && s.sx[k] !== undefined ? s.sx[k] : !isCompact;
+sx[k] = { open, exp: String(open), chev: open ? 'M6 9l6 6 6-6' : 'M9 6l6 6-6 6', toggle: () => set({ sx: Object.assign({}, s.sx, { [k]: !open }) }) };
+});
+const PAL = [['#FB0909', 'Red'], ['#0913FB', 'Blue'], ['#FB09FB', 'Magenta'], ['#000000', 'Black'], ['#168304', 'Green'], ['#06EAF9', 'Cyan'], ['#F9E006', 'Yellow'], ['#FFFFFF', 'White']];
+const NAMES = Object.fromEntries(PAL);
+const colour = s.colour || '#F9E006';
+const swatches = PAL.map(([c, nm]) => ({ c, n: nm, cls: c === colour ? 'cc-swb on' : 'cc-swb', pressed: String(c === colour), pick: () => set({ colour: c }) }));
+const P = { AP: ['AP', '#2f6f9f', 'Dr A. Patel'], JO: ['JO', '#8a4fb0', 'J. Okafor'], MC: ['MC', '#b5532c', 'M. Chen (you)'], RS: ['RS', '#2d7a4e', 'R. Singh'] };
+const person = (k, v, nm) => ({ ini: P[k][0], c: P[k][1], n: nm || P[k][2], v });
+
+// saved list
+const gdel = s.gdel || {};
+const G = [{ id: 'g1', name: 'Hotspot fields', colour: '#d97706', count: 64 }, { id: 'g2', name: 'Tumour edge', colour: '#7c3aed', count: 41 }]
+.concat((s.extra || []).map((nm, i) => ({ id: 'gx' + i, name: nm, colour: '#0e7490', count: 0 })))
+.filter(g => !gdel[g.id]).concat([{ id: 'g0', name: 'Ungrouped', colour: 'var(--text3)', count: 23 }]);
+const C = [
+{ id: 'c1', g: 'g1', label: 'HPF 1 - hotspot', count: 23, cols: [['#F9E006', 23]], roi: true, by: 'You', date: '12 Dec', long: '12 Dec 2026, 14:02', notes: 'Densest field at x40' },
+{ id: 'c2', g: 'g1', label: 'HPF 2 - hotspot', count: 18, cols: [['#F9E006', 11], ['#FB0909', 7]], roi: true, by: 'Dr A. Patel', date: '12 Dec', long: '12 Dec 2026, 13:40' },
+{ id: 'c3', g: 'g1', label: 'HPF 3 - shared', count: 31, cols: [['#06EAF9', 31]], roi: true, people: 'Dr A. Patel 14, J. Okafor 11, You 6', np: 3, by: 'J. Okafor', date: '11 Dec', long: '11 Dec 2026, 16:15', notes: 'Three of us split the field into thirds.' },
+{ id: 'c4', g: 'g2', label: 'Edge field A', count: 12, cols: [['#FB09FB', 12]], slice: 4, by: 'You', date: '10 Dec', long: '10 Dec 2026, 10:05' },
+{ id: 'c5', g: 'g2', label: 'Edge field B', count: 9, cols: [], by: 'J. Okafor', date: '9 Dec', long: '9 Dec 2026, 09:31' },
+{ id: 'c6', g: 'g0', label: 'Quick tally - lower left', count: 7, cols: [], by: 'You', date: '8 Dec', long: '8 Dec 2026, 17:48' },
+{ id: 'c7', g: 'g0', label: 'Comparison ROI 2', count: 26, cols: [['#168304', 26]], roi: true, by: 'Dr A. Patel', date: '7 Dec', long: '7 Dec 2026, 11:20', notes: 'Agreed 82% with J. Okafor' }];
+const del = s.del || {}, moves = s.moves || {}, sel = s.sel || {}, col = s.col || {}, ghide = s.ghide || {}, f = s.f || {};
+const q = s.q !== undefined ? s.q : sc === 'nomatch' ? 'ki-67' : '';
+const fg = G.filter(g => f['g' + g.id]).map(g => g.id);
+const items = C.filter(c => !del[c.id]).map(c => Object.assign({}, c, { g: moves[c.id] || c.g }))
+.map(c => Object.assign(c, { g: G.some(g => g.id === c.g) ? c.g : 'g0' }))
+.filter(c => (!q || c.label.toLowerCase().includes(q.toLowerCase())) && (!fg.length || fg.includes(c.g)));
+const selIds = items.filter(c => sel[c.id]).map(c => c.id);
+const viewed = s.viewed !== undefined ? s.viewed : 'c1';
+const msg = !guest || true;
+const moveTo = (ids, gid) => set({ moves: Object.assign({}, moves, Object.fromEntries(ids.map(id => [id, gid]))), menu: null });
+const bg = (cols) => !cols.length ? 'transparent' : cols.length === 1 ? cols[0][0] : 'conic-gradient(' + cols.map(([c, k], i) => { const t = cols.reduce((a, x) => a + x[1], 0); const a = cols.slice(0, i).reduce((x, y) => x + y[1], 0) / t * 360; return c + ' ' + a + 'deg ' + (a + k / t * 360) + 'deg'; }).join(',') + ')';
+const gname = (id) => (G.find(g => g.id === id) || {}).name;
+const detail = (c) => {
+const on = viewed === c.id;
+const det = [['Colours', c.cols.length ? c.cols.map(([h, k]) => NAMES[h] + ' ' + k).join(', ') : 'Tally only, no dots'], ['Region', c.roi ? 'Region of interest box' : 'None']];
+if (c.people) det.push(['Counted by', c.people]);
+if (c.slice) det.push(['Counted on', 'Slice ' + c.slice]);
+if (!canEdit && c.g !== 'g0') det.push(['Group', gname(c.g)]);
+if (c.notes) det.push(['Notes', c.notes]);
+det.push(['Saved by', c.by], ['Saved', c.long]);
+return { det: det.map(([k, v]) => ({ k, v })), canMove: canEdit, gval: c.g === 'g0' ? '' : c.g, moveTo: (e) => moveTo([c.id], e.target.value || 'g0'),
+viewTxt: on ? 'Hide from map' : 'View on map', noView: String(!c.cols.length), viewTitle: c.cols.length ? '' : 'No dots recorded', view: c.cols.length ? () => set({ viewed: on ? null : c.id }) : noop,
+history: go('history'), send: () => set({ menu: null }), edit: canEdit ? go('edit') : noop, noEdit: String(!canEdit) };
+};
+const one = selIds.length === 1 ? items.find(c => c.id === selIds[0]) : null;
+const oneD = one ? Object.assign({ label: one.label }, detail(one)) : { det: [] };
+const groups = G.map(g => {
+const open = !col[g.id], rows = items.filter(c => c.g === g.id);
+const hidden = !!ghide[g.id], mk = 'g' + g.id;
+const gitems = [{ t: 'Open group page', fn: go('group') }, { t: 'Show in the list', fn: () => set({ f: { ['g' + g.id]: true }, menu: null }) }];
+if (g.id !== 'g0') gitems.push({ t: 'Send', fn: g.count === 0 ? noop : () => set({ menu: null }), off: g.count === 0, title: g.count === 0 ? 'Empty group' : '' });
+if (g.id !== 'g0' && canEdit) gitems.push({ t: 'Delete group', cls: 'btn-d', fn: () => set({ gdel: Object.assign({}, gdel, { [g.id]: true }), menu: null }) });
+if (g.id === 'g0') gitems.shift();
+return { name: g.name, colour: g.colour, count: g.count.toLocaleString(), ungCls: g.id === 'g0' ? 'an-ung' : '', open, exp: String(open), chev: open ? I.down : I.right, menuS: String(s.menu === mk),
+toggle: () => set({ col: Object.assign({}, col, { [g.id]: open }) }), empty: open && !rows.length,
+eye: hidden ? I.eyeOff : I.eye, eyeLabel: (hidden ? 'Show ' : 'Hide ') + g.name + (hidden ? ' on map' : ' from map'), eyeFn: () => set({ ghide: Object.assign({}, ghide, { [g.id]: !hidden }) }),
+moreLabel: 'More for ' + g.name, more: () => set({ menu: s.menu === mk ? null : mk }), menuOpen: s.menu === mk, items: gitems.map(m => Object.assign({ cls: '', title: '' }, m, { off: String(!!m.off) })),
+rows: rows.map(c => {
+const isSel = !!sel[c.id], on = viewed === c.id && !hidden, canView = c.cols.length > 0, rk = 'r' + c.id;
+const meta = [c.roi && 'ROI', c.np && c.np + ' people', c.slice && 'Slice ' + c.slice, !canView && 'Tally only', c.by, c.date].filter(Boolean).join(' · ');
+const d = detail(c);
+const ritems = [{ t: 'Edit', fn: canEdit ? go('edit') : noop, off: !canEdit }, { t: 'History', fn: go('history') }, { t: 'Send', fn: () => set({ menu: null }) }];
+if (canEdit) ritems.push({ t: 'Delete', cls: 'btn-d', fn: () => set({ del: Object.assign({}, del, { [c.id]: true }), menu: null }) });
+return Object.assign(d, { label: c.label, count: c.count, meta, bg: bg(c.cols), selCls: isSel ? 'sel' : '', pressed: String(isSel),
+pick: () => set({ sel: Object.assign({}, sel, { [c.id]: !isSel }), menu: null }),
+viewing: on, eye: on ? I.eye : I.eyeOff, eyeLabel: (on ? 'Hide ' : 'Show ') + c.label + (on ? ' from map' : ' on map'), eyeTitle: canView ? '' : 'No dots recorded',
+more: () => set({ menu: s.menu === rk ? null : rk }), moreLabel: 'More for ' + c.label, menuOpen: s.menu === rk, menuS: String(s.menu === rk), items: ritems.map(m => Object.assign({ cls: '' }, m, { off: String(!!m.off) })),
+open: !wideFull && one && one.id === c.id });
+}) };
+}).filter(g => !(q || fg.length) || g.rows.length);
+const loading = sc === 'loading', errored = sc === 'error', nothing = sc === 'empty';
+const filtered = !!(q || fg.length);
+const listReady = !loading && !errored && !nothing && !(filtered && !items.length);
+const pg = s.pg || 0, totalN = 128 - Object.keys(del).length;
+
+// views
+const stSetup = stage === 'setup', stCount = stage === 'count', stSave = stage === 'save';
+const stList = sub === 'list';
+const searchOpen = stList && (s.searchOn !== undefined ? s.searchOn : sc === 'nomatch');
+const filterOpen = stList && !!s.filterOn;
+const addOpen = stList && canEdit && !!s.addOn;
+const ng = s.ng || '';
+const roiHint = s.kind ? 'Drag the box, then confirm. Others get invited' : 'Drag the box, then confirm';
+const after = s.kind === 'compare' ? 'compare' : s.kind === 'shared' ? 'shared' : wa ? 'counting' : 'tally';
+const clicks = stCount && kind === 'solo' && wa ? [['#F9E006', '12,408 px, 8,915 px'], ['#F9E006', '12,377 px, 8,962 px'], ['#FB0909', '12,290 px, 9,004 px'], ['#F9E006', '12,251 px, 8,871 px']].slice(0, Math.min(4, n)).map(([c, xy]) => ({ c, xy })) : [];
+const people = kind === 'shared' ? [person('AP', '14', 'Dr A. Patel - host'), person('JO', '11'), person('MC', String(n)), person('RS', 'left · 3')] : [];
+const btn = (t, fn, p, off, title) => ({ t, fn: off ? noop : fn, cls: p ? 'btn btn-p' : 'btn', off: String(!!off), title: title || '' });
+let foot = [];
+if (stSetup) foot = [btn('Start counting', wr ? go('roi', { kind: null }) : go(after), 1, busy)];
+if (stage === 'roi') foot = [btn('Cancel', go('setup')), btn('Confirm placement', go(after), 1)];
+if (stCount && kind === 'solo') foot = [btn('Stop counting', go('save'), 1, n < 1, n < 1 ? 'Count a cell first' : '')];
+if (kind === 'compare') foot = [btn('Leave comparison', go('setup')), btn('Hand in count', go('waiting'), 1)];
+if (kind === 'shared') foot = [btn('Leave', go('setup')), btn('Finish and save', go('savedshared'), 1)];
+const label = s.label != null ? s.label : sc === 'savedshared' ? 'HPF 4 - shared' : '';
+if (stSave) foot = [btn('Recount', go('setup')), btn('Save', go('saved'), 1, !label.trim())];
+if (stage === 'wait') foot = [btn('Leave comparison', go('setup'))];
+if (stage === 'results') foot = [btn('Save my count', go('save')), btn('Done', go('setup'), 1)];
+const bulkOn = stList && selIds.length > 0;
+if (sub === 'group') foot = [btn('Send', () => set({ menu: null }), 1)];
+if (sub === 'edit') foot = [btn('Done', go('saved'), 1)];
+const ver = s.ver || 'v2';
+if (sub === 'history') foot = ver === 'v1' ? [btn('Go back to this', go('saved'), 1, true, 'Already like this')] : [btn('Go back to this', go('saved'), 1)];
+const V = [['v1', 'Notes changed', 'J. Okafor · 12 Dec, 15:10', 'JO', true], ['v2', 'Label changed', 'You · 12 Dec, 14:20', 'MC'], ['v3', 'Created', 'You · 12 Dec, 14:02', 'MC']];
+const ed = C[2], elabel = s.elabel != null ? s.elabel : ed.label;
+const setupHint = stSetup && busy ? (busy ? 'Deselect the annotation tool first' : '') : '';
+const tip = 'Needs someone else on the slide';
+return {
+I, searchOpen, addOpen, themeClass: 't-' + theme, darkOn: theme === 'dark' ? 'on' : '', lightOn: theme === 'light' ? 'on' : '',
+setDark: () => set({ theme: 'dark' }), setLight: () => set({ theme: 'light' }),
+docks, dockClass: 'd-' + dock, isShared: isCompact, isCompact, isFull: !isCompact, isWide, isTall: !isWide,
+tallFull: !isWide && !isCompact, tallCompact: !isWide && isCompact, wideFull, wideCompact,
+ghostA: 'Annotations', ghostB: 'Collaboration',
+sc, pickSc: (e) => set(Object.assign({}, RESET, { sc: e.target.value, kind: null, searchOn: undefined, q: undefined, filterOn: false, f: {} })),
+bodyCls: wideFull ? 'cols' : wideCompact ? 'cc-grid' : '',
+canEdit, guest, isSaved: !isNew, totalTxt: (filtered ? items.length : totalN).toLocaleString(),
+listTools: stList, searchCls: searchOpen ? 'on' : '', searchP: String(searchOpen), toggleSearch: () => set({ searchOn: !searchOpen, q: searchOpen ? '' : q }),
+addCls: addOpen ? 'on' : '', addP: String(addOpen), toggleAdd: () => set({ addOn: !addOpen, menu: null }),
+filterCls: filterOpen || fg.length ? 'on' : '', filterP: String(filterOpen), toggleFilter: () => set({ filterOn: !filterOpen }),
+moreOpen: s.menu === 'head' && stList, moreCls: s.menu === 'head' ? 'on' : '', moreP: String(s.menu === 'head'), toggleMore: () => set({ menu: s.menu === 'head' ? null : 'head' }),
+collapseAll: () => set({ col: Object.fromEntries(G.map(g => [g.id, true])), menu: null }), expandAll: () => set({ col: {}, menu: null }),
+showSeg: canEdit, newOn: isNew ? 'on' : '', newP: String(isNew), savedOn: isNew ? '' : 'on', savedP: String(!isNew),
+goNew: go('setup'), goSaved: stSave ? noop : go('saved'), backSaved: go('saved'), goSetup: go('setup'), goCompare: go('compare'), goShared: go('shared'), goCount: go('counting'), goHistory: go('history'),
+savedOff: String(stSave), savedTitle: stSave ? 'Save or recount first' : '', savedTab: 'Saved (' + totalN.toLocaleString() + ')',
+q, typeQ: (e) => set({ q: e.target.value, searchOn: true }), ng, typeNg: (e) => set({ ng: e.target.value }), ngOff: String(!ng.trim()),
+makeGroup: () => ng.trim() && set({ extra: (s.extra || []).concat([ng.trim()]), ng: '', addOn: false }),
+presenter: guest, showInvites: sc === 'invite', stRoi: stage === 'roi', roiHint, boxTxt: box + ' µm',
+stCount, tallyBig: kind === 'shared' ? 64 : n, tallyLbl: kind === 'shared' ? 'total · yours ' + n : kind === 'compare' ? 'counted, hidden from others' : 'counted',
+undo: () => set({ n: Math.max(0, n - 1), u: u + 1 }), redo: () => u > 0 && set({ n: n + 1, u: u - 1 }),
+elsewhere: sc === 'elsewhere',
+modeHint: kind === 'compare' ? 'Dots hidden until all hand in' : kind === 'shared' ? 'Red ring: possible double count' : '',
+showDots: stSetup || stCount, dot: String(dot), pickDot: (e) => set({ dot: Number(e.target.value) }), swatches,
+stSetup, sx, wa, wr, toggleWa: () => set({ wa: !wa }), toggleWr: () => set({ wr: !wr }), box: String(box), pickBox: (e) => set({ box: Number(e.target.value) }),
+hasRecent: hub, noRecent: !hub, hub, busy: String(busy), cmpTitle: busy ? tip : 'Everyone counts the same region, then compare',
+shTitle: busy ? tip : 'Everyone adds to one count',
+hostCompare: busy ? noop : go('roi', { kind: 'compare' }), hostShared: busy ? noop : go('roi', { kind: 'shared' }),
+showHist: stCount && (kind === 'shared' || (kind === 'solo' && wa)), histTitle: kind === 'shared' ? 'Counting' : 'History',
+clicks, noClicks: kind === 'solo' && wa && n === 0, people,
+stSave, label, typeLabel: (e) => set({ label: e.target.value }),
+saveDet: (sc === 'savedshared' ? [['Counted by', 'Dr A. Patel · 14, J. Okafor · 11, M. Chen · 6']] : []).concat([['Count', sc === 'savedshared' ? '31' : String(n)], ['Dot size', dot + 'px']]).map(([k, v]) => ({ k, v })),
+stWait: stage === 'wait', waitList: [person('AP', 'Handed in'), person('JO', 'Counting...'), person('MC', 'Handed in'), person('RS', 'Invited')],
+stResults: stage === 'results', results: [['#2f6f9f', 'Dr A. Patel', 27, 4, 2], ['#8a4fb0', 'J. Okafor', 24, 7, 1], ['#b5532c', 'M. Chen (you)', 23, 8, 0]].map(([c, nm, a, b, d]) => ({ c, n: nm, a, b, d })),
+stList, filterOpen, flyClass: 'fly-' + dock, closeFilter: () => set({ filterOn: false }), clearFilter: () => set({ f: {} }), fsecs: [
+{ t: 'Saved by', chips: [['pYou', 'You 41'], ['pAP', 'Dr A. Patel 52'], ['pJO', 'J. Okafor 35']] },
+{ t: 'Colour', chips: PAL.map(([c, nm]) => ['c' + c, nm, c]).concat([['cCustom', 'Custom']]) },
+{ t: 'Group', chips: G.map(g => ['g' + g.id, (g.id === 'g0' ? 'No group' : g.name) + ' ' + g.count]) },
+{ t: 'Notes', chips: [['nW', 'With notes'], ['nO', 'Without']] },
+{ t: 'Region of interest', chips: [['rW', 'With a box'], ['rO', 'Without']] }
+].map(x => ({ t: x.t, chips: x.chips.map(([k, l, sw]) => ({ label: l, sw: sw || '', cls: f[k] ? 'chip on' : 'chip', pressed: String(!!f[k]), toggle: () => set({ f: Object.assign({}, f, { [k]: !f[k] }) }) })) })),
+listReady, groups, loading, errored, nothing, noMatch: filtered && !items.length && !loading && !errored && !nothing,
+pgFirst: String(pg === 0), pgLast: String(pg === 2), pageNo: String(pg + 1),
+pgStart: () => set({ pg: 0 }), pgPrev: () => set({ pg: Math.max(0, pg - 1) }), pgNext: () => set({ pg: Math.min(2, pg + 1) }), pgEnd: () => set({ pg: 2 }),
+detCol: stList && wideFull && listReady, hasOne: !!one, noOne: !one, one: oneD,
+stGroup: sub === 'group', subMenu: !!s.sub, subS: String(!!s.sub), toggleSubMenu: () => set({ sub: !s.sub }), deleteGroup: go('saved', { gdel: Object.assign({}, gdel, { g1: true }) }),
+showG1: go('saved', { f: { gg1: true } }),
+stEdit: sub === 'edit', elabel, elabelEmpty: !elabel.trim(), typeElabel: (e) => set({ elabel: e.target.value }), deleteEd: go('saved', { del: Object.assign({}, del, { c3: true }) }),
+edDet: [['Colour', 'Cyan 31'], ['Counted by', 'Dr A. Patel 14, J. Okafor 11, You 6'], ['With annotation', 'Yes'], ['With region of interest', 'Yes'], ['Count', '31'], ['Dot size', '6px']].map(([k, v]) => ({ k, v })),
+stHistory: sub === 'history', versions: V.map(([id, t, m, k, now]) => ({ t, m, ini: P[k][0], c: P[k][1], now: !!now, selCls: ver === id ? 'sel' : '', pressed: String(ver === id), pick: () => set({ ver: id }) })),
+verFrom: (V.find(v => v[0] === ver) || V[1])[2], verChange: ver === 'v1' ? 'No change' : ver === 'v2' ? 'HPF 1 - hotspot (no change)' : 'HPF 1 - hotspot → HPF 1',
+setupHint, bulkOn, nSel: selIds.length, nTxt: selIds.length === 1 ? '1 count' : selIds.length + ' counts',
+bulkPanel: bulkOn && s.menu === 'move', moveCls: s.menu === 'move' ? 'on' : '', moveP: String(s.menu === 'move'), tgMove: () => set({ menu: s.menu === 'move' ? null : 'move' }),
+moveChips: G.filter(g => g.id !== 'g0').map(g => ({ name: g.name, colour: g.colour, pick: () => moveTo(selIds, g.id) })), takeOut: () => moveTo(selIds, 'g0'),
+hideSel: () => set({ viewed: selIds.includes(viewed) ? null : viewed, sel: {}, menu: null }),
+bMenuOn: bulkOn && s.menu === 'bulk', bMenuS: String(s.menu === 'bulk'), tgBMenu: () => set({ menu: s.menu === 'bulk' ? null : 'bulk' }),
+bMenu: [{ t: 'Send ' + (selIds.length === 1 ? '1 count' : selIds.length + ' counts'), cls: '', fn: () => set({ menu: null }) }].concat(canEdit ? [{ t: 'Delete ' + (selIds.length === 1 ? '1 count' : selIds.length + ' counts'), cls: 'btn-d', fn: () => set({ del: Object.assign({}, del, Object.fromEntries(selIds.map(i => [i, true]))), sel: {}, menu: null }) }] : []),
+hasFoot: foot.length > 0, footBtns: foot
+};
+}
+}
+run(Component);
+</script>
+</body>
+</html>

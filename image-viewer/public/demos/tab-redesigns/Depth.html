@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en" data-width="1440">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Depth redesign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.t-dark{--app:#121414;--canvas:#2a2d2d;--chrome:#1b1d1d;--panel:#1f2222;--raised:#272b2b;--hover:#2e3333;--line:#353b3b;--text:#eef1f1;--text2:#a9b2b2;--text3:#8a9494;--accent:#76aeae;--accent-ink:#0f1a1a;--accent-soft:rgba(118,174,174,.16);--danger:#e66b6b;--warn:#e0b25a;--ok:#7cc29a;--shadow:0 12px 32px rgba(0,0,0,.45)}
+.t-light{--app:#e9ecec;--canvas:#d6dbdb;--chrome:#ffffff;--panel:#ffffff;--raised:#f3f6f6;--hover:#e8eeee;--line:#d9e0e0;--text:#152020;--text2:#4b5959;--text3:#5f6d6d;--accent:#2f6f6f;--accent-ink:#ffffff;--accent-soft:rgba(47,111,111,.12);--danger:#b83a3a;--warn:#9a6a10;--ok:#2d7a4e;--shadow:0 12px 32px rgba(20,40,40,.16)}
+.root{width:1440px;height:900px;background:var(--app);color:var(--text);font:13px/1.4 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+:where(.root button){font:inherit;color:inherit}
+.pv{height:56px;flex:none;display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--chrome)}
+.pv h1{margin:0;font-size:15px;font-weight:600;margin-right:auto}
+.pv-seg{display:flex;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px}
+.pv-seg button{border:0;background:none;padding:6px 12px;border-radius:6px;cursor:pointer;color:var(--text2);font-size:12px;min-height:32px}
+.pv-seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.stage{position:relative;flex:1;overflow:hidden}
+.viewer{position:absolute;inset:0 0 44px 0;background:var(--canvas)}
+.tb{position:absolute;left:0;right:0;bottom:0;height:44px;background:var(--chrome);border-top:1px solid var(--line);display:flex;align-items:center;gap:2px;padding:0 8px}
+.tb-b{width:40px;height:40px;border:0;background:none;border-radius:8px;display:grid;place-items:center;color:var(--text2);cursor:pointer}
+.tb-b.on{color:var(--accent);background:var(--accent-soft)}
+.dock{position:absolute;display:flex;gap:1px;background:var(--line);z-index:2}
+.d-float{left:24px;top:24px;width:320px;max-height:740px;background:none;border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.d-right,.d-sright{top:0;right:0;bottom:44px;width:320px;flex-direction:column;border-left:1px solid var(--line)}
+.d-bottom,.d-sbottom{left:0;right:0;bottom:44px;height:336px;flex-direction:row;border-top:1px solid var(--line)}
+.d-sbottom .panel,.d-sbottom .ghost{flex:1 1 0}
+.d-sright .panel,.d-sright .ghost{flex:1 1 0}
+.d-right .panel,.d-bottom .panel{flex:1 1 0}
+.panel,.ghost{display:flex;flex-direction:column;background:var(--panel);min-width:0;min-height:0;overflow:hidden}
+.d-float .panel{flex:1 1 0;max-height:740px}
+.ghost{opacity:.55}
+.ph{height:44px;flex:none;display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;border-bottom:1px solid var(--line)}
+.ph-t{font-weight:600;font-size:13px;margin-right:auto;display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.cnt{font:500 11px/1 'JetBrains Mono',monospace;color:var(--text2);background:var(--raised);border:1px solid var(--line);border-radius:999px;padding:3px 7px}
+.ib{width:32px;height:32px;border:0;background:none;border-radius:7px;display:grid;place-items:center;color:var(--text2);cursor:pointer;flex:none}
+.ib:hover{background:var(--hover);color:var(--text)}
+.ib.on{color:var(--accent);background:var(--accent-soft)}
+.pb{flex:1;overflow:auto;min-height:0}
+.seg{display:flex;gap:2px;margin:10px 12px 0;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px}
+.seg button{flex:1;border:0;background:none;border-radius:6px;padding:6px 8px;min-height:30px;cursor:pointer;color:var(--text2);font-size:12px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button.on{background:var(--panel);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sec{padding:12px;border-bottom:1px solid var(--line)}
+.sec-h{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);margin:0 0 8px;display:flex;align-items:center;gap:6px}
+.field{width:100%;box-sizing:border-box;height:34px;border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:0 10px;color:var(--text);font:inherit}
+.btn{height:34px;border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:0 12px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn-p{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn-d{color:var(--danger)}
+.grp-h{display:flex;align-items:center;gap:8px;height:36px;padding:0 6px 0 8px;cursor:pointer;border:0;background:none;width:100%;text-align:left}
+.grp-h:hover,.row:hover{background:var(--hover)}
+.row{display:flex;align-items:center;gap:8px;min-height:34px;padding:0 6px 0 28px}
+.row.sel{background:var(--accent-soft)}
+.sw{width:12px;height:12px;border-radius:3px;flex:none}
+.nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{color:var(--text3);font-size:11px;white-space:nowrap}
+.num{font-family:'JetBrains Mono',monospace;font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:999px;border:1px solid var(--line);background:var(--raised);font-size:11px;color:var(--text2)}
+.chip.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.sl{display:grid;grid-template-columns:88px 1fr 48px;align-items:center;gap:10px;min-height:32px}
+.sl input{accent-color:var(--accent);width:100%}
+.empty{padding:24px 16px;text-align:center;color:var(--text3)}
+.foot{flex:none;display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);background:var(--panel)}
+.cols{display:flex;height:100%}
+.cols>.col{flex:1 1 0;min-width:0;overflow:auto;border-right:1px solid var(--line)}
+.cols>.col:last-child{border-right:0}
+.dp-big{font-size:15px;font-weight:600;margin-right:auto}
+.dp-marks{display:flex;gap:2px;margin-top:6px;height:12px;align-items:flex-end}
+.dp-mk{flex:1;height:6px;border-radius:1px;background:var(--line)}
+.dp-mk.gap{margin-left:8px}.dp-mk.def{background:var(--text3)}.dp-mk.cur{background:var(--accent);height:12px}
+.dp-note{margin:10px 0 0;padding:8px 10px;border-radius:7px;background:var(--raised);border-left:3px solid var(--warn);font-size:12px;color:var(--text2)}
+.dp-hint{margin:10px 0 0;font-size:12px;color:var(--text3)}
+.dp-rng{position:relative;height:24px}
+.dp-trk,.dp-fill{position:absolute;top:10px;height:4px;border-radius:2px;left:0;right:0;background:var(--line)}
+.dp-fill{background:var(--accent)}
+.dp-rng input{position:absolute;inset:0;width:100%;margin:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
+.dp-rng input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:16px;height:16px;border-radius:50%;background:var(--accent);border:2px solid var(--panel);cursor:pointer}
+.dp-rng input::-moz-range-thumb{pointer-events:auto;width:12px;height:12px;border-radius:50%;background:var(--accent);border:2px solid var(--panel)}
+.dp-off{opacity:.45;pointer-events:none}
+.dp-menu{position:absolute;top:40px;right:6px;z-index:5;min-width:190px;background:var(--raised);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:4px;display:flex;flex-direction:column}
+.dp-menu button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:6px;cursor:pointer}
+.dp-menu button:hover{background:var(--hover)}
+.dp-lock{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--accent-soft);font-size:12px;border-bottom:1px solid var(--line)}
+.dp-fld{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text2);flex:1}
+.dp-tog{border:0;background:none;padding:0;cursor:pointer;flex:1;display:flex;align-items:center;gap:6px;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit;text-align:left}
+.t-dark{--scroll:#4a5353}.t-light{--scroll:#b3bfbf}
+.root *{scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+.root ::-webkit-scrollbar{width:8px;height:8px}.root ::-webkit-scrollbar-track{background:transparent}
+.root ::-webkit-scrollbar-thumb{background:var(--scroll);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+.fly{position:absolute;z-index:3;width:280px;max-height:740px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.fly-float{left:352px;top:24px}.fly-right,.fly-sright{right:328px;top:8px;max-height:780px}
+.dp-top{display:flex;align-items:center;gap:4px}
+.d-sbottom .dp-top{flex-wrap:wrap;row-gap:6px}
+.d-sright .sl,.d-sbottom .sl{grid-template-columns:1fr auto;row-gap:4px;padding:2px 0}
+.d-sright .sl>:nth-child(2),.d-sbottom .sl>:nth-child(2){grid-column:1/-1;grid-row:2}
+.d-sright .sl>:nth-child(3),.d-sbottom .sl>:nth-child(3){grid-column:2;grid-row:1}
+.d-sright .sl .seg,.d-sbottom .sl .seg{flex-wrap:wrap}
+.d-sbottom .dp-top .seg{width:100%!important;margin:0!important}.d-sbottom .dp-big{flex-basis:100%}
+.fly-bottom{right:8px;bottom:388px;max-height:440px}.fly-sbottom{left:488px;bottom:388px;max-height:440px}
+</style>
+<script src="../runner.js"></script>
+</head>
+<body>
+<template id="view">
+<div class="root {{themeClass}}">
+<div class="pv">
+<h1>Depth</h1>
+<div class="pv-seg" role="group" aria-label="Session (preview)">
+<template data-for="sessions" data-as="d">
+<button type="button" class="{{d.on}}" onClick="{{d.pick}}">{{d.label}}</button>
+</template>
+</div>
+<template data-if="marking3d">
+<button type="button" class="btn" onClick="{{simClick}}">Click in 3D (preview)</button>
+</template>
+<template data-if="markForm">
+<button type="button" class="btn" onClick="{{togSmall}}">Tiny box: {{smallTxt}} (preview)</button>
+</template>
+<div class="pv-seg" role="group" aria-label="Theme">
+<button type="button" class="{{darkOn}}" onClick="{{setDark}}">Dark</button>
+<button type="button" class="{{lightOn}}" onClick="{{setLight}}">Light</button>
+</div>
+<div class="pv-seg" role="group" aria-label="Docking">
+<template data-for="docks" data-as="d">
+<button type="button" class="{{d.on}}" onClick="{{d.pick}}">{{d.label}}</button>
+</template>
+</div>
+</div>
+<div class="stage">
+<div class="viewer" aria-hidden="true"></div>
+<div class="dock {{dockClass}}">
+<template data-if="isShared">
+<div class="ghost"><div class="ph"><span class="ph-t">{{ghostA}}</span></div></div>
+</template>
+<section class="panel" aria-label="Depth">
+<div class="ph" style="position: relative">
+<span class="ph-t">Depth <span class="cnt">{{count}} slices</span></span>
+<button type="button" class="ib {{menuOn}}" aria-label="More" aria-expanded="{{menuStr}}" onClick="{{toggleMenu}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button>
+<template data-if="menu">
+<div class="dp-menu">
+<button type="button" class="{{backOff}}" aria-disabled="{{backDis}}" onClick="{{goBack}}">Back to slice {{defNo}}</button>
+<template data-if="is3d">
+<button type="button" class="{{lockOff}}" aria-disabled="{{lockStr}}" onClick="{{resetView}}">Reset view</button>
+<button type="button" class="{{lockOff}}" aria-disabled="{{lockStr}}" onClick="{{togGuides}}">Outline and grid: {{guidesTxt}}</button>
+</template>
+</div>
+</template>
+</div>
+<template data-if="locked">
+<div class="dp-lock"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg><span>{{lockTxt}}</span></div>
+</template>
+<template data-if="isTall">
+<div class="seg {{lockOff}}" role="group" aria-label="View">
+<button type="button" class="{{on2d}}" aria-pressed="{{pr2d}}" onClick="{{set2d}}">2D</button>
+<button type="button" class="{{on3d}}" aria-pressed="{{pr3d}}" onClick="{{set3d}}">3D</button>
+</div>
+</template>
+<div class="pb">
+
+<template data-if="isTall">
+<div class="sec">
+<p class="sec-h"><span style="margin-right: auto">Slice</span><button type="button" class="ib {{backOff}}" aria-label="Back to slice {{defNo}}" aria-disabled="{{backDis}}" onClick="{{goBack}}" style="width: 24px; height: 24px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8"></path><path d="M4 4v5h5"></path></svg></button></p>
+<div class="{{lockOff}}">
+<div style="display: flex; align-items: center; gap: 4px"><span class="dp-big">{{sliceLbl}}</span>
+<button type="button" class="ib {{prevOff}}" aria-label="Previous slice (Page Up)" onClick="{{prev}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<button type="button" class="ib {{nextOff}}" aria-label="Next slice (Page Down)" onClick="{{next}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button></div>
+<input type="range" min="0" max="{{maxIdx}}" step="1" value="{{cur}}" aria-label="Slice" aria-valuetext="{{sliceLbl}}" onInput="{{onSlice}}" onChange="{{onSlice}}" style="width: 100%; accent-color: var(--accent); margin: 6px 0 0">
+<div class="dp-marks" aria-hidden="true"><template data-for="marks" data-as="m"><span class="{{m.cls}}"></span></template></div>
+</div>
+<template data-if="hasGap"><p class="dp-note">{{gapTxt}}</p></template>
+<template data-if="hasHint"><p class="dp-hint">{{hint}}</p></template>
+</div>
+<template data-if="is3d">
+<div class="sec">
+<p class="sec-h"><button type="button" class="dp-tog" aria-expanded="{{blockStr}}" onClick="{{togBlock}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="{{blockChev}}"></path></svg>Block</button><button type="button" class="ib {{lockOff}}" aria-label="Reset view" aria-disabled="{{lockStr}}" onClick="{{resetView}}" style="width: 24px; height: 24px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8"></path><path d="M4 4v5h5"></path></svg></button></p>
+<template data-if="blockOpen">
+<div class="{{lockOff}}">
+<div class="sl"><span>Slices drawn</span><div class="dp-rng"><span class="dp-trk"></span><span class="dp-fill" style="left: {{fillL}}; right: {{fillR}}"></span><input type="range" min="0" max="{{maxIdx}}" value="{{first}}" aria-label="First slice drawn" aria-valuetext="Slice {{firstNo}} of {{count}}" onInput="{{onFirst}}" onChange="{{onFirst}}"><input type="range" min="0" max="{{maxIdx}}" value="{{last}}" aria-label="Last slice drawn" aria-valuetext="Slice {{lastNo}} of {{count}}" onInput="{{onLast}}" onChange="{{onLast}}"></div><span class="num">{{firstNo}}-{{lastNo}}</span></div>
+<div class="sl"><span>Cut</span><div class="seg" role="group" aria-label="Cut" style="margin: 0"><template data-for="cuts" data-as="c"><button type="button" class="{{c.on}}" aria-pressed="{{c.pr}}" onClick="{{c.pick}}" style="padding: 4px 2px; min-height: 26px; font-size: 11px">{{c.label}}</button></template></div><span></span></div>
+<template data-if="hasCut"><div class="sl"><label for="dp-cp-t">Where</label><input id="dp-cp-t" type="range" min="0" max="1" step="0.01" value="{{cutPos}}" onInput="{{onCutPos}}" onChange="{{onCutPos}}"><span class="num">{{cutPct}}</span></div></template>
+<div class="sl"><label for="dp-op-t">Opacity</label><input id="dp-op-t" type="range" min="0.05" max="1" step="0.05" value="{{op}}" onInput="{{onOp}}" onChange="{{onOp}}"><span class="num">{{opTxt}}</span></div>
+<div class="sl"><label for="dp-dp-t">Depth</label><input id="dp-dp-t" type="range" min="0.25" max="4" step="0.25" value="{{stretch}}" onInput="{{onStretch}}" onChange="{{onStretch}}"><span class="num">{{depthTxt}}</span></div>
+<div class="sl"><label for="dp-gp-t">Gap between slices</label><input id="dp-gp-t" type="range" min="0" max="8" step="0.5" value="{{sp}}" onInput="{{onSp}}" onChange="{{onSp}}"><span class="num">{{spTxt}}</span></div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px"><button type="button" class="chip {{trueOn}}" aria-pressed="{{trueStr}}" onClick="{{togTrue}}">True depth</button><button type="button" class="chip {{guidesOn}}" aria-pressed="{{guidesStr}}" onClick="{{togGuides}}">Outline and grid</button></div>
+</div>
+</template>
+</div>
+</template>
+<template data-if="markSec">
+<div class="sec">
+<p class="sec-h">Mark a box</p>
+<template data-if="markStep"><p class="dp-hint" style="margin: 0; color: var(--text)">{{stepTxt}}</p></template>
+<template data-if="markForm">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label class="dp-fld">Label<input class="field" type="text" maxlength="200" value="{{label}}" onInput="{{onLabel}}" onChange="{{onLabel}}"></label>
+<div style="display: flex; gap: 8px"><label class="dp-fld">Slices from<input class="field" type="number" min="1" max="{{count}}" value="{{from}}" onInput="{{onFrom}}" onChange="{{onFrom}}"></label><label class="dp-fld">to<input class="field" type="number" min="1" max="{{count}}" value="{{to}}" onInput="{{onTo}}" onChange="{{onTo}}"></label></div>
+<template data-if="tooSmall"><p class="dp-note" style="margin: 0; border-left-color: var(--danger)">Too small - click corners further apart</p></template><template data-if="outOfVol"><p class="dp-note" style="margin: 0; border-left-color: var(--danger)">Slices go from 1 to {{count}}.</p></template>
+</div>
+</template>
+</div>
+</template>
+</template>
+
+<template data-if="isWide">
+<div class="cols">
+<div class="col" style="flex: 1.2 1 0; padding: 12px">
+<div class="dp-top">
+<div class="seg {{lockOff}}" role="group" aria-label="View" style="margin: 0 8px 0 0; width: 120px"><button type="button" class="{{on2d}}" aria-pressed="{{pr2d}}" onClick="{{set2d}}">2D</button><button type="button" class="{{on3d}}" aria-pressed="{{pr3d}}" onClick="{{set3d}}">3D</button></div>
+<span class="dp-big">{{sliceLbl}}</span>
+<button type="button" class="ib {{prevOff}}" aria-label="Previous slice (Page Up)" onClick="{{prev}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<button type="button" class="ib {{nextOff}}" aria-label="Next slice (Page Down)" onClick="{{next}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button>
+<button type="button" class="ib {{backOff}}" aria-label="Back to slice {{defNo}}" aria-disabled="{{backDis}}" onClick="{{goBack}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8"></path><path d="M4 4v5h5"></path></svg></button>
+</div>
+<div class="{{lockOff}}">
+<input type="range" min="0" max="{{maxIdx}}" step="1" value="{{cur}}" aria-label="Slice" aria-valuetext="{{sliceLbl}}" onInput="{{onSlice}}" onChange="{{onSlice}}" style="width: 100%; accent-color: var(--accent); margin: 14px 0 0">
+<div class="dp-marks" aria-hidden="true"><template data-for="marks" data-as="m"><span class="{{m.cls}}"></span></template></div>
+</div>
+<template data-if="hasGap"><p class="dp-note">{{gapTxt}}</p></template>
+<template data-if="hasHint"><p class="dp-hint">{{hint}}</p></template>
+</div>
+<template data-if="is3d">
+<div class="col" style="padding: 12px">
+<p class="sec-h"><span style="margin-right: auto">Block</span><button type="button" class="ib {{lockOff}}" aria-label="Reset view" aria-disabled="{{lockStr}}" onClick="{{resetView}}" style="width: 24px; height: 24px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8"></path><path d="M4 4v5h5"></path></svg></button></p>
+<div class="{{lockOff}}">
+<div class="sl"><span>Slices drawn</span><div class="dp-rng"><span class="dp-trk"></span><span class="dp-fill" style="left: {{fillL}}; right: {{fillR}}"></span><input type="range" min="0" max="{{maxIdx}}" value="{{first}}" aria-label="First slice drawn" aria-valuetext="Slice {{firstNo}} of {{count}}" onInput="{{onFirst}}" onChange="{{onFirst}}"><input type="range" min="0" max="{{maxIdx}}" value="{{last}}" aria-label="Last slice drawn" aria-valuetext="Slice {{lastNo}} of {{count}}" onInput="{{onLast}}" onChange="{{onLast}}"></div><span class="num">{{firstNo}}-{{lastNo}}</span></div>
+<div class="sl"><span>Cut</span><div class="seg" role="group" aria-label="Cut" style="margin: 0"><template data-for="cuts" data-as="c"><button type="button" class="{{c.on}}" aria-pressed="{{c.pr}}" onClick="{{c.pick}}" style="padding: 4px 2px; min-height: 26px; font-size: 11px">{{c.label}}</button></template></div><span></span></div>
+<template data-if="hasCut"><div class="sl"><label for="dp-cp-w">Where</label><input id="dp-cp-w" type="range" min="0" max="1" step="0.01" value="{{cutPos}}" onInput="{{onCutPos}}" onChange="{{onCutPos}}"><span class="num">{{cutPct}}</span></div></template>
+<div class="sl"><label for="dp-op-w">Opacity</label><input id="dp-op-w" type="range" min="0.05" max="1" step="0.05" value="{{op}}" onInput="{{onOp}}" onChange="{{onOp}}"><span class="num">{{opTxt}}</span></div>
+<template data-if="wideFull">
+<div class="sl"><label for="dp-dp-w">Depth</label><input id="dp-dp-w" type="range" min="0.25" max="4" step="0.25" value="{{stretch}}" onInput="{{onStretch}}" onChange="{{onStretch}}"><span class="num">{{depthTxt}}</span></div>
+<div class="sl"><label for="dp-gp-w">Gap between slices</label><input id="dp-gp-w" type="range" min="0" max="8" step="0.5" value="{{sp}}" onInput="{{onSp}}" onChange="{{onSp}}"><span class="num">{{spTxt}}</span></div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px"><button type="button" class="chip {{trueOn}}" aria-pressed="{{trueStr}}" onClick="{{togTrue}}">True depth</button><button type="button" class="chip {{guidesOn}}" aria-pressed="{{guidesStr}}" onClick="{{togGuides}}">Outline and grid</button></div>
+</template>
+<template data-if="wideCompact">
+<div class="sl"><label for="dp-dp-c">Depth</label><input id="dp-dp-c" type="range" min="0.25" max="4" step="0.25" value="{{stretch}}" onInput="{{onStretch}}" onChange="{{onStretch}}"><span class="num">{{depthTxt}}</span></div>
+<div class="sl"><label for="dp-gp-c">Gap</label><input id="dp-gp-c" type="range" min="0" max="8" step="0.5" value="{{sp}}" onInput="{{onSp}}" onChange="{{onSp}}"><span class="num">{{spTxt}}</span></div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px"><button type="button" class="chip {{trueOn}}" aria-pressed="{{trueStr}}" onClick="{{togTrue}}">True depth</button></div>
+</template>
+</div>
+</div>
+<template data-if="markSec">
+<div class="col" style="padding: 12px; max-width: 320px">
+<p class="sec-h">Mark a box</p>
+<template data-if="markStep"><p class="dp-hint" style="margin: 0; color: var(--text)">{{stepTxt}}</p></template>
+<template data-if="markForm">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label class="dp-fld">Label<input class="field" type="text" maxlength="200" value="{{label}}" onInput="{{onLabel}}" onChange="{{onLabel}}"></label>
+<div style="display: flex; gap: 8px"><label class="dp-fld">Slices from<input class="field" type="number" min="1" max="{{count}}" value="{{from}}" onInput="{{onFrom}}" onChange="{{onFrom}}"></label><label class="dp-fld">to<input class="field" type="number" min="1" max="{{count}}" value="{{to}}" onInput="{{onTo}}" onChange="{{onTo}}"></label></div>
+<template data-if="tooSmall"><p class="dp-note" style="margin: 0; border-left-color: var(--danger)">Too small - click corners further apart</p></template><template data-if="outOfVol"><p class="dp-note" style="margin: 0; border-left-color: var(--danger)">Slices go from 1 to {{count}}.</p></template>
+</div>
+</template>
+</div>
+</template>
+</template>
+</div>
+</template>
+</div>
+<template data-if="showFoot">
+<div class="foot">
+<template data-if="markIdle"><button type="button" class="btn btn-p" style="flex: 1" onClick="{{startMark}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1"></rect></svg>Mark a box</button></template>
+<template data-if="markStep"><span class="meta" style="margin-right: auto; align-self: center">Step {{stepNo}} of 3</span><button type="button" class="btn" onClick="{{cancelMark}}">Cancel</button></template>
+<template data-if="markForm"><button type="button" class="btn" style="margin-left: auto" onClick="{{cancelMark}}">Cancel</button><button type="button" class="btn btn-p {{saveOff}}" aria-disabled="{{saveDis}}" onClick="{{save}}">Save</button></template>
+</div>
+</template>
+</section>
+<template data-if="isShared">
+<div class="ghost"><div class="ph"><span class="ph-t">{{ghostB}}</span></div></div>
+</template>
+</div>
+<nav class="tb" aria-label="Tools">
+<template data-for="tools" data-as="t">
+<button type="button" class="tb-b {{t.on}}" aria-label="{{t.label}}" style="{{t.st}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="{{t.d}}"></path></svg></button>
+</template>
+</nav>
+</div>
+</div>
+</template>
+<script>
+class Component extends Demo {
+renderVals() {
+const s = this.state || {};
+const theme = s.theme || this.props.theme || 'dark';
+const dock = s.dock || this.props.dock || 'float';
+const docks = [['float','Floating'],['right','Docked right'],['bottom','Docked bottom'],['sright','Shared right'],['sbottom','Shared bottom']]
+.map(([id,label]) => ({ label, on: id === dock ? 'on' : '', pick: () => this.setState({ dock: id }) }));
+const isWide = dock === 'bottom' || dock === 'sbottom';
+const isCompact = dock === 'sright' || dock === 'sbottom';
+const set = (k) => (e) => { const v = Number(e && e.target ? e.target.value : e); if (Number.isFinite(v)) this.setState({ [k]: v }); };
+const COUNT = 24, DEF = 11, GAPS = [8, 17];
+const cur = s.cur ?? DEF, view = s.view || '2d', sess = s.sess || 'host';
+const locked = sess === 'present', canEdit = sess !== 'view', pointing = sess === 'host';
+const is3d = view === '3d';
+const first = s.first ?? 0, last = s.last ?? COUNT - 1;
+const cut = s.cut || 'none', cutPos = s.cutPos ?? 0.5, op = s.op ?? 1, stretch = s.stretch ?? 1, trueD = !!s.trueD, sp = s.sp ?? 0;
+const guides = s.guides ?? true;
+const mark = s.mark || null;
+const off = (b) => (b ? 'dp-off' : '');
+const show = (i) => { if (!locked) this.setState({ cur: Math.max(0, Math.min(COUNT - 1, i)) }); };
+const gb = GAPS.includes(cur), ga = GAPS.includes(cur + 1);
+const gapTxt = gb && ga ? 'Missing cuts either side' : gb ? 'Missing cuts before this slice' : 'Missing cuts after this slice';
+const hint = locked ? '' : is3d ? 'Drag to turn, click to open in 2D' + (pointing ? ', Shift-click to point' : '') : 'Page Up / Page Down to step';
+const label = s.label ?? 'Marker', from = s.from ?? 9, to = s.to ?? 14;
+const inVol = from >= 1 && to >= 1 && from <= COUNT && to <= COUNT;
+const tooSmall = !!s.small;
+const ok = label.trim() !== '' && inVol && !tooSmall;
+const STEPS = { first: 'Click one corner', second: 'Click the opposite corner', depth: 'Click a slice to set the depth' };
+const markOk = is3d && canEdit && !locked;
+const markStep = markOk && !!STEPS[mark];
+const blockOpen = s.blockOpen ?? !isCompact;
+const lastIdx = COUNT - 1;
+const icons = [
+['Annotations','M4 20l4-1 11-11-3-3L5 16z'],['Cell Count','M6 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M14 9a2 2 0 1 0 4 0a2 2 0 1 0-4 0M9 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0'],
+['Rotate','M20 12a8 8 0 1 1-3-6.2M20 4v5h-5'],['Depth','M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4'],
+['Ruler','M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2'],['Adjustments','M4 7h10M18 7h2M4 17h4M12 17h8M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M8 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0'],
+['Collaboration','M6 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M3 20c0-3 3-5 6-5s6 2 6 5M15 9a2.5 2.5 0 1 0 5 0M17 14c2 0 4 1.5 4 4'],['Collections','M3 7h6l2 2h10v10H3z'],
+['Messages','M4 5h16v11H9l-5 4z'],['Gallery','M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],['User','M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4 21c0-4 4-6 8-6s8 2 8 6']];
+const sessions = [['host','Host, others here'],['solo','On my own'],['present','Presenter driving'],['view','View only']]
+.map(([id,label]) => ({ label, on: id === sess ? 'on' : '', pick: () => this.setState({ sess: id, menu: false }) }));
+const ccw = (k) => (e) => { if (!locked) set(k)(e); };
+return {
+themeClass: 't-' + theme,
+darkOn: theme === 'dark' ? 'on' : '', lightOn: theme === 'light' ? 'on' : '',
+setDark: () => this.setState({ theme: 'dark' }), setLight: () => this.setState({ theme: 'light' }),
+docks, sessions, dockClass: 'd-' + dock,
+isShared: isCompact, isCompact, isFull: !isCompact,
+isWide, isTall: !isWide,
+tallFull: !isWide && !isCompact, tallCompact: !isWide && isCompact,
+wideFull: isWide && !isCompact, wideCompact: isWide && isCompact,
+ghostA: 'Rotate', ghostB: 'Adjustments',
+tools: icons.map(([label, d], i) => ({ label, d, on: label === 'Depth' ? 'on' : '', st: i === icons.length - 1 ? 'margin-left: auto' : '' })),
+count: COUNT, maxIdx: lastIdx, cur, defNo: DEF + 1, sliceLbl: `Slice ${cur + 1} of ${COUNT}`,
+marks: Array.from({ length: COUNT }, (_, i) => ({ cls: ['dp-mk', GAPS.includes(i) ? 'gap' : '', i === DEF ? 'def' : '', i === cur ? 'cur' : ''].join(' ') })),
+hasGap: gb || ga, gapTxt, hint, hasHint: !!hint,
+locked, lockOff: off(locked), lockStr: String(locked),
+lockTxt: is3d ? 'Presenter is turning the block' : 'Presenter is choosing the slice',
+prevOff: off(locked || cur === 0), nextOff: off(locked || cur === lastIdx),
+backOff: off(locked || cur === DEF), backDis: String(locked || cur === DEF),
+prev: () => show(cur - 1), next: () => show(cur + 1), goBack: () => { show(DEF); this.setState({ menu: false }); },
+onSlice: (e) => { const v = Number(e && e.target ? e.target.value : e); if (Number.isFinite(v)) show(v); },
+is3d, on2d: is3d ? '' : 'on', on3d: is3d ? 'on' : '', pr2d: String(!is3d), pr3d: String(is3d),
+set2d: () => { if (!locked) this.setState({ view: '2d', mark: null }); }, set3d: () => { if (!locked) this.setState({ view: '3d' }); },
+menu: !!s.menu, menuOn: s.menu ? 'on' : '', menuStr: String(!!s.menu), toggleMenu: () => this.setState({ menu: !s.menu }),
+resetView: () => this.setState({ menu: false }),
+blockOpen, blockStr: String(blockOpen), blockChev: blockOpen ? 'M6 9l6 6 6-6' : 'M9 6l6 6-6 6', togBlock: () => this.setState({ blockOpen: !blockOpen }),
+first, last, firstNo: first + 1, lastNo: last + 1,
+fillL: (first / lastIdx * 100) + '%', fillR: ((lastIdx - last) / lastIdx * 100) + '%',
+onFirst: (e) => { const v = Number(e.target.value); if (!locked) this.setState({ first: Math.min(v, last) }); },
+onLast: (e) => { const v = Number(e.target.value); if (!locked) this.setState({ last: Math.max(v, first) }); },
+cuts: [['none','None'],['x','X'],['y','Y'],['diagonal','Diagonal']].map(([id, l]) => ({ label: l, on: id === cut ? 'on' : '', pr: String(id === cut), pick: () => { if (!locked) this.setState({ cut: id }); } })),
+hasCut: cut !== 'none', cutPos, cutPct: Math.round(cutPos * 100) + '%', onCutPos: ccw('cutPos'),
+op, opTxt: Math.round(op * 100) + '%', onOp: ccw('op'),
+stretch, depthTxt: trueD ? 'True' : 'x' + stretch.toFixed(2).replace(/\.?0+$/, ''), onStretch: (e) => { if (!locked) this.setState({ stretch: Number(e.target.value), trueD: false }); },
+sp, spTxt: sp <= 0 ? 'None' : Number(sp.toFixed(2)) + 'x a slice', onSp: ccw('sp'),
+trueOn: trueD ? 'on' : '', trueStr: String(trueD), togTrue: () => { if (!locked) this.setState({ trueD: !trueD }); },
+guidesOn: guides ? 'on' : '', guidesStr: String(guides), guidesTxt: guides ? 'on' : 'off', togGuides: () => { if (!locked) this.setState({ guides: !guides }); },
+showFoot: markOk, markIdle: markOk && !mark, markStep, markForm: markOk && mark === 'form', markSec: markOk && !!mark,
+marking3d: markStep, stepTxt: STEPS[mark] || '', stepNo: { first: 1, second: 2, depth: 3 }[mark] || 1,
+startMark: () => this.setState({ mark: 'first' }), cancelMark: () => this.setState({ mark: null }),
+simClick: () => this.setState({ small: false, mark: { first: 'second', second: 'depth', depth: 'form' }[mark], label: 'Marker', from: 9, to: 14 }),
+label, from, to, outOfVol: !inVol, tooSmall, smallTxt: tooSmall ? 'on' : 'off', togSmall: () => this.setState({ small: !tooSmall }),
+onLabel: (e) => this.setState({ label: e.target.value }), onFrom: (e) => this.setState({ from: Number(e.target.value) }), onTo: (e) => this.setState({ to: Number(e.target.value) }),
+saveOff: off(!ok), saveDis: String(!ok), save: () => { if (ok) this.setState({ mark: null }); },
+};
+}
+}
+run(Component);
+</script>
+</body>
+</html>

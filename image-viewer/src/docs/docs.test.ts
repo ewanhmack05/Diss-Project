@@ -87,6 +87,30 @@ describe("renderDoc", () => {
 	});
 });
 
+describe("demos", () => {
+	const link = "[Rotate](../../image-viewer/public/demos/tab-redesigns/Rotate.html \"1440x900\")";
+
+	it("run in the page, shut off from it", () => {
+		const { html } = render(link, "docs/demos/a.md");
+		expect(html).toContain('src="/demos/tab-redesigns/Rotate.html?theme=');
+		expect(html).toContain('sandbox="allow-scripts"');
+		expect(html).toContain("aspect-ratio: 1440 / 900");
+		expect(html).not.toContain("<p>");
+	});
+
+	it("stay a link in a sentence, or from anywhere else", () => {
+		for (const source of [`See ${link}`, '[a](https://example.com/image-viewer/public/demos/a.html "10x10")', '[a](other.html "10x10")']) {
+			expect(render(source, "docs/demos/a.md").html).not.toContain("<iframe");
+		}
+	});
+
+	it("are all shown, and all there", () => {
+		const demos = Object.keys(import.meta.glob("../../public/demos/**/*.html")).map((file) => file.replace("../../public/demos/", ""));
+		const shown = [...SOURCES].flatMap(([path, source]) => [...render(source, path).html.matchAll(/<iframe src="\/demos\/([^?]+)/g)].map(([, file]) => file));
+		expect(shown.sort()).toEqual(demos.sort());
+	});
+});
+
 // Every link between the real files, so renaming a heading or a file shows up here.
 describe("the files' own links", () => {
 	const rendered = new Map([...SOURCES].map(([path, source]) => [path, render(source, path)]));

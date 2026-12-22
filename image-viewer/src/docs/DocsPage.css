@@ -308,6 +308,32 @@
 	background: none;
 }
 
+/* Demos are drawn wide, so their pages get the room. */
+.docs-column:has(.docs-demo) {
+	max-width: 95rem;
+}
+
+.docs-column:has(.docs-demo) .docs-article > :not(.docs-demo) {
+	max-width: 51rem;
+}
+
+.docs-demo {
+	margin: 1rem 0 2rem;
+}
+
+.docs-demo iframe {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	border: 1px solid var(--panel-line);
+	border-radius: 0.5em;
+}
+
+.docs-demo figcaption {
+	margin-top: 0.4em;
+	font-size: 0.85em;
+}
+
 .docs-turn {
 	display: flex;
 	flex-wrap: wrap;

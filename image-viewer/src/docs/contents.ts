@@ -16,6 +16,17 @@ const GROUPS: { title: string; pages: string[] | RegExp }[] = [
 			"docs/volume-live.md",
 		],
 	},
+	{
+		title: "Interactive demos",
+		pages: [
+			"docs/demos/two-pathologists.md",
+			"docs/demos/tab-redesigns.md",
+			"docs/demos/realtime-tab.md",
+			"docs/demos/saved-list.md",
+			"docs/demos/docked-toolbar.md",
+			"docs/demos/hub-walkthrough.md",
+		],
+	},
 	{ title: "How it works", pages: /^docs\/breakdown\// },
 	{ title: "Services", pages: /^[^/]+\/README\.md$/ },
 	{ title: "Performance and hosting", pages: ["docs/rendering.md", "docs/timing.md", "docs/multiple-tilers.md", "docs/azure.md"] },

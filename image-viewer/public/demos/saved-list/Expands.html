@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en" data-width="720">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saved lists - compact, expands</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Source Sans 3','Source Sans Pro',sans-serif}
+button{font-family:inherit;cursor:pointer}
+</style>
+<script src="../runner.js"></script>
+</head>
+<body>
+<template id="view">
+<div style="width: 720px; height: 640px; box-sizing: border-box; padding: 40px; display: flex; gap: 80px; align-items: flex-start; background: #ebe8e4; font-size: 14px">
+
+<div style="width: 20em; background: #262626; border-radius: 8px; color: #ffffff; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 6px 24px rgba(0,0,0,0.25)">
+  <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.6em 0.8em; border-bottom: 1px solid rgba(255,255,255,0.08)">
+    <span style="font-weight: 600">Cell Count</span>
+    <span style="color: #c7c4c4">×</span>
+  </div>
+  <div style="display: flex; border-bottom: 1px solid rgba(255,255,255,0.1)">
+    <span style="flex-grow: 1; text-align: center; padding: 0.55em; font-size: 0.9em; font-weight: 600; color: #c7c4c4">New</span>
+    <span style="flex-grow: 1; text-align: center; padding: 0.55em; font-size: 0.9em; font-weight: 600; color: #76aeae; border-bottom: 2px solid #76aeae">Saved (5)</span>
+  </div>
+  <div style="padding: 0.6em; display: flex; flex-direction: column; gap: 0.15em">
+    <div style="padding: 0.5em; margin-bottom: 0.25em; font-size: 0.95em; color: #9a9797; background: rgba(255,255,255,0.06); border-radius: 5px">Search saved counts</div>
+    <template data-for="counts" data-as="c">
+      <div style="border-radius: 5px; background: {{c.rowBg}}">
+        <button type="button" onClick="{{c.toggle}}" aria-expanded="{{c.open}}" style="width: 100%; display: flex; align-items: center; gap: 0.5em; padding: 0.5em; color: #ffffff; background: none; border: none; text-align: left; font-size: 1em">
+          <span style="width: 0.9em; height: 0.9em; border-radius: 50%; flex-shrink: 0; background: {{c.pie}}"></span>
+          <span style="flex-grow: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{c.label}}</span>
+          <template data-if="c.roi">
+            <svg width="12" height="12" viewBox="0 0 11 11" aria-label="Region of interest"><rect x="1" y="1" width="9" height="9" fill="none" stroke="#00e0ff" stroke-width="1.3" stroke-dasharray="2 1.5"></rect></svg>
+          </template>
+          <template data-if="c.shared">
+            <span style="display: inline-flex; align-items: center; gap: 0.15em; font-size: 0.8em; color: #c7c4c4" aria-label="Counted by several people">
+              <svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true"><circle cx="5" cy="3.5" r="2.2" fill="none" stroke="#c7c4c4" stroke-width="1.2"></circle><path d="M1 11 C1 8, 9 8, 9 11" fill="none" stroke="#c7c4c4" stroke-width="1.2"></path><circle cx="10" cy="4" r="1.8" fill="none" stroke="#c7c4c4" stroke-width="1.2"></circle><path d="M10 7.8 C12 7.8, 13 9, 13 11" fill="none" stroke="#c7c4c4" stroke-width="1.2"></path></svg>{{c.peopleCount}}
+            </span>
+          </template>
+          <span style="min-width: 1.8em; text-align: right; font-weight: 700">{{c.count}}</span>
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style="transform: {{c.chevron}}"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#c7c4c4" stroke-width="1.4" stroke-linecap="round"></path></svg>
+        </button>
+        <template data-if="c.open">
+          <div style="padding: 0.1em 0.7em 0.7em 1.9em; display: grid; grid-template-columns: 5.2em minmax(0, 1fr); gap: 0.35em 0.5em; font-size: 0.82em; color: #c7c4c4">
+            <span>Colours</span>
+            <span style="display: flex; flex-wrap: wrap; gap: 0.6em; color: #ffffff">
+              <template data-for="c.colours" data-as="k">
+                <span style="display: inline-flex; align-items: center; gap: 0.25em"><span style="width: 0.65em; height: 0.65em; border-radius: 50%; background: {{k.colour}}"></span>{{k.count}}</span>
+              </template>
+              <template data-if="c.noDots"><span style="color: #c7c4c4">Tally only, no dots</span></template>
+            </span>
+            <span>Region</span>
+            <span style="color: #ffffff">{{c.roiText}}</span>
+            <template data-if="c.shared">
+              <span>Counted by</span>
+              <span style="display: flex; flex-direction: column; gap: 0.15em; color: #ffffff">
+                <template data-for="c.people" data-as="p">
+                  <span style="display: flex; justify-content: space-between"><span>{{p.name}}</span><span style="color: #c7c4c4">{{p.n}}</span></span>
+                </template>
+              </span>
+            </template>
+            <span>Saved</span>
+            <span style="color: #ffffff">{{c.createdLong}}</span>
+            <span></span>
+            <span style="display: flex; gap: 0.4em; margin-top: 0.3em">
+              <button type="button" style="flex-grow: 1; padding: 0.4em; font-size: 1em; font-weight: 600; color: #ffffff; background: rgba(255,255,255,0.08); border: none; border-radius: 5px">View on map</button>
+              <button type="button" style="flex-grow: 1; padding: 0.4em; font-size: 1em; font-weight: 600; color: #76aeae; background: rgba(255,255,255,0.08); border: none; border-radius: 5px">Edit</button>
+            </span>
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+</div>
+
+<div style="width: 20em; background: #262626; border-radius: 8px; color: #ffffff; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 6px 24px rgba(0,0,0,0.25)">
+  <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.6em 0.8em; border-bottom: 1px solid rgba(255,255,255,0.08)">
+    <span style="font-weight: 600">Annotations</span>
+    <span style="color: #c7c4c4">×</span>
+  </div>
+  <div style="display: flex; border-bottom: 1px solid rgba(255,255,255,0.1)">
+    <span style="flex-grow: 1; text-align: center; padding: 0.55em; font-size: 0.9em; font-weight: 600; color: #c7c4c4">New</span>
+    <span style="flex-grow: 1; text-align: center; padding: 0.55em; font-size: 0.9em; font-weight: 600; color: #76aeae; border-bottom: 2px solid #76aeae">Saved (5)</span>
+  </div>
+  <div style="padding: 0.6em; display: flex; flex-direction: column; gap: 0.15em">
+    <div style="padding: 0.5em; margin-bottom: 0.25em; font-size: 0.95em; color: #9a9797; background: rgba(255,255,255,0.06); border-radius: 5px">Search saved annotations</div>
+    <template data-for="annotations" data-as="a">
+      <div style="border-radius: 5px; background: {{a.rowBg}}">
+        <button type="button" onClick="{{a.toggle}}" aria-expanded="{{a.open}}" style="width: 100%; display: flex; align-items: center; gap: 0.5em; padding: 0.5em; color: #ffffff; background: none; border: none; text-align: left; font-size: 1em">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" style="flex-shrink: 0"><path d="{{a.path}}" fill="none" stroke="{{a.colour}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+          <span style="flex-grow: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{a.label}}</span>
+          <svg width="24" height="8" viewBox="0 0 24 8" aria-hidden="true"><line x1="2" y1="4" x2="22" y2="4" stroke="{{a.colour}}" stroke-width="{{a.width}}" stroke-dasharray="{{a.dash}}" stroke-linecap="round"></line></svg>
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style="transform: {{a.chevron}}"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="#c7c4c4" stroke-width="1.4" stroke-linecap="round"></path></svg>
+        </button>
+        <template data-if="a.open">
+          <div style="padding: 0.1em 0.7em 0.7em 1.95em; display: grid; grid-template-columns: 4.2em minmax(0, 1fr); gap: 0.35em 0.5em; font-size: 0.82em; color: #c7c4c4">
+            <span>Shape</span>
+            <span style="color: #ffffff">{{a.shape}}</span>
+            <span>Line</span>
+            <span style="color: #ffffff">{{a.lineText}}</span>
+            <span>Notes</span>
+            <span style="color: #ffffff">{{a.notesOrDash}}</span>
+            <span>Saved</span>
+            <span style="color: #ffffff">{{a.createdLong}}</span>
+            <span></span>
+            <span style="display: flex; gap: 0.4em; margin-top: 0.3em">
+              <button type="button" style="flex-grow: 1; padding: 0.4em; font-size: 1em; font-weight: 600; color: #ffffff; background: rgba(255,255,255,0.08); border: none; border-radius: 5px">Go to</button>
+              <button type="button" style="flex-grow: 1; padding: 0.4em; font-size: 1em; font-weight: 600; color: #76aeae; background: rgba(255,255,255,0.08); border: none; border-radius: 5px">Edit</button>
+            </span>
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+</div>
+
+</div>
+</template>
+<script>
+class Component extends Demo {
+  constructor(props) {
+    super(props);
+    this.state = { openCount: 'mitotic', openAnnotation: 'tumour' };
+  }
+  renderVals() {
+    const pie = (colours) => {
+      const total = colours.reduce((s, c) => s + c.count, 0);
+      if (!total) return '#6b6969';
+      if (colours.length === 1) return colours[0].colour;
+      let at = 0;
+      return 'conic-gradient(' + colours.map((c) => { const from = at; at += (c.count / total) * 100; return c.colour + ' ' + from + '% ' + at + '%'; }).join(', ') + ')';
+    };
+    const openCount = this.state.openCount;
+    const openAnnotation = this.state.openAnnotation;
+    const counts = [
+      { id: 'mitotic', label: 'Mitotic figures - tumour edge', count: 42, colours: [{ colour: '#fff614', count: 30 }, { colour: '#e6194b', count: 12 }], roi: '500µm', people: [{ name: 'Guest d3f3', n: 20 }, { name: 'Guest a3e1', n: 22 }], createdLong: '30 Sep 2026, 14:36' },
+      { id: 'lymph', label: 'Lymphocytes - stroma', count: 118, colours: [{ colour: '#4363d8', count: 118 }], roi: null, people: [], createdLong: '30 Sep 2026, 11:02' },
+      { id: 'ki67', label: 'Ki-67 positive', count: 64, colours: [{ colour: '#e6194b', count: 40 }, { colour: '#3cb44b', count: 24 }], roi: '250µm', people: [], createdLong: '29 Sep 2026, 16:20' },
+      { id: 'quick', label: 'Quick tally', count: 17, colours: [], roi: null, people: [], createdLong: '28 Sep 2026, 09:45' },
+      { id: 'shared', label: 'Shared count test', count: 5, colours: [{ colour: '#fff614', count: 5 }], roi: null, people: [{ name: 'Guest d3f3', n: 2 }, { name: 'Guest a3e1', n: 3 }], createdLong: '30 Sep 2026, 14:36' },
+    ].map((c) => {
+      const open = openCount === c.id;
+      return {
+        ...c,
+        open,
+        pie: pie(c.colours),
+        noDots: c.colours.length === 0,
+        shared: c.people.length > 0,
+        peopleCount: c.people.length,
+        roiText: c.roi ? c.roi + ' box' : 'None - whole view',
+        rowBg: open ? 'rgba(255,255,255,0.06)' : 'transparent',
+        chevron: open ? 'rotate(180deg)' : 'none',
+        toggle: () => this.setState({ openCount: open ? null : c.id }),
+      };
+    });
+    const annotations = [
+      { id: 'tumour', label: 'Tumour boundary', colour: '#e6194b', shape: 'Polygon', path: 'M3 12 L2 6 L8 2 L14 5 L12 13 Z', width: 3, dash: '', lineText: '3px solid', notes: 'Irregular margin, upper edge', createdLong: '30 Sep 2026, 13:10' },
+      { id: 'necrotic', label: 'Necrotic core', colour: '#f58231', shape: 'Freehand', path: 'M2 11 C4 4, 7 14, 9 7 S13 4, 14 9', width: 2, dash: '4 3', lineText: '2px dashed', notes: '', createdLong: '30 Sep 2026, 12:48' },
+      { id: 'scale', label: 'Scale reference', colour: '#fff614', shape: 'Arrow', path: 'M3 13 L13 3 M7.5 3 L13 3 L13 8.5', width: 2, dash: '', lineText: '2px solid', notes: '1mm marker', createdLong: '29 Sep 2026, 10:05' },
+      { id: 'mitosis', label: 'Mitosis cluster', colour: '#42d4f4', shape: 'Circle', path: 'M8 2.5 A5.5 5.5 0 1 1 7.99 2.5 Z', width: 2, dash: '0.5 3', lineText: '2px dotted', notes: 'Check with Ki-67', createdLong: '28 Sep 2026, 15:30' },
+      { id: 'area', label: 'Area of interest', colour: '#3cb44b', shape: 'Rectangle', path: 'M2.5 4 H13.5 V12 H2.5 Z', width: 4, dash: '', lineText: '4px solid', notes: '', createdLong: '27 Sep 2026, 17:02' },
+    ].map((a) => {
+      const open = openAnnotation === a.id;
+      return {
+        ...a,
+        open,
+        notesOrDash: a.notes || 'None',
+        rowBg: open ? 'rgba(255,255,255,0.06)' : 'transparent',
+        chevron: open ? 'rotate(180deg)' : 'none',
+        toggle: () => this.setState({ openAnnotation: open ? null : a.id }),
+      };
+    });
+    return { counts, annotations, false: false, true: true };
+  }
+}
+run(Component);
+</script>
+</body>
+</html>

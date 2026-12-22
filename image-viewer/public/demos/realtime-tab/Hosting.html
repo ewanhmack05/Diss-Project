@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en" data-width="380">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RealTime - hosting a session</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Source Sans 3','Source Sans Pro',sans-serif}
+button,select{font-family:inherit}
+button{cursor:pointer}
+select option{color:#1f1f1f;background:#ffffff}
+</style>
+<script src="../runner.js"></script>
+</head>
+<body>
+<div style="width: 380px; height: 980px; box-sizing: border-box; padding: 40px 50px; background: #ebe8e4; font-size: 14px">
+  <div style="width: 20em; background: #262626; border-radius: 8px; color: #ffffff; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 6px 24px rgba(0,0,0,0.25)">
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.6em 0.8em; border-bottom: 1px solid rgba(255,255,255,0.08)">
+      <span style="font-weight: 600">RealTime</span>
+      <button type="button" aria-label="Close" style="padding: 0; color: #c7c4c4; background: none; border: none; font-size: 1em">×</button>
+    </div>
+    <div style="padding: 0.8em; display: flex; flex-direction: column; gap: 1.1em">
+
+      <div style="display: flex; flex-direction: column; gap: 0.25em">
+        <div style="display: flex; align-items: center; gap: 0.4em">
+          <span style="flex-grow: 1; font-size: 1.15em; font-weight: 700">Ki-67 review</span>
+          <button type="button" aria-label="Rename session" style="padding: 0.25em; color: #c7c4c4; background: none; border: none; display: inline-flex">
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M11 2.5 L13.5 5 L5.5 13 L2.5 13.5 L3 10.5 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"></path></svg>
+          </button>
+        </div>
+        <span style="display: inline-flex; align-items: center; gap: 0.4em; font-size: 0.82em; color: #c7c4c4"><span style="width: 0.55em; height: 0.55em; border-radius: 50%; background: #4cc38a"></span>Live · you're hosting · slide 003</span>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 0.55em">
+        <span style="font-size: 0.72em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #a8a5a5">Invite link</span>
+        <div style="display: flex; gap: 0.35em">
+          <label style="flex-grow: 1; min-width: 0">
+            <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Invite link</span>
+            <input type="text" readonly="readonly" value="https://localhost:5173/?invite=k7Q2xr9P" style="box-sizing: border-box; width: 100%; padding: 0.45em 0.5em; font-family: inherit; font-size: 0.82em; color: #ffffff; background: rgba(255,255,255,0.06); border: 1px solid transparent; border-radius: 5px">
+          </label>
+          <button type="button" style="display: inline-flex; align-items: center; gap: 0.3em; padding: 0.4em 0.65em; font-size: 0.85em; font-weight: 600; color: #76aeae; background: rgba(255,255,255,0.08); border: none; border-radius: 5px">
+            <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"></rect><path d="M3 10.5 V3.5 A1 1 0 0 1 4 2.5 H10.5" fill="none" stroke="currentColor" stroke-width="1.4"></path></svg>
+            Copy
+          </button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.3em">
+          <span style="font-size: 0.82em; color: #c7c4c4">People who join can</span>
+          <div role="group" aria-label="People who join can" style="display: flex; padding: 0.15em; background: rgba(255,255,255,0.06); border-radius: 6px">
+            <button type="button" aria-pressed="true" style="flex-grow: 1; padding: 0.4em; font-size: 0.85em; font-weight: 600; color: #ffffff; background: #468888; border: none; border-radius: 5px">Edit</button>
+            <button type="button" aria-pressed="false" style="flex-grow: 1; padding: 0.4em; font-size: 0.85em; font-weight: 600; color: #c7c4c4; background: none; border: none; border-radius: 5px">View only</button>
+          </div>
+        </div>
+        <label style="display: flex; align-items: center; justify-content: space-between; gap: 0.5em; font-size: 0.82em; color: #c7c4c4">
+          Link expires
+          <select style="padding: 0.35em; font-size: 1em; color: #ffffff; background: rgba(255,255,255,0.06); border: 1px solid transparent; border-radius: 5px">
+            <option>in 1 hour</option>
+            <option selected="selected">in 24 hours</option>
+            <option>in 7 days</option>
+          </select>
+        </label>
+        <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.78em; color: #a8a5a5">
+          <span>Until 1 Oct, 17:15</span>
+          <button type="button" style="padding: 0; font-size: 1em; font-weight: 600; color: #e87c7c; background: none; border: none">Stop this link</button>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 0.35em">
+        <span style="font-size: 0.72em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #a8a5a5">People (3)</span>
+        <div style="display: flex; align-items: center; gap: 0.45em; min-height: 2em">
+          <span style="width: 0.55em; height: 0.55em; border-radius: 50%; background: #4cc38a" aria-label="Online"></span>
+          <span style="flex-grow: 1; font-size: 0.92em">Ewan MacKerracher (you)</span>
+          <span style="font-size: 0.8em; color: #c7c4c4">Host</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.45em; min-height: 2em">
+          <span style="width: 0.55em; height: 0.55em; border-radius: 50%; background: #4cc38a" aria-label="Online"></span>
+          <span style="flex-grow: 1; font-size: 0.92em">Alice Moore</span>
+          <select aria-label="What Alice Moore can do" style="padding: 0.25em; font-size: 0.8em; color: #ffffff; background: rgba(255,255,255,0.06); border: 1px solid transparent; border-radius: 5px">
+            <option selected="selected">Can edit</option>
+            <option>Can view</option>
+          </select>
+          <button type="button" aria-label="Remove Alice Moore" style="width: 1.6em; height: 1.6em; padding: 0; color: #c7c4c4; background: rgba(255,255,255,0.08); border: none; border-radius: 5px">×</button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.45em; min-height: 2em">
+          <span style="box-sizing: border-box; width: 0.55em; height: 0.55em; border-radius: 50%; border: 1.5px solid #8a8787" aria-label="Away"></span>
+          <span style="flex-grow: 1; font-size: 0.92em; color: #c7c4c4">Bob Hughes <span style="font-size: 0.85em">· away</span></span>
+          <select aria-label="What Bob Hughes can do" style="padding: 0.25em; font-size: 0.8em; color: #ffffff; background: rgba(255,255,255,0.06); border: 1px solid transparent; border-radius: 5px">
+            <option>Can edit</option>
+            <option selected="selected">Can view</option>
+          </select>
+          <button type="button" aria-label="Remove Bob Hughes" style="width: 1.6em; height: 1.6em; padding: 0; color: #c7c4c4; background: rgba(255,255,255,0.08); border: none; border-radius: 5px">×</button>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 0.5em; padding: 0.7em; border: 1px dashed rgba(255,255,255,0.14); border-radius: 6px">
+        <div style="display: flex; align-items: center; justify-content: space-between">
+          <span style="font-size: 0.72em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #a8a5a5">Session controls</span>
+          <span style="padding: 0.05em 0.5em; font-size: 0.7em; font-weight: 600; color: #c7c4c4; background: rgba(255,255,255,0.08); border-radius: 999px">Coming soon</span>
+        </div>
+        <label style="display: flex; align-items: center; justify-content: space-between; font-size: 0.85em; color: #8a8787">
+          Others can draw annotations
+          <input type="checkbox" checked="checked" disabled="disabled">
+        </label>
+        <label style="display: flex; align-items: center; justify-content: space-between; font-size: 0.85em; color: #8a8787">
+          Others can start counts
+          <input type="checkbox" checked="checked" disabled="disabled">
+        </label>
+        <div style="display: flex; flex-direction: column; gap: 0.3em">
+          <span style="font-size: 0.85em; color: #8a8787">Navigation</span>
+          <div role="group" aria-label="Navigation" style="display: flex; padding: 0.15em; background: rgba(255,255,255,0.04); border-radius: 6px">
+            <button type="button" disabled="disabled" style="flex-grow: 1; padding: 0.35em; font-size: 0.8em; font-weight: 600; color: #c7c4c4; background: rgba(255,255,255,0.08); border: none; border-radius: 5px; cursor: not-allowed">Free</button>
+            <button type="button" disabled="disabled" style="flex-grow: 1; padding: 0.35em; font-size: 0.8em; font-weight: 600; color: #8a8787; background: none; border: none; border-radius: 5px; cursor: not-allowed">Follow me</button>
+            <button type="button" disabled="disabled" style="flex-grow: 1; padding: 0.35em; font-size: 0.8em; font-weight: 600; color: #8a8787; background: none; border: none; border-radius: 5px; cursor: not-allowed">Present</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" style="padding: 0.55em; font-size: 0.9em; font-weight: 600; color: #e87c7c; background: rgba(255,255,255,0.08); border: none; border-radius: 5px">End session</button>
+
+      <div style="display: flex; flex-direction: column; gap: 0.45em; padding-top: 0.8em; border-top: 1px solid rgba(255,255,255,0.08)">
+        <span style="font-size: 0.85em; color: #c7c4c4">Signed in as <strong style="color: #ffffff; font-weight: 600">Ewan MacKerracher</strong></span>
+        <div style="display: flex; gap: 0.4em">
+          <button type="button" style="flex-grow: 1; padding: 0.4em; font-size: 0.85em; font-weight: 600; color: #ffffff; background: rgba(255,255,255,0.08); border: none; border-radius: 5px">Switch user</button>
+          <button type="button" style="flex-grow: 1; padding: 0.4em; font-size: 0.85em; font-weight: 600; color: #ffffff; background: rgba(255,255,255,0.08); border: none; border-radius: 5px">Sign out</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+</body>
+</html>

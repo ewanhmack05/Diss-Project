@@ -22,6 +22,9 @@ interface DocFiles {
 	images: ReadonlyMap<string, string>;
 }
 
+// Stands in for the theme in a demo's address until the page is shown.
+const DEMO_THEME = "THEME";
+
 // Raw HTML stays off (the default), so it comes out as text and nothing needs
 // sanitising. markdown-it drops javascript: links itself.
 const markdown = new MarkdownIt({ linkify: true });
@@ -44,6 +47,22 @@ function plainText(token: Token): string {
 }
 
 const isDiagram = (token: Token) => token.type === "fence" && token.info.trim() === "mermaid";
+
+const DEMOS = "image-viewer/public/";
+
+// A link to a demo on a line of its own shows it running, with its size from the
+// link's title. On GitHub it's still a link.
+function demoIn(path: string, token: Token): string | null {
+	const [open, , close, ...rest] = token.children ?? [];
+	if (token.type !== "inline" || open?.type !== "link_open" || close?.type !== "link_close" || rest.length > 0) return null;
+	const file = new URL(String(open.attrGet("href")), `file:///${path}`);
+	const size = String(open.attrGet("title")).match(/^(\d+)x(\d+)$/);
+	if (file.protocol !== "file:" || !file.pathname.startsWith(`/${DEMOS}demos/`) || !size) return null;
+	const src = markdown.utils.escapeHtml(`${file.pathname.slice(DEMOS.length)}?theme=${DEMO_THEME}`);
+	const name = markdown.utils.escapeHtml(plainText(token));
+	// Sandboxed, so nothing in one can get at the viewer's sign-in.
+	return `<figure class="docs-demo" style="max-width: ${size[1]}px"><iframe src="${src}" title="${name}" style="aspect-ratio: ${size[1]} / ${size[2]}" loading="lazy" sandbox="allow-scripts"></iframe><figcaption><a href="${src}" target="_blank" rel="noopener">Open full size</a></figcaption></figure>`;
+}
 
 markdown.renderer.rules.table_open = () => '<div class="docs-table"><table>';
 markdown.renderer.rules.table_close = () => "</table></div>";
@@ -75,6 +94,14 @@ function renderDoc(path: string, source: string, { paths, images }: DocFiles): R
 		const section = sections[sections.length - 1];
 		if (token.type === "inline" && tokens[index - 1].type !== "heading_open") section.body += `${plainText(token)} `;
 		if ((token.type === "fence" || token.type === "code_block") && !isDiagram(token)) section.body += `${token.content} `;
+		const demo = demoIn(path, token);
+		if (demo) {
+			// Block level, so the paragraph round it goes.
+			tokens[index - 1].hidden = tokens[index + 1].hidden = true;
+			token.type = "html_block";
+			token.content = demo;
+			return;
+		}
 		for (const child of token.children ?? []) {
 			if (child.type === "link_open") {
 				const link = resolveLink(path, String(child.attrGet("href") ?? ""), paths);
@@ -91,5 +118,5 @@ function renderDoc(path: string, source: string, { paths, images }: DocFiles): R
 	return { html: markdown.renderer.render(tokens, markdown.options, {}), sections: sections.filter(({ text, body }) => text || body) };
 }
 
-export { renderDoc, slugOf };
+export { DEMO_THEME, renderDoc, slugOf };
 export type { DocFiles, DocSection, RenderedDoc };

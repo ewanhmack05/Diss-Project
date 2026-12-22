@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en" data-width="1440">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Messages redesign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.t-dark{--app:#121414;--canvas:#2a2d2d;--chrome:#1b1d1d;--panel:#1f2222;--raised:#272b2b;--hover:#2e3333;--line:#353b3b;--text:#eef1f1;--text2:#a9b2b2;--text3:#8a9494;--accent:#76aeae;--accent-ink:#0f1a1a;--accent-soft:rgba(118,174,174,.16);--danger:#e66b6b;--warn:#e0b25a;--ok:#7cc29a;--shadow:0 12px 32px rgba(0,0,0,.45)}
+.t-light{--app:#e9ecec;--canvas:#d6dbdb;--chrome:#ffffff;--panel:#ffffff;--raised:#f3f6f6;--hover:#e8eeee;--line:#d9e0e0;--text:#152020;--text2:#4b5959;--text3:#5f6d6d;--accent:#2f6f6f;--accent-ink:#ffffff;--accent-soft:rgba(47,111,111,.12);--danger:#b83a3a;--warn:#9a6a10;--ok:#2d7a4e;--shadow:0 12px 32px rgba(20,40,40,.16)}
+.root{width:1440px;height:900px;background:var(--app);color:var(--text);font:13px/1.4 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+:where(.root button){font:inherit;color:inherit}
+.pv{height:56px;flex:none;display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--chrome)}
+.pv h1{margin:0;font-size:15px;font-weight:600;margin-right:auto}
+.pv-seg{display:flex;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px}
+.pv-seg button{border:0;background:none;padding:6px 12px;border-radius:6px;cursor:pointer;color:var(--text2);font-size:12px;min-height:32px}
+.pv-seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.stage{position:relative;flex:1;overflow:hidden}
+.viewer{position:absolute;inset:0 0 44px 0;background:var(--canvas)}
+.tb{position:absolute;left:0;right:0;bottom:0;height:44px;background:var(--chrome);border-top:1px solid var(--line);display:flex;align-items:center;gap:2px;padding:0 8px}
+.tb-b{width:40px;height:40px;border:0;background:none;border-radius:8px;display:grid;place-items:center;color:var(--text2);cursor:pointer}
+.tb-b.on{color:var(--accent);background:var(--accent-soft)}
+.dock{position:absolute;display:flex;gap:1px;background:var(--line);z-index:2}
+.d-float{left:24px;top:24px;width:320px;max-height:740px;background:none;border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.d-right,.d-sright{top:0;right:0;bottom:44px;width:320px;flex-direction:column;border-left:1px solid var(--line)}
+.d-bottom,.d-sbottom{left:0;right:0;bottom:44px;height:336px;flex-direction:row;border-top:1px solid var(--line)}
+.d-sbottom .panel,.d-sbottom .ghost{flex:1 1 0}
+.d-sright .panel,.d-sright .ghost{flex:1 1 0}
+.d-right .panel,.d-bottom .panel{flex:1 1 0}
+.panel,.ghost{display:flex;flex-direction:column;background:var(--panel);min-width:0;min-height:0;overflow:hidden}
+.d-float .panel{flex:1 1 0;max-height:740px}
+.ghost{opacity:.55}
+.ph{height:44px;flex:none;display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;border-bottom:1px solid var(--line)}
+.ph-t{font-weight:600;font-size:13px;margin-right:auto;display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.cnt{font:500 11px/1 'JetBrains Mono',monospace;color:var(--text2);background:var(--raised);border:1px solid var(--line);border-radius:999px;padding:3px 7px}
+.ib{width:32px;height:32px;border:0;background:none;border-radius:7px;display:grid;place-items:center;color:var(--text2);cursor:pointer;flex:none}
+.ib:hover{background:var(--hover);color:var(--text)}
+.ib.on{color:var(--accent);background:var(--accent-soft)}
+.pb{flex:1;overflow:auto;min-height:0}
+.seg{display:flex;gap:2px;margin:10px 12px 0;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px}
+.seg button{flex:1;border:0;background:none;border-radius:6px;padding:6px 8px;min-height:30px;cursor:pointer;color:var(--text2);font-size:12px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button.on{background:var(--panel);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sec{padding:12px;border-bottom:1px solid var(--line)}
+.sec-h{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);margin:0 0 8px;display:flex;align-items:center;gap:6px}
+.field{width:100%;box-sizing:border-box;height:34px;border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:0 10px;color:var(--text);font:inherit}
+.btn{height:34px;border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:0 12px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn-p{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn-d{color:var(--danger)}
+.grp-h{display:flex;align-items:center;gap:8px;height:36px;padding:0 6px 0 8px;cursor:pointer;border:0;background:none;width:100%;text-align:left}
+.grp-h:hover,.row:hover{background:var(--hover)}
+.row{display:flex;align-items:center;gap:8px;min-height:34px;padding:0 6px 0 28px}
+.row.sel{background:var(--accent-soft)}
+.sw{width:12px;height:12px;border-radius:3px;flex:none}
+.nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{color:var(--text3);font-size:11px;white-space:nowrap}
+.num{font-family:'JetBrains Mono',monospace;font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:999px;border:1px solid var(--line);background:var(--raised);font-size:11px;color:var(--text2)}
+.chip.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.sl{display:grid;grid-template-columns:88px 1fr 48px;align-items:center;gap:10px;min-height:32px}
+.sl input{accent-color:var(--accent);width:100%}
+.empty{padding:24px 16px;text-align:center;color:var(--text3)}
+.foot{flex:none;display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);background:var(--panel)}
+.cols{display:flex;height:100%}
+.cols>.col{flex:1 1 0;min-width:0;overflow:auto;border-right:1px solid var(--line)}
+.cols>.col:last-child{border-right:0}
+.ms-pv button{padding:6px 8px}.d-float .ms-pan{height:640px}.ms-bdg{position:absolute;top:2px;right:2px;min-width:16px;height:16px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font:600 10px/16px Inter,sans-serif;text-align:center;padding:0 4px;box-sizing:border-box}
+.col.ms-col{display:flex;flex-direction:column;overflow:hidden;position:relative}.col.ms-lw{flex:0 0 280px}.col.ms-lc{flex:0 0 184px}.col.ms-rl{flex:0 0 52px}.col.ms-hide{display:none}
+.ms-av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:600 10px/1 Inter,sans-serif;color:#152020;flex:none;position:relative}.ms-av.ses{background:var(--accent-soft);color:var(--accent)}
+.ms-dot{position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;border:2px solid var(--panel);background:var(--text3)}.ms-dot.on{background:var(--ok)}
+.row.ms-row{width:100%;border:0;background:none;text-align:left;cursor:pointer;padding:7px 10px;gap:10px}.row.ms-row.sel{background:var(--accent-soft)}.ms-rr{justify-content:center;position:relative}.ms-rr .ms-un{position:absolute;top:2px;right:4px}
+.ms-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.ms-top{display:flex;gap:6px;align-items:center}.ms-pr{color:var(--text2);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ms-b{font-weight:700}
+.ms-un{min-width:18px;height:18px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font:600 11px/18px Inter,sans-serif;text-align:center;padding:0 5px;box-sizing:border-box;flex:none}
+.ms-ch{height:40px;flex:none;display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;border-bottom:1px solid var(--line);font-weight:600;position:relative}
+.ms-sc{flex:1;min-height:0;overflow:auto;padding:6px 12px 10px;display:flex;flex-direction:column;gap:3px}.ms-day{align-self:center;margin:8px 0 2px}.ms-sc .empty{margin:auto 0}
+.ms-m{max-width:88%;align-self:flex-start;display:flex;flex-direction:column;gap:4px}.ms-m.mine{align-self:flex-end;align-items:flex-end}.ms-m.starts{margin-top:6px}.ms-bub{margin:0;padding:6px 10px;border-radius:10px;background:var(--raised);border:1px solid var(--line);white-space:pre-wrap}.mine .ms-bub{background:var(--accent-soft);border-color:transparent}
+.ms-card{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:8px;display:flex;flex-direction:column;gap:4px;width:232px;max-width:100%;box-sizing:border-box;text-align:left}.ms-kind{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3)}
+.ms-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}.ms-acts .btn{height:28px;font-size:12px;padding:0 10px}.ms-acc{color:var(--accent);border-color:var(--accent)}
+.ms-pvw{display:block;position:relative;width:100%;height:92px;border:0;padding:0;border-radius:6px;background:radial-gradient(circle at 28% 38%,#b35585 0 16%,transparent 17%),radial-gradient(circle at 72% 66%,#8c4a86 0 12%,transparent 13%),linear-gradient(135deg,#f3cadb,#dfa0c0)}button.ms-pvw{cursor:pointer}.ms-shp{position:absolute;left:30%;top:22%;width:40%;height:50%;border:2px solid;border-radius:42% 58% 46% 52%}
+.ms-w{flex-direction:column;align-items:stretch;gap:6px;position:relative}.ms-wr{display:flex;gap:6px;align-items:flex-end}.ms-ta{flex:1;resize:none;height:auto;field-sizing:content;min-height:34px;max-height:162px;padding:7px 10px;line-height:1.4}.d-bottom .ms-ta,.d-sbottom .ms-ta{max-height:180px}.ms-x{border:0;background:none;cursor:pointer;width:20px;height:20px;display:grid;place-items:center;padding:0}
+.ms-cnt{align-self:flex-end;font:500 11px 'JetBrains Mono',monospace;color:var(--text3)}.ms-cnt.over{color:var(--danger)}.ms-stg{max-width:100%;align-self:flex-start}
+.ms-menu{position:absolute;left:8px;right:8px;bottom:100%;margin-bottom:6px;max-height:250px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:4px;z-index:3;display:flex;flex-direction:column;gap:1px}.ms-menu.top{bottom:auto;top:100%;left:auto;right:6px;width:220px;margin:4px 0 0}.ms-cp .ms-menu{max-height:150px}
+.ms-mi{border:0;background:none;text-align:left;padding:6px 10px;border-radius:6px;cursor:pointer;min-height:32px;display:flex;flex-direction:column;justify-content:center}.ms-mi:hover{background:var(--hover)}.ms-mi:disabled{color:var(--text3);cursor:not-allowed;background:none}
+.ms-dlg{position:absolute;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:5;padding:16px}.ms-dlg>div{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:14px;max-width:300px}
+.t-dark{--scroll:#4a5353}.t-light{--scroll:#b3bfbf}
+.root *{scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+.root ::-webkit-scrollbar{width:8px;height:8px}.root ::-webkit-scrollbar-track{background:transparent}
+.root ::-webkit-scrollbar-thumb{background:var(--scroll);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+.fly{position:absolute;z-index:3;width:280px;max-height:740px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.fly-float{left:352px;top:24px}.fly-right,.fly-sright{right:328px;top:8px;max-height:780px}
+.fly-bottom{right:8px;bottom:388px;max-height:440px}.fly-sbottom{left:488px;bottom:388px;max-height:440px}
+</style>
+<script src="../runner.js"></script>
+</head>
+<body>
+<template id="view">
+<div class="root {{themeClass}}">
+<div class="pv">
+<h1>Messages</h1>
+<div class="pv-seg ms-pv" role="group" aria-label="Scenario">
+<template data-for="scens" data-as="x"><button type="button" class="{{x.on}}" onClick="{{x.pick}}">{{x.label}}</button></template>
+</div>
+<div class="pv-seg" role="group" aria-label="Theme">
+<button type="button" class="{{darkOn}}" onClick="{{setDark}}">Dark</button>
+<button type="button" class="{{lightOn}}" onClick="{{setLight}}">Light</button>
+</div>
+<div class="pv-seg ms-pv" role="group" aria-label="Docking">
+<template data-for="docks" data-as="d">
+<button type="button" class="{{d.on}}" onClick="{{d.pick}}">{{d.label}}</button>
+</template>
+</div>
+</div>
+<div class="stage">
+<div class="viewer" aria-hidden="true"></div>
+<div class="dock {{dockClass}}">
+<template data-if="isShared">
+<div class="ghost"><div class="ph"><span class="ph-t">{{ghostA}}</span></div></div>
+</template>
+<section class="panel ms-pan {{cpCls}}" aria-label="Messages" style="position: relative">
+<div class="ph" style="position: relative">
+<span class="ph-t">Messages<template data-if="ready"><span class="cnt" aria-label="{{cntLabel}}">{{convCount}}</span></template></span>
+<template data-if="ready"><button type="button" class="ib {{newOn}}" aria-label="New message" title="New message" onClick="{{startNew}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></template>
+<template data-if="hasHdrMore"><button type="button" class="ib" aria-label="More" aria-expanded="{{hdrStr}}" onClick="{{toggleHdr}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button></template>
+<template data-if="hdrOpen"><div class="ms-menu top" role="menu" aria-label="More"><button type="button" role="menuitem" class="ms-mi" onClick="{{toggleFold}}">{{foldLabel}}</button></div></template>
+</div>
+<div class="pb" style="overflow: hidden; display: flex; flex-direction: column">
+<template data-if="showNote"><p class="empty" style="margin: auto 0">{{note}}</p></template>
+<template data-if="ready">
+<template data-if="showSeg"><div class="seg" role="group" aria-label="View"><button type="button" class="{{segListOn}}" onClick="{{showListView}}">Conversations<template data-if="hasTotalUnread"><span class="ms-un" aria-label="{{totalUnreadLabel}}">{{totalUnread}}</span></template></button><button type="button" class="{{segChatOn}}" onClick="{{showChatView}}">Chat</button></div></template>
+<div class="cols" style="flex: 1; min-height: 0; height: auto">
+<nav class="col {{listCls}} {{listVis}}" aria-label="Conversations">
+<template data-if="listEmpty"><div class="empty">No conversations yet.<div style="margin-top: 10px"><button type="button" class="btn" onClick="{{startNew}}">New message</button></div></div></template>
+<template data-for="convs" data-as="c"><button type="button" class="row ms-row {{c.selCls}}" aria-current="{{c.cur}}" onClick="{{c.open}}"><span class="ms-av" style="background: {{c.c}}">{{c.ini}}</span><span class="ms-tx"><span class="ms-top"><span class="nm {{c.bold}}">{{c.name}}</span><span class="meta">{{c.when}}</span><template data-if="c.hasUnread"><span class="ms-un" aria-label="{{c.unreadLabel}}">{{c.unread}}</span></template></span><span class="ms-pr">{{c.prev}}</span></span></button></template>
+<template data-if="hasSession"><div style="border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px"><p class="sec-h" style="margin: 0 0 2px 10px">This session</p><button type="button" class="row ms-row {{sesSelCls}}" aria-current="{{sesCur}}" onClick="{{openSession}}"><span class="ms-av ses"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 .5 3 2 3 5"></path></svg></span><span class="ms-tx"><span class="ms-top"><span class="nm {{sesBold}}">Session chat</span><template data-if="sesHasUnread"><span class="ms-un" aria-label="{{sesUnreadLabel}}">{{sesUnread}}</span></template></span><span class="ms-pr">{{sessionName}}</span></span></button></div></template>
+</nav>
+<nav class="col ms-rl {{railVis}}" aria-label="Conversations">
+<template data-for="convs" data-as="c"><button type="button" class="row ms-row ms-rr {{c.selCls}}" aria-current="{{c.cur}}" aria-label="{{c.railLabel}}" title="{{c.name}}" onClick="{{c.open}}"><span class="ms-av" style="background: {{c.c}}">{{c.ini}}</span><template data-if="c.hasUnread"><span class="ms-un" aria-hidden="true">{{c.unread}}</span></template></button></template>
+<template data-if="hasSession"><button type="button" class="row ms-row ms-rr {{sesSelCls}}" style="border-top: 1px solid var(--line)" aria-current="{{sesCur}}" aria-label="{{sesRailLabel}}" title="{{sesRailLabel}}" onClick="{{openSession}}"><span class="ms-av ses"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 .5 3 2 3 5"></path></svg></span><template data-if="sesHasUnread"><span class="ms-un" aria-hidden="true">{{sesUnread}}</span></template></button></template>
+</nav>
+<div class="col ms-col {{threadVis}}">
+<template data-if="thNone"><div class="empty" style="margin: auto 0">Pick a conversation.<div style="margin-top: 10px"><button type="button" class="btn" onClick="{{startNew}}">New message</button></div></div></template>
+<template data-if="thProblem"><p class="empty" style="margin: auto 0">{{sessionProblem}}</p></template>
+<template data-if="thPicker">
+<div class="ms-ch"><span class="nm" title="{{pkTitle}}">{{pkTitle}}</span><button type="button" class="btn" style="height: 28px" onClick="{{cancelPick}}">Cancel</button></div>
+<div style="padding: 8px 12px 4px"><input class="field" type="search" placeholder="Find someone" aria-label="Find someone to message" value="{{q}}" onInput="{{onQ}}"></div>
+<div class="pb">
+<template data-if="pkHubAway"><p class="empty">Can't load people right now.</p></template>
+<template data-if="pkNobody"><p class="empty">Nobody by that name.</p></template>
+<template data-if="pkSession"><button type="button" class="row ms-row" onClick="{{pickSession}}"><span class="ms-av ses"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 .5 3 2 3 5"></path></svg></span><span class="nm">Session chat - {{sessionName}}</span></button></template>
+<template data-for="pkPeople" data-as="p"><button type="button" class="row ms-row" onClick="{{p.pick}}"><span class="ms-av" style="background: {{p.c}}">{{p.ini}}<span class="ms-dot {{p.dot}}" aria-hidden="true"></span></span><span class="nm">{{p.name}}</span><span class="meta">{{p.presence}}</span></button></template>
+</div>
+</template>
+<template data-if="thChat">
+<div class="ms-ch">
+<template data-if="thIsSession"><span class="ms-av ses"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 .5 3 2 3 5"></path></svg></span></template>
+<template data-if="thIsPerson"><span class="ms-av" style="background: {{thC}}">{{thIni}}</span></template>
+<h3 class="nm" style="margin: 0; font-size: 13px" title="{{thTitle}}">{{thTitle}}</h3>
+<template data-if="canDelete"><button type="button" class="ib" aria-label="Conversation options" aria-expanded="{{kebabStr}}" onClick="{{toggleKebab}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button></template>
+<template data-if="kebabOpen"><div class="ms-menu top" role="menu" aria-label="Conversation options"><button type="button" role="menuitem" class="ms-mi btn-d" onClick="{{askDelete}}">{{deleteLabel}}</button></div></template>
+</div>
+<div class="ms-sc">
+<template data-if="hasOlder"><button type="button" class="btn" style="align-self: center; height: 28px; font-size: 12px" onClick="{{loadOlder}}">Older messages</button></template>
+<template data-if="loadProblem"><p class="empty">{{loadProblemText}}</p></template>
+<template data-if="noMsgs"><p class="empty">{{noMsgsText}}</p></template>
+<template data-for="msgs" data-as="m">
+<template data-if="m.newDay"><p class="meta ms-day">{{m.day}}</p></template>
+<div class="ms-m {{m.cls}}">
+<template data-if="m.starts"><span class="meta"><b style="color: var(--text2)">{{m.from}}</b> <time>{{m.t}}</time></span></template>
+<template data-if="m.hasBody"><p class="ms-bub">{{m.body}}</p></template>
+<template data-if="m.hasCard"><div class="ms-card">
+<template data-if="m.pvBtn"><button type="button" class="ms-pvw" title="Show on map" aria-label="{{m.pvLabel}}" onClick="{{m.view}}"><span class="ms-shp" style="border-color: {{m.col}}"></span></button></template>
+<template data-if="m.pvStatic"><span class="ms-pvw" role="img" aria-label="{{m.pvLabel}}"><span class="ms-shp" style="border-color: {{m.col}}"></span></span></template>
+<span class="ms-kind">{{m.kind}}</span><span class="nm" style="font-weight: 600" title="{{m.name}}">{{m.name}}</span>
+<template data-if="m.hasMeta"><span class="meta" style="white-space: normal">{{m.metaLine}}</span></template>
+<template data-if="m.hasActs"><span class="ms-acts"><template data-for="m.acts" data-as="a"><button type="button" class="btn {{a.cls}}" onClick="{{a.go}}">{{a.label}}</button></template></span></template>
+</div></template>
+</div>
+</template>
+</div>
+<template data-if="readOnly"><p class="foot" style="margin: 0; color: var(--text2); font-size: 12px">{{readOnlyNote}}</p></template>
+<template data-if="canWrite"><div class="foot ms-w">
+<template data-if="menuRoot"><div class="ms-menu" role="menu" aria-label="Attach">
+<template data-for="menuItems" data-as="i">
+<template data-if="i.ok"><button type="button" role="menuitem" class="ms-mi" onClick="{{i.go}}">{{i.label}}</button></template>
+<template data-if="i.off"><button type="button" role="menuitem" class="ms-mi" disabled="disabled" title="{{i.why}}">{{i.label}}<span class="meta">{{i.why}}</span></button></template>
+</template>
+</div></template>
+<template data-if="menuList"><div class="ms-menu" role="menu" aria-label="{{plTitle}}">
+<div style="display: flex; align-items: center; gap: 6px"><button type="button" class="ib" aria-label="Back to everything you can send" onClick="{{menuBack}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><span class="nm" style="font-weight: 600">{{plTitle}}</span></div>
+<input class="field" style="margin: 4px 0" type="search" placeholder="Search" aria-label="{{plSearchLabel}}" value="{{plq}}" onInput="{{onPlq}}">
+<template data-if="plHasNote"><p class="meta" style="margin: 6px 10px; white-space: normal">{{plNote}}</p></template>
+<template data-for="plRows" data-as="r"><button type="button" role="menuitem" class="ms-mi" title="{{r.text}}" onClick="{{r.pick}}"><span class="nm" style="flex: none; width: 100%">{{r.text}}</span></button></template>
+<template data-if="plHasMore"><p class="meta" style="margin: 6px 10px">{{plMore}}</p></template>
+</div></template>
+<template data-if="hasStaged"><span class="chip on ms-stg"><span class="nm" title="{{stagedLabel}}">{{stagedLabel}}</span><button type="button" class="ms-x" aria-label="Don't send this" onClick="{{unstage}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span></template>
+<template data-if="showCount"><span class="ms-cnt {{countCls}}">{{countText}}</span></template>
+<div class="ms-wr">
+<button type="button" class="ib {{clipOn}}" title="Attach" aria-label="Attach" aria-expanded="{{menuStr}}" onClick="{{toggleMenu}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M20 11l-8 8a5 5 0 0 1-7-7l8-8a3.5 3.5 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7-7"></path></svg></button>
+<textarea class="field ms-ta" rows="{{taRows}}" aria-label="Write a message" placeholder="Write a message" onInput="{{onBody}}">{{body}}</textarea>
+<template data-if="canSend"><button type="button" class="btn btn-p" onClick="{{send}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7z"></path></svg>Send</button></template>
+<template data-if="cantSend"><button type="button" class="btn btn-p" disabled="disabled" style="opacity: .45; cursor: not-allowed"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7z"></path></svg>Send</button></template>
+</div>
+</div></template>
+</template>
+</div>
+</div>
+</template>
+</div>
+<template data-if="confirm"><div class="ms-dlg"><div role="dialog" aria-modal="true" aria-labelledby="ms-dt"><p id="ms-dt" style="font-weight: 600; margin: 0 0 6px">{{deleteLabel}}</p><p style="margin: 0 0 12px; color: var(--text2)">{{deleteText}}</p><div style="display: flex; gap: 8px; justify-content: flex-end"><button type="button" class="btn" onClick="{{cancelDelete}}">Cancel</button><button type="button" class="btn btn-d" onClick="{{doDelete}}">Delete</button></div></div></div></template>
+</section>
+<template data-if="isShared">
+<div class="ghost"><div class="ph"><span class="ph-t">{{ghostB}}</span></div></div>
+</template>
+</div>
+<nav class="tb" aria-label="Tools">
+<template data-for="tools" data-as="t"><button type="button" class="tb-b {{t.on}}" style="position: relative; {{t.push}}" aria-label="{{t.label}}" title="{{t.label}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="{{t.d}}"></path></svg><template data-if="t.badge"><span class="ms-bdg" aria-hidden="true">{{totalUnread}}</span></template></button></template>
+</nav>
+</div>
+</div>
+</template>
+<script>
+const P = {
+patel: { name: 'Dr A. Patel', ini: 'AP', c: '#f2b8a2', on: true },
+okafor: { name: 'J. Okafor', ini: 'JO', c: '#a9d4c8', on: false },
+moreno: { name: 'Dr L. Moreno', ini: 'LM', c: '#c7b8ef', on: true },
+singh: { name: 'R. Singh (deactivated)', ini: 'RS', c: '#cfd6d6', on: false, off: true },
+brennan: { name: 'K. Brennan', ini: 'KB', c: '#f0d48a', on: true },
+ito: { name: 'M. Ito', ini: 'MI', c: '#b6cdf0', on: false },
+};
+const NOUN = { area: 'Area', group: 'Group', annotations: 'Annotations', cellCount: 'Cell count', collection: 'Collection', invite: 'Invite', slideTag: 'Tag' };
+const SES = 'Breast_HE_014 review';
+const CONVS = [{ id: 'patel', when: '14 Dec', unread: 0 }, { id: 'okafor', when: '13 Dec', unread: 1 }, { id: 'moreno', when: '9 Dec', unread: 0 }, { id: 'singh', when: '2 Dec', unread: 0 }];
+const OLDER = [
+{ w: 'patel', d: '8 Dec', t: '16:02', b: "I'll send the frozen section comparison once it's scanned." },
+{ w: 'me', d: '8 Dec', t: '16:10', b: 'Thanks, no rush.' },
+];
+const MSGS = {
+patel: [
+{ w: 'patel', d: 'Today', t: '14:20', b: 'Morning. The re-cut of Breast_HE_014 is up.' },
+{ w: 'patel', d: 'Today', t: '14:21', k: { id: 'c1', kind: 'area', name: 'Area on Breast_HE_014', col: '#e0b25a' } },
+{ w: 'me', d: 'Today', t: '14:26', b: 'Looks like DCIS reaching the inked margin.', k: { id: 'c2', kind: 'group', name: 'Tumour margin', bytes: '18 KB', col: '#d9534f' } },
+{ w: 'patel', d: 'Today', t: '14:32', b: "Can you check the margin at 6 o'clock? Compare with this one.", k: { id: 'c3', kind: 'annotations', name: 'Necrosis focus', bytes: '2.4 MB', big: true, from: 'Breast_HE_009', col: '#8e6fd9' } },
+],
+okafor: [
+{ w: 'me', d: 'Yesterday', t: '10:05', k: { id: 'c4', kind: 'group', name: 'Mitotic figures', bytes: '42 KB', col: '#4f8fd9' } },
+{ w: 'okafor', d: 'Yesterday', t: '11:40', b: 'Got it. Here is my Ki-67 count for the same field.', k: { id: 'c5', kind: 'cellCount', name: 'Ki-67 hotspot - 412 cells', bytes: '9 KB', added: '13 Dec', col: '#7cc29a' } },
+{ w: 'okafor', d: 'Yesterday', t: '16:55', b: 'Teaching session at 4 tomorrow if you want in.', k: { id: 'c6', kind: 'invite', name: 'Lymph node teaching set' } },
+],
+moreno: [{ w: 'moreno', d: '9 Dec', t: '09:12', b: 'These five need a second look before MDT.', k: { id: 'c7', kind: 'slideTag', name: 'HER2 equivocal' } }],
+singh: [
+{ w: 'singh', d: '2 Dec', t: '15:20', b: 'Sent you the whole collection.', k: { id: 'c8', kind: 'collection', name: 'Colon_HE_031 review', bytes: '1.1 MB', big: true, added: '2 Dec', col: '#d9534f' } },
+{ w: 'me', d: '2 Dec', t: '15:31', b: 'Thanks, added to mine.' },
+],
+session: [
+{ w: 'brennan', d: 'Today', t: '13:58', b: "Joined. Looking at the 6 o'clock margin now." },
+{ w: 'patel', d: 'Today', t: '14:03', b: "Agree it's close. Under 1 mm in two places." },
+{ w: 'me', d: 'Today', t: '14:05', b: "I'll measure it with the ruler and send the area." },
+{ w: 'brennan', d: 'Today', t: '14:30', k: { id: 'c9', kind: 'area', name: 'Area on Breast_HE_014', col: '#e0b25a' } },
+],
+};
+const PL = {
+annotations: { title: 'An annotation', kind: 'annotations', total: 37, rows: [['Necrosis focus', 'Necrosis focus'], ['Rectangle by J. Okafor', 'this annotation'], ["DCIS, 6 o'clock margin", "DCIS, 6 o'clock margin"], ['Polygon by Dr A. Patel', 'this annotation'], ['Mitosis 12', 'Mitosis 12'], ['Ellipse by K. Brennan', 'this annotation'], ['Lymphovascular invasion?', 'Lymphovascular invasion?'], ['Point by J. Okafor', 'this annotation']] },
+annotationGroups: { title: 'A group of annotations', kind: 'group', rows: [['Tumour margin', 'Group: Tumour margin'], ['Necrosis', 'Group: Necrosis'], ['Mitotic figures', 'Group: Mitotic figures']] },
+cellCounts: { title: 'A cell count', kind: 'cellCount', rows: [['Ki-67 hotspot - 412 cells', 'Ki-67 hotspot'], ['Field 3 - 128 cells', 'Field 3'], ['Count by J. Okafor - 1 cell', 'this cell count']] },
+cellCountGroups: { title: 'A group of cell counts', kind: 'group', rows: [['Ki-67', 'Group: Ki-67'], ['ER positive nuclei', 'Group: ER positive nuclei']] },
+tags: { title: 'Slides with a tag', kind: 'slideTag', rows: [['HER2 equivocal (5 slides)', 'Tag: HER2 equivocal'], ['Needs recut (2 slides)', 'Tag: Needs recut'], ['Teaching set (14 slides)', 'Tag: Teaching set']] },
+};
+const PENDING = { label: 'Group: Necrosis', kind: 'group', name: 'Necrosis' };
+const LINE = 'Sections show invasive ductal carcinoma, grade 2, with DCIS extending to within 1 mm of the inferior margin. ';
+const LONG = LINE.repeat(40).slice(0, 4108);
+const TOOLS = [
+['Annotations', 'M12 4l8 6-3 9H7l-3-9z'], ['Cell Count', 'M6 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M10 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0'],
+['Rotate', 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5'], ['Depth', 'M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4'],
+['Ruler', 'M4 16L16 4l4 4L8 20zM8 12l2 2M11 9l2 2M14 6l2 2'], ['Adjustments', 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4'],
+['Collaboration', 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 .5 3 2 3 5'], ['Collections', 'M3 7h6l2 2h10v10H3z'],
+['Messages', 'M4 5h16v11H9l-5 4z'], ['Gallery', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'], ['User', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6'],
+];
+const SCENS = [['inbox', 'Inbox'], ['sending', 'Sending'], ['long', 'Long draft'], ['ended', 'Ended'], ['partly', 'Partly down'], ['empty', 'Empty'], ['loading', 'Loading'], ['offline', 'Offline'], ['guest', 'Guest']];
+const fresh = (id) => ({
+scen: id, open: id === 'ended' || id === 'partly' ? 'session' : id === 'empty' ? null : 'patel',
+mode: id === 'sending' ? 'sendTo' : 'chat', pending: id === 'sending' ? PENDING : null,
+view: id === 'inbox' || id === 'empty' ? 'list' : 'chat', fold: false, menu: null, staged: null, body: id === 'long' ? LONG : '',
+kebab: false, hdr: false, confirm: false, read: {}, sent: {}, gone: {}, older: false, added: {}, shown: null, pv: {}, q: '', plq: '',
+});
+const words = (q) => q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+const hits = (text, q) => words(q).every((w) => text.toLowerCase().includes(w));
+const n = (x) => x.toLocaleString('en-GB');
+
+class Component extends Demo {
+renderVals() {
+const s = { ...fresh('inbox'), ...(this.state || {}) };
+const up = (o) => this.setState(o);
+const theme = s.theme || this.props.theme || 'dark';
+const dock = s.dock || this.props.dock || 'float';
+const docks = [['float','Floating'],['right','Docked right'],['bottom','Docked bottom'],['sright','Shared right'],['sbottom','Shared bottom']]
+.map(([id,label]) => ({ label, on: id === dock ? 'on' : '', pick: () => this.setState({ dock: id }) }));
+const isWide = dock === 'bottom' || dock === 'sbottom';
+const isCompact = dock === 'sright' || dock === 'sbottom';
+const tallFull = !isWide && !isCompact, tallCompact = !isWide && isCompact;
+
+const sc = s.scen;
+const ready = !['loading', 'offline', 'guest'].includes(sc);
+const note = { loading: 'Loading…', offline: "Can't reach messaging.", guest: 'Messages need an account.' }[sc] || '';
+const hasSession = sc !== 'empty';
+const ended = sc === 'ended';
+const partly = sc === 'partly';
+const hasCollection = sc !== 'empty';
+
+const msgsOf = (id) => {
+if (s.gone[id] && id === 'session') return s.sent[id] || [];
+const base = sc === 'empty' && id !== 'session' ? [] : (MSGS[id] || []);
+return [...(id === 'patel' && s.older ? OLDER : []), ...base, ...(s.sent[id] || [])];
+};
+const baseIds = sc === 'empty' ? [] : CONVS.map((c) => c.id);
+const extra = Object.keys(s.sent).filter((id) => id !== 'session' && !baseIds.includes(id));
+const ids = [...extra, ...baseIds].filter((id) => !s.gone[id]).sort((a, b) => (s.sent[b] ? 1 : 0) - (s.sent[a] ? 1 : 0));
+const prevOf = (m) => !m ? 'No messages yet' : (m.w === 'me' ? 'You: ' : '') + (m.b || (m.k ? NOUN[m.k.kind] + ' - ' + m.k.name : ''));
+const unreadOf = (id) => s.read[id] ? 0 : id === 'session' ? (ended ? 0 : 3) : (CONVS.find((c) => c.id === id) || {}).unread || 0;
+const openId = (id) => up({ open: id, mode: 'chat', pending: null, view: 'chat', read: { ...s.read, [id]: true }, menu: null, staged: null, body: '', kebab: false, hdr: false, q: '', plq: '' });
+const chatOpen = s.mode === 'chat';
+const convs = ids.map((id) => {
+const p = P[id], u = unreadOf(id), sel = chatOpen && s.open === id;
+const list = msgsOf(id);
+return { name: p.name, ini: p.ini, c: p.c, when: s.sent[id] ? '14 Dec' : (CONVS.find((c) => c.id === id) || {}).when || '', prev: prevOf(list[list.length - 1]),
+unread: u, hasUnread: u > 0, unreadLabel: u + ' unread', bold: u > 0 ? 'ms-b' : '', railLabel: p.name + (u > 0 ? ', ' + u + ' unread' : ''),
+selCls: sel ? 'sel' : '', cur: sel ? 'true' : 'false', open: () => openId(id) };
+});
+const sesU = unreadOf('session');
+const totalUnread = ids.reduce((t, id) => t + unreadOf(id), hasSession ? sesU : 0);
+const sesSel = chatOpen && s.open === 'session';
+
+const fold = isWide && s.fold;
+const showList = ready && (tallFull ? s.view === 'list' : isWide && !fold);
+const showRail = ready && (tallCompact || fold);
+const showThread = ready && (!tallFull || s.view === 'chat');
+
+const picking = s.mode === 'picker' || s.mode === 'sendTo';
+const thProblem = chatOpen && s.open === 'session' && partly;
+const thChat = chatOpen && !!s.open && !thProblem;
+const thNone = chatOpen && !s.open;
+const isSes = s.open === 'session';
+const person = !isSes && s.open ? P[s.open] : null;
+const exists = isSes || ids.includes(s.open);
+const thTitle = isSes ? SES : person ? person.name : '';
+const deleteLabel = isSes ? "Delete this session's chat" : 'Delete your conversation with ' + thTitle;
+const readOnlyNote = isSes && ended ? 'Session ended - read only.' : person && person.off ? "Account deactivated - they can't reply." : '';
+const loadProblem = partly && s.open === 'moreno';
+const raw = loadProblem || !s.open ? [] : exists ? msgsOf(s.open) : s.sent[s.open] || [];
+
+const card = (k, mine) => {
+const previewable = k.kind !== 'invite' && k.kind !== 'slideTag';
+const shown = previewable && (!k.big || s.pv[k.id]);
+const showing = s.shown === k.id;
+const added = s.added[k.id] || k.added;
+const view = () => up({ shown: showing ? null : k.id });
+const metas = [], acts = [];
+if (k.kind === 'slideTag') acts.push({ label: 'Open in gallery', cls: 'ms-acc', go: () => {} });
+else if (k.kind === 'invite') { if (!mine) acts.push({ label: 'Have a look', cls: 'ms-acc', go: () => {} }); }
+else {
+if (k.kind !== 'area' && k.bytes) metas.push(k.bytes);
+if (k.from) metas.push('From slide ' + k.from);
+if (added) metas.push('Added ' + added);
+if (k.big && !s.pv[k.id]) acts.push({ label: 'Preview', cls: '', go: () => up({ pv: { ...s.pv, [k.id]: true } }) });
+if (k.from) acts.push({ label: 'Open slide ' + k.from, cls: '', go: () => {} });
+else acts.push({ label: showing ? 'Stop showing' : 'View', cls: showing ? 'ms-acc' : '', go: view });
+if (!mine && k.kind !== 'area') acts.push({ label: added ? 'Add again' : 'Add to my collection', cls: 'ms-acc', go: () => up({ added: { ...s.added, [k.id]: '14 Dec' } }) });
+}
+const click = shown && !k.from && !showing;
+return { hasCard: true, kind: NOUN[k.kind], name: k.name, col: k.col || 'var(--accent)', pvLabel: 'Preview of ' + k.name, pvBtn: click, pvStatic: shown && !click, view,
+hasMeta: metas.length > 0, metaLine: metas.join(' · '), acts, hasActs: acts.length > 0 };
+};
+let day = '';
+const msgs = raw.map((m, i) => {
+const before = raw[i - 1];
+const newDay = m.d !== day; day = m.d;
+const mine = m.w === 'me';
+const starts = newDay || !before || before.w !== m.w;
+return { newDay, day: m.d, starts, cls: (mine ? 'mine ' : '') + (starts ? 'starts' : ''), from: mine ? 'You' : P[m.w].name.replace(' (deactivated)', ''), t: m.t,
+hasBody: !!m.b, body: m.b || '', hasCard: false, ...(m.k ? card(m.k, mine) : {}) };
+});
+
+const direct = !isSes;
+const hosting = hasSession && !ended;
+const noColl = hasCollection ? null : 'Nothing open';
+const items = [
+['area', "The area you're looking at", null], ['annotations', 'An annotation…', noColl], ['annotationGroups', 'A group of annotations…', noColl],
+['cellCounts', 'A cell count…', noColl], ['cellCountGroups', 'A group of cell counts…', noColl || (ended ? 'None yet' : null)],
+['collection', 'Everything in this collection', noColl], ['tags', 'Slides with a tag…', null],
+...(direct && hosting ? [['invite', 'An invite to your session', null]] : []),
+];
+const stage = (st) => up({ staged: st, menu: null, plq: '' });
+const menuItems = items.map(([id, label, why]) => ({ label, ok: !why, off: !!why, why: why || '', go: () => {
+if (id === 'area') stage({ label: "The area you're looking at", kind: 'area', name: 'Area on Breast_HE_014' });
+else if (id === 'invite') stage({ label: 'Invite to ' + SES, kind: 'invite', name: SES });
+else if (id === 'collection') stage({ label: 'All of ' + SES, kind: 'collection', name: SES });
+else up({ menu: id, plq: '' });
+} }));
+const pl = s.menu && s.menu !== 'root' ? PL[s.menu] : null;
+const plErr = pl && s.menu === 'tags' && partly;
+const found = pl && !plErr ? pl.rows.filter((r) => hits(r[0], s.plq)) : [];
+const plTotal = pl && pl.total && !s.plq.trim() ? pl.total : found.length;
+const plNote = plErr ? "Couldn't load these - try again." : pl && found.length === 0 ? (s.plq.trim() ? 'Nothing matches.' : "There's nothing here yet.") : '';
+const plRows = found.slice(0, 8).map(([text, label]) => ({ text, pick: () => stage({ label, kind: pl.kind, name: label.replace(/^(Group|Tag): /, '') }) }));
+
+const body = s.body || '';
+const canSend = (body.trim().length > 0 || !!s.staged) && body.length <= 4000;
+const send = () => {
+if (!canSend) return;
+const k = s.staged ? { id: 's' + Date.now(), kind: s.staged.kind, name: s.staged.name, bytes: '12 KB', col: '#76aeae' } : undefined;
+const list = [...(s.sent[s.open] || []), { w: 'me', d: 'Today', t: '14:41', b: body.trim(), k }];
+up({ sent: { ...s.sent, [s.open]: list }, body: '', staged: null, menu: null });
+};
+
+const users = partly ? [] : ['patel', 'moreno', 'okafor', 'brennan', 'ito'];
+const people = users.filter((id) => hits(P[id].name, s.q));
+const pickPerson = (id) => up({ mode: 'chat', open: id, view: 'chat', pending: null, staged: s.pending || null, body: '', menu: null, q: '', read: { ...s.read, [id]: true } });
+
+return {
+themeClass: 't-' + theme,
+darkOn: theme === 'dark' ? 'on' : '', lightOn: theme === 'light' ? 'on' : '',
+setDark: () => this.setState({ theme: 'dark' }), setLight: () => this.setState({ theme: 'light' }),
+docks, dockClass: 'd-' + dock,
+isShared: isCompact, isCompact, isFull: !isCompact, isWide, isTall: !isWide,
+tallFull, tallCompact, wideFull: isWide && !isCompact, wideCompact: isWide && isCompact,
+ghostA: 'Collaboration', ghostB: 'User',
+scens: SCENS.map(([id, label]) => ({ label, on: id === sc ? 'on' : '', pick: () => up(fresh(id)) })),
+tools: TOOLS.map(([label, d]) => ({ label, d, on: label === 'Messages' ? 'on' : '', push: label === 'User' ? 'margin-left: auto' : '', badge: label === 'Messages' && ready && totalUnread > 0 })),
+cpCls: isCompact ? 'ms-cp' : '',
+ready, showNote: !ready, note,
+convCount: ids.length, cntLabel: ids.length + ' conversations',
+newOn: s.mode === 'picker' ? 'on' : '',
+startNew: () => up({ mode: 'picker', pending: null, view: 'chat', q: '', hdr: false, menu: null, kebab: false }),
+hasHdrMore: ready && isWide, hdrOpen: ready && isWide && s.hdr, hdrStr: s.hdr ? 'true' : 'false',
+toggleHdr: () => up({ hdr: !s.hdr }), foldLabel: s.fold ? 'Show the list' : 'Fold the list away', toggleFold: () => up({ fold: !s.fold, hdr: false }),
+showSeg: ready && tallFull, segListOn: s.view === 'list' ? 'on' : '', segChatOn: s.view === 'chat' ? 'on' : '',
+showListView: () => up({ view: 'list' }), showChatView: () => up({ view: 'chat' }),
+totalUnread, hasTotalUnread: totalUnread > 0, totalUnreadLabel: totalUnread + ' unread',
+listVis: showList ? '' : 'ms-hide', railVis: showRail ? '' : 'ms-hide', threadVis: showThread ? '' : 'ms-hide', listCls: isWide ? (isCompact ? 'ms-lc' : 'ms-lw') : '',
+listEmpty: ids.length === 0, convs,
+hasSession, sessionName: SES, openSession: () => openId('session'),
+sesUnread: sesU, sesHasUnread: sesU > 0, sesUnreadLabel: sesU + ' unread', sesBold: sesU > 0 ? 'ms-b' : '',
+sesSelCls: sesSel ? 'sel' : '', sesCur: sesSel ? 'true' : 'false', sesRailLabel: 'Session chat - ' + SES + (sesU > 0 ? ', ' + sesU + ' unread' : ''),
+thNone, thProblem, sessionProblem: "Can't check the session - try again",
+thPicker: picking, pkTitle: s.mode === 'sendTo' && s.pending ? 'Send ' + s.pending.label + ' to' : 'New message',
+cancelPick: () => up({ mode: 'chat', pending: null, q: '' }),
+q: s.q, onQ: (e) => up({ q: e && e.target ? e.target.value : '' }),
+pkHubAway: users.length === 0, pkNobody: users.length > 0 && people.length === 0,
+pkSession: s.mode === 'sendTo' && hosting, pickSession: () => { up({ mode: 'chat', open: 'session', view: 'chat', pending: null, staged: s.pending, menu: null, read: { ...s.read, session: true } }); },
+pkPeople: people.map((id) => ({ name: P[id].name, ini: P[id].ini, c: P[id].c, dot: P[id].on ? 'on' : '', presence: P[id].on ? 'Online' : 'Offline', pick: () => pickPerson(id) })),
+thChat, thIsSession: isSes, thIsPerson: !isSes, thTitle, thC: person ? person.c : '', thIni: person ? person.ini : '',
+canDelete: exists && thChat, kebabOpen: s.kebab && thChat, kebabStr: s.kebab ? 'true' : 'false',
+toggleKebab: () => up({ kebab: !s.kebab }), askDelete: () => up({ kebab: false, confirm: true }),
+deleteLabel, deleteText: isSes ? "Gone for everyone. Can't be undone." : 'They keep their copy.',
+confirm: s.confirm, cancelDelete: () => up({ confirm: false }),
+doDelete: () => up({ confirm: false, gone: { ...s.gone, [s.open]: true }, sent: { ...s.sent, [s.open]: undefined }, open: isSes ? 'session' : null }),
+hasOlder: s.open === 'patel' && exists && !s.older && !loadProblem, loadOlder: () => up({ older: true }),
+loadProblem, loadProblemText: "Couldn't do that - try again",
+noMsgs: thChat && !loadProblem && msgs.length === 0, noMsgsText: 'No messages yet.',
+msgs,
+readOnly: thChat && !!readOnlyNote, readOnlyNote, canWrite: thChat && !readOnlyNote,
+menuRoot: s.menu === 'root', menuItems, menuList: !!pl, menuStr: s.menu ? 'true' : 'false', clipOn: s.menu ? 'on' : '',
+toggleMenu: () => up({ menu: s.menu ? null : 'root', plq: '' }), menuBack: () => up({ menu: 'root', plq: '' }),
+plTitle: pl ? pl.title : '', plSearchLabel: pl ? 'Search ' + pl.title.toLowerCase() : '', plq: s.plq, onPlq: (e) => up({ plq: e && e.target ? e.target.value : '' }),
+plHasNote: !!plNote, plNote, plRows, plHasMore: plTotal > plRows.length, plMore: n(plTotal - plRows.length) + ' more - search',
+hasStaged: !!s.staged, stagedLabel: s.staged ? s.staged.label : '', unstage: () => up({ staged: null }),
+showCount: body.length >= 3500, taRows: Math.min(isWide ? 9 : 8, Math.max(1, body.split('\n').reduce((a, l) => a + Math.max(1, Math.ceil(l.length / (isWide ? 90 : 42))), 0))), countCls: body.length > 4000 ? 'over' : '', countText: n(body.length) + ' / ' + n(4000),
+body, onBody: (e) => up({ body: e && e.target ? e.target.value : '' }),
+canSend, cantSend: !canSend, send,
+};
+}
+}
+run(Component);
+</script>
+</body>
+</html>

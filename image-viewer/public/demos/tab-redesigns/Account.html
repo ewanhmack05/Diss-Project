@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en" data-width="1440">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account redesign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.t-dark{--app:#121414;--canvas:#2a2d2d;--chrome:#1b1d1d;--panel:#1f2222;--raised:#272b2b;--hover:#2e3333;--line:#353b3b;--text:#eef1f1;--text2:#a9b2b2;--text3:#8a9494;--accent:#76aeae;--accent-ink:#0f1a1a;--accent-soft:rgba(118,174,174,.16);--danger:#e66b6b;--warn:#e0b25a;--ok:#7cc29a;--shadow:0 12px 32px rgba(0,0,0,.45)}
+.t-light{--app:#e9ecec;--canvas:#d6dbdb;--chrome:#ffffff;--panel:#ffffff;--raised:#f3f6f6;--hover:#e8eeee;--line:#d9e0e0;--text:#152020;--text2:#4b5959;--text3:#5f6d6d;--accent:#2f6f6f;--accent-ink:#ffffff;--accent-soft:rgba(47,111,111,.12);--danger:#b83a3a;--warn:#9a6a10;--ok:#2d7a4e;--shadow:0 12px 32px rgba(20,40,40,.16)}
+.root{width:1440px;height:900px;background:var(--app);color:var(--text);font:13px/1.4 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+:where(.root button){font:inherit;color:inherit}
+.pv{height:56px;flex:none;display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--chrome)}
+.pv h1{margin:0;font-size:15px;font-weight:600;margin-right:auto}
+.pv-seg{display:flex;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px}
+.pv-seg button{border:0;background:none;padding:6px 12px;border-radius:6px;cursor:pointer;color:var(--text2);font-size:12px;min-height:32px}
+.pv-seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.stage{position:relative;flex:1;overflow:hidden}
+.viewer{position:absolute;inset:0 0 44px 0;background:var(--canvas)}
+.tb{position:absolute;left:0;right:0;bottom:0;height:44px;background:var(--chrome);border-top:1px solid var(--line);display:flex;align-items:center;gap:2px;padding:0 8px}
+.tb-b{width:40px;height:40px;border:0;background:none;border-radius:8px;display:grid;place-items:center;color:var(--text2);cursor:pointer}
+.tb-b.on{color:var(--accent);background:var(--accent-soft)}
+.dock{position:absolute;display:flex;gap:1px;background:var(--line);z-index:2}
+.d-float{left:24px;top:24px;width:320px;max-height:740px;background:none;border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.d-right,.d-sright{top:0;right:0;bottom:44px;width:320px;flex-direction:column;border-left:1px solid var(--line)}
+.d-bottom,.d-sbottom{left:0;right:0;bottom:44px;height:336px;flex-direction:row;border-top:1px solid var(--line)}
+.d-sbottom .panel,.d-sbottom .ghost{flex:1 1 0}
+.d-sright .panel,.d-sright .ghost{flex:1 1 0}
+.d-right .panel,.d-bottom .panel{flex:1 1 0}
+.panel,.ghost{display:flex;flex-direction:column;background:var(--panel);min-width:0;min-height:0;overflow:hidden}
+.d-float .panel{flex:1 1 0;max-height:740px}
+.ghost{opacity:.55}
+.ph{height:44px;flex:none;display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;border-bottom:1px solid var(--line)}
+.ph-t{font-weight:600;font-size:13px;margin-right:auto;display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.cnt{font:500 11px/1 'JetBrains Mono',monospace;color:var(--text2);background:var(--raised);border:1px solid var(--line);border-radius:999px;padding:3px 7px}
+.ib{width:32px;height:32px;border:0;background:none;border-radius:7px;display:grid;place-items:center;color:var(--text2);cursor:pointer;flex:none}
+.ib:hover{background:var(--hover);color:var(--text)}
+.ib.on{color:var(--accent);background:var(--accent-soft)}
+.pb{flex:1;overflow:auto;min-height:0}
+.seg{display:flex;gap:2px;margin:10px 12px 0;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px}
+.seg button{flex:1;border:0;background:none;border-radius:6px;padding:6px 8px;min-height:30px;cursor:pointer;color:var(--text2);font-size:12px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button.on{background:var(--panel);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sec{padding:12px;border-bottom:1px solid var(--line)}
+.sec-h{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);margin:0 0 8px;display:flex;align-items:center;gap:6px}
+.field{width:100%;box-sizing:border-box;height:34px;border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:0 10px;color:var(--text);font:inherit}
+.btn{height:34px;border:1px solid var(--line);background:var(--raised);border-radius:7px;padding:0 12px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn-p{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn-d{color:var(--danger)}
+.grp-h{display:flex;align-items:center;gap:8px;height:36px;padding:0 6px 0 8px;cursor:pointer;border:0;background:none;width:100%;text-align:left}
+.grp-h:hover,.row:hover{background:var(--hover)}
+.row{display:flex;align-items:center;gap:8px;min-height:34px;padding:0 6px 0 28px}
+.row.sel{background:var(--accent-soft)}
+.sw{width:12px;height:12px;border-radius:3px;flex:none}
+.nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{color:var(--text3);font-size:11px;white-space:nowrap}
+.num{font-family:'JetBrains Mono',monospace;font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:999px;border:1px solid var(--line);background:var(--raised);font-size:11px;color:var(--text2)}
+.chip.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.sl{display:grid;grid-template-columns:88px 1fr 48px;align-items:center;gap:10px;min-height:32px}
+.sl input{accent-color:var(--accent);width:100%}
+.empty{padding:24px 16px;text-align:center;color:var(--text3)}
+.foot{flex:none;display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);background:var(--panel)}
+.cols{display:flex;height:100%}
+.cols>.col{flex:1 1 0;min-width:0;overflow:auto;border-right:1px solid var(--line)}
+.cols>.col:last-child{border-right:0}
+.up-rel{position:relative}
+.up-av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:700;color:#0f1a1a;flex:none}
+.up-me{display:flex;align-items:center;gap:8px;min-height:32px}
+.up-dl{display:grid;grid-template-columns:76px 1fr;gap:4px 8px;margin:8px 0 0;font-size:12px}.up-dl dt{color:var(--text3)}.up-dl dd{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.up-act{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;border:0;background:none;border-radius:7px;padding:0 8px;cursor:pointer;text-align:left}.up-act:hover{background:var(--hover)}
+.up-menu{position:absolute;right:6px;top:40px;z-index:4;min-width:190px;background:var(--raised);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:4px}.up-menu .up-act{min-height:34px}
+.up-err{margin:8px 0 0;padding:8px 10px;border-radius:7px;border:1px solid var(--danger);color:var(--danger);font-size:12px;display:flex;gap:8px}
+.up-lbl{display:block;font-size:12px;color:var(--text2);margin:0 0 10px}.up-lbl .field{margin-top:4px}
+.up-note{margin:0;color:var(--text2);font-size:12px}
+.up-slot{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:8px;min-height:36px;padding:0 4px;border-radius:7px}.up-slot.on{background:var(--accent-soft)}
+.up-slot select{height:30px;border:1px solid var(--line);background:var(--raised);color:var(--text);border-radius:6px;font:inherit;font-size:12px;min-width:0}
+.up-wd{fill:var(--raised);stroke:var(--line);stroke-width:1.5}.up-wd.on{fill:var(--accent-soft);stroke:var(--accent)}.up-wt{fill:var(--text2);font:500 9px Inter,sans-serif;text-anchor:middle;dominant-baseline:middle}.up-wt.dim{fill:var(--text3)}
+.up-wf .up-modes{display:grid;grid-template-columns:280px 1fr;height:100%}.up-wf .up-acc{border-right:1px solid var(--line);overflow:auto}
+.up-wf .up-wh,.up-wc .up-wh{display:grid;grid-template-columns:200px 1fr;align-items:start}.up-wf .up-slots{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}
+.up-wc .up-acc{display:grid;grid-template-columns:1fr 1fr}.up-wc .up-acc .sec{border-right:1px solid var(--line)}.up-wc .up-wh{grid-template-columns:150px 1fr}
+.up-dlg{position:absolute;inset:0;z-index:6;background:rgba(0,0,0,.45);display:grid;place-items:center}.up-box{width:380px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:18px}.up-box h2{margin:0 0 8px;font-size:15px}
+.up-pref{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:8px;font-size:12px;color:var(--text2)}.up-pref .seg{margin:0}
+.up-toast{position:absolute;left:50%;bottom:60px;transform:translateX(-50%);z-index:5;background:var(--raised);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:10px 14px;display:flex;gap:8px;align-items:center}
+.t-dark{--scroll:#4a5353}.t-light{--scroll:#b3bfbf}
+.root *{scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+.root ::-webkit-scrollbar{width:8px;height:8px}.root ::-webkit-scrollbar-track{background:transparent}
+.root ::-webkit-scrollbar-thumb{background:var(--scroll);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+.fly{position:absolute;z-index:3;width:280px;max-height:740px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.fly-float{left:352px;top:24px}.fly-right,.fly-sright{right:328px;top:8px;max-height:780px}
+.fly-bottom{right:8px;bottom:388px;max-height:440px}.fly-sbottom{left:488px;bottom:388px;max-height:440px}
+</style>
+<script src="../runner.js"></script>
+</head>
+<body>
+<template id="view">
+<div class="root {{themeClass}}">
+<div class="pv">
+<h1>Account</h1>
+<div class="pv-seg" role="group" aria-label="Who is signed in">
+<button type="button" class="{{signedOn}}" onClick="{{setSigned}}">Signed in</button>
+<button type="button" class="{{guestOn}}" onClick="{{setGuest}}">Guest</button>
+</div>
+<div class="pv-seg" role="group" aria-label="Theme">
+<button type="button" class="{{darkOn}}" onClick="{{setDark}}">Dark</button>
+<button type="button" class="{{lightOn}}" onClick="{{setLight}}">Light</button>
+</div>
+<div class="pv-seg" role="group" aria-label="Docking">
+<template data-for="docks" data-as="d">
+<button type="button" class="{{d.on}}" onClick="{{d.pick}}">{{d.label}}</button>
+</template>
+</div>
+</div>
+<div class="stage">
+<div class="viewer" aria-hidden="true"></div>
+<div class="dock {{dockClass}}">
+<template data-if="isShared">
+<div class="ghost"><div class="ph"><span class="ph-t">{{ghostA}}</span></div></div>
+</template>
+<section class="panel up-rel" aria-label="Account">
+<div class="ph">
+<span class="ph-t">Account</span>
+<template data-if="showKebab">
+<button type="button" class="ib {{menuCls}}" aria-label="More" aria-expanded="{{menuExp}}" onClick="{{toggleMenu}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="{{ic.kebab}}"/></svg></button>
+</template>
+</div>
+<template data-if="menuOpen">
+<div class="up-menu">
+<template data-if="tallCompact">
+<button type="button" class="up-act" onClick="{{startEdit}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.pencil}}"/></svg>Edit details</button>
+<button type="button" class="up-act" onClick="{{changePassword}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.key}}"/></svg>Change password</button>
+<button type="button" class="up-act" onClick="{{switchUser}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.swap}}"/></svg>Switch user</button>
+</template>
+<button type="button" class="up-act btn-d" onClick="{{askDeactivate}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.off}}"/></svg>{{deactLabel}}</button>
+</div>
+</template>
+<template data-if="showSeg">
+<div class="seg" role="group" aria-label="Account or shortcut wheel">
+<button type="button" class="{{accOn}}" onClick="{{toAcc}}" aria-pressed="{{accPressed}}">Account</button>
+<button type="button" class="{{wheelOn}}" onClick="{{toWheel}}" aria-pressed="{{wheelPressed}}">Wheel</button>
+</div>
+</template>
+<div class="pb {{layCls}}">
+
+<template data-if="editing">
+<div class="sec">
+<p class="sec-h">Edit details</p>
+<label class="up-lbl">First name<input class="field" value="{{first}}" onChange="{{setFirst}}" maxlength="255" autocomplete="given-name"></label>
+<label class="up-lbl">Last name<input class="field" value="{{last}}" onChange="{{setLast}}" maxlength="255" autocomplete="family-name"></label>
+<p class="up-note">Things already saved keep the old name.</p>
+<template data-if="hasEditErr">
+<p class="up-err" role="alert">{{editErr}}</p>
+</template>
+</div>
+</template>
+
+<template data-if="notEditing">
+<div class="up-modes">
+<template data-if="showAcc">
+<div class="up-acc">
+<div class="sec">
+<p class="sec-h">You</p>
+<div class="up-me">
+<span class="up-av" style="background: {{me.colour}}" aria-hidden="true">{{me.initials}}</span>
+<span class="nm">{{me.name}}</span>
+<template data-if="canEditInline">
+<button type="button" class="ib" aria-label="Edit details" onClick="{{startEdit}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.pencil}}"/></svg></button>
+</template>
+</div>
+<dl class="up-dl">
+<template data-if="isSigned">
+<dt>Username</dt><dd class="num">{{me.username}}</dd>
+<dt>Email</dt><dd>{{me.email}}</dd>
+</template>
+<template data-if="isGuest">
+<dt>Account</dt><dd>Guest user</dd>
+<dt>Email</dt><dd class="meta">None</dd>
+</template>
+</dl>
+<template data-if="deactivating">
+<p class="up-note" style="margin-top: 8px">Deactivating your account...</p>
+</template>
+<template data-if="hasProblem">
+<p class="up-err" role="alert">{{problem}}</p>
+</template>
+</div>
+<template data-if="showActList">
+<div class="sec">
+<p class="sec-h">Sign-in</p>
+<button type="button" class="up-act" onClick="{{changePassword}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.key}}"/></svg><span class="nm">Change password</span></button>
+<button type="button" class="up-act" onClick="{{switchUser}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.swap}}"/></svg><span class="nm">Switch user</span></button>
+</div>
+</template>
+<div class="sec">
+<p class="sec-h">Preferences</p>
+<div class="up-pref">Gallery view<div class="seg" role="group" aria-label="Gallery view">
+<button type="button" class="{{cardsOn}}" onClick="{{toCards}}" aria-pressed="{{cardsPressed}}">Cards</button>
+<button type="button" class="{{stripOn}}" onClick="{{toStrip}}" aria-pressed="{{stripPressed}}">Filmstrip</button>
+</div></div>
+</div>
+<template data-if="showGuestNote">
+<div class="sec">
+<p class="sec-h">Guest</p>
+<p class="up-note">View only. Sign in to edit.</p>
+</div>
+</template>
+</div>
+</template>
+
+<template data-if="showWheel">
+<div class="up-wh">
+<template data-if="showPreview">
+<div class="sec">
+<p class="sec-h">Shortcut wheel</p>
+<svg viewBox="0 0 200 200" width="100%" style="max-width: 200px; display: block; margin: 0 auto" aria-hidden="true">
+<path class="{{wh.w0.cls}}" d="{{wh.w0.d}}"/><text class="{{wh.w0.tcls}}" x="{{wh.w0.x}}" y="{{wh.w0.y}}">{{wh.w0.t}}</text>
+<path class="{{wh.w1.cls}}" d="{{wh.w1.d}}"/><text class="{{wh.w1.tcls}}" x="{{wh.w1.x}}" y="{{wh.w1.y}}">{{wh.w1.t}}</text>
+<path class="{{wh.w2.cls}}" d="{{wh.w2.d}}"/><text class="{{wh.w2.tcls}}" x="{{wh.w2.x}}" y="{{wh.w2.y}}">{{wh.w2.t}}</text>
+<path class="{{wh.w3.cls}}" d="{{wh.w3.d}}"/><text class="{{wh.w3.tcls}}" x="{{wh.w3.x}}" y="{{wh.w3.y}}">{{wh.w3.t}}</text>
+<path class="{{wh.w4.cls}}" d="{{wh.w4.d}}"/><text class="{{wh.w4.tcls}}" x="{{wh.w4.x}}" y="{{wh.w4.y}}">{{wh.w4.t}}</text>
+<path class="{{wh.w5.cls}}" d="{{wh.w5.d}}"/><text class="{{wh.w5.tcls}}" x="{{wh.w5.x}}" y="{{wh.w5.y}}">{{wh.w5.t}}</text>
+<path class="{{wh.w6.cls}}" d="{{wh.w6.d}}"/><text class="{{wh.w6.tcls}}" x="{{wh.w6.x}}" y="{{wh.w6.y}}">{{wh.w6.t}}</text>
+<path class="{{wh.w7.cls}}" d="{{wh.w7.d}}"/><text class="{{wh.w7.tcls}}" x="{{wh.w7.x}}" y="{{wh.w7.y}}">{{wh.w7.t}}</text>
+<circle cx="100" cy="100" r="30" fill="var(--panel)" stroke="var(--line)" stroke-width="1.5"/>
+</svg>
+<p class="up-note" style="margin-top: 10px">Right-click the slide to open.</p>
+</div>
+</template>
+<div class="sec">
+<p class="sec-h"><span style="margin-right: auto">Slots</span><button type="button" class="ib" aria-label="Back to the defaults" title="Back to the defaults" onClick="{{resetSlots}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.reset}}"/></svg></button></p>
+<div class="up-slots">
+<template data-for="slots" data-as="sl">
+<label class="up-slot {{sl.cls}}" onMouseEnter="{{sl.point}}" onMouseLeave="{{unpoint}}">
+<span><span class="num">{{sl.n}}</span> <span class="meta">{{sl.where}}</span></span>
+<select value="{{sl.val}}" onChange="{{sl.change}}" onFocus="{{sl.point}}" onBlur="{{unpoint}}">
+<option value="">Empty</option>
+<optgroup label="Draw"><option value="shape:line">Line</option><option value="shape:freehand">Freehand</option><option value="shape:polygon">Polygon</option><option value="shape:arrow">Arrow</option><option value="shape:rectangle">Rectangle</option><option value="shape:circle">Circle</option></optgroup>
+<optgroup label="Open"><option value="panel:annotations">Annotations</option><option value="panel:gallery">Gallery</option><option value="panel:realtime">Collaboration</option><option value="panel:collections">Collections</option><option value="panel:messages">Messages</option><option value="panel:cellcount">Cell Count</option><option value="panel:ruler">Ruler</option><option value="panel:rotate">Rotate</option><option value="panel:adjustments">Adjustments</option><option value="panel:depth">Depth</option><option value="panel:user">User</option></optgroup>
+</select>
+</label>
+</template>
+</div>
+</div>
+</div>
+</template>
+</div>
+</template>
+</div>
+
+<template data-if="editing">
+<div class="foot">
+<button type="button" class="btn btn-p" style="flex: 1" onClick="{{saveEdit}}">{{saveLabel}}</button>
+<button type="button" class="btn" onClick="{{cancelEdit}}">Cancel</button>
+</div>
+</template>
+<template data-if="showFootSigned">
+<div class="foot">
+<button type="button" class="btn" style="flex: 1" onClick="{{signOut}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.out}}"/></svg>Sign out</button>
+</div>
+</template>
+<template data-if="showFootGuest">
+<div class="foot">
+<button type="button" class="btn btn-p" style="flex: 1" onClick="{{signIn}}">Sign in</button>
+<button type="button" class="btn" onClick="{{leave}}">Leave</button>
+</div>
+</template>
+</section>
+<template data-if="isShared">
+<div class="ghost"><div class="ph"><span class="ph-t">{{ghostB}}</span></div></div>
+</template>
+</div>
+
+<template data-if="dialog">
+<div class="up-dlg">
+<div class="up-box" role="dialog" aria-modal="true" aria-labelledby="up-dlg-h">
+<h2 id="up-dlg-h">Deactivate your account?</h2>
+<p class="up-note">You can't sign in again. Your work stays. Only an admin can undo this.</p>
+<div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px">
+<button type="button" class="btn" onClick="{{closeDialog}}">Cancel</button>
+<button type="button" class="btn btn-d" onClick="{{deactivate}}">Deactivate account</button>
+</div>
+</div>
+</div>
+</template>
+<template data-if="hasToast">
+<div class="up-toast" role="status">{{toast}}</div>
+</template>
+
+<nav class="tb" aria-label="Tools">
+<template data-for="tools" data-as="t">
+<button type="button" class="tb-b {{t.on}}" aria-label="{{t.label}}" title="{{t.label}}" style="{{t.style}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.d}}"/></svg></button>
+</template>
+</nav>
+</div>
+</div>
+</template>
+<script>
+const DEFAULT_SLOTS = ['shape:freehand','shape:polygon','shape:rectangle','panel:ruler','panel:annotations','panel:gallery','panel:rotate','panel:adjustments'];
+const POSITIONS = ['top','top right','right','bottom right','bottom','bottom left','left','top left'];
+const LABELS = {'shape:line':'Line','shape:freehand':'Freehand','shape:polygon':'Polygon','shape:arrow':'Arrow','shape:rectangle':'Rectangle','shape:circle':'Circle','panel:annotations':'Annotations','panel:gallery':'Gallery','panel:realtime':'Collab','panel:collections':'Collections','panel:messages':'Messages','panel:cellcount':'Cell Count','panel:ruler':'Ruler','panel:rotate':'Rotate','panel:adjustments':'Adjust','panel:depth':'Depth','panel:user':'User'};
+const IC = {
+kebab:'M12 5h.01M12 12h.01M12 19h.01',
+pencil:'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z',
+key:'M21 2l-9.6 9.6M15.5 7.5l3 3L22 7l-3-3M7.5 21a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11Z',
+swap:'M16 3l4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16',
+out:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
+off:'M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0',
+reset:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',
+};
+const TOOLS = [
+['Annotations','M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'],
+['Cell Count','M5 8a3 3 0 1 0 6 0 3 3 0 1 0-6 0M13 15a3 3 0 1 0 6 0 3 3 0 1 0-6 0M15 5h.01M6 17h.01'],
+['Rotate','M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5'],
+['Depth','M12 3 2 8l10 5 10-5ZM2 16l10 5 10-5'],
+['Ruler','M3 17 17 3l4 4L7 21ZM7 13l2 2M10 10l2 2M13 7l2 2'],
+['Adjustments','M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'],
+['Collaboration','M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M5 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8'],
+['Collections','M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z'],
+['Messages','M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z'],
+['Gallery','M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z'],
+['User','M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M8 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0'],
+];
+function wedge(i, sel) {
+const a0 = (-112.5 + i * 45) * Math.PI / 180, a1 = a0 + Math.PI / 4, am = a0 + Math.PI / 8;
+const p = (r, a) => (100 + r * Math.cos(a)).toFixed(1) + ' ' + (100 + r * Math.sin(a)).toFixed(1);
+return {
+d: 'M' + p(94, a0) + 'A94 94 0 0 1 ' + p(94, a1) + 'L' + p(30, a1) + 'A30 30 0 0 0 ' + p(30, a0) + 'Z',
+x: (100 + 63 * Math.cos(am)).toFixed(1), y: (100 + 63 * Math.sin(am)).toFixed(1),
+cls: 'up-wd' + (sel ? ' on' : ''),
+};
+}
+class Component extends Demo {
+renderVals() {
+const s = this.state || {};
+const theme = s.theme || this.props.theme || 'dark';
+const dock = s.dock || this.props.dock || 'float';
+const docks = [['float','Floating'],['right','Docked right'],['bottom','Docked bottom'],['sright','Shared right'],['sbottom','Shared bottom']]
+.map(([id,label]) => ({ label, on: id === dock ? 'on' : '', pick: () => this.setState({ dock: id, menu: false }) }));
+const isWide = dock === 'bottom' || dock === 'sbottom';
+const isCompact = dock === 'sright' || dock === 'sbottom';
+const tallFull = !isWide && !isCompact, tallCompact = !isWide && isCompact, wideFull = isWide && !isCompact, wideCompact = isWide && isCompact;
+const guest = !!s.guest;
+const mode = s.mode || 'account';
+const editing = !guest && !!s.editing;
+const firstName = s.firstName || 'Amara', lastName = s.lastName || 'Patel';
+const name = guest ? 'Jo Okafor' : firstName + ' ' + lastName;
+const initials = name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+const slotIds = s.slots || DEFAULT_SLOTS;
+const pointed = s.pointed == null ? -1 : s.pointed;
+const toast = (msg) => { this.setState({ toast: msg, menu: false }); clearTimeout(this._t); this._t = setTimeout(() => this.setState({ toast: '' }), 3000); };
+const wh = {};
+slotIds.forEach((id, i) => { const w = wedge(i, i === pointed); w.t = id ? LABELS[id] : 'Empty'; w.tcls = 'up-wt' + (id ? '' : ' dim'); wh['w' + i] = w; });
+const slots = slotIds.map((id, i) => ({
+n: i + 1, where: POSITIONS[i], val: id || '', cls: i === pointed ? 'on' : '',
+point: () => this.setState({ pointed: i }),
+change: (e) => { const next = slotIds.slice(); next[i] = e.target.value || null; this.setState({ slots: next }); },
+}));
+const showAcc = wideFull || mode === 'account';
+const showWheel = wideFull || mode === 'wheel';
+const deactivating = !!s.deactivating;
+const problem = s.problem || '';
+const editErr = s.editErr || '';
+const saving = !!s.saving;
+return {
+themeClass: 't-' + theme,
+darkOn: theme === 'dark' ? 'on' : '', lightOn: theme === 'light' ? 'on' : '',
+setDark: () => this.setState({ theme: 'dark' }), setLight: () => this.setState({ theme: 'light' }),
+signedOn: guest ? '' : 'on', guestOn: guest ? 'on' : '',
+setSigned: () => this.setState({ guest: false, menu: false }),
+setGuest: () => this.setState({ guest: true, menu: false, editing: false, dialog: false, problem: '', deactivating: false }),
+docks, dockClass: 'd-' + dock,
+isShared: isCompact, isCompact, isFull: !isCompact, isWide, isTall: !isWide,
+tallFull, tallCompact, wideFull, wideCompact,
+layCls: tallFull ? 'up-tf' : tallCompact ? 'up-tc' : wideFull ? 'up-wf' : 'up-wc',
+ghostA: 'Collaboration', ghostB: 'Messages',
+ic: IC,
+tools: TOOLS.map(([label, d]) => ({ label, d, on: label === 'User' ? 'on' : '', style: label === 'User' ? 'margin-left: auto' : '' })),
+isGuest: guest, isSigned: !guest,
+me: { name, initials, colour: guest ? '#e0b25a' : '#76aeae', username: 'apatel', email: 'a.patel@pathology.example.ac.uk' },
+showKebab: !guest && !editing,
+menuOpen: !guest && !editing && !!s.menu, menuCls: s.menu ? 'on' : '', menuExp: s.menu ? 'true' : 'false',
+toggleMenu: () => this.setState({ menu: !s.menu }),
+showSeg: !wideFull && !editing,
+accOn: mode === 'account' ? 'on' : '', wheelOn: mode === 'wheel' ? 'on' : '',
+accPressed: mode === 'account' ? 'true' : 'false', wheelPressed: mode === 'wheel' ? 'true' : 'false',
+toAcc: () => this.setState({ mode: 'account' }),
+cardsOn: s.strip ? '' : 'on', stripOn: s.strip ? 'on' : '', cardsPressed: s.strip ? 'false' : 'true', stripPressed: s.strip ? 'true' : 'false',
+toCards: () => this.setState({ strip: false }), toStrip: () => this.setState({ strip: true }), toWheel: () => this.setState({ mode: 'wheel' }),
+editing, notEditing: !editing,
+showAcc, showWheel,
+canEditInline: !guest && !tallCompact,
+showActList: !guest && !tallCompact,
+showGuestNote: guest && !tallCompact,
+showPreview: !tallCompact,
+showFootSigned: !guest && !editing && showAcc,
+showFootGuest: guest && showAcc,
+wh, slots,
+unpoint: () => this.setState({ pointed: null }),
+resetSlots: () => this.setState({ slots: DEFAULT_SLOTS.slice() }),
+deactivating, deactLabel: deactivating ? 'Deactivating...' : 'Deactivate account',
+hasProblem: !!problem && !guest, problem,
+askDeactivate: () => deactivating || this.setState({ dialog: true, menu: false }),
+closeDialog: () => this.setState({ dialog: false }),
+deactivate: () => { this.setState({ dialog: false, deactivating: true, problem: '', mode: 'account' }); setTimeout(() => this.setState({ deactivating: false, problem: "Couldn't deactivate. Nothing changed, try again." }), 1500); },
+dialog: !!s.dialog,
+startEdit: () => this.setState({ editing: true, menu: false, mode: 'account', first: firstName, last: lastName, editErr: '' }),
+first: s.first == null ? firstName : s.first, last: s.last == null ? lastName : s.last,
+setFirst: (e) => this.setState({ first: e.target.value }), setLast: (e) => this.setState({ last: e.target.value }),
+hasEditErr: !!editErr, editErr, saving, saveLabel: saving ? 'Saving...' : 'Save',
+cancelEdit: () => saving || this.setState({ editing: false, editErr: '' }),
+saveEdit: () => {
+if (saving) return;
+const f = (s.first == null ? firstName : s.first).trim(), l = (s.last == null ? lastName : s.last).trim();
+if (!f || !l) return this.setState({ editErr: 'Both a first and a last name are needed.' });
+if (f === firstName && l === lastName) return this.setState({ editing: false });
+this.setState({ saving: true, editErr: '' });
+setTimeout(() => this.setState({ saving: false, editing: false, firstName: f, lastName: l }), 900);
+},
+changePassword: () => toast('Password changed.'),
+switchUser: () => toast('Off to the sign-in page to pick another account'),
+signOut: () => toast('Signed out'),
+signIn: () => toast('Off to sign in, back to this invite after'),
+leave: () => toast('Left the session'),
+hasToast: !!s.toast, toast: s.toast || '',
+};
+}
+}
+run(Component);
+</script>
+</body>
+</html>

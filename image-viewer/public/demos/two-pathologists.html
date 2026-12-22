@@ -1,0 +1,927 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two Pathologists, One Annotation</title>
+<style>
+  :root {
+    --bg: #eef1ef;
+    --surface: #ffffff;
+    --surface-2: #f4f7f5;
+    --border: #d7dbd8;
+    --text: #1a211f;
+    --text-dim: #5c6663;
+    --text-faint: #8a938f;
+
+    --accent: #157b76;
+    --accent-soft: #e3f1ef;
+
+    --actorA: #a8551a;
+    --actorA-soft: #f6e6d8;
+    --actorB: #3a4fc0;
+    --actorB-soft: #e3e6fa;
+
+    --success: #2f7d54;
+    --success-soft: #e2f2e8;
+    --warn: #96731a;
+    --warn-soft: #f7ecd6;
+    --danger: #b1362f;
+    --danger-soft: #fbe4e2;
+
+    --font-display: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+    --font-ui: -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "IBM Plex Mono", "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10150f;
+      --surface: #171d19;
+      --surface-2: #1c231f;
+      --border: #2b332e;
+      --text: #e7ebe8;
+      --text-dim: #9caaa4;
+      --text-faint: #6d7975;
+
+      --accent: #38c1b6;
+      --accent-soft: #12332f;
+
+      --actorA: #e0912f;
+      --actorA-soft: #3a2a15;
+      --actorB: #8b9bff;
+      --actorB-soft: #232a4a;
+
+      --success: #57c98a;
+      --success-soft: #17301f;
+      --warn: #d9b23c;
+      --warn-soft: #362c14;
+      --danger: #e2685f;
+      --danger-soft: #3a1e1c;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #10150f; --surface: #171d19; --surface-2: #1c231f; --border: #2b332e;
+    --text: #e7ebe8; --text-dim: #9caaa4; --text-faint: #6d7975;
+    --accent: #38c1b6; --accent-soft: #12332f;
+    --actorA: #e0912f; --actorA-soft: #3a2a15;
+    --actorB: #8b9bff; --actorB-soft: #232a4a;
+    --success: #57c98a; --success-soft: #17301f;
+    --warn: #d9b23c; --warn-soft: #362c14;
+    --danger: #e2685f; --danger-soft: #3a1e1c;
+  }
+  :root[data-theme="light"] {
+    --bg: #eef1ef; --surface: #ffffff; --surface-2: #f4f7f5; --border: #d7dbd8;
+    --text: #1a211f; --text-dim: #5c6663; --text-faint: #8a938f;
+    --accent: #157b76; --accent-soft: #e3f1ef;
+    --actorA: #a8551a; --actorA-soft: #f6e6d8;
+    --actorB: #3a4fc0; --actorB-soft: #e3e6fa;
+    --success: #2f7d54; --success-soft: #e2f2e8;
+    --warn: #96731a; --warn-soft: #f7ecd6;
+    --danger: #b1362f; --danger-soft: #fbe4e2;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.75rem;
+  }
+
+  /* ---------- masthead ---------- */
+  .masthead {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem 2.5rem;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 1.5rem;
+  }
+  .masthead-text { max-width: 62ch; }
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 0.6rem;
+  }
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 2rem;
+    line-height: 1.15;
+    margin: 0 0 0.6rem;
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+  .intro {
+    font-family: var(--font-display);
+    font-size: 1rem;
+    line-height: 1.55;
+    color: var(--text-dim);
+    margin: 0;
+  }
+  .intro strong { color: var(--text); font-weight: 600; }
+
+  .mode-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    align-items: flex-end;
+    flex-shrink: 0;
+  }
+  .mode-switch {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--surface-2);
+  }
+  .mode-switch button {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 0.55rem 0.85rem;
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+  .mode-switch button + button { border-left: 1px solid var(--border); }
+  .mode-switch button[aria-pressed="true"] {
+    background: var(--accent);
+    color: #fff;
+  }
+  .util-buttons { display: flex; gap: 0.5rem; }
+  .btn-ghost {
+    font-family: var(--font-ui);
+    font-size: 0.78rem;
+    padding: 0.4rem 0.7rem;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+  .btn-ghost:hover { color: var(--text); border-color: var(--text-faint); }
+
+  /* ---------- bench layout ---------- */
+  .bench {
+    display: grid;
+    grid-template-columns: 1fr 0.85fr 1fr;
+    gap: 1.1rem;
+    align-items: start;
+  }
+  @media (max-width: 880px) {
+    .bench { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1.1rem 1.15rem 1.3rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .doctor-name {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.05rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .id-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .id-dot.a { background: var(--actorA); }
+  .id-dot.b { background: var(--actorB); }
+  .sync-state {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    padding: 0.2rem 0.5rem;
+    border-radius: 3px;
+  }
+  .sync-state.clean { background: var(--success-soft); color: var(--success); }
+  .sync-state.dirty { background: var(--warn-soft); color: var(--warn); }
+
+  /* slide tile */
+  .tile-wrap { position: relative; }
+  .tile {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 28% 36%, rgba(190,120,175,0.55) 0, transparent 34%),
+      radial-gradient(circle at 68% 62%, rgba(160,95,150,0.55) 0, transparent 42%),
+      radial-gradient(circle at 82% 20%, rgba(210,150,195,0.4) 0, transparent 30%),
+      linear-gradient(135deg, #f4dcee, #e6c6df);
+    cursor: default;
+  }
+  .marker {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    margin-left: -11px;
+    margin-top: -11px;
+    border-radius: 50%;
+    border: 3px solid;
+    background: color-mix(in srgb, currentColor 22%, transparent);
+    cursor: grab;
+    touch-action: none;
+  }
+  .marker:active { cursor: grabbing; }
+  .marker-tag {
+    position: absolute;
+    transform: translate(14px, -8px);
+    font-family: var(--font-ui);
+    font-size: 0.68rem;
+    background: rgba(255,255,255,0.92);
+    color: #201418;
+    padding: 0.1rem 0.4rem;
+    border-radius: 3px;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.18);
+  }
+
+  .field-label {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin: 0 0 0.35rem;
+  }
+  .swatches { display: flex; gap: 0.4rem; }
+  .swatch {
+    width: 26px; height: 26px; border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    position: relative;
+  }
+  .swatch[aria-pressed="true"] { border-color: var(--text); }
+  .swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  input[type="text"], textarea {
+    width: 100%;
+    font-family: var(--font-ui);
+    font-size: 0.85rem;
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.5rem 0.6rem;
+    resize: none;
+  }
+  input[type="text"]:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  textarea { min-height: 3.4rem; }
+
+  .dirty-line {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-faint);
+    min-height: 1.1em;
+  }
+  .dirty-line .fields { color: var(--warn); }
+  .dirty-line.is-clean .fields { color: var(--success); }
+
+  .action-row { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.15rem; }
+  .btn-primary {
+    font-family: var(--font-ui);
+    font-weight: 600;
+    font-size: 0.85rem;
+    padding: 0.6rem 0.8rem;
+    border-radius: 5px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    color: #fff;
+  }
+  .btn-primary.a { background: var(--actorA); }
+  .btn-primary.b { background: var(--actorB); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-secondary {
+    font-family: var(--font-ui);
+    font-size: 0.78rem;
+    padding: 0.45rem 0.7rem;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+  .action-help {
+    font-size: 0.72rem;
+    color: var(--text-faint);
+    line-height: 1.4;
+    margin: 0;
+  }
+
+  /* shared truth panel */
+  .truth-panel { background: var(--surface-2); }
+  .truth-title {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  .truth-rows { display: flex; flex-direction: column; gap: 0.6rem; }
+  .truth-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding: 0.45rem 0.55rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 0.82rem;
+  }
+  .truth-row .k { font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-faint); text-transform: uppercase; }
+  .truth-row .v { text-align: right; }
+  .truth-row .prov { display: block; font-family: var(--font-mono); font-size: 0.65rem; color: var(--text-faint); margin-top: 0.15rem; }
+  .swatch-chip { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 0.4rem; vertical-align: middle; }
+
+  /* log */
+  .log-panel { background: var(--surface); }
+  .log-list {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 0.4rem;
+    max-height: 260px;
+    overflow-y: auto;
+    padding-right: 0.3rem;
+  }
+  .log-entry {
+    display: flex;
+    gap: 0.6rem;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    line-height: 1.4;
+    padding: 0.3rem 0 0.3rem 0.6rem;
+    border-left: 3px solid var(--border);
+  }
+  .log-entry.info { border-left-color: var(--text-faint); }
+  .log-entry.success { border-left-color: var(--success); }
+  .log-entry.warn { border-left-color: var(--warn); }
+  .log-entry.danger { border-left-color: var(--danger); }
+  .log-entry .t { color: var(--text-faint); flex-shrink: 0; }
+  .log-entry .msg { color: var(--text); }
+  .log-empty { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-faint); padding: 0.3rem 0; }
+
+  /* legend */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1.4rem;
+    padding-top: 1.2rem;
+    border-top: 1px solid var(--border);
+  }
+  .legend-item { max-width: 30ch; }
+  .legend-term {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .legend-def { font-size: 0.78rem; color: var(--text-dim); line-height: 1.4; margin: 0.15rem 0 0; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .marker { transition: left 0.12s ease, top 0.12s ease; }
+    .marker.dragging { transition: none; }
+  }
+</style>
+<script>
+// The documentation page says which theme it's in.
+document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") ?? "";
+</script>
+</head>
+<body>
+<div class="page">
+
+  <div class="masthead">
+    <div class="masthead-text">
+      <p class="eyebrow">Dissertation sketch</p>
+      <h1>Two pathologists, one annotation</h1>
+      <p class="intro">
+        A rough, clickable sketch of the core problem: Dr. Ahmed and Dr. Chen have the
+        <strong>same annotation open at the same time</strong>. Edit both sides, then
+        press each doctor's action button and watch what the shared record ends up
+        holding. Switch modes to compare <strong>today's system</strong> against a
+        <strong>CRDT-based</strong> one.
+      </p>
+    </div>
+    <div class="mode-controls">
+      <div class="mode-switch" role="group" aria-label="Concurrency model">
+        <button id="mode-baseline" aria-pressed="true">Baseline · today</button>
+        <button id="mode-crdt" aria-pressed="false">CRDT · proposed</button>
+      </div>
+      <div class="util-buttons">
+        <button class="btn-ghost" id="btn-scenario">Load concurrent edit</button>
+        <button class="btn-ghost" id="btn-reset">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="bench">
+    <!-- Doctor A -->
+    <div class="panel" id="panel-A">
+      <div class="panel-head">
+        <span class="doctor-name"><span class="id-dot a"></span>Dr. Ahmed</span>
+        <span class="sync-state clean" id="state-A">in sync</span>
+      </div>
+
+      <div class="tile-wrap">
+        <div class="tile" id="tile-A">
+          <div class="marker" id="marker-A"></div>
+        </div>
+      </div>
+
+      <div>
+        <p class="field-label">Category / colour</p>
+        <div class="swatches" id="swatches-A"></div>
+      </div>
+      <div>
+        <p class="field-label">Label</p>
+        <input type="text" id="label-A" maxlength="40" />
+      </div>
+      <div>
+        <p class="field-label">Notes</p>
+        <textarea id="notes-A" maxlength="120"></textarea>
+      </div>
+
+      <div class="dirty-line is-clean" id="dirty-A"></div>
+
+      <div class="action-row">
+        <button class="btn-primary a" id="action-A"></button>
+        <button class="btn-secondary" id="reopen-A">Reopen annotation</button>
+        <p class="action-help" id="help-A"></p>
+      </div>
+    </div>
+
+    <!-- Shared truth -->
+    <div class="panel truth-panel">
+      <div class="panel-head">
+        <span class="truth-title">Persisted record</span>
+      </div>
+      <div class="tile-wrap">
+        <div class="tile" id="tile-shared">
+          <div class="marker" id="marker-shared" style="cursor:default;"></div>
+        </div>
+      </div>
+      <div class="truth-rows" id="truth-rows"></div>
+    </div>
+
+    <!-- Doctor B -->
+    <div class="panel" id="panel-B">
+      <div class="panel-head">
+        <span class="doctor-name"><span class="id-dot b"></span>Dr. Chen</span>
+        <span class="sync-state clean" id="state-B">in sync</span>
+      </div>
+
+      <div class="tile-wrap">
+        <div class="tile" id="tile-B">
+          <div class="marker" id="marker-B"></div>
+        </div>
+      </div>
+
+      <div>
+        <p class="field-label">Category / colour</p>
+        <div class="swatches" id="swatches-B"></div>
+      </div>
+      <div>
+        <p class="field-label">Label</p>
+        <input type="text" id="label-B" maxlength="40" />
+      </div>
+      <div>
+        <p class="field-label">Notes</p>
+        <textarea id="notes-B" maxlength="120"></textarea>
+      </div>
+
+      <div class="dirty-line is-clean" id="dirty-B"></div>
+
+      <div class="action-row">
+        <button class="btn-primary b" id="action-B"></button>
+        <button class="btn-secondary" id="reopen-B">Reopen annotation</button>
+        <p class="action-help" id="help-B"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel log-panel">
+    <div class="panel-head">
+      <span class="truth-title">Sync log</span>
+    </div>
+    <div class="log-list" id="log-list"></div>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item">
+      <p class="legend-term">LWW-register</p>
+      <p class="legend-def">Each field (colour, label, notes, position) resolves independently by last-writer-wins, compared using a logical clock, not wall time.</p>
+    </div>
+    <div class="legend-item">
+      <p class="legend-term">Lamport clock</p>
+      <p class="legend-def">Each doctor keeps a counter that only moves forward. On a tie, the doctor identifier breaks it, so every replica picks the same winner.</p>
+    </div>
+    <div class="legend-item">
+      <p class="legend-term">OR-set (not modelled here)</p>
+      <p class="legend-def">Adding or removing whole annotations from a collection is conflict-free by construction — this sketch only stress-tests the hard case: editing one shared annotation.</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  var ACTORS = { A: 'Dr. Ahmed', B: 'Dr. Chen' };
+  var OTHER = { A: 'B', B: 'A' };
+  var FIELDS = ['colour', 'label', 'notes', 'pos'];
+
+  var SWATCHES = [
+    { name: 'Tumour',              hex: '#c0392b' },
+    { name: 'Atypia',              hex: '#b8971f' },
+    { name: 'Stroma',              hex: '#2f6f4f' },
+    { name: 'Necrosis',            hex: '#6b4226' }
+  ];
+
+  function seedRecord() {
+    return { colour: SWATCHES[0].hex, label: 'Suspicious focus', notes: '', pos: { x: 46, y: 52 } };
+  }
+  function cloneRecord(r) { return { colour: r.colour, label: r.label, notes: r.notes, pos: { x: r.pos.x, y: r.pos.y } }; }
+  function fieldsEqual(a, b, f) {
+    if (f === 'pos') return a.pos.x === b.pos.x && a.pos.y === b.pos.y;
+    return a[f] === b[f];
+  }
+
+  var mode = 'baseline';
+  var step = 0;
+  var shared, meta, local, lastSynced, dirty, clock, logs;
+
+  function resetState() {
+    shared = seedRecord();
+    meta = {
+      colour: { ts: 0, actor: '-' }, label: { ts: 0, actor: '-' },
+      notes: { ts: 0, actor: '-' }, pos: { ts: 0, actor: '-' }
+    };
+    local = { A: seedRecord(), B: seedRecord() };
+    lastSynced = { A: seedRecord(), B: seedRecord() };
+    dirty = { A: new Set(), B: new Set() };
+    clock = { A: 0, B: 0 };
+    logs = [];
+    step = 0;
+    log('info', 'Both doctors open the same annotation. Record starts identical on both sides.');
+    render();
+  }
+
+  function prettyField(f) {
+    return f === 'pos' ? 'position' : f;
+  }
+  function swatchName(hex) {
+    var s = SWATCHES.find(function (s) { return s.hex === hex; });
+    return s ? s.name : hex;
+  }
+  function displayVal(f, v) {
+    if (f === 'colour') return swatchName(v);
+    if (f === 'pos') return '(' + Math.round(v.x) + ', ' + Math.round(v.y) + ')';
+    if (f === 'notes') return v ? '"' + (v.length > 28 ? v.slice(0, 28) + '…' : v) + '"' : '(empty)';
+    return '"' + v + '"';
+  }
+
+  function log(kind, msg) {
+    step += 1;
+    logs.push({ kind: kind, t: step, msg: msg });
+  }
+
+  function markDirty(side, field) {
+    dirty[side].add(field);
+    renderPanel(side);
+    renderDirtyLine(side);
+    renderActionState(side);
+  }
+
+  /* ---------------- baseline mode ---------------- */
+  function baselineSave(side) {
+    var before = cloneRecord(shared);
+    var incoming = cloneRecord(local[side]);
+    shared = incoming;
+
+    var collateral = FIELDS.filter(function (f) { return !fieldsEqual(before, incoming, f) && !dirty[side].has(f); });
+    var intentional = FIELDS.filter(function (f) { return dirty[side].has(f); });
+
+    if (intentional.length) {
+      log('success', ACTORS[side] + ' saved the whole record — ' + intentional.map(prettyField).join(', ') + ' updated.');
+    }
+    if (collateral.length) {
+      log('danger', collateral.map(prettyField).join(', ') + ' silently reverted to ' + ACTORS[side] + "'s stale copy — " + ACTORS[OTHER[side]] + "'s change to " + (collateral.length > 1 ? 'those fields' : 'that field') + ' is gone, with no warning to either doctor.');
+    }
+    shared._lastSavedBy = side;
+    lastSynced[side] = cloneRecord(shared);
+    dirty[side] = new Set();
+    render();
+  }
+
+  function baselineReopen(side) {
+    if (dirty[side].size) {
+      var lost = Array.from(dirty[side]);
+      log('warn', ACTORS[side] + ' reopened the annotation — unsaved edits to ' + lost.map(prettyField).join(', ') + ' were discarded.');
+    } else {
+      log('info', ACTORS[side] + ' reopened the annotation and is now looking at the current saved copy.');
+    }
+    local[side] = cloneRecord(shared);
+    lastSynced[side] = cloneRecord(shared);
+    dirty[side] = new Set();
+    render();
+  }
+
+  /* ---------------- crdt mode ---------------- */
+  function crdtSync(side) {
+    var fields = Array.from(dirty[side]);
+    if (!fields.length) { log('info', ACTORS[side] + ' has nothing to sync.'); render(); return; }
+
+    clock[side] += 1;
+    var ts = clock[side];
+
+    fields.forEach(function (f) {
+      var cur = meta[f];
+      var incoming = f === 'pos' ? { x: local[side].pos.x, y: local[side].pos.y } : local[side][f];
+      var wins = ts > cur.ts || (ts === cur.ts && side > cur.actor);
+
+      if (wins) {
+        var supersedes = (cur.actor !== '-' && cur.actor !== side);
+        shared[f] = incoming;
+        meta[f] = { ts: ts, actor: side };
+        log(supersedes ? 'warn' : 'success',
+          '[t' + ts + '·' + side + '] ' + prettyField(f) + ' → ' + displayVal(f, incoming) +
+          (supersedes ? ' (supersedes ' + ACTORS[cur.actor] + "'s t" + cur.ts + ')' : '') + '.');
+      } else {
+        log('warn', "[t" + ts + '·' + side + '] ' + ACTORS[side] + "'s " + prettyField(f) +
+          ' edit lost the tiebreak to ' + ACTORS[cur.actor] + ' (t' + cur.ts + ') — converging to their value.');
+        local[side][f] = f === 'pos' ? { x: shared.pos.x, y: shared.pos.y } : shared[f];
+      }
+    });
+
+    lastSynced[side] = cloneRecord(local[side]);
+    dirty[side] = new Set();
+
+    var other = OTHER[side];
+    FIELDS.forEach(function (f) {
+      if (!dirty[other].has(f)) {
+        if (!fieldsEqual(local[other], shared, f)) {
+          local[other][f] = f === 'pos' ? { x: shared.pos.x, y: shared.pos.y } : shared[f];
+          lastSynced[other][f] = local[other][f];
+        }
+      }
+    });
+    clock[other] = Math.max(clock[other], ts);
+
+    render();
+  }
+
+  /* ---------------- scenario / mode / reset ---------------- */
+  function loadScenario() {
+    local.A.colour = SWATCHES[1].hex;
+    local.A.pos = { x: 62, y: 34 };
+    dirty.A.add('colour'); dirty.A.add('pos');
+
+    local.B.notes = 'Discussed with Dr. Ahmed — re-review margin.';
+    dirty.B.add('notes');
+
+    log('info', ACTORS.A + ' recategorises the lesion and nudges the marker. ' + ACTORS.B + ' adds a note. Neither has synced yet.');
+    render();
+  }
+
+  function setMode(next) {
+    if (next === mode) return;
+    mode = next;
+    document.getElementById('mode-baseline').setAttribute('aria-pressed', String(mode === 'baseline'));
+    document.getElementById('mode-crdt').setAttribute('aria-pressed', String(mode === 'crdt'));
+    resetState();
+    log('info', mode === 'crdt'
+      ? 'Switched to the CRDT model: every field syncs independently over a live channel.'
+      : "Switched to today's model: full-record save on demand, no live channel.");
+    render();
+  }
+
+  /* ---------------- rendering ---------------- */
+  function renderSwatches(side) {
+    var el = document.getElementById('swatches-' + side);
+    el.innerHTML = '';
+    SWATCHES.forEach(function (s) {
+      var b = document.createElement('button');
+      b.className = 'swatch';
+      b.style.background = s.hex;
+      b.title = s.name;
+      b.setAttribute('aria-label', s.name);
+      b.setAttribute('aria-pressed', String(local[side].colour === s.hex));
+      b.addEventListener('click', function () {
+        if (local[side].colour === s.hex) return;
+        local[side].colour = s.hex;
+        markDirty(side, 'colour');
+      });
+      el.appendChild(b);
+    });
+  }
+
+  function renderMarker(tileId, markerId, record) {
+    var marker = document.getElementById(markerId);
+    marker.style.left = record.pos.x + '%';
+    marker.style.top = record.pos.y + '%';
+    marker.style.color = record.colour;
+    marker.style.borderColor = record.colour;
+
+    var existingTag = marker.querySelector('.marker-tag');
+    if (existingTag) existingTag.remove();
+    if (record.label) {
+      var tag = document.createElement('div');
+      tag.className = 'marker-tag';
+      tag.textContent = record.label;
+      marker.appendChild(tag);
+    }
+  }
+
+  function renderPanel(side) {
+    document.getElementById('label-' + side).value = local[side].label;
+    document.getElementById('notes-' + side).value = local[side].notes;
+    renderSwatches(side);
+    renderMarker('tile-' + side, 'marker-' + side, local[side]);
+  }
+
+  function renderDirtyLine(side) {
+    var el = document.getElementById('dirty-' + side);
+    var stateEl = document.getElementById('state-' + side);
+    if (dirty[side].size === 0) {
+      el.className = 'dirty-line is-clean';
+      el.innerHTML = '<span class="fields">In sync with what was last sent.</span>';
+      stateEl.className = 'sync-state clean';
+      stateEl.textContent = 'in sync';
+    } else {
+      el.className = 'dirty-line';
+      el.innerHTML = 'Unsynced: <span class="fields">' + Array.from(dirty[side]).map(prettyField).join(', ') + '</span>';
+      stateEl.className = 'sync-state dirty';
+      stateEl.textContent = 'unsynced';
+    }
+  }
+
+  function renderActionState(side) {
+    var btn = document.getElementById('action-' + side);
+    var help = document.getElementById('help-' + side);
+    var reopenBtn = document.getElementById('reopen-' + side);
+    btn.disabled = dirty[side].size === 0 && mode === 'crdt' ? true : (mode === 'baseline' ? false : dirty[side].size === 0);
+
+    if (mode === 'baseline') {
+      btn.textContent = 'Save annotation';
+      help.textContent = 'Sends the entire record as ' + ACTORS[side] + " currently sees it — including any fields " + ACTORS[side] + " never touched.";
+      reopenBtn.style.display = 'inline-block';
+    } else {
+      btn.textContent = 'Sync change';
+      help.textContent = 'Pushes only the field(s) ' + ACTORS[side] + ' changed, each stamped with a logical clock tick.';
+      reopenBtn.style.display = 'none';
+      btn.disabled = dirty[side].size === 0;
+    }
+  }
+
+  function renderTruth() {
+    renderMarker('tile-shared', 'marker-shared', shared);
+    var rows = document.getElementById('truth-rows');
+    rows.innerHTML = '';
+
+    var rowDefs = [
+      { key: 'colour', label: 'Category', value: function () {
+          return '<span class="swatch-chip" style="background:' + shared.colour + '"></span>' + swatchName(shared.colour);
+        } },
+      { key: 'label', label: 'Label', value: function () { return shared.label || '(none)'; } },
+      { key: 'notes', label: 'Notes', value: function () { return shared.notes || '(none)'; } },
+      { key: 'pos', label: 'Position', value: function () { return displayVal('pos', shared.pos); } }
+    ];
+
+    rowDefs.forEach(function (def) {
+      var row = document.createElement('div');
+      row.className = 'truth-row';
+      var prov = '';
+      if (mode === 'crdt') {
+        var m = meta[def.key];
+        prov = '<span class="prov">' + (m.actor === '-' ? 'unedited since seed' : 'last set by ' + ACTORS[m.actor] + ' · t' + m.ts) + '</span>';
+      }
+      row.innerHTML = '<span class="k">' + def.label + '</span><span class="v">' + def.value() + prov + '</span>';
+      rows.appendChild(row);
+    });
+
+    if (mode === 'baseline') {
+      var note = document.createElement('div');
+      note.className = 'truth-row';
+      note.innerHTML = '<span class="k">Last save</span><span class="v">' + (shared._lastSavedBy ? ACTORS[shared._lastSavedBy] : '—') + '<span class="prov">whole-record overwrite, no per-field history</span></span>';
+      rows.appendChild(note);
+    }
+  }
+
+  function renderLog() {
+    var list = document.getElementById('log-list');
+    if (!logs.length) { list.innerHTML = '<div class="log-empty">Nothing has happened yet.</div>'; return; }
+    list.innerHTML = logs.slice(-40).map(function (l) {
+      return '<div class="log-entry ' + l.kind + '"><span class="t">t' + l.t + '</span><span class="msg">' + l.msg + '</span></div>';
+    }).join('');
+  }
+
+  function render() {
+    renderPanel('A');
+    renderPanel('B');
+    renderDirtyLine('A');
+    renderDirtyLine('B');
+    renderActionState('A');
+    renderActionState('B');
+    renderTruth();
+    renderLog();
+  }
+
+  /* ---------------- drag handling ---------------- */
+  function attachDrag(side) {
+    var tile = document.getElementById('tile-' + side);
+    var marker = document.getElementById('marker-' + side);
+    var dragging = false;
+
+    function move(clientX, clientY) {
+      var rect = tile.getBoundingClientRect();
+      var x = ((clientX - rect.left) / rect.width) * 100;
+      var y = ((clientY - rect.top) / rect.height) * 100;
+      x = Math.max(6, Math.min(94, x));
+      y = Math.max(6, Math.min(94, y));
+      local[side].pos = { x: x, y: y };
+      renderMarker('tile-' + side, 'marker-' + side, local[side]);
+    }
+
+    marker.addEventListener('pointerdown', function (e) {
+      dragging = true;
+      marker.classList.add('dragging');
+      marker.setPointerCapture(e.pointerId);
+    });
+    marker.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      move(e.clientX, e.clientY);
+    });
+    marker.addEventListener('pointerup', function (e) {
+      if (!dragging) return;
+      dragging = false;
+      marker.classList.remove('dragging');
+      markDirty(side, 'pos');
+    });
+  }
+
+  ['A', 'B'].forEach(function (side) {
+    attachDrag(side);
+    document.getElementById('label-' + side).addEventListener('input', function (e) {
+      local[side].label = e.target.value;
+      markDirty(side, 'label');
+      renderMarker('tile-' + side, 'marker-' + side, local[side]);
+    });
+    document.getElementById('notes-' + side).addEventListener('input', function (e) {
+      local[side].notes = e.target.value;
+      markDirty(side, 'notes');
+    });
+    document.getElementById('action-' + side).addEventListener('click', function () {
+      if (mode === 'baseline') baselineSave(side); else crdtSync(side);
+    });
+    document.getElementById('reopen-' + side).addEventListener('click', function () {
+      baselineReopen(side);
+    });
+  });
+
+  document.getElementById('mode-baseline').addEventListener('click', function () { setMode('baseline'); });
+  document.getElementById('mode-crdt').addEventListener('click', function () { setMode('crdt'); });
+  document.getElementById('btn-scenario').addEventListener('click', loadScenario);
+  document.getElementById('btn-reset').addEventListener('click', function () {
+    resetState();
+  });
+
+  resetState();
+})();
+</script>
+</body>
+</html>

@@ -314,6 +314,24 @@ there's nothing to sanitise. HTML in an `.md` file shows as text. Diagrams are
 [Mermaid](https://mermaid.js.org/), which is what GitHub draws them with. It's
 big, so it only loads on a page that has one.
 
+### Interactive demos
+
+Design work from along the way, running in the page. The files are in
+`public/demos/`, and each has a page in `docs/demos/` saying what it was for.
+
+- A link to a file in `public/demos/`, on a line of its own with a size as its
+  title, shows as the demo:
+  `[Rotate](../../image-viewer/public/demos/tab-redesigns/Rotate.html "1440x900")`.
+  On GitHub it's still a link
+- They run in a sandboxed frame, so they can't reach the page round them, its
+  storage or your sign-in. They get the page's theme as `?theme=`, though not
+  every one has a light version
+- `public/demos/runner.js` is what makes the clickable designs work. It isn't
+  used by the viewer
+- To add one: put the file in `public/demos/`, link to it from a page in
+  `docs/demos/`, and add the page to **Interactive demos** in
+  `src/docs/contents.ts`. The tests fail on a demo that no page shows
+
 ## Layout
 
 ```

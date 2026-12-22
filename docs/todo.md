@@ -36,6 +36,10 @@ afternoon, medium a few days, large a week or more.
   user panel. Guests can open it too. It's separate from the viewer, so the
   viewer loads no slower. See
   [image-viewer/README.md](../image-viewer/README.md#documentation-page)
+- **Interactive demos** - the design work from along the way, running in the
+  documentation page: the two pathologists sketch, the tab redesigns and the
+  earlier panels. See
+  [image-viewer/README.md](../image-viewer/README.md#interactive-demos)
 - **The gaps in the docs** - how to [use the viewer](using-the-viewer.md) with
   every shortcut, [the whole system on one page](overview.md),
   [troubleshooting](troubleshooting.md), and what's known about

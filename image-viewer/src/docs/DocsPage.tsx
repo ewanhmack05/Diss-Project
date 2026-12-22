@@ -7,7 +7,7 @@ import { hrefTo, placeIn, sourceUrl, type DocPlace } from "./address";
 import { contentsOf, HOME, type DocPage } from "./contents";
 import { drawDiagrams } from "./diagrams";
 import { IMAGES, SOURCES } from "./files";
-import { renderDoc } from "./markdown";
+import { DEMO_THEME, renderDoc } from "./markdown";
 import { searchDocs, type SearchEntry } from "./search";
 import "./DocsPage.css";
 
@@ -78,7 +78,7 @@ function DocsPage() {
 	const page = index >= 0 ? PAGES[index] : null;
 	const doc = useMemo(() => page && renderDoc(page.path, SOURCES.get(page.path)!, FILES), [page]);
 	// The same object each render, or React would write the page again and lose the drawn diagrams.
-	const html = useMemo(() => ({ __html: doc?.html ?? "" }), [doc]);
+	const html = useMemo(() => ({ __html: (doc?.html ?? "").replaceAll(`?theme=${DEMO_THEME}`, `?theme=${theme}`) }), [doc, theme]);
 	const hits = useMemo(() => (query.trim() ? searchDocs(searchEntries(), query) : null), [query]);
 
 	useEffect(() => {

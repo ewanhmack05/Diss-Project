@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en" data-width="1400">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docked toolbar - compact row</title>
+<style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Source Sans Pro', Arial, sans-serif; }
+    a { color: #76aeae; } a:hover { color: #468888; }
+
+    .frame { position: relative; width: 1400px; height: 552px; background: #0d0d0d; overflow: hidden; }
+    .bg { position: absolute; inset: 0; background-image: url('slide-bg.jpg'); background-size: cover; background-position: center; }
+    .label { position: relative; color: #fff; font-size: 15px; font-weight: 700; padding: 16px 24px 6px; }
+    .sublabel { color: #c7c4c4; font-weight: 400; font-size: 13px; }
+    .bar { position: relative; width: 100%; height: 200px; background: rgba(31, 31, 31, 0.902); display: flex; align-items: center; }
+    .row { display: flex; align-items: center; gap: 28px; padding: 0 28px; width: 100%; }
+
+    .field-label { font-size: 13px; color: #c7c4c4; margin-bottom: 4px; display: block; }
+    .select, .text-input { background: rgba(255,255,255,0.06); color: #fff; border: 1px solid transparent; border-radius: 5px; padding: 8px 10px; font: 14px 'Source Sans Pro', Arial, sans-serif; }
+    .swatches { display: flex; gap: 6px; align-items: center; }
+    .swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; padding: 0; }
+    .swatch.selected { border-color: #76aeae; }
+    .custom-btn { display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: rgba(255,255,255,0.06); border-radius: 5px; font-size: 13px; font-weight: 600; color: #fff; border: none; white-space: nowrap; }
+    .custom-swatch { width: 15px; height: 15px; border-radius: 50%; background: #F9E006; border: 1px solid rgba(255,255,255,0.3); flex-shrink: 0; }
+    .toggle-row { display: flex; align-items: center; gap: 9px; font-size: 14px; color: #fff; white-space: nowrap; }
+    .toggle { position: relative; width: 38px; height: 21px; border-radius: 999px; background: rgba(255,255,255,0.1); flex-shrink: 0; border: none; }
+    .toggle.on { background: #76aeae; }
+    .toggle::before { content: ''; position: absolute; top: 2px; left: 2px; width: 17px; height: 17px; border-radius: 50%; background: #fff; }
+    .toggle.on::before { left: 19px; }
+    .btn { padding: 9px 18px; background: rgba(255,255,255,0.06); border-radius: 5px; font-size: 13px; font-weight: 600; color: #fff; border: none; white-space: nowrap; }
+    .btn.primary { color: #468888; }
+    textarea.text-input { resize: none; font-family: inherit; }
+  </style>
+<script src="../runner.js"></script>
+</head>
+<body>
+<div class="frame">
+  <div class="bg"></div>
+  <div class="label">Direction 1 — Compact row, calm margins<br><span class="sublabel">Controls stay natural size and left-align; the extra height above/below is deliberate breathing room, not something to fill.</span></div>
+
+  <div class="bar">
+    <div class="row">
+      <div>
+        <span class="field-label">Dot size</span>
+        <select class="select"><option>6px</option></select>
+      </div>
+      <div class="swatches">
+        <button class="swatch selected" style="background:#FB0909"></button>
+        <button class="swatch" style="background:#0913FB"></button>
+        <button class="swatch" style="background:#FB09FB"></button>
+        <button class="swatch" style="background:#000"></button>
+        <button class="swatch" style="background:#168304"></button>
+        <button class="swatch" style="background:#06EAF9"></button>
+        <button class="swatch" style="background:#F9E006"></button>
+        <button class="swatch" style="background:#FFF"></button>
+      </div>
+      <button class="custom-btn">Custom<span class="custom-swatch"></span></button>
+      <label class="toggle-row"><span class="toggle on"></span>With annotation</label>
+      <label class="toggle-row"><span class="toggle"></span>With region of interest</label>
+      <div style="flex:1"></div>
+      <button class="btn primary">Start counting</button>
+    </div>
+  </div>
+
+  <div style="height:24px"></div>
+
+  <div class="bar">
+    <div class="row">
+      <div>
+        <span class="field-label">Label</span>
+        <input class="text-input" placeholder="Name this annotation" style="width:150px">
+      </div>
+      <div>
+        <span class="field-label">Notes</span>
+        <textarea class="text-input" placeholder="Add any thoughts on this annotation" style="width:220px;height:38px"></textarea>
+      </div>
+      <div class="swatches">
+        <button class="swatch selected" style="background:#FB0909"></button>
+        <button class="swatch" style="background:#0913FB"></button>
+        <button class="swatch" style="background:#FB09FB"></button>
+        <button class="swatch" style="background:#000"></button>
+        <button class="swatch" style="background:#168304"></button>
+        <button class="swatch" style="background:#06EAF9"></button>
+        <button class="swatch" style="background:#F9E006"></button>
+        <button class="swatch" style="background:#FFF"></button>
+      </div>
+      <button class="custom-btn">Custom<span class="custom-swatch"></span></button>
+      <div style="flex:1"></div>
+      <button class="btn">Redraw</button>
+      <button class="btn primary">Save</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
