@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DefaultColour } from "../annotation/Tools";
+import { RoiBoxColour } from "../cell-count/roiBox";
 import { readArea, readRows, shownFromArea, shownFromRows } from "./sentArea";
 
 const area = { center: [100, -100], resolution: 2, rotation: 0.5, extent: [0, -200, 200, 0] };
@@ -123,6 +124,7 @@ describe("how what was sent is drawn", () => {
 			cellCounts: [{ regionOfInterest: { geoJson: polygon(0, 0, 5, 5) }, dots: "[]" }],
 		})!;
 		expect(counted.features[0].get("part")).toBe("region");
+		expect(counted.features[0].get("colour")).toBe(RoiBoxColour);
 		expect(shownFromArea("m", area)!.features[0].get("part")).toBe("area");
 	});
 });

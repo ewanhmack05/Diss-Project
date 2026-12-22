@@ -1,0 +1,34 @@
+import Feature from "ol/Feature";
+import type Geometry from "ol/geom/Geometry";
+import { featureToGeoJson, geoJsonToFeature } from "../open-layers/GeoJSON";
+
+// What boxes were before they had a colour, so ones saved without still look the same.
+const RoiBoxColour = "#00e0ff";
+
+// The colour is saved in the box's own GeoJson, as a property, so it goes
+// wherever the box does - the store, a session, a comparison, a message. It can
+// come from someone else's viewer, so it's checked. The picker can add an
+// opacity on the end, which the box doesn't use.
+function roiColourOf(colour: unknown): string {
+	return (typeof colour === "string" && /^#[0-9a-f]{6}/i.exec(colour)?.[0]) || RoiBoxColour;
+}
+
+// fillColour is worked out here since the GPU style can't fade a colour itself.
+function roiFeature<T extends Geometry>(geometry: T, colour: unknown): Feature<T> {
+	const stroke = roiColourOf(colour);
+	const feature = new Feature<T>(geometry);
+	feature.setProperties({ colour: stroke, fillColour: `${stroke}1a` });
+	return feature;
+}
+
+// Throws if it isn't GeoJson, as geoJsonToFeature does.
+function roiFromGeoJson(geoJson: string): Feature<Geometry> {
+	const saved = geoJsonToFeature(geoJson);
+	return roiFeature(saved.getGeometry()!, saved.get("colour"));
+}
+
+function roiToGeoJson(roi: Feature<Geometry>): string {
+	return featureToGeoJson(new Feature({ geometry: roi.getGeometry(), colour: roi.get("colour") }));
+}
+
+export { RoiBoxColour, roiColourOf, roiFeature, roiFromGeoJson, roiToGeoJson };

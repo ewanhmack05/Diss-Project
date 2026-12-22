@@ -106,8 +106,8 @@ of the text around it, hover included. The toolbar's own icons go through
 from live values: `LinePreview` (the annotation's thickness, colour and
 dashes) and the rotation dial. `icons/icons.test.ts` fails if any other
 component draws an `<svg>` inline, or an icon file has no viewBox or a fixed
-colour (only `roi.svg` keeps its cyan, since that's what an ROI looks like
-on the map).
+colour (only `roi.svg` keeps its cyan, the colour ROI boxes had before you
+could pick one).
 
 The pattern throughout: **maths and rules in a plain `.ts` file with tests
 next to it, React in the `.tsx`**. `compare.ts`, `sharedFields.ts`,
@@ -269,7 +269,8 @@ The counts reload whenever an annotation or cell count is added or deleted.
 **Export** fetches `GET /collections/{id}/export` and writes a FeatureCollection
 ([collectionGeoJson.ts](../../image-viewer/src/components/collections/collectionGeoJson.ts)):
 annotations as their line or polygon, cell counts as one MultiPoint of their
-dots with each dot's colour alongside, and the ROI box in the properties.
+dots with each dot's colour alongside, and the ROI box and its colour in the
+properties.
 Each one's group is its `group` property, by name, and the file lists the
 groups with their notes - `groups` for annotations, `cellCountGroups` for
 counts. Coordinates are slide pixels from the top left with y going down - what
@@ -685,10 +686,17 @@ stateDiagram-v2
 - **Before starting** you pick whether clicks drop a visible dot ("with
   annotation") and whether to limit counting to a box ("with ROI"). Both are
   locked once counting starts, since they change what a click does.
-- **The ROI box** is a fixed size in microns (500µm by default). It can be
+- **The ROI box** is a fixed size in microns (500µm by default), in a colour
+  picked beside the size - set before starting, like the size. It can be
   dragged into place, and clicks only start counting once it's confirmed -
   otherwise placing it would count as clicks. Clicks outside it are refused
   with a toast.
+- **The box's colour is saved in its GeoJSON**, as a `colour` property
+  ([roiBox.ts](../../image-viewer/src/components/cell-count/roiBox.ts)), so
+  it goes wherever the box does: the saved count, someone joining a shared
+  count or comparison, people watching a count presented, and messages. The
+  store and hub pass it on as it is. A box saved without one is cyan, as they
+  all were before.
 - **Each dot keeps its own colour**, so changing colour mid-count works as
   categories.
 - **Undo and redo** with buttons or Z and Y. Every click goes on a history

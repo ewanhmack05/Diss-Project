@@ -39,7 +39,8 @@ import {
 	sharedDotFlatStyle,
 	sentAreaStyle,
 } from "./open-layers/Styles";
-import { featureToGeoJson, geoJsonToFeature } from "./open-layers/GeoJSON";
+import { featureToGeoJson } from "./open-layers/GeoJSON";
+import { roiFeature, roiFromGeoJson, roiToGeoJson } from "./cell-count/roiBox";
 import { showAnnotations } from "./open-layers/annotationFeatures";
 import AnnotationLayer from "./open-layers/AnnotationLayer";
 import { LessDetail } from "./open-layers/LessDetail";
@@ -202,6 +203,7 @@ function MapNode() {
 		withAnnotation,
 		withRoi,
 		boxSizeMicrons,
+		roiColour,
 		roiConfirmed,
 		pending: cellCountPending,
 		incrementCount,
@@ -878,7 +880,7 @@ function MapNode() {
 		const dots = cellCountPending ? cellCountPending.dots : dotHistory;
 		const count = cellCountPending ? cellCountPending.count : cellCount;
 		countSentRef.current = true;
-		sendSketch(cellCountSketch(dots, dotSize, count, roi ? featureToGeoJson(roi) : null, volume ? countSlice : null));
+		sendSketch(cellCountSketch(dots, dotSize, count, roi ? roiToGeoJson(roi) : null, volume ? countSlice : null));
 	}, [presentingCount, dotHistory, cellCount, cellCountPending, dotSize, roiVersion, sendSketch, volume, countSlice]);
 
 	// Keep annotation shapes off the image unless the annotations panel is
@@ -1240,7 +1242,7 @@ function MapNode() {
 		const initialExtent: Extent = [center[0] - halfWidth, center[1] - halfHeight, center[0] + halfWidth, center[1] + halfHeight];
 
 		// Joining someone's comparison - their box, not a fresh one here.
-		const feature = fixedRoiGeoJson ? (geoJsonToFeature(fixedRoiGeoJson) as Feature<Polygon>) : new Feature({ geometry: fromExtent(initialExtent) });
+		const feature = fixedRoiGeoJson ? (roiFromGeoJson(fixedRoiGeoJson) as Feature<Polygon>) : roiFeature(fromExtent(initialExtent), roiColour);
 		roiFeatureRef.current = feature;
 		roiSourceRef.current.addFeature(feature);
 
@@ -1250,7 +1252,7 @@ function MapNode() {
 			minResolution: 1,
 			duration: 400,
 		});
-	}, [counting, withRoi, boxSizeMicrons, fixedRoiGeoJson]);
+	}, [counting, withRoi, boxSizeMicrons, roiColour, fixedRoiGeoJson]);
 
 	// Hosting a comparison - once the box is confirmed, tell the hub, which
 	// invites everyone else into it.
@@ -1259,7 +1261,7 @@ function MapNode() {
 		if (comparisonStage !== "hosting" || !counting || !roiConfirmed || !roi) return;
 		const mppX = slideMetadataRef.current?.mppX ?? null;
 		const matchRadius = mppX ? MATCH_RADIUS_MICRONS / mppX : MATCH_RADIUS_PIXELS;
-		startComparison(featureToGeoJson(roi), matchRadius);
+		startComparison(roiToGeoJson(roi), matchRadius);
 		// Only on confirming - start() ignores anything once it's not hosting.
 	}, [comparisonStage, counting, roiConfirmed]);
 
@@ -1271,7 +1273,7 @@ function MapNode() {
 		if (withRoi && !roi) return;
 		const mppX = slideMetadataRef.current?.mppX ?? null;
 		const matchRadius = mppX ? MATCH_RADIUS_MICRONS / mppX : MATCH_RADIUS_PIXELS;
-		startSharedCount(roi ? featureToGeoJson(roi) : null, matchRadius);
+		startSharedCount(roi ? roiToGeoJson(roi) : null, matchRadius);
 		// Same as the comparison - start() ignores anything once it's not hosting.
 	}, [sharedStage, counting, withRoi, roiConfirmed]);
 
@@ -1336,7 +1338,7 @@ function MapNode() {
 			settings.matchRadius,
 		);
 
-		const roi = geoJsonToFeature(settings.roiGeoJson);
+		const roi = roiFromGeoJson(settings.roiGeoJson);
 		roi.set("kind", "roi");
 		const rings = summary.cells
 			.filter((cell) => cell.foundBy.length < counters.length)
@@ -1625,7 +1627,7 @@ function MapNode() {
 			dots,
 			dotSize,
 			location: center ? { x: center[0], y: center[1] } : null,
-			roiGeoJson: withRoi && roiFeatureRef.current ? featureToGeoJson(roiFeatureRef.current) : null,
+			roiGeoJson: withRoi && roiFeatureRef.current ? roiToGeoJson(roiFeatureRef.current) : null,
 			slice: volume ? countSlice : null,
 		});
 		// Deliberately only depends on `counting` - reads the other session
@@ -1660,9 +1662,9 @@ function MapNode() {
 		viewedRoiSourceRef.current.clear();
 		let roiExtent: Extent | null = null;
 		if (cellCountToView.regionOfInterest) {
-			const roiFeature = geoJsonToFeature(cellCountToView.regionOfInterest.geoJson);
-			viewedRoiSourceRef.current.addFeature(roiFeature);
-			roiExtent = roiFeature.getGeometry()?.getExtent() ?? null;
+			const roi = roiFromGeoJson(cellCountToView.regionOfInterest.geoJson);
+			viewedRoiSourceRef.current.addFeature(roi);
+			roiExtent = roi.getGeometry()?.getExtent() ?? null;
 		}
 
 		const location =
@@ -1713,7 +1715,7 @@ function MapNode() {
 		const addedRoi: Feature[] = [];
 		for (const count of added) {
 			const dots = dotFeatures(parseCellCountDots(count.dots), count.dotSize);
-			const roi = count.regionOfInterest ? geoJsonToFeature(count.regionOfInterest.geoJson) : null;
+			const roi = count.regionOfInterest ? roiFromGeoJson(count.regionOfInterest.geoJson) : null;
 			addedDots.push(dots);
 			if (roi) addedRoi.push(roi);
 			drawn.set(count.id, { from: count, dots, roi });

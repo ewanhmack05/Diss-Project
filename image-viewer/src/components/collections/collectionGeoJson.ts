@@ -2,6 +2,7 @@ import type { Annotation } from "../../interfaces/Annotation";
 import type { CellCount, CellCountDot, DotPlacer } from "../../interfaces/CellCount";
 import { DefaultColour, LineThicknessOptions, ShapeTools, type LineStyleName, type ShapeTool } from "../annotation/Tools";
 import { parseCellCountDots } from "../cell-count/CellCountDots";
+import { roiFromGeoJson } from "../cell-count/roiBox";
 import { newId } from "../../newId";
 
 // GeoJSON in and out of a collection. Files use the slide's own pixels with
@@ -92,7 +93,7 @@ function storedGeometry(geoJson: string): Geometry | null {
 }
 
 // As the map saves it - see open-layers/GeoJSON's featureToGeoJson.
-const toStored = (geometry: Geometry) => JSON.stringify({ type: "Feature", geometry, properties: null });
+const toStored = (geometry: Geometry, properties: { colour: string } | null = null) => JSON.stringify({ type: "Feature", geometry, properties });
 
 function annotationFeature(annotation: Annotation, groupNames: Map<string, string>): GeoFeature {
 	const geometry = storedGeometry(annotation.geoJson);
@@ -141,6 +142,7 @@ function cellCountFeature(cellCount: CellCount, groupNames: Map<string, string>)
 			dotPlacedBy: dots.some((d) => d.placedBy) ? dots.map((d) => d.placedBy ?? null) : undefined,
 			location: cellCount.locationX !== null && cellCount.locationY !== null ? flipPosition([cellCount.locationX, cellCount.locationY]) : null,
 			regionOfInterest: roi && flipGeometry(roi),
+			regionOfInterestColour: roi ? (roiFromGeoJson(cellCount.regionOfInterest!.geoJson).get("colour") as string) : undefined,
 			slice: cellCount.slice ?? null,
 			group: (cellCount.groupId && groupNames.get(cellCount.groupId)) || null,
 			created: cellCount.created,
@@ -298,6 +300,7 @@ function cellCountFrom(properties: Record<string, unknown>, points: Position[], 
 		return dot;
 	});
 	const roi = validGeometry(properties.regionOfInterest);
+	const roiColour = hexColour(properties.regionOfInterestColour);
 	const location = isPosition(properties.location) ? (toMap({ type: "Point", coordinates: properties.location }).coordinates as Position) : null;
 	const count = Number(properties.count);
 	const dotSize = Number(properties.dotSize);
@@ -312,7 +315,7 @@ function cellCountFrom(properties: Record<string, unknown>, points: Position[], 
 		dotSize: Number.isInteger(dotSize) && dotSize > 0 ? dotSize : 6,
 		locationX: location?.[0] ?? null,
 		locationY: location?.[1] ?? null,
-		regionOfInterest: roi?.type === "Polygon" ? { id: newId(), geoJson: toStored(toMap(roi)), created: now } : null,
+		regionOfInterest: roi?.type === "Polygon" ? { id: newId(), geoJson: toStored(toMap(roi), roiColour ? { colour: roiColour } : null), created: now } : null,
 		// The slice it was counted on, if the file has one that makes sense.
 		...(whole(properties.slice) ? { slice: properties.slice } : {}),
 		created: now,
