@@ -1,5 +1,4 @@
-import { boundingExtent, buffer, type Extent } from "ol/extent";
-import type { Coordinate } from "ol/coordinate";
+import { buffer, type Extent } from "ol/extent";
 import type { CellCount } from "../../interfaces/CellCount";
 
 const FIT_PADDING = 40;
@@ -9,15 +8,13 @@ const LOCATION_ONLY_HALF_SIZE = 10;
 // pad around the location, then nothing. Pulled out of MapNode so it's
 // unit-testable without a live map.
 function computeViewedCellCountExtent(
-	dots: { x: number; y: number }[],
+	dotsExtent: Extent | null,
 	roiExtent: Extent | null,
 	location: { x: number; y: number } | null,
 ): Extent | null {
 	if (roiExtent) return buffer(roiExtent, FIT_PADDING);
 
-	if (dots.length > 0) {
-		return buffer(boundingExtent(dots.map(({ x, y }): Coordinate => [x, y])), FIT_PADDING);
-	}
+	if (dotsExtent) return buffer(dotsExtent, FIT_PADDING);
 
 	if (location) {
 		return [

@@ -51,7 +51,7 @@ import AnnotationHover from "./annotation/AnnotationHover";
 import { useOnTheMap } from "./collections/map/useOnTheMap";
 import { degreesToRadians, radiansToDegrees } from "./rotation/rotation";
 import { pixelDistance, physicalDistanceMicrons, measurementLabel } from "./ruler/ruler";
-import { parseCellCountDots, dotsFromHistory } from "./cell-count/CellCountDots";
+import { parseCellCountDots, dotFeatures, dotsFromHistory } from "./cell-count/CellCountDots";
 import { computeViewedCellCountExtent } from "./cell-count/CellCountView";
 import { compareCounts } from "./cell-count/comparison/compare";
 import {
@@ -1639,11 +1639,11 @@ function MapNode() {
 	// computeViewedCellCountExtent for the fallback order. Toggling it off
 	// (or switching to a count with no dots/box left to show) has to clear
 	// both sources too, not just skip drawing into them.
+	const cellCountToView = viewedCellCountId ? cellCounts.find((c) => c.id === viewedCellCountId) : undefined;
 	useEffect(() => {
 		const map = mapRef.current;
 		if (!map) return;
 
-		const cellCountToView = viewedCellCountId ? cellCounts.find((c) => c.id === viewedCellCountId) : undefined;
 		// Not there yet, or there without its dots - the store is fetching them
 		// (see CellCountStoreContext's ensureCellCountDots), and this runs again
 		// when they land.
@@ -1653,16 +1653,9 @@ function MapNode() {
 			return;
 		}
 
-		const dots = parseCellCountDots(cellCountToView.dots);
+		const dots = dotFeatures(parseCellCountDots(cellCountToView.dots), cellCountToView.dotSize);
 		viewedDotsSourceRef.current.clear();
-		viewedDotsSourceRef.current.addFeatures(
-			dots.map(({ x, y, colour }) => {
-				const feature = new Feature({ geometry: new Point([x, y]) });
-				feature.set("colour", colour);
-				feature.set("dotSize", cellCountToView.dotSize);
-				return feature;
-			}),
-		);
+		viewedDotsSourceRef.current.addFeatures(dots);
 
 		viewedRoiSourceRef.current.clear();
 		let roiExtent: Extent | null = null;
@@ -1676,7 +1669,7 @@ function MapNode() {
 			cellCountToView.locationX !== null && cellCountToView.locationY !== null
 				? { x: cellCountToView.locationX, y: cellCountToView.locationY }
 				: null;
-		const extent = computeViewedCellCountExtent(dots, roiExtent, location);
+		const extent = computeViewedCellCountExtent(dots.length > 0 ? viewedDotsSourceRef.current.getExtent() : null, roiExtent, location);
 		if (!extent) return;
 
 		map.getView().fit(extent, {
@@ -1685,7 +1678,16 @@ function MapNode() {
 			minResolution: 1,
 			duration: 400,
 		});
-	}, [viewedCellCountId, cellCounts]);
+		// Only what's drawn or fitted to - on cellCounts, anyone's edit to any
+		// count would draw this one again and move the map back to it.
+	}, [
+		viewedCellCountId,
+		cellCountToView?.dots,
+		cellCountToView?.dotSize,
+		cellCountToView?.regionOfInterest,
+		cellCountToView?.locationX,
+		cellCountToView?.locationY,
+	]);
 
 	// Shown groups' counts, drawn as the viewed count is but without moving
 	// the map. Only the counts that changed are rebuilt - a label edit or
@@ -1704,24 +1706,13 @@ function MapNode() {
 			if (roi) goneRoi.push(roi);
 			drawn.delete(id);
 		}
-		// Clearing is much quicker than taking tens of thousands out one by one.
-		if (gone.length > 0 && drawn.size === 0) {
-			shownDotsSourceRef.current.clear();
-			shownRoiSourceRef.current.clear();
-		} else {
-			if (goneDots.length > 0) shownDotsSourceRef.current.removeFeatures(goneDots.flat());
-			if (goneRoi.length > 0) shownRoiSourceRef.current.removeFeatures(goneRoi);
-		}
+		if (goneDots.length > 0) shownDotsSourceRef.current.removeFeatures(goneDots.flat());
+		if (goneRoi.length > 0) shownRoiSourceRef.current.removeFeatures(goneRoi);
 
 		const addedDots: Feature[][] = [];
 		const addedRoi: Feature[] = [];
 		for (const count of added) {
-			const dots = parseCellCountDots(count.dots).map(({ x, y, colour }) => {
-				const feature = new Feature({ geometry: new Point([x, y]) });
-				feature.set("colour", colour);
-				feature.set("dotSize", count.dotSize);
-				return feature;
-			});
+			const dots = dotFeatures(parseCellCountDots(count.dots), count.dotSize);
 			const roi = count.regionOfInterest ? geoJsonToFeature(count.regionOfInterest.geoJson) : null;
 			addedDots.push(dots);
 			if (roi) addedRoi.push(roi);

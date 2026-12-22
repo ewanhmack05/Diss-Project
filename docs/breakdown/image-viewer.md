@@ -697,7 +697,8 @@ stateDiagram-v2
   annotation-store like an annotation.
 - **Viewing a saved count** fetches its dots (lists don't have them - see
   [section 11](#11-the-saved-lists)), draws them and the box on their own
-  layers, and fits the map to them.
+  layers, and fits the map to them. A big count's dots share features
+  (`dotFeatures` in `CellCountDots.ts`), at most 2,000 runs of them.
 
 Comparison counts and shared counts reuse the same counter with extra rules
 on top - see
@@ -1130,8 +1131,10 @@ build on every push that touches the viewer.
   copy, which cuts what the GPU draws at the fitted view to about a fifth,
   but the whole collection is still loaded and held. Loading by extent is
   the rest - see [rendering.md](../rendering.md#what-would-move-the-limits).
-- **Viewing a big count freezes the page** while its dots are parsed and
-  made into features in one go. Chunks or a worker would fix it.
+- **Viewing a count of hundreds of thousands still blocks for a moment** -
+  about 0.25s at 450k, most of it reading the dots' JSON. A worker would take
+  that off the page. See
+  [rendering.md](../rendering.md#big-counts-without-the-freeze---2026-12-22).
 - **A create that went in but whose answer was lost** (a dropped connection
   after the store committed) is taken off as if it failed, until the next
   load shows it.

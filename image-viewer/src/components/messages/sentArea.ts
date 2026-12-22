@@ -1,8 +1,7 @@
 import Feature from "ol/Feature";
 import type { Geometry } from "ol/geom";
-import Point from "ol/geom/Point";
 import Polygon from "ol/geom/Polygon";
-import { parseCellCountDots } from "../cell-count/CellCountDots";
+import { dotFeatures, parseCellCountDots } from "../cell-count/CellCountDots";
 import { geoJsonToFeature } from "../open-layers/GeoJSON";
 import { viewportRing, type Viewport } from "../realtime/realtime";
 import { DefaultColour } from "../annotation/Tools";
@@ -98,11 +97,8 @@ function featuresOf(rows: SentRows): Feature<Geometry>[] {
 			features.push(region);
 		}
 		const dotSize = safeNumber(count.dotSize, 1, 20, 6);
-		for (const dot of parseCellCountDots(count.dots)) {
-			if (isNumber(dot.x) && isNumber(dot.y)) {
-				features.push(new Feature({ geometry: new Point([dot.x, dot.y]), part: "dot" satisfies SentPart, colour: safeColour(dot.colour), dotSize }));
-			}
-		}
+		const dots = parseCellCountDots(count.dots).map((dot) => ({ ...dot, colour: safeColour(dot.colour) }));
+		for (const feature of dotFeatures(dots, dotSize, { part: "dot" satisfies SentPart })) features.push(feature);
 	}
 	return features;
 }

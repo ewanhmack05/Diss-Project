@@ -1,4 +1,5 @@
-import type Feature from "ol/Feature";
+import Feature from "ol/Feature";
+import MultiPoint from "ol/geom/MultiPoint";
 import type Point from "ol/geom/Point";
 import type { CellCount, CellCountDot, CellCountColourCount, PlacedByCount } from "../../interfaces/CellCount";
 
@@ -30,6 +31,32 @@ function parseCellCountDots(json: string | null): CellCountDot[] {
 	} catch {
 		return [];
 	}
+}
+
+const MAX_RUNS = 2000;
+
+// Dots to draw. A feature per dot froze the page for seconds on a big count,
+// so past MAX_RUNS dots they're split into that many runs, in the order they
+// were placed, with a feature per colour in each. Not one per colour for the
+// lot - the last colour drawn would cover the others where dots overlap.
+// extra goes on every feature.
+function dotFeatures(dots: CellCountDot[], dotSize: number, extra: Record<string, unknown> = {}): Feature<MultiPoint>[] {
+	const features: Feature<MultiPoint>[] = [];
+	const runLength = Math.ceil(dots.length / MAX_RUNS);
+	for (let start = 0; start < dots.length; start += runLength) {
+		const byColour = new Map<string, number[]>();
+		for (const { x, y, colour } of dots.slice(start, start + runLength)) {
+			// One bad number would spoil the extent of the dots it's with.
+			if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+			const coordinates = byColour.get(colour);
+			if (coordinates) coordinates.push(x, y);
+			else byColour.set(colour, [x, y]);
+		}
+		for (const [colour, coordinates] of byColour) {
+			features.push(new Feature({ geometry: new MultiPoint(coordinates, "XY"), colour, dotSize, ...extra }));
+		}
+	}
+	return features;
 }
 
 // The colour breakdown is derived from the dots themselves rather than
@@ -90,4 +117,4 @@ function countSummary(cellCount: Pick<CellCount, "dots" | "colourCounts" | "plac
 	return { colours: colourBreakdownFromDots(dots), people: placedByBreakdown(dots) };
 }
 
-export { parseCellCountDots, colourBreakdownFromDots, colourBreakdownBackground, dotsFromHistory, placedByBreakdown, countSummary };
+export { parseCellCountDots, dotFeatures, colourBreakdownFromDots, colourBreakdownBackground, dotsFromHistory, placedByBreakdown, countSummary };
