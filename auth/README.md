@@ -31,11 +31,13 @@ Other services only keep a user's Keycloak id and a copy of their name:
 
 | Where            | What                                                                                                                                                                                                      |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| annotation-store | `UserId`, `CreatedById` and similar are the token's `sub`. `DisplayName`, `CreatedByName` and `UserName` are their name when the row was written - see its [schema](../annotation-store/README.md#schema) |
+| annotation-store | `UserId`, `CreatedById` and similar are the token's `sub`. `DisplayName`, `CreatedByName` and `UserName` are their name, brought up to date when they next turn up under a new one - see its [schema](../annotation-store/README.md#schema) |
+| messaging        | `FromUserId` and similar are the `sub`, and `FromName` is their name, kept up to date the same way                                                                                                        |
 | realtime-hub     | Nothing saved - who's connected is in memory, and it asks Keycloak for the list of everyone                                                                                                               |
 
-So renaming someone in Keycloak doesn't change what old rows say, and deleting
-them leaves ids that nothing can look up.
+So renaming someone in Keycloak changes what old rows say the next time they use the
+viewer, not straight away (`Auth/NameCatchUp.cs` in annotation-store and messaging).
+Deleting them leaves ids that nothing can look up.
 
 ## Realm
 

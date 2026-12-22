@@ -2,8 +2,8 @@
 
 [![dashboard](https://github.com/ewanhmack05/Diss-Project/actions/workflows/dashboard.yml/badge.svg)](https://github.com/ewanhmack05/Diss-Project/actions/workflows/dashboard.yml)
 
-Grafana, run in Docker, showing statistics for `tiler` and
-`annotation-store`: load, request timing, errors, busiest endpoints and
+Grafana, run in Docker, showing statistics for the four .NET
+services - `tiler`, `annotation-store`, `realtime-hub` and `messaging`: load, request timing, errors, busiest endpoints and
 machine usage. Uses the all-in-one
 [`grafana/otel-lgtm`](https://github.com/grafana/docker-otel-lgtm) image,
 which has Prometheus (metrics), Tempo (traces) and Loki (logs) built in.
@@ -58,6 +58,7 @@ over `services.json`, then `docker compose restart`.
 | ------------------ | ------------------------------------------------------------------------------------------------------------ | ---------------------- | ---- |
 | `tiler`            | ASP.NET requests, Kestrel, .NET runtime (CPU, memory, GC, threads)                                           | every incoming request | yes  |
 | `annotation-store` | same                                                                                                         | every incoming request | yes  |
+| `realtime-hub`     | same, and open connections                                                                                  | every incoming request, and hub calls | yes  |
 | `messaging`        | same, and messages sent and things added, by kind (`messaging.messages_sent`, `messaging.attachments_added`) | every incoming request | yes  |
 
 Metrics are sent every 5 seconds. Traces and logs are in Grafana's

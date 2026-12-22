@@ -20,11 +20,13 @@ anywhere (see [docs/guests.md](../docs/guests.md)). Guest code is in
 
 ## Tools
 
+How to use them is in [docs/using-the-viewer.md](../docs/using-the-viewer.md).
+
 Tools are toggled from a toolbar. Each one opens a floating panel that can be
 dragged anywhere over the slide ([dnd-kit](https://dndkit.com/)) or docked to
 any edge of the screen - two panels on the same edge split it evenly.
 
-- **Annotations** - **Free Form**, **Select** and **Saved** tabs
+- **Annotations** - **Draw**, **Groups** and **Saved** tabs
   - Six shape tools: line, freehand, polygon, arrow, rectangle, circle, plus
     line thickness, line style (solid/dashed) and a colour palette
   - On a tablet one finger or a pen draws, and two fingers pan and zoom

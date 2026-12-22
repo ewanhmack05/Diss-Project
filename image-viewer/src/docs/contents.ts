@@ -1,7 +1,7 @@
 // The sidebar's groups, in order. A file none of them take goes under More, so
 // a new one always shows.
 const GROUPS: { title: string; pages: string[] | RegExp }[] = [
-	{ title: "Getting started", pages: ["README.md", "SETUP.md"] },
+	{ title: "Getting started", pages: ["README.md", "docs/using-the-viewer.md", "docs/overview.md", "SETUP.md", "docs/troubleshooting.md"] },
 	{
 		title: "Features",
 		pages: [
@@ -21,7 +21,7 @@ const GROUPS: { title: string; pages: string[] | RegExp }[] = [
 	{ title: "Performance and hosting", pages: ["docs/rendering.md", "docs/timing.md", "docs/multiple-tilers.md", "docs/azure.md"] },
 	{
 		title: "The project",
-		pages: ["docs/background.md", "docs/comparison.md", "docs/thought-process.md", "docs/libraries.md", "docs/ethics.md", "docs/evaluation.md", "docs/todo.md"],
+		pages: ["docs/background.md", "docs/comparison.md", "docs/thought-process.md", "docs/libraries.md", "docs/ethics.md", "docs/evaluation.md", "docs/accessibility.md", "docs/todo.md"],
 	},
 ];
 

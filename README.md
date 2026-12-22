@@ -15,7 +15,7 @@ scripts/            Dev scripts - stress-test data, SQL. See scripts/README.md
 playback/           Records the viewer being used and saves the videos as MP4s. See playback/README.md
 volume-prep/        Turns serial sections into one lined-up stack for the 3D view. See volume-prep/README.md
 infra/              Terraform for Azure, and the script that deploys to it. See infra/README.md
-docs/               Planning notes - auth, Azure, real-time libraries, sessions, rendering
+docs/               How to use it, how it works, measurements and planning notes. Start with docs/overview.md
 ```
 
 ## CI and deploy
@@ -42,11 +42,9 @@ The three .NET workflows share their steps through
 never runs on its own, so it has no badge. The Docker build in
 the test jobs is build only.
 
-On master, once its tests pass, each service's workflow deploys it to
-Azure: the four backends push an image and move their Container App to
-it, and the viewer builds with the live addresses and uploads to Static
-Web Apps. Keycloak and everything else Terraform makes are deployed with
-`python infra/deploy.py` - see [infra/README.md](infra/README.md).
+Nothing deploys from GitHub yet. Each service's workflow has a deploy job,
+commented out until the Azure permissions are set up. Everything goes out
+with `python infra/deploy.py` - see [infra/README.md](infra/README.md).
 
 [![image-viewer](https://github.com/ewanhmack05/Diss-Project/actions/workflows/image-viewer.yml/badge.svg)](https://github.com/ewanhmack05/Diss-Project/actions/workflows/image-viewer.yml)
 [![tiler](https://github.com/ewanhmack05/Diss-Project/actions/workflows/tiler.yml/badge.svg)](https://github.com/ewanhmack05/Diss-Project/actions/workflows/tiler.yml)
@@ -64,7 +62,7 @@ Web Apps. Keycloak and everything else Terraform makes are deployed with
 ## Prerequisites
 
 New machine? See [SETUP.md](SETUP.md) for installing .NET 10, Node.js,
-PostgreSQL, Git LFS, and recommended VS Code extensions.
+Python, Docker, PostgreSQL, Git LFS, and recommended VS Code extensions.
 
 ## Running everything
 
@@ -80,7 +78,10 @@ port, data in and out, and hits instead. `--dashboard` adds Grafana,
 `--docker` runs the backend in containers. See
 [scripts/README.md](scripts/README.md#running-everything).
 
-### By hand - 3 terminals
+Something not starting? See
+[docs/troubleshooting.md](docs/troubleshooting.md).
+
+### By hand - a terminal each
 
 ```bash
 cd auth/             # once - Keycloak keeps running in Docker after this
@@ -105,7 +106,7 @@ dotnet build && dotnet run --urls http://localhost:5260
 **Keycloak set up before the Users tab?** If your Keycloak was first started
 before the `realtime-hub` client was added to the realm, run this once while
 it's up, or the Users tab only shows who's online (it says "Couldn't load
-everyone from Keycloak"):
+everyone - showing who's online"):
 
 ```bash
 ./auth/add-realtime-hub-client.sh
@@ -117,8 +118,8 @@ it. See [auth/README.md](auth/README.md#adding-the-realtime-hub-client).
 ### Or with Docker - 2 terminals
 
 Everything behind the viewer runs in containers from the root
-`docker-compose.yml` - Keycloak, the tiler, annotation-store
-with its own Postgres, and the realtime hub - on the same ports as above, so
+`docker-compose.yml` - Keycloak, the tiler, annotation-store and messaging
+with a Postgres each, and the realtime hub - on the same ports as above, so
 the viewer doesn't know the difference:
 
 ```bash
@@ -129,12 +130,12 @@ cd image-viewer/
 npm run dev
 ```
 
-`docker compose down` stops it. Its Keycloak and annotation-store keep their
-data in their own Docker volumes, separate from the `auth/` stack and your
+`docker compose down` stops it. Its Keycloak, annotation-store and messaging keep
+their data in their own Docker volumes, separate from the `auth/` stack and your
 local Postgres - so annotations from one don't show in the other.
 
 Optional: `cd dashboard/ && docker compose up -d` for load, timing and
-error stats from `tiler` and `annotation-store` at http://localhost:3000.
+error stats from the four .NET services at http://localhost:3000.
 The services run the same without it.
 
 Each service has its own README with more detail. `image-viewer` is wired
@@ -148,7 +149,7 @@ anywhere but localhost.
 
 To share it with another machine (LAN or VPN), they open
 `https://<this machine's IP>:5173`. Only port 5173 needs to be reachable -
-the Vite server proxies `/tiler`, `/store`, `/hub` and `/auth` through to the
+the Vite server proxies `/tiler`, `/store`, `/hub`, `/messaging` and `/auth` through to the
 services on localhost (see `image-viewer/vite.config.ts`), so they stay off
 the network and no firewall rules are needed for them. `npm run dev` passes
 `--host`, so Vite already listens on every interface. `vite preview` uses
@@ -159,20 +160,25 @@ the same proxy and port. Over slow wifi use
 This is the base setup for the real-time collaboration - all of this is
 rough work and to be taken as proof of concept.
 
-## Planning - real-time collaboration
+## Documentation
 
-Todos and notes, split by area, in [docs/](docs):
+New here? [Using the viewer](docs/using-the-viewer.md) is for the people using
+it, [How it all fits together](docs/overview.md) is the whole system on one
+page, and [Troubleshooting](docs/troubleshooting.md) is for when it won't start.
+All of it can be read in the viewer too, from **Documentation** in the User
+panel. The rest, by area, in [docs/](docs):
 
 | Area                                       | What's in it                                                                                                                                             |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Auth](docs/auth.md)                       | ory / authentik / keycloak - leaning Keycloak, how it connects to collections                                                                            |
+| [Auth](docs/auth.md)                       | why Keycloak, how signing in connects to the rest, accounts and invites                                                                                  |
 | [Azure](docs/azure.md)                     | separate apps vs one VM, price tables, what has to change first                                                                                          |
 | [Libraries](docs/libraries.md)             | Yjs / Automerge / Loro, the WebSocket (SignalR) hub, CRDT vs server-authoritative                                                                        |
-| [Thought process](docs/thought-process.md) | how users connect, guest vs authenticated, host controls, navigation modes                                                                               |
+| [Thought process](docs/thought-process.md) | how users connect, guest vs authenticated, host controls, navigation, auth                                                                               |
 | [Guests](docs/guests.md)                   | joining without an account - the token, what's never saved, the name filter                                                                              |
 | [Ethics](docs/ethics.md)                   | what's needed before real data or real people - approval, retention, what's personal                                                                     |
 | [Rendering](docs/rendering.md)             | WebGPU question, what's on WebGL now, what the panning delay turned out to be                                                                            |
 | [Timing](docs/timing.md)                   | what annotation-store's reads take, the 40ms the dev proxy adds, what would help                                                                         |
+| [Accessibility](docs/accessibility.md)     | keyboard, contrast and browsers - what works, what doesn't, what hasn't been tried                                                                        |
 | [Comparison](docs/comparison.md)           | against QuPath and HALO - what they have that this doesn't, and what this has that they don't                                                            |
 | [Breakdowns](docs/breakdown)               | how each service works, plus [version control](docs/breakdown/version-control.md) across all of them - change sets, putting things back, the History tab |
 

@@ -9,16 +9,17 @@ there's nothing to install. Run them from the repo root.
 ## Running everything
 
 `run_all.py` starts the whole project from one terminal - Keycloak (`auth/`),
-tiler, annotation-store, realtime-hub and the viewer - and shows all their
+tiler, annotation-store, realtime-hub, messaging and the viewer - and shows all their
 output together, each line starting with which one it came from. Once
 they're up it prints where each one is:
 
 ```text
-run_all |   auth    already running  http://localhost:8080/auth/admin
-run_all |   tiler   ready            http://localhost:5095
-run_all |   store   ready            http://localhost:5252
-run_all |   hub     ready            http://localhost:5180
-run_all |   viewer  ready            https://localhost:5173
+run_all |   auth       already running  http://localhost:8080/auth/admin
+run_all |   tiler      ready            http://localhost:5095
+run_all |   store      ready            http://localhost:5252
+run_all |   hub        ready            http://localhost:5180
+run_all |   messaging  ready            http://localhost:5260
+run_all |   viewer     ready            https://localhost:5173
 run_all | Other machines: https://192.168.8.167:5173
 run_all | Ctrl+C to stop
 ```
@@ -30,7 +31,7 @@ the only port they need. If the viewer was already running before, it
 can't tell whether that one was started with `--host`, and says so. With
 `--http` it says other machines can't reach it.
 
-Ctrl+C stops tiler, annotation-store, realtime-hub and the viewer. Keycloak
+Ctrl+C stops tiler, annotation-store, realtime-hub, messaging and the viewer. Keycloak
 and the dashboard are Docker and keep running, like when they're started by
 hand - `--stop-docker` stops them too.
 
@@ -47,7 +48,7 @@ python scripts/run_all.py --quiet --logs logs      # just when they're up, outpu
 python scripts/run_all.py --list                   # the names it takes
 ```
 
-Names are `auth`, `dashboard`, `tiler`, `store`, `hub` and `viewer`; the
+Names are `auth`, `dashboard`, `tiler`, `store`, `hub`, `messaging` and `viewer`; the
 folder names (`annotation-store`, `realtime-hub`, `image-viewer`) and
 `keycloak` work too.
 
@@ -70,7 +71,7 @@ folder names (`annotation-store`, `realtime-hub`, `image-viewer`) and
   starting it from the other one fails.
 - If one falls over (a build error, say), it says so with its last line
   and the rest keep running.
-- It warns if nothing's on 5432, since annotation-store needs Postgres.
+- It warns if nothing's on 5432, since annotation-store and messaging need Postgres.
   With `--docker` it warns if Keycloak is from the `auth/` stack - the
   containers can't reach that one. `docker compose -f auth/docker-compose.yml down`
   first.

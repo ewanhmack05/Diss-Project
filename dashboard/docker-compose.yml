@@ -1,5 +1,5 @@
 # Grafana with Prometheus, Tempo and Loki built in (grafana/otel-lgtm), for
-# statistics from tiler and annotation-store - load, timing, errors and
+# statistics from the four .NET services - load, timing, errors and
 # machine usage. The services send to it over OTLP (see their Program.cs).
 services:
   grafana:

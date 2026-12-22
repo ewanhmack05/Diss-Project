@@ -30,6 +30,28 @@ Install from [nodejs.org](https://nodejs.org/) (or via `winget install
 OpenJS.NodeJS.LTS`). `image-viewer` uses Vite/React - `npm install` inside
 `image-viewer/` pulls in everything else (Vite, TypeScript, oxlint, vitest).
 
+## Python
+
+Runs `scripts/run_all.py`, which starts everything, and the other scripts in
+`scripts/` and `infra/`. They only use the standard library, so there's nothing
+more to install. 3.10 or later.
+
+```powershell
+winget install --id Python.Python.3.13 -e
+```
+
+## Docker
+
+Keycloak only runs in Docker, so nobody can sign in without it. Also for the
+dashboard, and for running the backend in containers.
+
+```powershell
+winget install --id Docker.DockerDesktop -e
+```
+
+Open Docker Desktop once after installing, and have it running before starting
+the project.
+
 ## PostgreSQL
 
 ```powershell
@@ -51,6 +73,11 @@ created automatically the first time `annotation-store` runs.
 whatever password you set. The `annotationtest` database won't appear
 until after `annotation-store`'s first run.
 
+`messaging` needs the same: copy its `.env.example` to `.env` and put the same
+password in. It makes its own database too. Without the file it stops as soon as
+it starts, though everything but Messages still works. See
+[messaging/README.md](messaging/README.md#running).
+
 ## Git LFS
 
 The whole-slide image files under `tiler/data/` (`.mrxs`/`.dat`/`.ini`) are
@@ -64,6 +91,14 @@ git lfs install
 Install **before** cloning. If you've already cloned without it, run `git
 lfs pull` afterwards to fetch the real files instead of the small pointer
 stubs you'll otherwise have.
+
+## Only for some things
+
+| For                                            | Needs                                                                                                              |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| [Playback videos](playback/README.md)          | Chrome, and ffmpeg: `winget install --id Gyan.FFmpeg -e`                                                           |
+| [Deploying to Azure](infra/README.md)          | Terraform: `winget install --id Hashicorp.Terraform -e`. Azure CLI: `winget install --id Microsoft.AzureCLI -e`    |
+| [Preparing a volume](volume-prep/README.md)    | Java, bftools and libvips, plus a few Python packages                                                              |
 
 ## VS Code extensions
 

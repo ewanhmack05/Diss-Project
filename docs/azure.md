@@ -85,7 +85,7 @@ auto-shutdown. Dropping Grafana for Application Insights could fit a B2s
 - Keycloak for auth, not Entra
 - Separate apps, with the VNet - in Terraform, so there's a dry run before anything's made or billed
 - Azure Container Registry rather than GHCR (the diagram still says GHCR) - no GitHub token to make and keep renewing, and it's next to the apps, which helps the tiler's cold start
-- Made with `infra/deploy.py` from a machine. After that, services deploy from their own GitHub workflows, once an owner has given the identity its roles (Contributor can't)
+- Made with `infra/deploy.py` from a machine. Services can deploy from their own GitHub workflows once an owner has given the identity its roles (Contributor can't) - until then those jobs are commented out
 
 ## To handle either way
 

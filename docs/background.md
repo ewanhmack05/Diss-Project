@@ -73,6 +73,14 @@ Redesigning source control at Anthropic: https://www.anthropic.com/research/rede
   - Digital Slide Archive (Cancer Research 2017), landing page only: https://pmc.ncbi.nlm.nih.gov/articles/PMC5898232/
   - caMicroscope / QuIP (Cancer Research 2017), landing page only: https://pmc.ncbi.nlm.nih.gov/articles/PMC5987533/
 
+- Editing together, and keeping history - found, not read yet
+  - Shapiro, Preguiça, Baquero, Zawirski, _Conflict-free Replicated Data Types_ (SSS 2011) - the theory behind Yjs: https://doi.org/10.1007/978-3-642-24550-3_29 - free version: https://inria.hal.science/inria-00609399
+  - Ellis and Gibbs, _Concurrency Control in Groupware Systems_ (SIGMOD 1989, pages 399-407) - operational transformation, what Google Docs-style editors came from: https://doi.org/10.1145/67544.66963
+  - Kleppmann, _Designing Data-Intensive Applications_ - the chapters on replication and on transactions, for lost updates. A second edition with Riccomini came out in 2026, so cite the one that's read: https://dataintensive.net/
+  - Fowler, _Event Sourcing_ - logging changes vs saving state: https://martinfowler.com/eaaDev/EventSourcing.html
+  - Fiedler, _What Every Programmer Needs To Know About Game Networking_ and _State Synchronization_ (Gaffer on Games) - the games side: https://gafferongames.com/post/what_every_programmer_needs_to_know_about_game_networking/ and https://gafferongames.com/post/state_synchronization/
+  - GGPO, rollback netcode: https://www.ggpo.net/ - source: https://github.com/pond3r/ggpo
+
 - QuPath
   - QuPath original paper (Sci Rep 2017): https://www.nature.com/articles/s41598-017-17204-5.pdf
   - QuPath and OMERO (arXiv 2026): https://arxiv.org/pdf/2603.15702

@@ -36,6 +36,10 @@ afternoon, medium a few days, large a week or more.
   user panel. Guests can open it too. It's separate from the viewer, so the
   viewer loads no slower. See
   [image-viewer/README.md](../image-viewer/README.md#documentation-page)
+- **The gaps in the docs** - how to [use the viewer](using-the-viewer.md) with
+  every shortcut, [the whole system on one page](overview.md),
+  [troubleshooting](troubleshooting.md), and what's known about
+  [accessibility and browsers](accessibility.md)
 - **Shortcut wheel** - right-click the slide for a ring of 8 shortcuts,
   like a game's emote wheel: a shape tool or a panel in each slot, empty
   allowed. Hold and let go, or click then click. Keyboard and screen
@@ -340,9 +344,11 @@ matter most:
 - Perforce: changelists (change sets), exclusive checkout (first come wins)
 - Editor undo stacks: the command pattern
 
-### Reading to add to [background.md](background.md)
+### Reading for [background.md](background.md)
 
-Worth finding and adding with links. None of these are in there yet:
+All in there now with links, under [Reading](background.md#reading). None have been
+read yet, so each still needs its notes under
+[Read and noted](background.md#read-and-noted):
 
 - Shapiro et al., _Conflict-free Replicated Data Types_ (2011) - the theory
   behind Yjs
@@ -649,8 +655,12 @@ the write up, from the [viewer](breakdown/image-viewer.md#16-known-gaps),
 - **The map loads every annotation** in a collection, not just what's in view
 - **The tiler has no sign in** - fine for public slides only
 - **No component tests** in the viewer
+- **Only tried in Chrome** - Firefox, Safari and a screen reader still to do, and
+  a few panel colours are under WCAG AA. See
+  [accessibility.md](accessibility.md#worth-doing-before-the-write-up-claims-anything)
 
 ## Suggested order
 
-1. **Reading list** for [background.md](background.md), alongside the others
+1. **Reading list** - read and note what's in [background.md](background.md),
+   alongside the others
 2. **Writing it up** - version control is finished and measured

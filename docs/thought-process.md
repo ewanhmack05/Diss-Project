@@ -120,6 +120,33 @@ Built - the Collaboration tab holds it:
 Sessions are one slide each for now - whether one should span several (a
 case) is still open.
 
+### Auth
+
+Set up auth, look into:
+
+- ory
+- authentik
+- keycloak
+
+Users will theoretically be handled by the auth and/or Azure. Auth needs to
+come in early - user accounts link up with collections, users will have
+collections, and then there'll be shared/collaborative collections with
+multiple owners.
+
+Leaning **Keycloak** over Entra External ID. It needs its own database - a
+second one on the same Postgres, not Keycloak's built-in H2.
+
+#### Where it's at
+
+Built, with Keycloak - why it won over Entra is in
+[auth.md](auth.md#why-keycloak).
+
+- **Its database** is a Postgres container of its own locally, rather than a
+  second database on the machine's Postgres, so it needs no setup there. On
+  Azure it does share one Postgres server.
+- **Shared collections** have one owner, with everyone else an editor or
+  viewer, rather than multiple owners.
+
 ### User inputs
 
 Since one of the usecases for this is students working and learning during lectures,

@@ -29,7 +29,8 @@ how it all fits together.
 
 ## 1. Where it sits
 
-The viewer (React + OpenLayers) talks to three services:
+The viewer (React + OpenLayers) talks to these for a session. Keycloak and
+messaging are in [the overview](../overview.md#1-the-pieces):
 
 - **tiler** - serves image tiles. Stateless, cached, nothing to do with
   realtime.

@@ -28,7 +28,7 @@ function PresenterNote({ panel }: { panel: "annotations" | "cellcount" }) {
 		if (tab === "free-form") {
 			text = sketchFor(leader, "annotation")
 				? `${name} is drawing - follow along on the map.`
-				: `${name} is on Free Form - anything they draw shows on your map.`;
+				: `${name} is on Draw - anything they draw shows on your map.`;
 		} else if (editing) {
 			text = `${name} is editing ${editing.label || "an annotation"} - you'll see the changes once they save.`;
 		}
