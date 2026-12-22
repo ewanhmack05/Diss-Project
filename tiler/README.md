@@ -323,8 +323,9 @@ native resolution or out past "whole slide, one tile" - see that file's
 comments for how it's derived per slide.
 
 OpenSlide leaves anything outside the scanned area transparent, and JPEG has
-no transparency, so it would come out black. `Slides/SlideBackground.cs` fills
-in the slide's background colour behind it (white if it has none) before the
-tile is encoded, the same colour thumbnails are laid on. Browsers keep a tile
-for a day, so ones cached before this was added can stay black until then, or
-a hard refresh.
+no transparency, so it comes out black. The scanner works in blocks, so
+`Slides/ScanEdge.cs` draws a soft, rounded rim in the slide's background colour
+behind the scan to hide the steps. Slides without a light background colour
+don't get one. Thumbnails are laid on the background colour all over instead.
+Browsers keep a tile for a day, so ones cached before this was added can stay
+as they were until then, or a hard refresh.

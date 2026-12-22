@@ -222,15 +222,29 @@ public class SlideApiTests : IClassFixture<TilerApiFactory>
 
     // The first tile of the most zoomed-in tier is all unscanned, 0-0-0 is the whole slide.
     [SlideTheory]
-    [InlineData("/slides/000/TileGroup0/6-0-0.jpg", 255)]
-    [InlineData("/slides/000/TileGroup0/0-0-0.jpg", 255)]
-    [InlineData("/slides/000/slice/0/TileGroup0/6-0-0.jpg", 255)]
-    [InlineData("/slides/001/TileGroup0/0-0-0.jpg", 128)]
-    public async Task Tile_corners_are_the_background_colour_not_black(string url, byte grey)
+    [InlineData("/slides/000/TileGroup0/6-0-0.jpg")]
+    [InlineData("/slides/000/TileGroup0/0-0-0.jpg")]
+    [InlineData("/slides/000/slice/0/TileGroup0/6-0-0.jpg")]
+    [InlineData("/slides/001/TileGroup0/0-0-0.jpg")]
+    public async Task Tiles_are_black_away_from_the_scan(string url)
     {
         using var tile = SKBitmap.Decode(await _factory.CreateClient().GetByteArrayAsync(url));
 
-        ThumbnailTests.AssertNear(tile.GetPixel(0, 0), grey, grey, grey);
+        ThumbnailTests.AssertNear(tile.GetPixel(0, 0), 0, 0, 0);
+    }
+
+    // The scan is rounded off with a rim of the background colour, which is
+    // only there for a light one - 001 and 002 are grey.
+    [SlideFact]
+    public void Only_light_backed_slides_have_a_scan_edge()
+    {
+        var catalog = _factory.Services.GetRequiredService<SlideCatalog>();
+
+        Assert.NotNull(catalog.GetScanEdge("000"));
+        Assert.Same(catalog.GetScanEdge("003"), catalog.GetScanEdge("003"));
+        Assert.Null(catalog.GetScanEdge("001"));
+        Assert.Null(catalog.GetScanEdge("002"));
+        Assert.Null(catalog.GetScanEdge("nope"));
     }
 
     [SlideFact]

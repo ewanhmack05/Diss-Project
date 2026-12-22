@@ -54,10 +54,11 @@ they line up with the tiles no matter what zoom either is at.
 
 | File                                                               | What it does                                                                                                                                                                               |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [Program.cs](../../tiler/Program.cs)                               | Startup and the four endpoints. The tile endpoint borrows a slide handle, reads a region, resizes it if needed, fills in the background colour and encodes it as JPEG (quality 85). Also wires up CORS and OpenTelemetry. |
+| [Program.cs](../../tiler/Program.cs)                               | Startup and the four endpoints. The tile endpoint borrows a slide handle, reads a region, resizes it if needed, draws the scan's rim behind it and encodes it as JPEG (quality 85). Also wires up CORS and OpenTelemetry. |
 | [Slides/SlideCatalog.cs](../../tiler/Slides/SlideCatalog.cs)       | Finds every `.mrxs` under `data/` at startup, using the file name as the slide id. Reads each slide's size, magnification, microns per pixel and gallery metadata once, then caches it.    |
 | [Slides/SlideMetadata.cs](../../tiler/Slides/SlideMetadata.cs)     | Tidies what the scanner wrote - name, kind, channels, objective, camera, background colour (see [section 3](#3-what-a-slide-is)).                                                          |
-| [Slides/SlideBackground.cs](../../tiler/Slides/SlideBackground.cs) | The slide's background colour (white if it has none), and filling it in behind the parts of a tile that weren't scanned.                                                                   |
+| [Slides/SlideBackground.cs](../../tiler/Slides/SlideBackground.cs) | Parses the slide's background colour, white if it has none.                                                                                                                                |
+| [Slides/ScanEdge.cs](../../tiler/Slides/ScanEdge.cs)               | The soft, rounded rim round a slide's scanned area, worked out once per slide and drawn behind its tiles.                                                                                  |
 | [Slides/Thumbnail.cs](../../tiler/Slides/Thumbnail.cs)             | The gallery's whole-slide picture: picks a small pyramid level, reads it, lays it on the background colour and shrinks it.                                                                 |
 | [Slides/SlideHandlePool.cs](../../tiler/Slides/SlideHandlePool.cs) | Up to 8 open OpenSlide handles per slide, each used by one thread at a time (see [section 6](#6-reading-in-parallel)).                                                                     |
 | [Slides/ZoomifyTiling.cs](../../tiler/Slides/ZoomifyTiling.cs)     | The maths. Works out the tier ladder the same way OpenLayers does, and turns a `(z, x, y)` tile into "read this box from this OpenSlide level, resize to this".                            |
@@ -191,7 +192,7 @@ sequenceDiagram
   Z-->>P: read box at level L, target 256x256
   P->>O: ReadRegion(level, x0, y0, w, h)
   O-->>P: BGRA bytes
-  P->>K: resize if read size ≠ target, fill in the background, encode JPEG 85
+  P->>K: resize if read size ≠ target, draw the rim behind, encode JPEG 85
   K-->>V: image/jpeg
 ```
 
@@ -206,15 +207,25 @@ size)`. The tile covers `256 x downsample` slide pixels, clipped at the
    `Bgra8888 / Premul` exactly, so the bytes are copied straight in.
 5. **Resize if needed.** Only when the level's scale doesn't match the
    tier's. Linear filtering.
-6. **Fill in the background.** OpenSlide leaves whatever the scanner skipped
-   transparent, and JPEG would turn that black. The slide's background colour
-   (white if it has none) goes in behind it, the same colour as thumbnails.
-   Part transparent pixels at the edge of the scan blend with it, and a fully
-   scanned tile comes out byte for byte the same as without this step. It adds
-   about 0.3 ms a tile.
+6. **Round off the scan's edge.** OpenSlide leaves whatever the scanner
+   skipped transparent, and JPEG turns that black. The black is kept, since it
+   shows where the scan ends, but the scanner works in blocks so the edge
+   comes out in steps. `ScanEdge` draws a rim in the slide's background colour
+   behind the scan, just wide enough to cover the steps, fading to black.
+   - It's worked out once per slide, on its first tile: a copy of the slide
+     860 px along its longer side, how much of it was scanned, blurred, and
+     cut off just outside the scan.
+   - It only goes behind, so no scanned pixel is changed or hidden. A fully
+     scanned tile skips it and comes out byte for byte the same.
+   - Only slides whose file gives a light background colour get one. 001 and
+     002 say mid grey, which would frame a dark scan in grey, and their scans
+     are plain rectangles anyway. Volumes have no colour and no gaps.
+   - A tile with a gap in it takes about 7 ms longer.
+   - The rim isn't scanned glass. It covers up to about 1.5% of the slide's
+     longer side past the scan, and small unscanned holes inside it.
 7. **Encode** as JPEG at quality 85 and send. Browsers keep a tile for a day,
-   so one cached before step 6 was added (2026-12-21) can stay black until
-   then, or a hard refresh.
+   so one cached before the rim was added (2026-12-22) can stay as it was
+   until then, or a hard refresh.
 
 `TileGroup{n}` in the URL is Zoomify's way of splitting static tiles into
 folders of 256. The tiler makes tiles on the fly, so it accepts any `n` and

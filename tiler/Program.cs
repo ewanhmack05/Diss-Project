@@ -113,7 +113,8 @@ static IResult Tile(SlideCatalog catalog, HttpContext http, string id, int? slic
             new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None))
         : null;
     var tileBitmap = resizedBitmap ?? sourceBitmap;
-    SlideBackground.FillBehind(tileBitmap, info.BackgroundColour);
+    // Whatever's still transparent after this comes out black, JPEG has no transparency.
+    catalog.GetScanEdge(id)?.DrawBehind(tileBitmap, request.X0, request.Y0, Math.Pow(2, info.Levels - 1 - z));
 
     using var image = SKImage.FromBitmap(tileBitmap);
     using var data = image.Encode(SKEncodedImageFormat.Jpeg, 85);
