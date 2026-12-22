@@ -1,9 +1,8 @@
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useDrawContext } from "../../../context/DrawContext";
-import { useAnnotationGroupContext } from "../../../context/AnnotationGroupContext";
 import { useCellCountDrawContext } from "../../../context/CellCountDrawContext";
 import { ShapeOrder, ShapeTools, LineThicknessOptions, type LineStyleName } from "../Tools";
-import { findGroup } from "../groupNamed";
+import GroupField from "./GroupField";
 import ColourPicker from "../../colour-picker/ColourPicker";
 import { LinePreview, ShapeGlyph } from "../ShapeGlyph";
 import { usePanelLayout } from "../../panel/PanelContext";
@@ -38,9 +37,6 @@ function FoldSection({ title, summary, open, onFold, children }: { title: string
 function FreeFormToolPicker() {
 	const { activeTool, setActiveTool, colour, setColour, lineThickness, setLineThickness, lineStyle, setLineStyle, quickDraw, setQuickDraw } =
 		useDrawContext();
-	const { groups } = useAnnotationGroupContext();
-	const groupListId = useId();
-	const newGroup = quickDraw.group.trim() !== "" && !findGroup(groups, quickDraw.group);
 	// A map click can only mean one thing at a time - see MapNode's separate
 	// Draw interaction and cell-count click listener, neither aware of the
 	// other. Rather than let both fire, shape tools are unavailable while a
@@ -136,24 +132,11 @@ function FreeFormToolPicker() {
 									onChange={(e) => setQuickDraw({ ...quickDraw, label: e.target.value })}
 								/>
 							</label>
-							<label className="an-field">
-								Group
-								<input
-									type="text"
-									className="pn-field"
-									list={groupListId}
-									value={quickDraw.group}
-									maxLength={64}
-									placeholder="Optional"
-									onChange={(e) => setQuickDraw({ ...quickDraw, group: e.target.value })}
-								/>
-								<datalist id={groupListId}>
-									{groups.map((group) => (
-										<option key={group.id} value={group.name} />
-									))}
-								</datalist>
-								{newGroup && <span className="pn-note">A new group, made with the next shape.</span>}
-							</label>
+							<GroupField
+								value={quickDraw.group}
+								onChange={(group) => setQuickDraw({ ...quickDraw, group })}
+								newNote="A new group, made with the next shape."
+							/>
 							<label className="an-field">
 								Notes
 								<textarea

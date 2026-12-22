@@ -554,7 +554,7 @@ sequenceDiagram
   M->>D: pending = { feature, shape, … }
   D->>F: name form opens
   Note over M: shape can be dragged (Translate)<br/>others see it waiting
-  U->>F: label, colour, Save
+  U->>F: label, group, colour, Save
   F->>A: addAnnotation(…)
   A-->>A: add locally, send op, POST
 ```
@@ -572,14 +572,16 @@ sequenceDiagram
   It's round the ruler, the box and lasso, and moving an unnamed shape too.
   A mouse still clicks twice for a two-point shape, or drags with Shift.
 - **The arrowhead follows the sketch** while drawing, not just when done.
-- **Naming.** Finishing opens a label and colour form. While it's open the
-  shape can be dragged to move it before saving.
+- **Naming.** Finishing opens a form for its label, notes, group and colour.
+  While it's open the shape can be dragged to move it before saving.
 - **Quick draw** skips the form - every shape drawn while it's on saves
-  straight away with a set label, notes and group. The group box suggests the
-  ones there are; a name that isn't one yet is made with the next shape
+  straight away with a set label, notes and group. On a volume they go on the
+  slice they're drawn on.
+- **The group box**, on both, suggests the ones there are; a name that isn't one
+  yet is made when the shape saves
   ([groupNamed.ts](../../image-viewer/src/components/annotation/groupNamed.ts)),
   once, however fast they're drawn. If it can't be made the shape still saves,
-  in no group. On a volume they go on the slice they're drawn on.
+  in no group.
 - **Drawing is paused** while the Annotations panel is closed, while a shape
   waits to be named, and while you're counting cells, so one click only
   ever means one thing.
