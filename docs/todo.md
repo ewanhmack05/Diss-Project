@@ -23,6 +23,11 @@ afternoon, medium a few days, large a week or more.
   there. An Account tab with who you are, Switch user and Sign out (out of
   Collaboration), and a Wheel tab with the shortcut wheel's settings (out
   of Collaboration's Wheel tab)
+- **Documentation page** - every `.md` file in the repo on one page of its own,
+  with grouped contents, search and previous/next, from **Documentation** in the
+  user panel. Guests can open it too. It's separate from the viewer, so the
+  viewer loads no slower. See
+  [image-viewer/README.md](../image-viewer/README.md#documentation-page)
 - **Shortcut wheel** - right-click the slide for a ring of 8 shortcuts,
   like a game's emote wheel: a shape tool or a panel in each slot, empty
   allowed. Hold and let go, or click then click. Keyboard and screen

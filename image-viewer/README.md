@@ -122,6 +122,8 @@ any edge of the screen - two panels on the same edge split it evenly.
     laid out, saved like the wheel's slots (`src/context/ChoicePreference.tsx`)
   - **Wheel** - what each of the shortcut wheel's 8 slots does
     (`src/components/user-panel/`)
+  - **Documentation**, at the bottom of **Account**, opens the
+    [documentation page](#documentation-page) in a new tab, for guests too
 - **Shortcut wheel** - right-click the slide for a ring of 8 shortcuts
   round the pointer: a shape tool, or a panel to open. Hold and let go on
   one, or click and then click one; Escape or a click off it closes it.
@@ -280,10 +282,41 @@ is a private, unpublished package, so it's vendored as a prebuilt tarball at
   To update it: pull the latest ColorPicker source, `npm run build && npm pack`
   there, replace the tarball in `vendor/`, then `npm install` here again.
 
+## Documentation page
+
+`docs.html` shows every `.md` file in the repo as one site: grouped contents
+and search on the left, the page on the right. It opens from the **User**
+panel (the `docsUrl` prop - leave it out and there's no link), or straight
+from `/docs.html`, and needs no sign-in or running services.
+
+- It's a second page in `vite.config.ts` rather than a screen in the viewer,
+  so opening the viewer loads none of it, and reading it doesn't leave the
+  session you're in
+- The files are read where they are (`src/docs/files.ts`), so there are no
+  copies. `docs.test.ts` fails if git has an `.md` file the page doesn't.
+  `CLAUDE.md` is left out - it's working instructions
+- Groups and their order are in `src/docs/contents.ts`. A new file in
+  `docs/` shows under **More** until it's put in one
+- Links between files go to that page and heading, and the tests fail on one
+  that goes nowhere. Links to source files go to GitHub's default branch, so
+  a file that isn't merged yet is a 404 there
+- An address is `docs.html#docs/guests.md/not-done` - the file, then the
+  heading, with the same ids GitHub uses
+- Theme is the one last used in the viewer in this browser, dark if there
+  hasn't been one
+
+Markdown is [markdown-it](https://github.com/markdown-it/markdown-it), picked
+because it leaves raw HTML off and refuses `javascript:` links by default, so
+there's nothing to sanitise. HTML in an `.md` file shows as text. Diagrams are
+[Mermaid](https://mermaid.js.org/), which is what GitHub draws them with. It's
+big, so it only loads on a page that has one.
+
 ## Layout
 
 ```
+docs.html                 the documentation page's own entry
 src/
+  docs/                   the documentation page - contents, links, search
   index.tsx               entry point - slide id, backend paths, enabled tools
   App.tsx                 composes the providers + map, panels, toolbar
   newId.ts                v4 ids that still work over plain http (LAN, VPN)

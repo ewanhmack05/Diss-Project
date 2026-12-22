@@ -125,6 +125,8 @@ interface AppProps {
 	realtimeHubUrl?: string;
 	// Optional too - without it the Messages tab says it can't reach it.
 	messagingUrl?: string;
+	// The documentation page (docs.html) - without it the user panel has no link to it.
+	docsUrl?: string;
 	// Keycloak - everything needs a signed-in user, or a guest from an invite
 	// link (see AuthContext and docs/guests.md).
 	auth: AuthOptions;
@@ -132,7 +134,7 @@ interface AppProps {
 	on?: (event: string, payload: unknown) => void;
 }
 
-function App({ source, tilerServiceUrl, annotationStoreUrl, realtimeHubUrl, messagingUrl, auth, options, on }: AppProps) {
+function App({ source, tilerServiceUrl, annotationStoreUrl, realtimeHubUrl, messagingUrl, docsUrl, auth, options, on }: AppProps) {
 	return (
 		<ToastContextProvider>
 			<DialogContextProvider>
@@ -174,6 +176,7 @@ function App({ source, tilerServiceUrl, annotationStoreUrl, realtimeHubUrl, mess
 																																		fontSize={options?.fontSize}
 																																		tools={options?.tools}
 																																		storeUrl={annotationStoreUrl}
+																																		docsUrl={docsUrl}
 																																	/>
 																																</MessagesViewContextProvider>
 																															</GalleryViewContextProvider>
@@ -237,9 +240,10 @@ interface ViewerShellProps {
 	fontSize?: string;
 	tools?: ToolName[];
 	storeUrl: string;
+	docsUrl?: string;
 }
 
-function ViewerShell({ fontSize, tools, storeUrl }: ViewerShellProps) {
+function ViewerShell({ fontSize, tools, storeUrl, docsUrl }: ViewerShellProps) {
 	const galleryStrip = useGalleryViewContext().view === "filmstrip";
 	const { activeTools, toggleTool, raised } = useToolbarContext();
 	useClearPickedOnLeave();
@@ -287,7 +291,7 @@ function ViewerShell({ fontSize, tools, storeUrl }: ViewerShellProps) {
 			tool: "gallery",
 			content: <GalleryPanel storeUrl={storeUrl} dockedSide={sideOfPanel(dockAssignments, "gallery-panel")} />,
 		},
-		{ id: "user-panel", title: "User", tool: "user", content: <UserPanel /> },
+		{ id: "user-panel", title: "User", tool: "user", content: <UserPanel docsUrl={docsUrl} /> },
 	];
 
 	// Docked, it's the whole edge that comes forward.

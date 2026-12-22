@@ -1,0 +1,368 @@
+@import "../components/panel/panel.css";
+
+.docs {
+	display: grid;
+	grid-template-columns: 20rem minmax(0, 1fr);
+	height: 100dvh;
+	font-size: 15px;
+	line-height: 1.6;
+	color: var(--panel-text);
+	background: var(--panel-bg);
+}
+
+.docs a {
+	color: var(--panel-accent);
+}
+
+.docs :focus-visible {
+	outline: 2px solid var(--panel-accent);
+	outline-offset: 2px;
+}
+
+.docs ul,
+.docs ol {
+	margin: 0;
+}
+
+.docs-bar {
+	display: none;
+}
+
+/* Sidebar */
+.docs-side {
+	padding: 1rem 0 2rem;
+	overflow-y: auto;
+	font-size: 14px;
+	background: var(--panel-raised);
+	border-right: 1px solid var(--panel-line);
+}
+
+.docs .docs-home {
+	display: flex;
+	align-items: center;
+	gap: 0.6em;
+	padding: 0 1rem;
+	font-size: 17px;
+	font-weight: 600;
+	color: var(--panel-text);
+	text-decoration: none;
+}
+
+.docs-search {
+	padding: 1rem;
+}
+
+.docs-search input {
+	width: 100%;
+	height: 2.5em;
+	padding: 0 0.8em;
+	font: inherit;
+	color: var(--panel-text);
+	background: var(--panel-bg);
+	border: 1px solid var(--panel-line);
+	border-radius: 0.5em;
+}
+
+.docs-search input::placeholder {
+	color: var(--panel-text-3);
+	opacity: 1;
+}
+
+.docs-side ul {
+	padding: 0;
+	list-style: none;
+}
+
+.docs-side summary {
+	padding: 0.45em 1rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.docs-side li a {
+	display: block;
+	padding: 0.35em 1rem 0.35em 2rem;
+	color: var(--panel-text-2);
+	overflow-wrap: anywhere;
+	text-decoration: none;
+}
+
+.docs-side summary:hover,
+.docs-side li a:hover {
+	color: var(--panel-text);
+	background: var(--panel-hover);
+}
+
+.docs-side :focus-visible {
+	outline-offset: -2px;
+}
+
+.docs-side li a[aria-current] {
+	font-weight: 600;
+	color: var(--panel-accent);
+	background: var(--panel-accent-soft);
+	box-shadow: inset 3px 0 var(--panel-accent);
+}
+
+.docs-side .docs-headings a {
+	padding-left: 3rem;
+	font-size: 13px;
+}
+
+.docs-hits-count {
+	margin: 0;
+	padding: 0 1rem 0.5em;
+	color: var(--panel-text-3);
+}
+
+.docs-side .docs-hits a {
+	padding: 0.6em 1rem;
+	border-top: 1px solid var(--panel-line);
+}
+
+.docs-hits span {
+	display: block;
+}
+
+.docs-hit-title {
+	font-weight: 600;
+	color: var(--panel-text);
+}
+
+.docs-hit-page {
+	font-size: 12px;
+	color: var(--panel-accent);
+}
+
+.docs-hit-text {
+	font-size: 13px;
+	line-height: 1.45;
+}
+
+.docs mark {
+	color: inherit;
+	font-weight: 600;
+	background: var(--panel-accent-soft);
+}
+
+/* The page. Anchoring off because DocsPage puts the scroll right itself. */
+.docs-main {
+	overflow-y: auto;
+	overflow-anchor: none;
+}
+
+.docs .docs-main:focus {
+	outline: none;
+}
+
+.docs-column {
+	max-width: 56rem;
+	margin: 0 auto;
+	padding: 1.5rem 2.5rem 4rem;
+}
+
+.docs-top {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 0.3em 1em;
+	padding-bottom: 0.9rem;
+	margin-bottom: 1.5rem;
+	font-size: 14px;
+	color: var(--panel-text-2);
+	border-bottom: 1px solid var(--panel-line);
+}
+
+.docs-top ol {
+	display: flex;
+	flex-wrap: wrap;
+	padding: 0;
+	list-style: none;
+}
+
+.docs-top li + li::before {
+	padding: 0 0.5em;
+	color: var(--panel-text-3);
+	content: "/";
+}
+
+.docs-article {
+	overflow-wrap: break-word;
+}
+
+.docs-article :is(h1, h2, h3, h4, h5, h6) {
+	margin: 1.8em 0 0.6em;
+	line-height: 1.25;
+	scroll-margin-top: 1rem;
+}
+
+.docs-article > :first-child {
+	margin-top: 0;
+}
+
+.docs-article h1 {
+	font-size: 2em;
+}
+
+.docs-article h2 {
+	padding-bottom: 0.3em;
+	font-size: 1.5em;
+	border-bottom: 1px solid var(--panel-line);
+}
+
+.docs-article h3 {
+	font-size: 1.2em;
+}
+
+.docs-article :is(h4, h5, h6) {
+	font-size: 1em;
+}
+
+.docs-article .docs-permalink {
+	text-decoration: none;
+	opacity: 0;
+}
+
+.docs-article :hover > .docs-permalink,
+.docs-article .docs-permalink:focus-visible {
+	opacity: 1;
+}
+
+/* No hover to show them with. */
+@media (hover: none) {
+	.docs-article .docs-permalink {
+		opacity: 0.6;
+	}
+}
+
+.docs-article li + li,
+.docs-article li > ul {
+	margin-top: 0.3em;
+}
+
+.docs-article img {
+	max-width: 100%;
+	vertical-align: middle;
+}
+
+.docs-article code {
+	padding: 0.1em 0.35em;
+	font-family: Consolas, Menlo, monospace;
+	font-size: 0.88em;
+	background: var(--panel-raised);
+	border: 1px solid var(--panel-line);
+	border-radius: 0.3em;
+}
+
+.docs-article pre {
+	padding: 0.9em 1em;
+	overflow-x: auto;
+	line-height: 1.5;
+	background: var(--panel-raised);
+	border: 1px solid var(--panel-line);
+	border-radius: 0.5em;
+}
+
+.docs-article pre code {
+	padding: 0;
+	background: none;
+	border: 0;
+}
+
+.docs-article blockquote {
+	margin: 1em 0;
+	padding: 0 1em;
+	color: var(--panel-text-2);
+	border-left: 3px solid var(--panel-accent);
+}
+
+.docs-article hr {
+	border: 0;
+	border-top: 1px solid var(--panel-line);
+}
+
+.docs-table {
+	margin: 1em 0;
+	overflow-x: auto;
+}
+
+.docs-table table {
+	border-collapse: collapse;
+}
+
+.docs-table :is(th, td) {
+	min-width: 6em;
+	padding: 0.45em 0.8em;
+	text-align: left;
+	vertical-align: top;
+	overflow-wrap: normal;
+	border: 1px solid var(--panel-line);
+}
+
+.docs-table th {
+	background: var(--panel-raised);
+}
+
+.docs-article .docs-diagram.drawn {
+	text-align: center;
+	background: none;
+}
+
+.docs-turn {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75em;
+	margin-top: 3rem;
+	padding-top: 1.5rem;
+	border-top: 1px solid var(--panel-line);
+}
+
+.docs .docs-turn a {
+	color: var(--panel-text);
+	text-decoration: none;
+}
+
+.docs-turn-next {
+	margin-left: auto;
+}
+
+/* Narrow: the contents and the article take turns. */
+@media (max-width: 800px) {
+	.docs {
+		grid-template-rows: auto minmax(0, 1fr);
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.docs-bar {
+		display: flex;
+		align-items: center;
+		gap: 0.75em;
+		padding: 0.5rem 1rem;
+		background: var(--panel-raised);
+		border-bottom: 1px solid var(--panel-line);
+	}
+
+	.docs-bar-title {
+		overflow: hidden;
+		font-weight: 600;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.docs:not([data-menu]) .docs-side,
+	.docs[data-menu] .docs-main {
+		display: none;
+	}
+
+	.docs-side {
+		border-right: 0;
+	}
+
+	.docs-side li a {
+		padding-block: 0.6em;
+	}
+
+	.docs-column {
+		padding: 1rem 1rem 3rem;
+	}
+}

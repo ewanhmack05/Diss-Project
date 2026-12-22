@@ -18,6 +18,8 @@
 		"@dnd-kit/utilities": "^3.2.2",
 		"@microsoft/signalr": "^10.0.11",
 		"earcut": "^3.2.4",
+		"markdown-it": "^15.2.0",
+		"mermaid": "^13.0.0",
 		"obscenity": "^0.4.6",
 		"oidc-client-ts": "^3.5.0",
 		"ol": "^10.10.0",

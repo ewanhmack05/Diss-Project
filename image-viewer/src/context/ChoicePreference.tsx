@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useAuthContext } from "./AuthContext";
 import { useEmitEvent } from "./EventContext";
 import { createSaver, loadPreference, savePreference } from "../preferences";
-import { afterLoad, readSavedChoice, writeSavedChoice, type ChoiceSpec } from "../choicePreference";
+import { afterLoad, browserStorage, readSavedChoice, writeSavedChoice, type ChoiceSpec } from "../choicePreference";
 import { GALLERY_VIEW, type GalleryView } from "../components/gallery/galleryView";
 import { MESSAGES_VIEW, type MessagesView } from "../components/messages/messagesView";
 import { THEME, type ThemeChoice } from "../components/theme/theme";
@@ -10,16 +10,6 @@ import { THEME, type ThemeChoice } from "../components/theme/theme";
 interface ChoiceContextValue<T extends string> {
 	view: T;
 	setView: (view: T) => void;
-}
-
-// A guest's goes in the tab only - their id is new each time, so a copy kept
-// for good would never be read again.
-function browserStorage(guest: boolean): Storage | undefined {
-	try {
-		return guest ? sessionStorage : localStorage;
-	} catch {
-		return undefined;
-	}
 }
 
 // A setting from the user panel's Preferences that's one of a few words.

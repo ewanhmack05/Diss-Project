@@ -24,6 +24,7 @@ createRoot(document.getElementById("root")!).render(
 			annotationStoreUrl={env.VITE_ANNOTATION_STORE_URL ?? `${backend}/store`}
 			realtimeHubUrl={env.VITE_REALTIME_HUB_URL ?? `${backend}/hub`}
 			messagingUrl={env.VITE_MESSAGING_URL ?? `${backend}/messaging`}
+			docsUrl={`${env.BASE_URL}docs.html`}
 			auth={{ authority: `${env.VITE_KEYCLOAK_URL ?? `${backend}/auth`}/realms/diss`, clientId: "image-viewer" }}
 			options={{
 				fontSize: "11px",

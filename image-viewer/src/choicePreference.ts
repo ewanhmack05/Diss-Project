@@ -17,6 +17,16 @@ interface SavedChoice<T extends string> {
 	unsynced: boolean;
 }
 
+// A guest's goes in the tab only - their id is new each time, so a copy kept
+// for good would never be read again.
+function browserStorage(guest: boolean): Storage | undefined {
+	try {
+		return guest ? sessionStorage : localStorage;
+	} catch {
+		return undefined;
+	}
+}
+
 function asChoice<T extends string>(spec: ChoiceSpec<T>, value: unknown): T | null {
 	return spec.choices.includes(value as T) ? (value as T) : null;
 }
@@ -59,5 +69,5 @@ function afterLoad<T extends string>(
 	return { value: spec.fallback, action: "keep" };
 }
 
-export { afterLoad, asChoice, choiceKey, readSavedChoice, writeSavedChoice };
+export { afterLoad, asChoice, browserStorage, choiceKey, readSavedChoice, writeSavedChoice };
 export type { ChoiceSpec, SavedChoice };

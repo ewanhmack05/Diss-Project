@@ -74,6 +74,7 @@ What each service is for, from the viewer's side:
 src/
   index.tsx          entry - the slide it starts on, service URLs, which tools show
   App.tsx            the provider tree, then the shell: map, panels, docking, toolbar
+  docs/              the documentation page (docs.html) - apart from the viewer, no sign-in
   newId.ts           UUIDs that work over plain http too
   interfaces/        Annotation, CellCount, ImageAdjustment, ImageSource
   context/           21 providers, one per concern (section 3)
