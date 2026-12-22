@@ -56,6 +56,7 @@ public sealed class SlideCatalog : IDisposable
     // Lazy so a slide is read once when GET /slides and the warm-up (see
     // SlideInfoWarmup) ask for it at the same time.
     private readonly ConcurrentDictionary<string, Lazy<SlideInfo>> _infos = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, Lazy<ScanEdge>> _edges = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _skipped = [];
     private readonly Timer _trim;
     private readonly TimeSpan _idleFor;
@@ -205,6 +206,26 @@ public sealed class SlideCatalog : IDisposable
             // Lazy would keep the exception for good. Without it the next ask
             // tries again, as it did before.
             _infos.TryRemove(new KeyValuePair<string, Lazy<SlideInfo>>(id, info));
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// The rim to draw round the slide's scanned area, worked out once and
+    /// kept. Null for a slide that doesn't get one - see ScanEdge.Wanted.
+    /// </summary>
+    public ScanEdge? GetScanEdge(string id)
+    {
+        if (GetInfo(id) is not { } info || !ScanEdge.Wanted(info.BackgroundColour)) return null;
+        var edge = _edges.GetOrAdd(id, _ => new Lazy<ScanEdge>(() => GetPool(id)!.Use(slide => ScanEdge.Read(slide, info.BackgroundColour))));
+        try
+        {
+            return edge.Value;
+        }
+        catch
+        {
+            // The same as GetInfo, so the next ask tries again.
+            _edges.TryRemove(new KeyValuePair<string, Lazy<ScanEdge>>(id, edge));
             throw;
         }
     }

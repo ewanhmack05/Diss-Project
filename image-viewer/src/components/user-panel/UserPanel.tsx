@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAuthContext } from "../../context/AuthContext";
 import { useDialogContext } from "../../context/DialogContext";
-import { useGalleryViewContext, useMessagesViewContext, useThemeContext } from "../../context/ChoicePreference";
+import { useGalleryViewContext, useMessagesViewContext, useSmoothEdgesContext, useThemeContext } from "../../context/ChoicePreference";
 import Icon from "../../icons/Icon";
 import bookSvg from "../../icons/book.svg?raw";
 import keySvg from "../../icons/key.svg?raw";
@@ -225,6 +225,7 @@ function Preferences() {
 	const theme = useThemeContext();
 	const gallery = useGalleryViewContext();
 	const messages = useMessagesViewContext();
+	const smoothEdges = useSmoothEdgesContext();
 	return (
 		<section className="pn-sec user-panel-preferences" aria-labelledby="user-panel-preferences">
 			<h3 id="user-panel-preferences" className="pn-sec-h">
@@ -257,6 +258,15 @@ function Preferences() {
 					{ value: "expanded", label: "Expanded", title: "The list and the chat side by side" },
 				]}
 				onChange={messages.setView}
+			/>
+			<Preference
+				label="Smooth edges"
+				value={smoothEdges.view}
+				options={[
+					{ value: "off", label: "Off", title: "The scan ends in the scanner's own blocks" },
+					{ value: "on", label: "On", title: "Rounds off the blocky edge of the scan" },
+				]}
+				onChange={smoothEdges.setView}
 			/>
 		</section>
 	);

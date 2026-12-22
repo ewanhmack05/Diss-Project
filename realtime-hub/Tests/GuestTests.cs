@@ -512,7 +512,7 @@ public class GuestTests : IClassFixture<HubFactory>
         // Even if annotation-store somehow said editor.
         TestSessionAccess.Changed[guest.GuestId] = SessionRole.Editor;
 
-        await g.InvokeAsync("RefreshRole");
+        await g.InvokeAsync("RefreshRole", guest.Token);
 
         await Task.Delay(200);
         Assert.False(toHost.Task.IsCompleted);
@@ -540,7 +540,7 @@ public class GuestTests : IClassFixture<HubFactory>
             await g.InvokeAsync<DocState>("OpenDoc", "annotation:1", new byte[] { 1 });
             await g.InvokeAsync("UpdateViewport", new Viewport([0, 0], 1, 0, [0, 0, 1, 1]));
             await Assert.ThrowsAsync<HubException>(() => g.InvokeAsync<StampedOp>("SendAnnotationOp", CreateOp()));
-            await g.InvokeAsync("RefreshRole");
+            await g.InvokeAsync("RefreshRole", guest.Token);
         }
 
         // Dropping is logged once the hub notices the socket closed.

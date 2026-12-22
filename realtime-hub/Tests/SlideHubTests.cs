@@ -23,11 +23,11 @@ public class SlideHubTests : IClassFixture<HubFactory>
     }
 
     // Signed in as userId (see TestAuthHandler), with display name "User {userId}".
-    private async Task<HubConnection> ConnectAsync(string userId)
+    private async Task<HubConnection> ConnectAsync(string userId, string accessToken = "")
     {
         var server = _factory.Server;
         var connection = new HubConnectionBuilder()
-            .WithUrl(new Uri(server.BaseAddress, $"/hubs/slides?test-user={userId}"), options =>
+            .WithUrl(new Uri(server.BaseAddress, $"/hubs/slides?test-user={userId}&access_token={accessToken}"), options =>
             {
                 options.Transports = HttpTransportType.WebSockets;
                 options.SkipNegotiation = true;
@@ -318,7 +318,7 @@ public class SlideHubTests : IClassFixture<HubFactory>
         var toHost = Listen<Participant>(host, nameof(ISlideClient.ParticipantUpdated));
         var toOthers = Listen<Participant>(c, nameof(ISlideClient.ParticipantUpdated));
         TestSessionAccess.Changed[userId] = SessionRole.Viewer;
-        await b.InvokeAsync("RefreshRole");
+        await b.InvokeAsync("RefreshRole", "token");
 
         Assert.False((await toThem.Task.WaitAsync(Timeout)).CanEdit);
         Assert.False((await toHost.Task.WaitAsync(Timeout)).CanEdit);
@@ -327,6 +327,27 @@ public class SlideHubTests : IClassFixture<HubFactory>
         var after = await changed.Task.WaitAsync(Timeout);
         Assert.True(after is null || after.Counters.All(c => c.ConnectionId != bId));
         await Assert.ThrowsAsync<HubException>(() => StartComparison(b));
+    }
+
+    // A connection outlives the token it was opened with, which only lasts 15 minutes.
+    [Fact]
+    public async Task MadeAnEditor_AfterTheirFirstTokenRanOut_CanEdit()
+    {
+        var slide = NewRoom();
+        var userId = $"viewer-{Guid.NewGuid():N}";
+        var firstToken = $"first-{userId}";
+        await using var a = await ConnectAsync("a");
+        await using var b = await ConnectAsync(userId, firstToken);
+        await Join(a, slide);
+        Assert.False((await Join(b, slide)).Me.CanEdit);
+        TestSessionAccess.RunOut[firstToken] = true;
+        TestSessionAccess.Changed[userId] = SessionRole.Editor;
+
+        var heard = Listen<StampedOp>(a, nameof(ISlideClient.AnnotationOp));
+        await b.InvokeAsync("RefreshRole", "second");
+        await b.InvokeAsync<StampedOp>("SendAnnotationOp", CreateOp());
+
+        Assert.Equal(userId, (await heard.Task.WaitAsync(Timeout)).UserId);
     }
 
     [Fact]

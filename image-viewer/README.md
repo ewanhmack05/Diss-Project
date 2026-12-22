@@ -118,8 +118,9 @@ any edge of the screen - two panels on the same edge split it evenly.
   **Wheel** tabs
   - **Account** - who you're signed in as, **Switch user** and **Sign out**
     (**Sign in** and **Leave** for a guest). **Preferences** has the theme
-    (dark, light or the computer's), and how the gallery and Messages are
-    laid out, saved like the wheel's slots (`src/context/ChoicePreference.tsx`)
+    (dark, light or the computer's), how the gallery and Messages are laid
+    out, and whether the scan's blocky edge is smoothed (off by default),
+    saved like the wheel's slots (`src/context/ChoicePreference.tsx`)
   - **Wheel** - what each of the shortcut wheel's 8 slots does
     (`src/components/user-panel/`)
   - **Documentation**, at the bottom of **Account**, opens the

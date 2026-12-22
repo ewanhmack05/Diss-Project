@@ -249,16 +249,20 @@ describe("remoteRulerFeatures", () => {
 describe("remoteCellCountFeatures", () => {
 	const roi = geoJsonToFeature(
 		JSON.stringify({
-			type: "Polygon",
-			coordinates: [
-				[
-					[0, 0],
-					[10, 0],
-					[10, 10],
-					[0, 10],
-					[0, 0],
+			type: "Feature",
+			properties: { colour: "#168304" },
+			geometry: {
+				type: "Polygon",
+				coordinates: [
+					[
+						[0, 0],
+						[10, 0],
+						[10, 10],
+						[0, 10],
+						[0, 0],
+					],
 				],
-			],
+			},
 		}),
 	);
 
@@ -286,6 +290,7 @@ describe("remoteCellCountFeatures", () => {
 		expect(features.map((f) => f.get("kind"))).toEqual(["dot", "dot", "roi"]);
 		expect(features[0].get("colour")).toBe("#ff0000");
 		expect(features[0].get("dotSize")).toBe(5);
+		expect((remoteCellCountStyle(features[2]) as Style[])[0].getStroke()?.getColor()).toBe("#168304");
 		const label = (remoteCellCountStyle(features[2]) as Style[])[1].getText()?.getText();
 		expect(label).toBe("Carol · 7");
 	});

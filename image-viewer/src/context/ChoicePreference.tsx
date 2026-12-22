@@ -5,6 +5,7 @@ import { createSaver, loadPreference, savePreference } from "../preferences";
 import { afterLoad, browserStorage, readSavedChoice, writeSavedChoice, type ChoiceSpec } from "../choicePreference";
 import { GALLERY_VIEW, type GalleryView } from "../components/gallery/galleryView";
 import { MESSAGES_VIEW, type MessagesView } from "../components/messages/messagesView";
+import { SMOOTH_EDGES, type SmoothEdges } from "../components/open-layers/smoothEdges";
 import { THEME, type ThemeChoice } from "../components/theme/theme";
 
 interface ChoiceContextValue<T extends string> {
@@ -113,6 +114,7 @@ function createChoicePreference<T extends string>(spec: ChoiceSpec<T>) {
 const galleryView = createChoicePreference<GalleryView>(GALLERY_VIEW);
 const messagesView = createChoicePreference<MessagesView>(MESSAGES_VIEW);
 const theme = createChoicePreference<ThemeChoice>(THEME);
+const smoothEdges = createChoicePreference<SmoothEdges>(SMOOTH_EDGES);
 
 const GalleryViewContextProvider = galleryView.Provider;
 const useGalleryViewContext = galleryView.useChoice;
@@ -120,12 +122,16 @@ const MessagesViewContextProvider = messagesView.Provider;
 const useMessagesViewContext = messagesView.useChoice;
 const ThemeContextProvider = theme.Provider;
 const useThemeContext = theme.useChoice;
+const SmoothEdgesContextProvider = smoothEdges.Provider;
+const useSmoothEdgesContext = smoothEdges.useChoice;
 
 export {
 	GalleryViewContextProvider,
 	MessagesViewContextProvider,
+	SmoothEdgesContextProvider,
 	ThemeContextProvider,
 	useGalleryViewContext,
 	useMessagesViewContext,
+	useSmoothEdgesContext,
 	useThemeContext,
 };

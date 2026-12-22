@@ -296,6 +296,8 @@ default; `?slide=<id>` overrides it per-request.
   thumbnail, so a slide file swapped for another under the same id can show
   old tiles for up to a day. Chrome ignores it on an https page whose
   certificate it doesn't trust, which the viewer's self-signed one is.
+  `?smooth=true` rounds off the blocky edge of the scan (see below) - left
+  out, a tile is as it was scanned.
 - `GET /slides/{id}/slice/{slice}/TileGroup{n}/{z}-{x}-{y}.jpg` - the same
   tile from one slice. Every slice is on the same grid, so the same
   `z-x-y` is the same place on each. 404 for a slice that isn't there; a flat
@@ -322,9 +324,9 @@ The frontend caps its own zoom range to the same ladder
 native resolution or out past "whole slide, one tile" - see that file's
 comments for how it's derived per slide.
 
-**Known simplification:** OpenSlide returns pre-multiplied BGRA; tiles are
-encoded straight to JPEG (no alpha channel) without compositing onto a
-background colour first, so fully-transparent regions (e.g. corners outside
-a MIRAX slide's scanned area) render black instead of white. Thumbnails
-don't have this - `Slides/Thumbnail.cs` lays them on the background colour
-first - and tiles could do the same.
+OpenSlide leaves anything outside the scanned area transparent, and JPEG has
+no transparency, so it comes out black. The scanner works in blocks, so the
+scan ends in steps against it. With `?smooth=true`, `Slides/ScanEdge.cs` draws
+a soft, rounded rim in the slide's background colour behind the scan to hide
+them. Slides without a light background colour don't get one. Thumbnails are
+laid on the background colour all over instead.

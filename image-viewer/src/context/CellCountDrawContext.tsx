@@ -21,7 +21,7 @@ interface PendingCellCount {
 	dots: CellCountDot[];
 	dotSize: number;
 	location: CellCountLocation | null;
-	// ROI box as GeoJson, null unless withRoi was on. Read off the actual
+	// ROI box as GeoJson with its colour (see roiBox.ts), null unless withRoi was on. Read off the actual
 	// box feature when counting stops, not recomputed from boxSizeMicrons -
 	// the box can be dragged from where it started.
 	roiGeoJson: string | null;
@@ -37,6 +37,7 @@ interface CellCountDrawContextValue {
 	withAnnotation: boolean;
 	withRoi: boolean;
 	boxSizeMicrons: number;
+	roiColour: string;
 	roiConfirmed: boolean;
 	pending: PendingCellCount | null;
 	// On a z-stack, the slice the count belongs to - where it started, or the
@@ -60,6 +61,7 @@ interface CellCountDrawContextValue {
 	setWithAnnotation: (withAnnotation: boolean) => void;
 	setWithRoi: (withRoi: boolean) => void;
 	setBoxSizeMicrons: (size: number) => void;
+	setRoiColour: (colour: string) => void;
 	setRoiConfirmed: (confirmed: boolean) => void;
 	incrementCount: () => void;
 	decrementCount: () => void;
@@ -102,6 +104,7 @@ function CellCountDrawContextProvider({ children }: { children: ReactNode }) {
 	const [withAnnotation, setWithAnnotation] = useState(true);
 	const [withRoi, setWithRoi] = useState(false);
 	const [boxSizeMicrons, setBoxSizeMicrons] = useState(DEFAULT_BOX_SIZE_MICRONS);
+	const [roiColour, setRoiColour] = useState(DefaultColour);
 	const [roiConfirmed, setRoiConfirmed] = useState(false);
 	const [pending, setPending] = useState<PendingCellCount | null>(null);
 	const [slice, setSlice] = useState<number | null>(null);
@@ -136,6 +139,7 @@ function CellCountDrawContextProvider({ children }: { children: ReactNode }) {
 				withAnnotation,
 				withRoi,
 				boxSizeMicrons,
+				roiColour,
 				roiConfirmed,
 				pending,
 				slice,
@@ -149,6 +153,7 @@ function CellCountDrawContextProvider({ children }: { children: ReactNode }) {
 				setWithAnnotation,
 				setWithRoi,
 				setBoxSizeMicrons,
+				setRoiColour,
 				setRoiConfirmed,
 				incrementCount,
 				decrementCount,

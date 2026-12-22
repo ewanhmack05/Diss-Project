@@ -220,6 +220,62 @@ public class SlideApiTests : IClassFixture<TilerApiFactory>
         ThumbnailTests.AssertNear(fluorescence.GetPixel(0, 0), 128, 128, 128);
     }
 
+    // The first tile of the most zoomed-in tier is all unscanned, 0-0-0 is the whole slide.
+    [SlideTheory]
+    [InlineData("/slides/000/TileGroup0/6-0-0.jpg")]
+    [InlineData("/slides/000/TileGroup0/0-0-0.jpg")]
+    [InlineData("/slides/000/slice/0/TileGroup0/6-0-0.jpg")]
+    [InlineData("/slides/001/TileGroup0/0-0-0.jpg")]
+    [InlineData("/slides/000/TileGroup0/0-0-0.jpg?smooth=true")]
+    public async Task Tiles_are_black_away_from_the_scan(string url)
+    {
+        using var tile = SKBitmap.Decode(await _factory.CreateClient().GetByteArrayAsync(url));
+
+        ThumbnailTests.AssertNear(tile.GetPixel(0, 0), 0, 0, 0);
+    }
+
+    private static int WhitePixels(byte[] jpeg)
+    {
+        using var tile = SKBitmap.Decode(jpeg);
+        return tile.Pixels.Count(pixel => pixel is { Red: > 240, Green: > 240, Blue: > 240 });
+    }
+
+    [SlideFact]
+    public async Task Smooth_adds_a_rim_and_is_off_unless_its_asked_for()
+    {
+        var client = _factory.CreateClient();
+        const string Url = "/slides/003/TileGroup0/0-0-0.jpg";
+
+        var usual = await client.GetByteArrayAsync(Url);
+
+        Assert.Equal(usual, await client.GetByteArrayAsync($"{Url}?smooth=false"));
+        var smooth = await client.GetByteArrayAsync($"{Url}?smooth=true");
+        Assert.True(WhitePixels(smooth) > WhitePixels(usual) * 1.05, $"{WhitePixels(smooth)} white pixels against {WhitePixels(usual)}");
+    }
+
+    [SlideFact]
+    public async Task Smooth_changes_nothing_on_a_grey_backed_slide()
+    {
+        var client = _factory.CreateClient();
+        const string Url = "/slides/001/TileGroup0/0-0-0.jpg";
+
+        Assert.Equal(await client.GetByteArrayAsync(Url), await client.GetByteArrayAsync($"{Url}?smooth=true"));
+    }
+
+    // The scan is rounded off with a rim of the background colour, which is
+    // only there for a light one - 001 and 002 are grey.
+    [SlideFact]
+    public void Only_light_backed_slides_have_a_scan_edge()
+    {
+        var catalog = _factory.Services.GetRequiredService<SlideCatalog>();
+
+        Assert.NotNull(catalog.GetScanEdge("000"));
+        Assert.Same(catalog.GetScanEdge("003"), catalog.GetScanEdge("003"));
+        Assert.Null(catalog.GetScanEdge("001"));
+        Assert.Null(catalog.GetScanEdge("002"));
+        Assert.Null(catalog.GetScanEdge("nope"));
+    }
+
     [SlideFact]
     public async Task Thumbnail_shows_the_tissue()
     {

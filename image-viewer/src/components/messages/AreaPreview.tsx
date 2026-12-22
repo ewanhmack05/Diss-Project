@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
+import { useSmoothEdgesContext } from "../../context/ChoicePreference";
 import { useImageViewerContext } from "../../context/ImageViewerContext";
+import { edgesQuery } from "../open-layers/smoothEdges";
 import { boundsOf, previewScale, previewSize, previewTiles, shapesOf, tileUrl, type SlideInfo } from "./previewTiles";
 import type { ShownArea } from "./sentArea";
 
@@ -34,6 +36,7 @@ interface AreaPreviewProps {
 // it, turned the way it was seen. Tiles that don't arrive just leave a gap.
 function AreaPreview({ area, slideId, label, onOpen }: AreaPreviewProps) {
 	const { source } = useImageViewerContext();
+	const smoothEdges = useSmoothEdgesContext().view === "on";
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const size = previewSize(area.viewport, PIXELS_WIDE);
 
@@ -97,7 +100,7 @@ function AreaPreview({ area, slideId, label, onOpen }: AreaPreviewProps) {
 						drawn.push({ image, left: tile.left, top: tile.top, downsample: tile.downsample });
 						draw();
 					};
-					image.src = tileUrl(source.tilerUrl, slideId, tile);
+					image.src = tileUrl(source.tilerUrl, slideId, tile) + edgesQuery(smoothEdges);
 				}
 			})
 			.catch(() => {});
@@ -106,7 +109,7 @@ function AreaPreview({ area, slideId, label, onOpen }: AreaPreviewProps) {
 		};
 		// size only follows from area, and is a new object each render.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [area, slideId, source.tilerUrl]);
+	}, [area, slideId, source.tilerUrl, smoothEdges]);
 
 	// Always the same element, even when it can't be pressed: swapping it would
 	// make a new canvas, and nothing would draw on that.

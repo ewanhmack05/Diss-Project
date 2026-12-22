@@ -115,6 +115,21 @@ describe("SliceLayers", () => {
 		expect(made).toHaveLength(3);
 	});
 
+	it("reloads what's showing from other addresses, on the same layers", () => {
+		const { tiles, made, onMap } = setUp();
+		tiles.show(null, [null]);
+		const [layer] = onMap();
+
+		tiles.reload((slice) => `smooth/${slice ?? "default"}`);
+		expect(onMap()).toEqual([layer]);
+		expect(layer.source).toBe("smooth/default");
+		expect(tiles.current()).toBe(layer);
+
+		tiles.show(2, [2]);
+		expect(onMap().map((l) => l.source)).toEqual(["smooth/2"]);
+		expect(made).toHaveLength(1);
+	});
+
 	it("disposes every layer, spares too, when the map goes", () => {
 		const { tiles, made, onMap } = setUp();
 		tiles.show(7, [7, 6, 8]);

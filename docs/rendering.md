@@ -99,8 +99,9 @@ One saved count viewed at a time, as the viewer does.
   [Less detail zoomed out](#less-detail-zoomed-out---2026-10-25). Loading by
   extent is still open: the map loads every annotation, though the Saved
   list pages (50 at a time from annotation-store).
-- Dots: build viewed dots in chunks or a worker so View doesn't freeze the
-  page. Done since: the Saved list pages, and gets each count's colour
+- Dots: stop View freezing the page - done since, see
+  [Big counts without the freeze](#big-counts-without-the-freeze---2026-12-22).
+  Also done: the Saved list pages, and gets each count's colour
   and placed-by summary rather than its dots - those load only for the
   count viewed on the map.
 - One count can now hold a million dots (POST /cellcounts takes 80 MiB).
@@ -108,6 +109,36 @@ One saved count viewed at a time, as the viewer does.
   dots), and a new count goes out to the session with all its dots. What
   happens past that - the message dropped, or the sender's connection
   closed - needs trying with a live session.
+
+## Big counts without the freeze - 2026-12-22
+
+Most of the freeze on View was making an OpenLayers feature for every dot and
+putting each in the source, not reading the JSON. Hide paid for it again,
+taking them all out. Now dots share features: up to 2,000 dots get one each,
+and past that they're split into 2,000 runs in the order they were placed,
+with one `MultiPoint` per colour in each (`dotFeatures` in
+[CellCountDots.ts](../image-viewer/src/components/cell-count/CellCountDots.ts)).
+
+Longest single block on the main thread, three goes each, in headless Chrome
+on the dev server, with a made-up count of three colours:
+
+| Dots    | View before          | View after         | Hide before          | Hide after      |
+| ------- | -------------------- | ------------------ | -------------------- | --------------- |
+| 10,000  | 62 / 73 / 197 ms     | 92 / 95 / <50 ms   | 53 / <50 / 103 ms    | 81 / 57 / <50 ms |
+| 100,000 | 1010 / 589 / 850 ms  | 147 / 126 / 78 ms  | 748 / 574 / 684 ms   | 76 / <50 / 53 ms |
+| 450,000 | 4155 / 4480 / 4817 ms | 249 / 276 / 247 ms | 4106 / 3972 / 5015 ms | <50 ms          |
+
+- **10,000 is much the same** - it was never the problem.
+- **One feature per colour for the whole count is quicker still, but wrong.**
+  The last colour drawn covers the others wherever dots overlap, so a count
+  that's a third each colour looked mostly blue. Runs keep the order dots were
+  placed in: 85 of 1.27 million pixels differ from before at 10,000 dots, and
+  1,430 at 100,000.
+- **It's drawn once.** Any change to any count used to draw the viewed one
+  again and move the map back to it.
+- Counts shown by group and counts sent in messages use the same features.
+- What's left is mostly reading the JSON. A worker could take that off the
+  main thread, if counts this big turn up for real.
 
 ## Less detail zoomed out - 2026-10-25
 

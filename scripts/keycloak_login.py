@@ -7,11 +7,11 @@ username and password to the login form, catch the redirect carrying the
 code, and swap the code for tokens. Standard library only.
 """
 import base64
-import os
 import hashlib
 import html
 import http.cookiejar
 import json
+import os
 import re
 import secrets
 import urllib.error

@@ -12,6 +12,7 @@ import { useComparisonContext } from "../../../context/ComparisonContext";
 import { useSharedCountContext } from "../../../context/SharedCountContext";
 import { useCollectionContext } from "../../../context/CollectionContext";
 import { useSliceContext } from "../../../context/SliceContext";
+import ColourPicker from "../../colour-picker/ColourPicker";
 import "./CellCounter.css";
 
 const NO_ONE_TO_COUNT_WITH = "Needs someone else on the slide, and nothing already running";
@@ -19,8 +20,20 @@ const NO_ONE_TO_COUNT_WITH = "Needs someone else on the slide, and nothing alrea
 // Settings before a count - only while idle (see CellCounter). Once Start is
 // pressed, CellCounterDuring takes over for the rest of the session.
 function CellCounterToolPicker() {
-	const { withAnnotation, withRoi, boxSizeMicrons, setCounting, setWithAnnotation, setWithRoi, setBoxSizeMicrons, setRoiConfirmed, resetCount, setSlice } =
-		useCellCountDrawContext();
+	const {
+		withAnnotation,
+		withRoi,
+		boxSizeMicrons,
+		roiColour,
+		setCounting,
+		setWithAnnotation,
+		setWithRoi,
+		setBoxSizeMicrons,
+		setRoiColour,
+		setRoiConfirmed,
+		resetCount,
+		setSlice,
+	} = useCellCountDrawContext();
 	const { volume, current } = useSliceContext();
 	// A map click can't mean both "add a shape vertex" and "tally a cell", so
 	// counting can't start while a shape tool is selected.
@@ -54,16 +67,22 @@ function CellCounterToolPicker() {
 						</button>
 					</div>
 					{withRoi && (
-						<label className="cc-field">
-							Box size
-							<select className="pn-field" value={boxSizeMicrons} onChange={(e) => setBoxSizeMicrons(Number(e.target.value))}>
-								{RoiBoxSizeOptions.map((size) => (
-									<option key={size} value={size}>
-										{size} µm
-									</option>
-								))}
-							</select>
-						</label>
+						<>
+							<label className="cc-field">
+								Box size
+								<select className="pn-field" value={boxSizeMicrons} onChange={(e) => setBoxSizeMicrons(Number(e.target.value))}>
+									{RoiBoxSizeOptions.map((size) => (
+										<option key={size} value={size}>
+											{size} µm
+										</option>
+									))}
+								</select>
+							</label>
+							<div className="cc-field" role="group" aria-label="Box colour">
+								Box colour
+								<ColourPicker value={roiColour} onChange={setRoiColour} />
+							</div>
+						</>
 					)}
 				</CountSection>
 				<CountSection title="Recent" fold>

@@ -1,8 +1,8 @@
 import Feature from "ol/Feature";
 import type { Geometry } from "ol/geom";
-import Point from "ol/geom/Point";
 import Polygon from "ol/geom/Polygon";
-import { parseCellCountDots } from "../cell-count/CellCountDots";
+import { dotFeatures, parseCellCountDots } from "../cell-count/CellCountDots";
+import { roiFromGeoJson } from "../cell-count/roiBox";
 import { geoJsonToFeature } from "../open-layers/GeoJSON";
 import { viewportRing, type Viewport } from "../realtime/realtime";
 import { DefaultColour } from "../annotation/Tools";
@@ -22,8 +22,6 @@ interface ShownArea {
 // How each feature is drawn - see sentAreaStyle and AreaPreview. Annotations have
 // none: they're drawn as annotations are.
 type SentPart = "area" | "region" | "dot";
-
-const REGION_COLOUR = "#00e0ff";
 
 // From someone else's viewer, so these are checked before anything draws with them.
 function safeColour(colour: unknown): string {
@@ -68,10 +66,10 @@ function readRows(payload: unknown): SentRows | null {
 }
 
 // One that can't be read is left out rather than losing the rest.
-function featureFrom(geoJson: string | undefined | null): Feature<Geometry> | null {
+function featureFrom(geoJson: string | undefined | null, read = geoJsonToFeature): Feature<Geometry> | null {
 	if (!geoJson) return null;
 	try {
-		return geoJsonToFeature(geoJson);
+		return read(geoJson);
 	} catch {
 		return null;
 	}
@@ -92,17 +90,14 @@ function featuresOf(rows: SentRows): Feature<Geometry>[] {
 		features.push(feature);
 	}
 	for (const count of rows.cellCounts) {
-		const region = featureFrom(count.regionOfInterest?.geoJson);
+		const region = featureFrom(count.regionOfInterest?.geoJson, roiFromGeoJson);
 		if (region) {
-			region.setProperties({ part: "region" satisfies SentPart, colour: REGION_COLOUR, lineStyle: "dashed", lineThickness: 2 });
+			region.setProperties({ part: "region" satisfies SentPart, lineStyle: "dashed", lineThickness: 2 });
 			features.push(region);
 		}
 		const dotSize = safeNumber(count.dotSize, 1, 20, 6);
-		for (const dot of parseCellCountDots(count.dots)) {
-			if (isNumber(dot.x) && isNumber(dot.y)) {
-				features.push(new Feature({ geometry: new Point([dot.x, dot.y]), part: "dot" satisfies SentPart, colour: safeColour(dot.colour), dotSize }));
-			}
-		}
+		const dots = parseCellCountDots(count.dots).map((dot) => ({ ...dot, colour: safeColour(dot.colour) }));
+		for (const feature of dotFeatures(dots, dotSize, { part: "dot" satisfies SentPart })) features.push(feature);
 	}
 	return features;
 }

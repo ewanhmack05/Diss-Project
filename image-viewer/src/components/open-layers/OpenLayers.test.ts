@@ -15,7 +15,9 @@ import {
 	mapInteractions,
 	magnificationAt,
 	slideGeometry,
+	sliceSources,
 } from "./OpenLayers";
+import type Zoomify from "ol/source/Zoomify";
 import MouseWheelZoom from "ol/interaction/MouseWheelZoom";
 import DragPan from "ol/interaction/DragPan";
 import KeyboardPan from "ol/interaction/KeyboardPan";
@@ -270,6 +272,28 @@ describe("overview following the main view", () => {
 		const before = overview.getCenter();
 		followMainView(overview, main, undefined);
 		expect(overview.getCenter()).toEqual(before);
+	});
+});
+
+describe("sliceSources", () => {
+	// OpenLayers makes one for every Zoomify source, and node hasn't got it.
+	beforeAll(() => vi.stubGlobal("Image", EventTarget));
+	afterAll(() => vi.unstubAllGlobals());
+
+	const size = { width: 7436, height: 15494 };
+	const address = (slice: number | null, smoothEdges?: boolean) => {
+		const sources = sliceSources({ baseUrl: "/tiler/slides/000/", tileSize: 256, smoothEdges }, slideGeometry(size, 256, 20), size);
+		const source = sources(slice) as unknown as Zoomify;
+		return source.getTileUrlFunction()([3, 1, 2], 1, source.getProjection()!);
+	};
+
+	it("asks for smooth edges only when they're on", () => {
+		expect(address(null)).toBe("/tiler/slides/000/TileGroup0/3-1-2.jpg");
+		expect(address(null, true)).toBe("/tiler/slides/000/TileGroup0/3-1-2.jpg?smooth=true");
+	});
+
+	it("leaves a volume's slices as they are", () => {
+		expect(address(4, true)).toBe("/tiler/slides/000/slice/4/TileGroup0/3-1-2.jpg");
 	});
 });
 
