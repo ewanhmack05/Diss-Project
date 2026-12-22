@@ -113,6 +113,7 @@ static IResult Tile(SlideCatalog catalog, HttpContext http, string id, int? slic
             new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None))
         : null;
     var tileBitmap = resizedBitmap ?? sourceBitmap;
+    SlideBackground.FillBehind(tileBitmap, info.BackgroundColour);
 
     using var image = SKImage.FromBitmap(tileBitmap);
     using var data = image.Encode(SKEncodedImageFormat.Jpeg, 85);

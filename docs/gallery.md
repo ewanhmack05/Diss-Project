@@ -48,12 +48,12 @@ tiler cuts it (`GET /slides/{id}/thumbnail.jpg?width=192&square=true`), so
 it's read at the size it's shown. One that doesn't load is asked for again
 after 1s and 4s (`&try=1`, `&try=2`, so the browser doesn't hand back the
 failure), and only then falls back to the one tile that's the whole slide,
-cropped to the same square. For a MIRAX slide that tile is mostly black -
-nothing's scanned round the tissue - and falling back on the first failure
-left black squares in the strip whenever the tiler was busy or restarting,
-until the page was reloaded. Checked by stopping the tiler while a page of
-cards loaded and starting it again: every first try and `try=1` got a 502,
-every `try=2` loaded, none fell back.
+cropped to the same square. For a MIRAX slide that tile is mostly background -
+nothing's scanned round the tissue - and it was black when this was built, so
+falling back on the first failure left black squares in the strip whenever
+the tiler was busy or restarting, until the page was reloaded. Checked by
+stopping the tiler while a page of cards loaded and starting it again: every
+first try and `try=1` got a 502, every `try=2` loaded, none fell back.
 
 Right-click a slide to open it, add or take off a tag, select it, or copy a
 link to it (`?slide=`, without any invite in the address now). Selecting is

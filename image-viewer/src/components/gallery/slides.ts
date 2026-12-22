@@ -189,9 +189,9 @@ function thumbnailUrl(tilerUrl: string, slideId: string, attempt = 0): string {
 
 // A thumbnail that doesn't load is tried again, this long after each
 // failure, before falling back to the whole-slide tile. A tiler that's busy
-// or restarting fails some, and a MIRAX slide's fallback is mostly black -
+// or restarting fails some, and a MIRAX slide's fallback is mostly background -
 // nothing's scanned round the tissue - so giving up after one failure left
-// black squares in the strip until the page was reloaded.
+// near empty squares in the strip until the page was reloaded.
 const THUMBNAIL_RETRY_MS = [1000, 4000];
 
 // How long to wait before trying again after this many failures, or null to

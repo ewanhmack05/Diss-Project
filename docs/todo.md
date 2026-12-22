@@ -7,6 +7,10 @@ afternoon, medium a few days, large a week or more.
 
 ## Done
 
+- **No more black round the scan** - tiles fill in the slide's background colour
+  where nothing was scanned, the same as thumbnails. A browser can show an old
+  black tile for up to a day, or until a hard refresh. See
+  [tiler.md](breakdown/tiler.md#5-serving-one-tile)
 - **The Saved lists show every group**, annotations and cell counts - folded, with its full count and 50
   a page of its own, so an older group isn't cut short or pages away. See
   [image-viewer.md](breakdown/image-viewer.md#11-the-saved-lists)
@@ -626,7 +630,6 @@ the write up, from the [viewer](breakdown/image-viewer.md#16-known-gaps),
 
 - **Viewing a big count freezes the page** while its dots are read
 - **The map loads every annotation** in a collection, not just what's in view
-- **Transparent corners are black on tiles**
 - **The tiler has no sign in** - fine for public slides only
 - **No component tests** in the viewer
 

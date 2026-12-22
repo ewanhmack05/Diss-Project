@@ -322,9 +322,9 @@ The frontend caps its own zoom range to the same ladder
 native resolution or out past "whole slide, one tile" - see that file's
 comments for how it's derived per slide.
 
-**Known simplification:** OpenSlide returns pre-multiplied BGRA; tiles are
-encoded straight to JPEG (no alpha channel) without compositing onto a
-background colour first, so fully-transparent regions (e.g. corners outside
-a MIRAX slide's scanned area) render black instead of white. Thumbnails
-don't have this - `Slides/Thumbnail.cs` lays them on the background colour
-first - and tiles could do the same.
+OpenSlide leaves anything outside the scanned area transparent, and JPEG has
+no transparency, so it would come out black. `Slides/SlideBackground.cs` fills
+in the slide's background colour behind it (white if it has none) before the
+tile is encoded, the same colour thumbnails are laid on. Browsers keep a tile
+for a day, so ones cached before this was added can stay black until then, or
+a hard refresh.

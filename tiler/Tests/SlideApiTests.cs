@@ -220,6 +220,19 @@ public class SlideApiTests : IClassFixture<TilerApiFactory>
         ThumbnailTests.AssertNear(fluorescence.GetPixel(0, 0), 128, 128, 128);
     }
 
+    // The first tile of the most zoomed-in tier is all unscanned, 0-0-0 is the whole slide.
+    [SlideTheory]
+    [InlineData("/slides/000/TileGroup0/6-0-0.jpg", 255)]
+    [InlineData("/slides/000/TileGroup0/0-0-0.jpg", 255)]
+    [InlineData("/slides/000/slice/0/TileGroup0/6-0-0.jpg", 255)]
+    [InlineData("/slides/001/TileGroup0/0-0-0.jpg", 128)]
+    public async Task Tile_corners_are_the_background_colour_not_black(string url, byte grey)
+    {
+        using var tile = SKBitmap.Decode(await _factory.CreateClient().GetByteArrayAsync(url));
+
+        ThumbnailTests.AssertNear(tile.GetPixel(0, 0), grey, grey, grey);
+    }
+
     [SlideFact]
     public async Task Thumbnail_shows_the_tissue()
     {
