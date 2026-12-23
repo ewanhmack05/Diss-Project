@@ -37,17 +37,17 @@ public class UserPresetsMigrationTests : IAsyncLifetime
     {
         var (first, second, deleted, session) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         await MigrateToAsync("20261223112551_SessionHostSeesViewed");
-        await _db!.Database.ExecuteSqlRawAsync($"""
+        await _db!.Database.ExecuteSqlAsync($"""
             INSERT INTO "Collections" ("CollectionId", "CollectionName", "Created", "Kind", "MaxEditors", "EditPolicy", "Shared", "HostSeesViewed", "SlideId", "UserId", "Deleted")
-            VALUES ('{first}', 'c', '2026-01-01Z', 'Personal', 6, 'LastWriteWins', false, false, '000', 'alice', NULL),
-                   ('{second}', 'c', '2026-01-02Z', 'Personal', 6, 'LastWriteWins', false, false, '003', 'alice', NULL),
-                   ('{deleted}', 'c', '2025-01-01Z', 'Personal', 6, 'LastWriteWins', false, false, '004', 'alice', now()),
-                   ('{session}', 's', '2026-01-03Z', 'Session', 6, 'LastWriteWins', false, false, '000', 'bob', NULL);
+            VALUES ({first}, 'c', '2026-01-01Z', 'Personal', 6, 'LastWriteWins', false, false, '000', 'alice', NULL),
+                   ({second}, 'c', '2026-01-02Z', 'Personal', 6, 'LastWriteWins', false, false, '003', 'alice', NULL),
+                   ({deleted}, 'c', '2025-01-01Z', 'Personal', 6, 'LastWriteWins', false, false, '004', 'alice', now()),
+                   ({session}, 's', '2026-01-03Z', 'Session', 6, 'LastWriteWins', false, false, '000', 'bob', NULL);
             INSERT INTO "ImageAdjustments" ("ImageAdjustmentId", "AdjustmentName", "Adjustments", "CollectionId", "Created", "SlideId", "UserId")
-            VALUES (gen_random_uuid(), 'one', 'x', '{first}', now(), '000', 'alice'),
-                   (gen_random_uuid(), 'two', 'x', '{second}', now(), '003', 'alice'),
-                   (gen_random_uuid(), 'three', 'x', '{deleted}', now(), '004', 'alice'),
-                   (gen_random_uuid(), 'shared', 'x', '{session}', now(), '000', 'bob');
+            VALUES (gen_random_uuid(), 'one', 'x', {first}, now(), '000', 'alice'),
+                   (gen_random_uuid(), 'two', 'x', {second}, now(), '003', 'alice'),
+                   (gen_random_uuid(), 'three', 'x', {deleted}, now(), '004', 'alice'),
+                   (gen_random_uuid(), 'shared', 'x', {session}, now(), '000', 'bob');
             """);
         var before = await RowsAsync("""SELECT "ImageAdjustmentId" || "Adjustments" || "Created" AS "Value" FROM "ImageAdjustments" WHERE "UserId" = 'alice' ORDER BY 1""");
 

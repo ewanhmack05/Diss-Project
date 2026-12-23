@@ -576,8 +576,13 @@ public class HistoryTests : IClassFixture<CellCountApiFactory>
         var own = await OwnAsync(alice);
         var preset = new ImageAdjustments.ImageAdjustments
         {
-            ImageAdjustmentId = Guid.NewGuid(), CollectionId = own.CollectionId, SlideId = own.SlideId, AdjustmentName = "Darker",
-            Adjustments = "{}", Created = DateTimeOffset.UtcNow, UserId = "alice",
+            ImageAdjustmentId = Guid.NewGuid(),
+            CollectionId = own.CollectionId,
+            SlideId = own.SlideId,
+            AdjustmentName = "Darker",
+            Adjustments = "{}",
+            Created = DateTimeOffset.UtcNow,
+            UserId = "alice",
         };
         var changeSet = new ChangeSet { Id = Guid.NewGuid(), CollectionId = own.CollectionId, UserId = "alice", UserName = "User alice", What = "delete image adjustment", Created = DateTimeOffset.UtcNow };
         // As it was left before presets moved out of collections.
@@ -586,8 +591,12 @@ public class HistoryTests : IClassFixture<CellCountApiFactory>
             db.ChangeSets.Add(changeSet);
             db.HistoryEntries.Add(new HistoryEntry
             {
-                ChangeSetId = changeSet.Id, CollectionId = own.CollectionId, Entity = HistoryLog.ImageAdjustment, EntityId = preset.ImageAdjustmentId,
-                Op = HistoryOp.Delete, Before = System.Text.Json.JsonSerializer.Serialize(preset),
+                ChangeSetId = changeSet.Id,
+                CollectionId = own.CollectionId,
+                Entity = HistoryLog.ImageAdjustment,
+                EntityId = preset.ImageAdjustmentId,
+                Op = HistoryOp.Delete,
+                Before = System.Text.Json.JsonSerializer.Serialize(preset),
             });
             return await db.SaveChangesAsync();
         });
