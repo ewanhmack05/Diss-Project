@@ -102,6 +102,8 @@
 	margin: 0 0 0.4em;
 }
 
+.pn-meta.rt-gap,
+.pn-meta.rt-wrap,
 .rt-wrap {
 	white-space: normal;
 	line-height: 1.4;
