@@ -5,6 +5,7 @@ using AnnotationStore.Auth;
 using AnnotationStore.CellCounts;
 using AnnotationStore.Collections;
 using AnnotationStore.Conflicts;
+using AnnotationStore.ImageAdjustments;
 using AnnotationStore.Paging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -160,7 +161,8 @@ public static class ChangeSetEndpoints
                         || (e.Entity == HistoryLog.Group && !db.AnnotationGroups.Any(x => x.Id == e.EntityId))
                         || (e.Entity == HistoryLog.CellCountGroup && !db.CellCountGroups.Any(x => x.Id == e.EntityId))
                         || (e.Entity == HistoryLog.CellCount && !db.CellCounts.Any(x => x.Id == e.EntityId))
-                        || (e.Entity == HistoryLog.ImageAdjustment && !db.ImageAdjustments.Any(x => x.ImageAdjustmentId == e.EntityId))
+                        || (e.Entity == HistoryLog.ImageAdjustment && !db.ImageAdjustments.Any(x => x.ImageAdjustmentId == e.EntityId)
+                            && !db.UserPresets.Any(x => x.ImageAdjustmentId == e.EntityId))
                         || (e.Entity == HistoryLog.Collection && db.Collections.IgnoreQueryFilters()
                             .Any(x => x.CollectionId == e.EntityId && x.Deleted != null))))
                 })
@@ -385,11 +387,28 @@ public static class ChangeSetEndpoints
         }
         var adjustments = Deleted(HistoryLog.ImageAdjustment);
         var adjustmentIds = adjustments.Select(e => e.EntityId).ToList();
-        var liveAdjustments = await db.ImageAdjustments.Where(a => adjustmentIds.Contains(a.ImageAdjustmentId)).Select(a => a.ImageAdjustmentId).ToListAsync();
+        var liveAdjustments = await db.ImageAdjustments.Where(a => adjustmentIds.Contains(a.ImageAdjustmentId)).Select(a => a.ImageAdjustmentId)
+            .Concat(db.UserPresets.Where(p => adjustmentIds.Contains(p.ImageAdjustmentId)).Select(p => p.ImageAdjustmentId))
+            .ToListAsync();
+        // Deleted when people's own presets were in their collections - it goes
+        // back with the rest of theirs, on every slide.
+        var ownerId = adjustments.Count == 0 ? null : await db.Collections.IgnoreQueryFilters()
+            .Where(c => c.CollectionId == adjustments[0].CollectionId && c.Kind == CollectionKind.Personal)
+            .Select(c => c.UserId)
+            .FirstOrDefaultAsync();
         foreach (var entry in adjustments.Where(e => !liveAdjustments.Contains(e.EntityId)))
         {
             var adjustment = HistoryLog.Rebuild<ImageAdjustments.ImageAdjustments>(db, entry.Before!);
-            db.ImageAdjustments.Add(adjustment);
+            if (ownerId is null) db.ImageAdjustments.Add(adjustment);
+            else
+                db.UserPresets.Add(new UserPreset
+                {
+                    ImageAdjustmentId = adjustment.ImageAdjustmentId,
+                    UserId = ownerId,
+                    AdjustmentName = adjustment.AdjustmentName,
+                    Adjustments = adjustment.Adjustments,
+                    Created = adjustment.Created,
+                });
             back.ImageAdjustments.Add(adjustment);
         }
 

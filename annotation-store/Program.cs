@@ -133,6 +133,7 @@ app.MapSlideTagEndpoints();
 app.MapChangeSetEndpoints();
 app.MapPreferenceEndpoints();
 app.MapViewedAreaEndpoints();
+app.MapUserPresetEndpoints();
 
 // Annotation endpoints
 
@@ -405,16 +406,18 @@ app.MapDelete("/cellcounts/{id:guid}", async (Guid id, HttpContext http, ClaimsP
 
 // Image adjustment endpoints
 
-// Presets are personal - the viewer keeps them in the user's own collection.
+// Presets shared with a session. Your own are /userpresets.
 app.MapGet("/imageadjustments", async (Guid collectionId, ClaimsPrincipal user, AnnotationDbContext db) =>
     await db.RequireAsync(collectionId, user, CollectionRole.Viewer)
-    ?? Results.Ok(await db.ImageAdjustments.Where(a => a.CollectionId == collectionId).ToListAsync()));
+    ?? Results.Ok(await db.ImageAdjustments.Where(a => a.CollectionId == collectionId).OrderBy(a => a.AdjustmentName).ToListAsync())).AllowGuests();
 
 app.MapPost("/imageadjustments", async (AnnotationStore.ImageAdjustments.ImageAdjustments adjustment, HttpContext http, ClaimsPrincipal user, AnnotationDbContext db) =>
 {
     if (await db.RequireAsync(adjustment.CollectionId, user, CollectionRole.Editor) is { } denied) return denied;
-    if ((await db.ChangeSetAsync(http, adjustment.CollectionId, user, "add image adjustment")).Problem is { } problem) return problem;
     var collection = await db.Collections.FirstAsync(c => c.CollectionId == adjustment.CollectionId);
+    // Nothing would show one in a personal collection.
+    if (collection.Kind != CollectionKind.Session) return Results.BadRequest("Only a session has shared presets - your own go to POST /userpresets");
+    if ((await db.ChangeSetAsync(http, adjustment.CollectionId, user, "add image adjustment")).Problem is { } problem) return problem;
     adjustment.UserId = user.UserId();
 
     if (adjustment.ImageAdjustmentId == Guid.Empty) adjustment.ImageAdjustmentId = Guid.NewGuid();

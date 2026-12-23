@@ -254,7 +254,7 @@ StampedOp { seq: 42, serverTime, connectionId, userId, op: { kind, entity, id, d
 
 `entity` is `annotation`, `cellCount`, `annotationGroup` (a group made,
 renamed, merged or deleted) or `collection` (a nudge that the session
-changed, was put back, or that whoever sent it missed telling people something). A bulk change from the viewer's Groups tab is one op
+changed, its shared presets did, it was put back, or that whoever sent it missed telling people something). A bulk change from the viewer's Groups tab is one op
 per annotation.
 
 `seq` goes up by one for every op in the room. It lets a client spot a gap

@@ -425,7 +425,8 @@ The per-person on/off is done (see Done). Still open:
 
 ## 6. Still unfinished from before
 
-- **Image adjustments** are only shared in Present. Rotation goes with the
+- **Image adjustments** are only shared live in Present (a preset can be
+  shared with a session, for people to apply themselves). Rotation goes with the
   host's view, so Follow and Present both share it. Neither is shared otherwise
 - **Sessions are one slide each** - the Gallery moves between slides, but a
   session stays on one. Next is a session that moves with its people, the

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import type { ImageAdjustmentPreset } from "../interfaces/ImageAdjustment";
 import {
 	DEFAULT_ADJUSTMENTS,
@@ -7,8 +7,10 @@ import {
 	withUpdatedAdjustments,
 	type ImageAdjustmentValues,
 } from "../components/adjustments/adjustments";
-import { useImageViewerContext } from "./ImageViewerContext";
 import { deleteStillThere, failedStatus } from "../components/realtime/failedSave";
+import { isPresetsOp, isRollbackOp, presetsOp } from "../components/realtime/realtime";
+import { useRealtimeContext } from "./RealtimeContext";
+import { useToastContext } from "./ToastContext";
 import { useEmitEvent } from "./EventContext";
 import { useCollectionContext } from "./CollectionContext";
 import { useAuthContext } from "./AuthContext";
@@ -20,14 +22,20 @@ interface AdjustmentsContextValue {
 	values: ImageAdjustmentValues;
 	setValues: (values: ImageAdjustmentValues) => void;
 	resetValues: () => void;
+	// Your own, on every slide. None for a guest.
 	presets: ImageAdjustmentPreset[];
 	status: Status;
+	// Shared with the session you're in, for anyone in it to apply.
+	sessionPresets: ImageAdjustmentPreset[];
 	savePreset: (name: string) => void;
-	applyPreset: (id: string) => void;
-	updatePreset: (id: string) => void;
-	deletePreset: (id: string) => void;
-	// Put back by a restore. Presets are your own, so nobody else is told.
-	addRestored: (presets: ImageAdjustmentPreset[]) => void;
+	// Loads its values onto your sliders - nobody else's change.
+	applyPreset: (preset: ImageAdjustmentPreset) => void;
+	updatePreset: (preset: ImageAdjustmentPreset) => void;
+	deletePreset: (preset: ImageAdjustmentPreset) => void;
+	// Puts a copy in the session, so changing yours later doesn't change theirs.
+	sharePreset: (preset: ImageAdjustmentPreset) => void;
+	// After a restore put some back.
+	reload: () => void;
 }
 
 const AdjustmentsContext = createContext<AdjustmentsContextValue | null>(null);
@@ -37,135 +45,160 @@ interface AdjustmentsContextProviderProps {
 	children: ReactNode;
 }
 
+const byName = (a: ImageAdjustmentPreset, b: ImageAdjustmentPreset) => a.adjustmentName.localeCompare(b.adjustmentName);
+const pathFor = (preset: ImageAdjustmentPreset) => (preset.collectionId ? "/imageadjustments" : "/userpresets");
+
 function AdjustmentsContextProvider({ baseUrl, children }: AdjustmentsContextProviderProps) {
-	const { source } = useImageViewerContext();
-	const { slideId } = source;
 	const emit = useEmitEvent();
-	// Presets are personal, so always your own collection, whichever you're working in.
-	const { personalCollectionId: collectionId, status: collectionStatus } = useCollectionContext();
-	const { authFetch } = useAuthContext();
+	const { addToast } = useToastContext();
+	const { session } = useCollectionContext();
+	const sessionId = session?.collectionId ?? null;
+	const { authFetch, user } = useAuthContext();
+	const { sendOp, onOp, onCatchUp } = useRealtimeContext();
 
 	const [values, setValues] = useState<ImageAdjustmentValues>({ ...DEFAULT_ADJUSTMENTS });
 	const [presets, setPresets] = useState<ImageAdjustmentPreset[]>([]);
+	const [sessionPresets, setSessionPresets] = useState<ImageAdjustmentPreset[]>([]);
 	const [status, setStatus] = useState<Status>("loading");
+	const [reloads, setReloads] = useState(0);
+	const reload = useCallback(() => setReloads((current) => current + 1), []);
 
 	const resetValues = () => setValues({ ...DEFAULT_ADJUSTMENTS });
 
-	// Same reasoning as AnnotationStoreContext's load effect - presets need to
-	// survive a reload, so they live server-side rather than in plain state.
+	const load = useCallback(
+		async (path: string) => {
+			const response = await authFetch(`${baseUrl}${path}`);
+			if (!response.ok) throw new Error(String(response.status));
+			return ((await response.json()) as ImageAdjustmentPreset[]).sort(byName);
+		},
+		[authFetch, baseUrl],
+	);
+
 	useEffect(() => {
+		if (user.guest) return;
 		let cancelled = false;
-
-		if (collectionId === null) {
-			setStatus(collectionStatus === "error" ? "error" : "loading");
-			setPresets([]);
-			return;
-		}
-
-		setStatus("loading");
-
-		authFetch(`${baseUrl}/imageadjustments?collectionId=${encodeURIComponent(collectionId)}`)
-			.then((response) => {
-				if (!response.ok) throw new Error(String(response.status));
-				return response.json() as Promise<ImageAdjustmentPreset[]>;
-			})
-			.then((data) => {
+		load("/userpresets")
+			.then((loaded) => {
 				if (cancelled) return;
-				setPresets(data);
+				setPresets(loaded);
 				setStatus("ready");
 			})
 			.catch(() => {
-				if (!cancelled) {
-					setStatus("error");
-					emit("imageadjustments:load-error", { slideId });
-				}
+				if (cancelled) return;
+				setStatus("error");
+				emit("imageadjustments:load-error");
 			});
-
 		return () => {
 			cancelled = true;
 		};
-	}, [baseUrl, slideId, collectionId, collectionStatus, emit, authFetch]);
+	}, [load, user.guest, reloads, emit]);
 
-	// Writes are optimistic, same as AnnotationStoreContext - shown straight
-	// away, and put back with a toast if annotation-store turns them down. Presets
-	// aren't sent to anyone, so it's only here.
-	const savePreset = (name: string) => {
-		// Same reasoning as AnnotationStoreContext.addAnnotation - the panel
-		// doesn't wait on this context's own status before letting Save happen.
-		if (collectionId === null) {
-			emit("imageadjustment:created:error", { name });
-			return;
-		}
-		const preset: ImageAdjustmentPreset = {
-			imageAdjustmentId: newId(),
-			collectionId,
-			adjustmentName: name,
-			adjustments: serializeAdjustments(values),
-			created: new Date().toISOString(),
-		};
-		setPresets((current) => [...current, preset]);
-		emit("imageadjustment:created", preset);
-		authFetch(`${baseUrl}/imageadjustments`, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(preset),
-		})
-			.then((response) => {
-				if (!response.ok) throw new Error(String(response.status));
+	useEffect(() => setSessionPresets([]), [sessionId]);
+	useEffect(() => {
+		if (sessionId === null) return;
+		let cancelled = false;
+		load(`/imageadjustments?collectionId=${encodeURIComponent(sessionId)}`)
+			.then((loaded) => {
+				if (!cancelled) setSessionPresets(loaded);
 			})
 			.catch(() => {
-				setPresets((current) => current.filter((p) => p.imageAdjustmentId !== preset.imageAdjustmentId));
-				emit("imageadjustment:created:error", preset);
+				if (!cancelled) emit("imageadjustments:load-error");
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [load, sessionId, reloads, emit]);
+
+	useEffect(() => onCatchUp(reload), [onCatchUp, reload]);
+	useEffect(
+		() =>
+			onOp(({ op }) => {
+				if (isPresetsOp(op) || isRollbackOp(op)) reload();
+			}),
+		[onOp, reload],
+	);
+
+	const send = async (method: string, path: string, body?: ImageAdjustmentPreset) => {
+		const response = await authFetch(`${baseUrl}${path}`, {
+			method,
+			headers: body && { "Content-Type": "application/json" },
+			body: body && JSON.stringify(body),
+		});
+		if (!response.ok) throw new Error(String(response.status));
+	};
+
+	// Writes are optimistic, same as AnnotationStoreContext - shown straight
+	// away, and put back with a toast if annotation-store turns them down.
+	const listOf = (preset: ImageAdjustmentPreset) => (preset.collectionId ? setSessionPresets : setPresets);
+	const show = (preset: ImageAdjustmentPreset) =>
+		listOf(preset)((current) => [...current.filter((p) => p.imageAdjustmentId !== preset.imageAdjustmentId), preset].sort(byName));
+	const hide = (preset: ImageAdjustmentPreset) => listOf(preset)((current) => current.filter((p) => p.imageAdjustmentId !== preset.imageAdjustmentId));
+	// Everyone else asks the store for them again, so only once it's saved. So do
+	// we, in case theirs made us load the list before ours was in it.
+	const saved = (preset: ImageAdjustmentPreset) => {
+		if (!preset.collectionId) return;
+		sendOp(presetsOp(preset.collectionId));
+		reload();
+	};
+
+	const add = (preset: ImageAdjustmentPreset, event: string) => {
+		show(preset);
+		send("POST", pathFor(preset), preset)
+			.then(() => {
+				emit(event, preset);
+				saved(preset);
+			})
+			.catch(() => {
+				hide(preset);
+				emit(`${event}:error`, preset);
 			});
 	};
 
-	// Purely local - loads a saved preset's values onto the live sliders. No
-	// network call: applying is just choosing what to preview, not a write.
-	const applyPreset = (id: string) => {
-		const preset = presets.find((p) => p.imageAdjustmentId === id);
-		if (!preset) return;
-		setValues(parseAdjustments(preset.adjustments));
+	const savePreset = (name: string) =>
+		add(
+			{ imageAdjustmentId: newId(), adjustmentName: name, adjustments: serializeAdjustments(values), created: new Date().toISOString() },
+			"imageadjustment:created",
+		);
+
+	const sharePreset = (preset: ImageAdjustmentPreset) => {
+		if (sessionId === null) return;
+		add({ ...preset, imageAdjustmentId: newId(), collectionId: sessionId }, "imageadjustment:shared");
 	};
 
+	const applyPreset = (preset: ImageAdjustmentPreset) => setValues(parseAdjustments(preset.adjustments));
+
 	// "Overwrite this preset with what's on the sliders now."
-	const updatePreset = (id: string) => {
-		const preset = presets.find((p) => p.imageAdjustmentId === id);
-		if (!preset) return;
+	const updatePreset = (preset: ImageAdjustmentPreset) => {
 		const updated = withUpdatedAdjustments(preset, values);
-		setPresets((current) => current.map((p) => (p.imageAdjustmentId === id ? updated : p)));
-		emit("imageadjustment:updated", updated);
-		authFetch(`${baseUrl}/imageadjustments/${id}`, {
-			method: "PUT",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(updated),
-		})
-			.then((response) => {
-				if (!response.ok) throw new Error(String(response.status));
+		show(updated);
+		send("PUT", `${pathFor(preset)}/${preset.imageAdjustmentId}`, updated)
+			.then(() => {
+				emit("imageadjustment:updated", updated);
+				saved(updated);
 			})
 			.catch(() => {
-				setPresets((current) => current.map((p) => (p.imageAdjustmentId === id ? preset : p)));
+				show(preset);
 				emit("imageadjustment:updated:error", updated);
 			});
 	};
 
-	const deletePreset = (id: string) => {
-		const preset = presets.find((p) => p.imageAdjustmentId === id);
-		setPresets((current) => current.filter((p) => p.imageAdjustmentId !== id));
-		emit("imageadjustment:deleted", { id });
-		authFetch(`${baseUrl}/imageadjustments/${id}`, { method: "DELETE" })
-			.then((response) => {
-				if (!response.ok) throw new Error(String(response.status));
-			})
+	const deletePreset = (preset: ImageAdjustmentPreset) => {
+		hide(preset);
+		send("DELETE", `${pathFor(preset)}/${preset.imageAdjustmentId}`)
 			.catch((error: unknown) => {
-				if (!deleteStillThere(failedStatus(error))) return;
-				if (preset) setPresets((current) => (current.some((p) => p.imageAdjustmentId === id) ? current : [...current, preset]));
-				emit("imageadjustment:deleted:error", { id });
+				if (deleteStillThere(failedStatus(error))) throw error;
+			})
+			.then(() => {
+				emit("imageadjustment:deleted", { id: preset.imageAdjustmentId });
+				// Your own have no history to get it back from. A shared one does, but
+				// this is quicker.
+				addToast("Preset deleted", "success", { actions: [{ label: "Undo", primary: true, onClick: () => add(preset, "imageadjustment:created") }] });
+				saved(preset);
+			})
+			.catch(() => {
+				show(preset);
+				emit("imageadjustment:deleted:error", { id: preset.imageAdjustmentId });
 			});
-	};
-
-	const addRestored = (restored: ImageAdjustmentPreset[]) => {
-		if (restored.length === 0) return;
-		setPresets((current) => [...current, ...restored.filter((p) => !current.some((known) => known.imageAdjustmentId === p.imageAdjustmentId))]);
 	};
 
 	return (
@@ -176,11 +209,13 @@ function AdjustmentsContextProvider({ baseUrl, children }: AdjustmentsContextPro
 				resetValues,
 				presets,
 				status,
+				sessionPresets,
 				savePreset,
 				applyPreset,
 				updatePreset,
 				deletePreset,
-				addRestored,
+				sharePreset,
+				reload,
 			}}
 		>
 			{children}

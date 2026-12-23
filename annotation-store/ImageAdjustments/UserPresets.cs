@@ -1,0 +1,98 @@
+using System.Security.Claims;
+using System.Text.Json;
+using AnnotationStore.Annotations;
+using AnnotationStore.Auth;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace AnnotationStore.ImageAdjustments;
+
+// One of a person's own adjustment presets, on every slide. Nobody else can
+// read it, and it isn't in any collection, so it has no history. One shared
+// with a session is a copy, in ImageAdjustments - the same names, so the
+// viewer reads both the same way.
+public class UserPreset
+{
+    public Guid ImageAdjustmentId { get; set; }
+    public string UserId { get; set; } = "";
+    public string AdjustmentName { get; set; } = "";
+    // JSON, as the viewer sent it.
+    public string Adjustments { get; set; } = "";
+    public DateTimeOffset Created { get; set; }
+}
+
+public record UserPresetRequest(string? AdjustmentName, string? Adjustments, Guid? ImageAdjustmentId = null);
+
+public static class UserPresetEndpoints
+{
+    // The viewer's box stops at 64.
+    public const int MaxNameLength = 200;
+    // The six sliders are about 100.
+    public const int MaxAdjustmentsLength = 4096;
+
+    // No AllowGuests - a guest has no account to keep them on.
+    public static void MapUserPresetEndpoints(this WebApplication app)
+    {
+        app.MapGet("/userpresets", async (ClaimsPrincipal user, AnnotationDbContext db) =>
+        {
+            var me = user.UserId();
+            return Results.Ok(await db.UserPresets.AsNoTracking().Where(p => p.UserId == me).OrderBy(p => p.AdjustmentName).ToListAsync());
+        });
+
+        // Undoing a delete is this again, with the same id.
+        app.MapPost("/userpresets", [RequestSizeLimit(MaxAdjustmentsLength * 8)] async (UserPresetRequest request, ClaimsPrincipal user, AnnotationDbContext db) =>
+        {
+            if (Problem(request) is { } problem) return Results.BadRequest(problem);
+            var id = request.ImageAdjustmentId is { } sent && sent != Guid.Empty ? sent : Guid.NewGuid();
+            if (await db.UserPresets.AnyAsync(p => p.ImageAdjustmentId == id)) return Results.Conflict("There's already a preset with that id");
+            var preset = new UserPreset
+            {
+                ImageAdjustmentId = id,
+                UserId = user.UserId(),
+                AdjustmentName = request.AdjustmentName!.Trim(),
+                Adjustments = request.Adjustments!,
+                Created = DateTimeOffset.UtcNow,
+            };
+            db.UserPresets.Add(preset);
+            await db.SaveChangesAsync();
+            return Results.Created($"/userpresets/{id}", preset);
+        });
+
+        // Someone else's is a 404, the same as one that isn't there.
+        app.MapPut("/userpresets/{id:guid}", [RequestSizeLimit(MaxAdjustmentsLength * 8)] async (Guid id, UserPresetRequest request, ClaimsPrincipal user, AnnotationDbContext db) =>
+        {
+            if (Problem(request) is { } problem) return Results.BadRequest(problem);
+            var me = user.UserId();
+            var preset = await db.UserPresets.FirstOrDefaultAsync(p => p.ImageAdjustmentId == id && p.UserId == me);
+            if (preset is null) return Results.NotFound();
+            preset.AdjustmentName = request.AdjustmentName!.Trim();
+            preset.Adjustments = request.Adjustments!;
+            await db.SaveChangesAsync();
+            return Results.Ok(preset);
+        });
+
+        app.MapDelete("/userpresets/{id:guid}", async (Guid id, ClaimsPrincipal user, AnnotationDbContext db) =>
+        {
+            var me = user.UserId();
+            var gone = await db.UserPresets.Where(p => p.ImageAdjustmentId == id && p.UserId == me).ExecuteDeleteAsync();
+            return gone == 0 ? Results.NotFound() : Results.NoContent();
+        });
+    }
+
+    private static string? Problem(UserPresetRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.AdjustmentName)) return "adjustmentName is required";
+        if (request.AdjustmentName.Length > MaxNameLength) return $"adjustmentName is at most {MaxNameLength} characters";
+        if (request.Adjustments is null || request.Adjustments.Length > MaxAdjustmentsLength)
+            return $"adjustments is required, at most {MaxAdjustmentsLength} characters";
+        try
+        {
+            using var json = JsonDocument.Parse(request.Adjustments);
+            return json.RootElement.ValueKind == JsonValueKind.Object ? null : "adjustments has to be a JSON object";
+        }
+        catch (JsonException)
+        {
+            return "adjustments has to be JSON";
+        }
+    }
+}

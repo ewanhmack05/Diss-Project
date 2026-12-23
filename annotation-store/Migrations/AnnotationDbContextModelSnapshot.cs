@@ -533,6 +533,34 @@ namespace AnnotationStore.Migrations
                     b.ToTable("ImageAdjustments");
                 });
 
+            modelBuilder.Entity("AnnotationStore.ImageAdjustments.UserPreset", b =>
+                {
+                    b.Property<Guid>("ImageAdjustmentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AdjustmentName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Adjustments")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("ImageAdjustmentId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("UserPresets");
+                });
+
             modelBuilder.Entity("AnnotationStore.Preferences.UserPreference", b =>
                 {
                     b.Property<string>("UserId")

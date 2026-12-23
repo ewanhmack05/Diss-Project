@@ -79,7 +79,8 @@ any edge of the screen - two panels on the same edge split it evenly.
   microns-per-pixel, or in pixels. Right-click a measurement to convert it
   to an annotation named with its length, in a Measurements group
 - **Image Adjustments** - brightness, contrast and gamma, applied in the
-  WebGL tile layer's shader. Settings can be saved as named presets
+  WebGL tile layer's shader. Settings can be saved as named presets,
+  yours on every slide, and shared with a session
 - **RealTime** - **Session** and **Users** tabs (and **Active** and
   **Settings** while in or hosting a session)
   - **Session** - start, host, join or leave a session. Rejoining one you're

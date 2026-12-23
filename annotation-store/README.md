@@ -127,6 +127,7 @@ A guest token only works on these, and is a 401 everywhere else:
 - `GET /cellcounts`, `/cellcounts/total`, `/cellcounts/facets`,
   `/cellcounts/groups`, `/cellcounts/{id}`
 - `GET /annotationgroups`
+- `GET /imageadjustments`
 
 On those a guest is a viewer of their own session (ended or not) and gets a
 404 for anything else, a personal collection included, even a shared one.
@@ -174,7 +175,8 @@ by default for Postgres' `postgres` superuser) as well as the schema.
 ## API
 
 Everything is per collection - reading needs you in it, writing needs
-editor or owner - apart from [preferences](#preferences), which are per person.
+editor or owner - apart from [preferences](#preferences) and [your own
+presets](#adjustment-presets), which are per person.
 
 Every write to annotations, groups, cell counts, image adjustments, an
 import, a collection delete or a change to its settings (name, sharing, ending,
@@ -412,6 +414,25 @@ Endpoints and rules are in [docs/slide-tags.md](../docs/slide-tags.md).
 
 Bad `skip`/`take` is a 400. Paging is newest first with the id breaking
 ties, so no row turns up on two pages.
+
+### Adjustment presets
+
+`{ imageAdjustmentId, adjustmentName, adjustments, created, userId }`, with
+`adjustments` the sliders as JSON text. Your own are on every slide, with no
+history:
+
+- `GET /userpresets` - yours, by name. A guest gets a 401
+- `POST /userpresets` - body `{ adjustmentName, adjustments, imageAdjustmentId? }`.
+  201. A name up to 200 characters and a JSON object up to 4096, or a 400. An id
+  that's in use is a 409. Undoing a delete is this with the old id
+- `PUT /userpresets/{id}` - body the same. 404 if it isn't yours
+- `DELETE /userpresets/{id}` - 204, or 404 if it isn't yours
+
+Shared with a session, with `collectionId` and `slideId` too, and in its history:
+
+- `GET /imageadjustments?collectionId=` - anyone in it, guests too
+- `POST /imageadjustments`, `PUT` and `DELETE /imageadjustments/{id}` - editors.
+  A personal collection is a 400
 
 ### Viewed areas
 
@@ -683,6 +704,14 @@ erDiagram
         Updated timestamp_with_time_zone "not null"
     }
 
+    UserPresets {
+        ImageAdjustmentId uuid PK "not null"
+        AdjustmentName text "not null"
+        Adjustments text "not null"
+        UserId text "not null"
+        Created timestamp_with_time_zone "not null"
+    }
+
     ViewedAreas {
         UserId text PK "not null"
         SlideId text PK "not null"
@@ -935,9 +964,9 @@ The box a cell count was taken inside. At most one per count, and it's fixed onc
 
 ### ImageAdjustments
 
-A saved preset of brightness, contrast, gamma and colour. Personal, so the viewer keeps them in your own collection whichever one you're working in, and putting a whole collection back leaves them alone.
+A preset of brightness, contrast, gamma and colour shared with a session, for anyone in it to apply. A copy, so whoever shared it can change their own (`UserPresets`) without changing it. Putting a whole collection back leaves them alone.
 
-**To make one:** `POST /imageadjustments` with `collectionId`, `adjustmentName` and `adjustments`. Editors only. `PUT /imageadjustments/{id}` changes its `adjustmentName` and `adjustments`, `DELETE /imageadjustments/{id}` removes it (editors too), and `GET /imageadjustments?collectionId=` lists a collection's, for anyone in it.
+**To make one:** `POST /imageadjustments` with `collectionId`, `adjustmentName` and `adjustments`. Sessions only, and editors only. `PUT /imageadjustments/{id}` changes its `adjustmentName` and `adjustments`, `DELETE /imageadjustments/{id}` removes it (editors too), and `GET /imageadjustments?collectionId=` lists a collection's, for anyone in it, guests too.
 
 | Column | Type | Key | Set by | Notes |
 |---|---|---|---|---|
@@ -977,6 +1006,22 @@ One of a person's own viewer settings, like the shortcut wheel's slots, so it fo
 | `Key` | text | PK | client | Which setting, from the URL. Only ones the store knows - `shortcut-wheel` for now |
 | `Value` | text |  | client | The setting as JSON, up to 4096 characters. What's in it is the viewer's business |
 | `Updated` | timestamp with time zone |  | server | When it was last saved |
+
+### UserPresets
+
+One of a person's own adjustment presets, there on every slide. Only they can read it. Not in any collection and has no history. Before the `UserPresets` migration these were in `ImageAdjustments`, in the person's collection for one slide.
+
+**To make one:** `POST /userpresets` with `adjustmentName` and `adjustments`, for yourself. `PUT /userpresets/{id}` changes them, `DELETE /userpresets/{id}` removes it, and `GET /userpresets` lists yours. Guests don't have any.
+
+| Column | Type | Key | Set by | Notes |
+|---|---|---|---|---|
+| `ImageAdjustmentId` | uuid | PK | client or server | Made by the store if it's left out |
+| `AdjustmentName` | text |  | client | What it's called in the list, up to 200 characters |
+| `Adjustments` | text |  | client | The settings, a JSON object as text, up to 4096 characters |
+| `UserId` | text |  | server | Whose it is, from their token - never sent by the client |
+| `Created` | timestamp with time zone |  | server |  |
+
+- Index on `UserId`
 
 ### ViewedAreas
 

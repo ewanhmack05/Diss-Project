@@ -145,8 +145,8 @@
 		}
 	},
 	"ImageAdjustments": {
-		"summary": "A saved preset of brightness, contrast, gamma and colour. Personal, so the viewer keeps them in your own collection whichever one you're working in, and putting a whole collection back leaves them alone.",
-		"make": "`POST /imageadjustments` with `collectionId`, `adjustmentName` and `adjustments`. Editors only. `PUT /imageadjustments/{id}` changes its `adjustmentName` and `adjustments`, `DELETE /imageadjustments/{id}` removes it (editors too), and `GET /imageadjustments?collectionId=` lists a collection's, for anyone in it.",
+		"summary": "A preset of brightness, contrast, gamma and colour shared with a session, for anyone in it to apply. A copy, so whoever shared it can change their own (`UserPresets`) without changing it. Putting a whole collection back leaves them alone.",
+		"make": "`POST /imageadjustments` with `collectionId`, `adjustmentName` and `adjustments`. Sessions only, and editors only. `PUT /imageadjustments/{id}` changes its `adjustmentName` and `adjustments`, `DELETE /imageadjustments/{id}` removes it (editors too), and `GET /imageadjustments?collectionId=` lists a collection's, for anyone in it, guests too.",
 		"columns": {
 			"AdjustmentName": ["client", "What it's called in the list"],
 			"Adjustments": ["client", "The settings, as JSON text"],
@@ -174,6 +174,17 @@
 			"Key": ["client", "Which setting, from the URL. Only ones the store knows - `shortcut-wheel` for now"],
 			"Value": ["client", "The setting as JSON, up to 4096 characters. What's in it is the viewer's business"],
 			"Updated": ["server", "When it was last saved"]
+		}
+	},
+	"UserPresets": {
+		"summary": "One of a person's own adjustment presets, there on every slide. Only they can read it. Not in any collection and has no history. Before the `UserPresets` migration these were in `ImageAdjustments`, in the person's collection for one slide.",
+		"make": "`POST /userpresets` with `adjustmentName` and `adjustments`, for yourself. `PUT /userpresets/{id}` changes them, `DELETE /userpresets/{id}` removes it, and `GET /userpresets` lists yours. Guests don't have any.",
+		"columns": {
+			"ImageAdjustmentId": ["client or server", "Made by the store if it's left out"],
+			"UserId": ["server", "Whose it is, from their token - never sent by the client"],
+			"AdjustmentName": ["client", "What it's called in the list, up to 200 characters"],
+			"Adjustments": ["client", "The settings, a JSON object as text, up to 4096 characters"],
+			"Created": ["server", ""]
 		}
 	},
 	"ViewedAreas": {

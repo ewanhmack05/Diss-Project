@@ -19,6 +19,7 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
     public DbSet<CellCount> CellCounts => Set<CellCount>();
     public DbSet<RegionOfInterest> RegionsOfInterest => Set<RegionOfInterest>();
     public DbSet<ImageAdjustments.ImageAdjustments> ImageAdjustments => Set<ImageAdjustments.ImageAdjustments>();
+    public DbSet<UserPreset> UserPresets => Set<UserPreset>();
     public DbSet<Collections.Collections> Collections => Set<Collections.Collections>();
     public DbSet<CollectionMember> CollectionMembers => Set<CollectionMember>();
     public DbSet<CollectionInvite> CollectionInvites => Set<CollectionInvite>();
@@ -219,6 +220,9 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
         // Two saves at once: the second sees Cells has changed and goes again.
         modelBuilder.Entity<ViewedArea>().HasKey(v => new { v.UserId, v.SlideId, v.Rule });
         modelBuilder.Entity<ViewedArea>().Property(v => v.Cells).IsConcurrencyToken();
+
+        modelBuilder.Entity<UserPreset>().HasKey(p => p.ImageAdjustmentId);
+        modelBuilder.Entity<UserPreset>().HasIndex(p => p.UserId);
 
         modelBuilder.Entity<ImageAdjustments.ImageAdjustments>().HasKey(a => a.ImageAdjustmentId);
         modelBuilder.Entity<ImageAdjustments.ImageAdjustments>().HasIndex(a => a.SlideId);

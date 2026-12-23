@@ -2,7 +2,8 @@ import type { ImageAdjustmentValues } from "../components/adjustments/adjustment
 
 interface ImageAdjustmentPreset {
 	imageAdjustmentId: string;
-	collectionId: string;
+	// The session it's shared with. Your own aren't in one.
+	collectionId?: string;
 	adjustmentName: string;
 	adjustments: string;
 	created: string;

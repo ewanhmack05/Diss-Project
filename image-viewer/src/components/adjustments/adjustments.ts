@@ -66,10 +66,17 @@ function withUpdatedAdjustments<T extends { adjustments: string }>(preset: T, va
 	return { ...preset, adjustments: serializeAdjustments(values) };
 }
 
+// Already in the session under the same name with the same sliders, so there's
+// nothing to share.
+function alreadyShared(preset: { adjustmentName: string; adjustments: string }, shared: readonly { adjustmentName: string; adjustments: string }[]): boolean {
+	const sliders = serializeAdjustments(parseAdjustments(preset.adjustments));
+	return shared.some((p) => p.adjustmentName === preset.adjustmentName && serializeAdjustments(parseAdjustments(p.adjustments)) === sliders);
+}
+
 // Nothing moved off its default - Reset has nothing to do.
 function isDefaultAdjustments(values: ImageAdjustmentValues): boolean {
 	return (Object.keys(DEFAULT_ADJUSTMENTS) as (keyof ImageAdjustmentValues)[]).every((key) => values[key] === DEFAULT_ADJUSTMENTS[key]);
 }
 
-export { DEFAULT_ADJUSTMENTS, isDefaultAdjustments, clampAdjustmentValues, parseAdjustments, serializeAdjustments, withUpdatedAdjustments };
+export { DEFAULT_ADJUSTMENTS, alreadyShared, isDefaultAdjustments, clampAdjustmentValues, parseAdjustments, serializeAdjustments, withUpdatedAdjustments };
 export type { ImageAdjustmentValues };

@@ -91,7 +91,11 @@ The viewer has to work on its own and together, so there are two kinds:
   opens the link and signs in is added as a member, and the realtime room
   _is_ that collection, so everyone in the room works in the same one.
 
-Image adjustments always stay in the personal collection.
+Image adjustments always stay in the personal collection. Later changed: a
+collection is one slide, so a preset only worked on the slide it was saved on.
+They're the user's now, on every slide, and one can be copied into a session
+for its people to apply. Not saved to the image - nobody would own the list,
+and everyone's experiments would be in it.
 
 #### Where it's at
 

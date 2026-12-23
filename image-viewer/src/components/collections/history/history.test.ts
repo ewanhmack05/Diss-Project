@@ -284,6 +284,7 @@ describe("restoredOps", () => {
 			["create", "annotation", "a1"],
 			["update", "annotation", "a2"],
 			["create", "cellCount", "c1"],
+			["update", "collection", "c"],
 		]);
 	});
 

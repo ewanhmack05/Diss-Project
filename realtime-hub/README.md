@@ -174,7 +174,7 @@ type ViewportUpdate = { connectionId: string; viewport: Viewport };
 type Sketch = { tool: string; data: unknown }; // tool: 'annotation', 'ruler' (stays up once done, until cleared) or 'cellCount' (the host's count while presenting)
 type SketchUpdate = { connectionId: string; tool: string; sketch: Sketch | null };
 // entity 'collection' is a nudge that the session changed (someone's role,
-// someone taken out, it ended), so everyone fetches it again.
+// someone taken out, its shared presets, it ended), so everyone fetches it again.
 type AnnotationOp = {
 	kind: "create" | "update" | "delete";
 	entity: "annotation" | "cellCount" | "collection" | "annotationGroup";

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	DEFAULT_ADJUSTMENTS,
+	alreadyShared,
 	clampAdjustmentValues,
 	parseAdjustments,
 	serializeAdjustments,
@@ -120,5 +121,20 @@ describe("isDefaultAdjustments", () => {
 
 	it("is false once any one value moves", () => {
 		expect(isDefaultAdjustments({ ...DEFAULT_ADJUSTMENTS, blue: 1.2 })).toBe(false);
+	});
+});
+
+describe("alreadyShared", () => {
+	const preset = { adjustmentName: "Darker", adjustments: '{"brightness":-0.2}' };
+
+	it("is the same name and sliders, however the JSON's written", () => {
+		const theirs = { adjustmentName: "Darker", adjustments: serializeAdjustments({ ...DEFAULT_ADJUSTMENTS, brightness: -0.2 }) };
+		expect(alreadyShared(preset, [theirs])).toBe(true);
+	});
+
+	it("isn't once either's changed", () => {
+		expect(alreadyShared(preset, [])).toBe(false);
+		expect(alreadyShared(preset, [{ ...preset, adjustmentName: "Lighter" }])).toBe(false);
+		expect(alreadyShared(preset, [{ ...preset, adjustments: '{"brightness":0.2}' }])).toBe(false);
 	});
 });

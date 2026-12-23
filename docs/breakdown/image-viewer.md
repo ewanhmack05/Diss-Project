@@ -214,8 +214,8 @@ decides where everything is read from and saved to.
 - **Room.** When the active collection is a session that hasn't ended, its
   id is the realtime room. Working alone there's no room at all and the
   viewer doesn't connect to it.
-- **Presets stay personal.** Image adjustments always go to your own
-  collection, whichever one is active.
+- **Your presets are yours.** They're kept against you, not a collection, so
+  they're there on every slide. Sharing one puts a copy in the session.
 - **Role.** `canEdit` is false for viewers and in ended sessions. The stores
   check it before saving, so a viewer gets a "read only" toast rather than a 403.
 - **Being taken out or the session ending** - someone in the room tells
@@ -398,10 +398,10 @@ Put back calls `POST /changesets/{id}/restore` through
 annotation-store answers with the rows it put back, so nothing is loaded
 again:
 
-1. Groups, annotations, cell counts (without dots) and image adjustments go
+1. Groups, annotations and cell counts (without dots) go
    back into their contexts with each one's `addRestored`, which also clears
    them from the deleted ids, so the Saved lists show them again, and bumps
-   the revisions so those lists refetch. `changedAnnotations` - ones that
+   the revisions so those lists refetch. Presets are loaded again. `changedAnnotations` - ones that
    were already there and went back how they were, like being put back in a
    group - replace the copy the annotation context has.
 2. A label or notes that went back goes into any form that has that row open,
@@ -410,7 +410,7 @@ again:
    before anyone's told.
 3. Everyone else gets a create op per row and an update op for each changed
    annotation, count and group (`restoredOps` - groups first, so an annotation never arrives
-   before its group). Image adjustments are personal, so they're not sent.
+   before its group). Shared presets are one nudge (`presetsOp`) to load them again.
    Receiving a create also clears that id from the other person's deleted
    ids.
 4. A toast says what came back ("Put back 2,140 annotations"), or that
@@ -729,7 +729,7 @@ happen in the viewer.
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Rotate**            | A dial and buttons in the panel, plus OpenLayers' own Alt+Shift+drag and pinch. Map and panel stay in sync both ways, compared with a small tolerance so they don't fight over rounding.                                    |
 | **Ruler**             | A two-point line `Draw`. Distance in µm using the slide's microns per pixel, or pixels without. One line on the map at a time; the panel keeps the last 10 on this slide under Recent, and any of them can be put back on the map. Right-click one to convert it to an annotation. Closing the panel takes the line off; moving slide clears the list. |
-| **Image adjustments** | Brightness, contrast, gamma and red/green/blue gain. Sliders update WebGL style variables on the tile layer - no shader rebuild, so dragging is smooth. Settings can be saved as named presets in your personal collection. |
+| **Image adjustments** | Brightness, contrast, gamma and red/green/blue gain. Sliders update WebGL style variables on the tile layer - no shader rebuild, so dragging is smooth. Settings can be saved as named presets, yours on every slide, and an editor can share a copy with the session (`AdjustmentsContext`). Everyone else hears through a `collection` op and loads the list again. |
 | **Fullscreen**        | The browser's Fullscreen API.                                                                                                                                                                                               |
 | **RealTime**          | Session and Users tabs - see [section 12](#12-working-together).                                                                                                                                                            |
 | **Collections**       | Yours, your sessions and other people's shared ones, GeoJSON export and import - see [section 5](#the-collections-panel).                                                                                                   |

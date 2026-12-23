@@ -1,6 +1,7 @@
 namespace AnnotationStore.ImageAdjustments;
 
-// Per image adjustment presets for brightess, constrast, red, green, blue, gamma, etc. for a given slide
+// A preset of brightness, contrast, gamma and colour shared with a session, for
+// anyone in it to apply. Your own are in UserPresets.
 public class ImageAdjustments
 {
     public Guid ImageAdjustmentId { get; set; }

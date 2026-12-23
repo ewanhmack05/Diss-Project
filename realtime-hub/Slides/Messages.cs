@@ -64,9 +64,9 @@ public record SketchUpdate(string ConnectionId, string Tool, Sketch? Sketch);
 
 public enum OpKind { Create, Update, Delete }
 
-// Image adjustments stay personal, so they aren't here. Collection is a
-// nudge that the session changed - someone's role, someone taken out, or it
-// ended - so everyone fetches it again. AnnotationGroup is a group of
+// Collection is a nudge that the session changed - someone's role, someone
+// taken out, its shared adjustment presets, or it ended - so everyone fetches
+// it again. AnnotationGroup is a group of
 // annotations being made, renamed or deleted.
 public enum OpEntity { Annotation, CellCount, Collection, AnnotationGroup, CellCountGroup }
 

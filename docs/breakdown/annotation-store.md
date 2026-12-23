@@ -75,7 +75,7 @@ here, then tells the hub (see
 | [History/](../../annotation-store/History)                                                                                                                                                                                                    | The history area (see [section 11](#11-history-and-change-sets)): `ChangeSet.cs` (the change set and entry tables), `HistoryLog.cs` (writes history from every save, and rebuilds rows from it), `AnnotationBulk.cs` (bulk annotation changes with their history), `ChangeSets.cs` (the `Change-Set-Id` header every write goes through, and the list and restore endpoints).                                 |
 | [CellCounts/CellCount.cs](../../annotation-store/CellCounts/CellCount.cs), [RegionOfInterest.cs](../../annotation-store/CellCounts/RegionOfInterest.cs)                                                                                       | The cell count table and its optional ROI box.                                                                                                                                                                                                                                                                                                                                                                |
 | [CellCounts/CellCountSummary.cs](../../annotation-store/CellCounts/CellCountSummary.cs)                                                                                                                                                       | Works out each count's per-colour and per-person totals from its dots, once, when it's saved.                                                                                                                                                                                                                                                                                                                 |
-| [ImageAdjustments/ImageAdjustments.cs](../../annotation-store/ImageAdjustments/ImageAdjustments.cs)                                                                                                                                           | Saved brightness / contrast / colour presets.                                                                                                                                                                                                                                                                                                                                                                 |
+| [ImageAdjustments/ImageAdjustments.cs](../../annotation-store/ImageAdjustments/ImageAdjustments.cs)                                                                                                                                           | Presets shared with a session. UserPresets.cs beside it is your own.                                                                                                                                                                                                                                                                                                                                                                 |
 | [Paging/Paging.cs](../../annotation-store/Paging/Paging.cs)                                                                                                                                                                                   | Paging, search, filters and facets for the viewer's Saved lists.                                                                                                                                                                                                                                                                                                                                              |
 | [Auth/KeycloakAuth.cs](../../annotation-store/Auth/KeycloakAuth.cs)                                                                                                                                                                           | JWT bearer setup, the issuer check, and `UserId()` / `DisplayName()` helpers.                                                                                                                                                                                                                                                                                                                                 |
 | [Auth/GuestAuth.cs](../../annotation-store/Auth/GuestAuth.cs)                                                                                                                                                                                 | The second scheme, for guest tokens from realtime-hub, the policy that lets them onto a few reads, and `IsGuest()` / `GuestSessionId()`.                                                                                                                                                                                                                                                                      |
@@ -152,6 +152,11 @@ erDiagram
     uuid CollectionId
     text Adjustments "JSON"
   }
+  UserPresets {
+    uuid ImageAdjustmentId PK
+    text UserId
+    text Adjustments "JSON"
+  }
   ChangeSets {
     uuid Id PK
     uuid CollectionId
@@ -170,7 +175,9 @@ and every row that was deleted, is in the `history` schema - see
 A few rules that run through all of it:
 
 - **Everything belongs to a collection.** Every annotation, cell count and
-  preset has a `CollectionId`. That's the unit permissions are checked on.
+  shared preset has a `CollectionId`. That's the unit permissions are checked
+  on. Your own presets (`UserPresets`), settings and viewed areas are the
+  person's instead.
 - **The live tables only hold what's there now.** A delete takes the row
   out, and its history entry keeps the whole of it, so it can be put back.
   Deleting a collection only marks the collection - what's in it is left
@@ -310,8 +317,11 @@ Other rules from the endpoints:
   your own role, or be taken out.
 - Anyone can leave (`DELETE .../members/{yourId}`). Only the host can take
   someone else out.
-- Image adjustment presets are personal - the viewer keeps them in your own
-  collection, not the session's.
+- Your own adjustment presets are in `UserPresets`, on every slide, and nobody
+  else can read them. Sharing one puts a copy in the session's
+  `ImageAdjustments`: anyone in it can read it, guests too, and editors can
+  change it. The `UserPresets` migration moved the ones that were in personal
+  collections, and putting back one deleted before then goes there too.
 
 ### Guests
 
@@ -631,8 +641,8 @@ flowchart LR
   `POST /changesets/{id}/rollback` puts everything how it was just after that
   change, and `GET` says what that would do first. Rows added since are taken
   out, rows deleted since come back from their delete's copy, and the rest go
-  back, whoever changed them. Image adjustments are left alone - they're one
-  person's own presets. How it works is in
+  back, whoever changed them. Image adjustments are left alone - they're
+  ways of looking at the slide, not the work. How it works is in
   [version-control.md](version-control.md#putting-a-whole-collection-back).
   - It takes the collection row `FOR UPDATE`. Every new change set and row
     points at it, so anything part way through finishes first and anything new

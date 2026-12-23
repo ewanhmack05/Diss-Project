@@ -329,8 +329,8 @@ putting back do opposite things when someone's edited since:
 
 `POST /changesets/{id}/rollback` puts everything how it was just after that
 change: rows added since are taken out, rows deleted since come back, the rest go
-back whoever changed them. Image adjustments stay as they are - they're one
-person's own presets, not the work being versioned. So do the collection's name,
+back whoever changed them. Image adjustments stay as they are - they're ways
+of looking at the slide, not the work being versioned. So do the collection's name,
 who's in it and its links.
 
 ```mermaid
@@ -496,7 +496,7 @@ and [editPolicy.ts](../../image-viewer/src/components/realtime/editPolicy.ts).
 | Labels and notes on annotations and cell counts            | Merged live (Yjs), each saving only their own      | Two people can type in the same box at once and nothing's lost, so there's nothing to choose |
 | An annotation's colour and group, a group's name and notes | Last change wins or first change wins, per session | One value - only one person's can stay                                                       |
 | Deletes                                                    | Not checked                                        | Anything deleted can be put back from History                                                |
-| Cell counts' other fields, image adjustment presets        | Not checked                                        | Fixed once saved, or one person's own                                                        |
+| Cell counts' other fields, image adjustment presets        | Not checked                                        | Fixed once saved, or rarely changed                                                          |
 
 ```mermaid
 sequenceDiagram

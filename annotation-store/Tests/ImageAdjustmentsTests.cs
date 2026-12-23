@@ -20,8 +20,12 @@ public class ImageAdjustmentsTests : IClassFixture<CellCountApiFactory>
         _factory = factory;
     }
 
-    private static Task<Guid> CreateCollectionAsync(HttpClient client, string slideId) =>
-        TestJson.EnsureCollectionAsync(client, slideId);
+    private static async Task<Guid> CreateCollectionAsync(HttpClient client, string slideId)
+    {
+        var response = await client.PostAsJsonAsync("/sessions", new EnsureRequest(slideId));
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<CollectionView>(TestJson.Options))!.CollectionId;
+    }
 
     private static ImageAdjustments.ImageAdjustments NewImageAdjustment(Guid collectionId, string name = "preset") => new()
     {
@@ -76,6 +80,37 @@ public class ImageAdjustmentsTests : IClassFixture<CellCountApiFactory>
         var response = await client.PostAsJsonAsync("/imageadjustments", payload);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Post_IntoAPersonalCollection_IsTurnedDown()
+    {
+        var client = _factory.CreateClient();
+        var own = await TestJson.EnsureCollectionAsync(client, Guid.NewGuid().ToString());
+
+        var response = await client.PostAsJsonAsync("/imageadjustments", NewImageAdjustment(own));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ViewOnlyPeople_AndGuests_CanReadThem_ButNotChangeThem()
+    {
+        var alice = TestAuthHandler.As(_factory.CreateClient(), "alice");
+        var bob = TestAuthHandler.As(_factory.CreateClient(), "bob");
+        var id = await CreateCollectionAsync(alice, Guid.NewGuid().ToString());
+        var invite = await alice.PostAsJsonAsync($"/collections/{id}/invites", new InviteRequest(CollectionRole.Viewer, 24), TestJson.Options);
+        var code = (await invite.Content.ReadFromJsonAsync<InviteView>(TestJson.Options))!.Code;
+        (await bob.PostAsync($"/invites/{code}/accept", null)).EnsureSuccessStatusCode();
+        var post = await alice.PostAsJsonAsync("/imageadjustments", NewImageAdjustment(id));
+        var preset = (await post.Content.ReadFromJsonAsync<ImageAdjustments.ImageAdjustments>())!;
+
+        Assert.Single((await bob.GetFromJsonAsync<List<ImageAdjustments.ImageAdjustments>>($"/imageadjustments?collectionId={id}"))!);
+        Assert.Equal(HttpStatusCode.Forbidden, (await bob.PostAsJsonAsync("/imageadjustments", NewImageAdjustment(id))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await bob.PutAsJsonAsync($"/imageadjustments/{preset.ImageAdjustmentId}", preset)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await bob.DeleteAsync($"/imageadjustments/{preset.ImageAdjustmentId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await TestAuthHandler.As(_factory.CreateClient(), "carol").GetAsync($"/imageadjustments?collectionId={id}")).StatusCode);
     }
 
     [Fact]
