@@ -9,7 +9,7 @@ import depthIconSvg from "../../icons/depth.svg?raw";
 import galleryIconSvg from "../../icons/gallery.svg?raw";
 import messagesIconSvg from "../../icons/messages.svg?raw";
 import realtimeIconSvg from "../../icons/realtime.svg?raw";
-import rotateIconSvg from "../../icons/rotate.svg?raw";
+import navigationIconSvg from "../../icons/navigation.svg?raw";
 import rulerIconSvg from "../../icons/ruler.svg?raw";
 import userIconSvg from "../../icons/user.svg?raw";
 import { shortcutLabel, type WheelSlots } from "./wheelConfig";
@@ -23,7 +23,7 @@ const HUB_RADIUS = 44;
 const PANEL_ICONS: Record<ToolId, string> = {
 	annotations: annotationsIconSvg,
 	cellcount: cellcountIconSvg,
-	rotate: rotateIconSvg,
+	rotate: navigationIconSvg,
 	depth: depthIconSvg,
 	ruler: rulerIconSvg,
 	adjustments: adjustmentsIconSvg,

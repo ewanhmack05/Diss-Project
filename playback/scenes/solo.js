@@ -741,9 +741,9 @@ export async function cellCounter({ sam }) {
 
 export async function rotation({ sam }) {
 	await sam.caption("Rotation: quick buttons, typing a value, or dragging the dial");
-	await sam.tool("Rotate image");
-	const panel = sam.panel("Rotate");
-	const degrees = panel.locator(".rotation-panel-readout input");
+	await sam.tool("Navigation");
+	const panel = sam.panel("Navigation");
+	const degrees = panel.getByLabel("Degrees");
 
 	await sam.press("+15°", panel);
 	await sam.press("+90°", panel);
@@ -756,7 +756,7 @@ export async function rotation({ sam }) {
 	await sam.press("+90°", panel);
 	await sam.pause(700);
 
-	const box = await panel.locator(".rotation-panel-dial").boundingBox();
+	const box = await panel.locator(".rotation-dial").boundingBox();
 	const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 	await sam.caption("Dragging the dial turns the slide live");
 	await sam.drag(arc(center, box.width * 0.38, 0, 200, 40), { stepsEach: 2, stepMs: 20 });
@@ -775,7 +775,7 @@ export async function rotation({ sam }) {
 	sam.did("rotate-typed");
 
 	await sam.caption("Reset goes back to upright");
-	await sam.press("Reset", panel);
+	await sam.press("Reset rotation", panel);
 	await expect(degrees).toHaveValue("0");
 	await sam.pause(900);
 	sam.did("rotate-reset");
@@ -873,18 +873,18 @@ export async function tabDocking({ sam }) {
 	const { width, height } = page.viewportSize();
 	await sam.caption("Panels float, or dock to any edge of the window");
 	await sam.tool("Measure distance");
-	await sam.tool("Rotate image");
+	await sam.tool("Navigation");
 	await sam.tool("Adjustments");
 
 	await sam.caption("Move a floating panel by its title", 500);
-	await dragPanel(sam, "Rotate", { x: 800, y: 300 });
+	await dragPanel(sam, "Navigation", { x: 800, y: 300 });
 	await dragPanel(sam, "Ruler", { x: 860, y: 340 });
 	sam.did("panel-float");
 
 	await sam.caption("Clicking one brings it to the front", 500);
 	const layer = (title) => sam.panel(title).evaluate((panel) => Number(panel.style.zIndex));
-	await sam.click(sam.panel("Rotate").locator(".draggable-panel-header"), 800);
-	expect(await layer("Rotate")).toBeGreaterThan(await layer("Ruler"));
+	await sam.click(sam.panel("Navigation").locator(".draggable-panel-header"), 800);
+	expect(await layer("Navigation")).toBeGreaterThan(await layer("Ruler"));
 	sam.did("panel-front");
 
 	await sam.caption("Drag to the left edge to dock it", 500);
@@ -893,7 +893,7 @@ export async function tabDocking({ sam }) {
 	sam.did("dock-left");
 
 	await sam.caption("Then the right", 500);
-	await dragPanel(sam, "Rotate", { x: width - 8, y: height / 2 });
+	await dragPanel(sam, "Navigation", { x: width - 8, y: height / 2 });
 	await expect(page.locator(".draggable-panel--docked-right")).toHaveCount(1);
 	sam.did("dock-right");
 
@@ -950,8 +950,8 @@ export async function tabDocking({ sam }) {
 	await sam.caption("Close from the panel, or its toolbar button", 500);
 	await closePanel(sam, "Adjustments");
 	await expect(sam.panel("Adjustments")).toHaveCount(0);
-	await sam.tool("Rotate image");
-	await expect(sam.panel("Rotate")).toHaveCount(0);
+	await sam.tool("Navigation");
+	await expect(sam.panel("Navigation")).toHaveCount(0);
 	await sam.tool("Measure distance");
 	await expect(sam.panel("Ruler")).toHaveCount(0);
 	sam.did("panel-close");
@@ -961,7 +961,7 @@ export async function tabDocking({ sam }) {
 	for (const [tool, title] of [
 		["Annotations", "Annotations"],
 		["Cell Count", "Cell Count"],
-		["Rotate image", "Rotate"],
+		["Navigation", "Navigation"],
 		["Measure distance", "Ruler"],
 		["Adjustments", "Adjustments"],
 		["Collaboration", "Collaboration"],

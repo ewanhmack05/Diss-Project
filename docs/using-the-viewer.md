@@ -18,7 +18,7 @@ you point at a button.
 8. [Counting cells](#8-counting-cells)
 9. [Finding what's saved](#9-finding-whats-saved)
 10. [Measuring](#10-measuring)
-11. [Rotating](#11-rotating)
+11. [Navigation](#11-navigation)
 12. [Adjusting the image](#12-adjusting-the-image)
 13. [Working with others](#13-working-with-others)
 14. [Counting together](#14-counting-together)
@@ -326,14 +326,21 @@ Right-click a measurement for **Convert to annotation**, if you can edit, or
 
 Measuring pauses while a drawing tool or a count is on.
 
-## 11. Rotating
+## 11. Navigation
 
-Open **Rotate image**. Turn the dial, use the slider, type a number of
-degrees, or use a quick turn: -90°, -15°, +15° or +90°. **Reset** puts it back
-upright.
+Open **Navigation** to zoom, turn and move about the slide.
 
-Without the panel, hold Alt and Shift and drag the slide, or turn two fingers
-on a touch screen.
+- **Magnification** - use the slider, or type a number and press Enter. Its reset
+  goes back to the whole slide
+- **Rotation** - turn the dial, use the slider, type a number of degrees, or use the
+  quick turns. Alt+Shift+drag on the slide turns it too
+- **Slide screening** - each arrow moves exactly one screen, whatever the
+  magnification, so what was at one edge is now at the other. The button in the middle goes to the
+  middle of the slide
+- **Reset all** - back to the whole slide, the right way up
+
+One screen is the whole window, so that includes the strip behind the toolbar and
+any docked panels. Float or close the panels to see all of each screen.
 
 ## 12. Adjusting the image
 
@@ -583,7 +590,7 @@ onto one and let go, or right-click and then click one. On a touch screen,
 press and hold.
 
 It starts with **Freehand**, **Polygon**, **Rectangle**, **Ruler**,
-**Annotations**, **Gallery**, **Rotate** and **Adjustments**. Change them in
+**Annotations**, **Gallery**, **Navigation** and **Adjustments**. Change them in
 the **Wheel** tab, where each slot can be a shape, a panel or **Empty**. See
 [shortcut wheel](shortcut-wheel.md).
 

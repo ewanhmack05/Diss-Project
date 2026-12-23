@@ -206,8 +206,8 @@ export async function collaboration({ sam, jo }) {
 	sam.did("nav-follow");
 
 	await both(sam, jo, "turns the slide", "turns with it");
-	await sam.tool("Rotate image");
-	const samRotate = sam.panel("Rotate");
+	await sam.tool("Navigation");
+	const samRotate = sam.panel("Navigation");
 	await jo.seesChange(async () => {
 		await sam.press("+15°", samRotate);
 		await sam.press("+15°", samRotate);
@@ -215,8 +215,8 @@ export async function collaboration({ sam, jo }) {
 	await jo.pause(1200);
 	await jo.tiles();
 	sam.did("live-rotation");
-	await sam.press("Reset", samRotate);
-	await closePanel(sam, "Rotate");
+	await sam.press("Reset rotation", samRotate);
+	await closePanel(sam, "Navigation");
 
 	await both(sam, jo, "keeps going", "can step out with Stop");
 	await jo.click(following.getByRole("button", { name: "Stop" }));

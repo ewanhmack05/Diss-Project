@@ -1,0 +1,92 @@
+.navigation-panel {
+	overflow-y: auto;
+}
+
+[data-layout^="tall"] .navigation-panel > .pn-sec {
+	flex: none;
+}
+
+/* Docked along the top or bottom: the three side by side. */
+[data-layout^="wide"] .navigation-panel > .pn-sec {
+	flex: 1 1 0;
+	min-width: 0;
+	overflow-y: auto;
+	border-bottom: 0;
+	border-right: 1px solid var(--panel-line);
+}
+
+[data-layout^="wide"] .navigation-panel > .pn-sec:last-child {
+	border-right: 0;
+}
+
+.navigation-reset {
+	margin: -0.6em -0.5em -0.6em auto;
+}
+
+.pn-sl.navigation-zoom {
+	grid-template-columns: minmax(0, 1fr) 5em auto;
+}
+
+.navigation-arrows {
+	display: grid;
+	grid-template-columns: repeat(3, 3em);
+	grid-template-rows: repeat(3, 3em);
+	justify-content: center;
+	gap: 0.25em;
+}
+
+.pn-btn.navigation-arrow {
+	width: 100%;
+	height: 100%;
+	padding: 0;
+}
+
+.navigation-arrow--up {
+	grid-area: 1 / 2;
+}
+
+.navigation-arrow--left {
+	grid-area: 2 / 1;
+}
+
+.navigation-arrow--right {
+	grid-area: 2 / 3;
+}
+
+.navigation-arrow--down {
+	grid-area: 3 / 2;
+}
+
+.navigation-arrow--up svg {
+	transform: rotate(-90deg);
+}
+
+.navigation-arrow--left svg {
+	transform: rotate(180deg);
+}
+
+.navigation-arrow--down svg {
+	transform: rotate(90deg);
+}
+
+.navigation-centre {
+	grid-area: 2 / 2;
+	width: 100%;
+	height: 100%;
+}
+
+/* Both classes, to win over .pn-btn whichever loads first. */
+.pn-btn.navigation-reset-all {
+	display: flex;
+	margin: 0.6em 0 0 auto;
+}
+
+/* Half of a side edge - closer together, so it fits without scrolling. */
+[data-layout="tall-compact"] .navigation-panel > .pn-sec {
+	padding: 0.65em 0.9em;
+}
+
+[data-layout="tall-compact"] .navigation-arrows {
+	grid-template-columns: repeat(3, 2.5em);
+	grid-template-rows: repeat(3, 2.5em);
+}

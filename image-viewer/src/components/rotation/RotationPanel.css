@@ -1,16 +1,13 @@
-.rotation-panel {
-	overflow-y: auto;
-}
-
-.rotation-dial-col {
+.rotation-turn {
+	display: flex;
 	align-items: center;
-	justify-content: center;
-	padding: 1em 0.9em 0.25em;
+	gap: 1em;
 }
 
 .rotation-dial {
-	width: 9em;
-	height: 9em;
+	flex: none;
+	width: 6.5em;
+	height: 6.5em;
 	touch-action: none;
 	cursor: grab;
 }
@@ -37,13 +34,14 @@
 	fill: var(--panel-accent);
 }
 
-.rotation-sec-reset {
+.rotation-reset {
 	margin: -0.6em -0.5em -0.6em auto;
 }
 
 .rotation-quick {
+	flex: 1;
 	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 0.4em;
 }
 
@@ -51,72 +49,8 @@
 	padding: 0;
 }
 
-/* Docked along the top or bottom: dial, angle and quick turn side by side. */
-[data-layout="wide-full"] .rotation-controls {
-	display: contents;
-}
-
-[data-layout^="wide"] .pn-col.rotation-dial-col {
-	flex: 0 0 auto;
-	padding: 0.9em 1.5em;
-}
-
-[data-layout="wide-full"] .rotation-controls > .pn-sec {
-	flex: 1 1 0;
-	border-bottom: 0;
-	border-right: 1px solid var(--panel-line);
-}
-
-[data-layout="wide-full"] .rotation-controls > .pn-sec:last-child {
-	border-right: 0;
-}
-
-[data-layout^="wide"] .rotation-dial {
-	width: 11em;
-	height: 11em;
-}
-
-/* Sharing an edge: smaller dial, quick turns two by two. */
-[data-layout="wide-compact"] .rotation-controls {
-	flex: 1;
-	min-width: 0;
-	overflow-y: auto;
-}
-
-[data-layout$="compact"] .rotation-quick {
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-[data-layout="wide-compact"] .rotation-dial {
-	width: 7.5em;
-	height: 7.5em;
-}
-
-[data-layout="tall-compact"] .rotation-panel {
-	flex-direction: row;
-	align-items: flex-start;
-}
-
-[data-layout="tall-compact"] .rotation-dial-col {
-	padding: 0.9em 0 0.9em 0.9em;
-}
-
-[data-layout="tall-compact"] .rotation-dial {
-	width: 6.5em;
-	height: 6.5em;
-}
-
-[data-layout="tall-compact"] .rotation-controls {
-	flex: 1;
-	min-width: 0;
-}
-
-[data-layout="tall-compact"] .rotation-panel .pn-sec-h,
-[data-layout="tall-compact"] .rotation-panel .pn-sl input[type="range"],
-[data-layout="tall-compact"] .rotation-panel .pn-sl label {
-	display: none;
-}
-
-[data-layout="tall-compact"] .rotation-panel .pn-sl {
-	grid-template-columns: 1fr;
+/* The same columns as the magnification above it. */
+.pn-sl.rotation-angle {
+	grid-template-columns: minmax(0, 1fr) 5em auto;
+	margin-top: 0.4em;
 }

@@ -32,7 +32,7 @@ tool or a panel. Code is in `image-viewer/src/components/shortcut-wheel/`.
   Annotations on Draw with that shape picked. Not while counting cells,
   and not without a collection you can edit - the toast says which.
 - **A panel** - Annotations, Gallery, Collaboration, Collections, Messages,
-  Cell Count, Ruler, Rotate, Adjustments, Depth. Opens it and brings it to
+  Cell Count, Ruler, Navigation, Adjustments, Depth. Opens it and brings it to
   the top. Same rules as the toolbar: a guest has no Collections, Messages or
   Gallery, Depth is only for a z-stack, and a panel left off the viewer's
   `tools` isn't there.
@@ -42,7 +42,7 @@ A slot that can't run right now is greyed when pointed at, and picking it
 says why in a toast rather than doing nothing silently.
 
 Defaults, clockwise from the top: Freehand, Polygon, Rectangle, Ruler,
-Annotations, Gallery, Rotate, Adjustments.
+Annotations, Gallery, Navigation, Adjustments.
 
 ## Settings
 

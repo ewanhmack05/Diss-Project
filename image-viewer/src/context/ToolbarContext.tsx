@@ -6,7 +6,7 @@ type ToolId = "annotations" | "cellcount" | "rotate" | "depth" | "ruler" | "adju
 const TOOL_NAMES: Record<ToolId, string> = {
 	annotations: "Annotations",
 	cellcount: "Cell Count",
-	rotate: "Rotate",
+	rotate: "Navigation",
 	depth: "Depth",
 	ruler: "Ruler",
 	adjustments: "Adjustments",

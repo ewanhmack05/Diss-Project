@@ -6,7 +6,7 @@ import annotationsIconSvg from "../../icons/annotations.svg?raw";
 import cellcountIconSvg from "../../icons/cellcount.svg?raw";
 import fullscreenEnterIconSvg from "../../icons/fullscreen-enter.svg?raw";
 import fullscreenExitIconSvg from "../../icons/fullscreen-exit.svg?raw";
-import rotateIconSvg from "../../icons/rotate.svg?raw";
+import navigationIconSvg from "../../icons/navigation.svg?raw";
 import depthIconSvg from "../../icons/depth.svg?raw";
 import rulerIconSvg from "../../icons/ruler.svg?raw";
 import realtimeIconSvg from "../../icons/realtime.svg?raw";
@@ -140,10 +140,10 @@ function Toolbar({ tools: wanted = DEFAULT_TOOLS }: ToolbarProps) {
 				<button
 					type="button"
 					className={`toolbar-button${activeTools.includes("rotate") ? " toolbar-button--active" : ""}`}
-					title="Rotate image"
+					title="Navigation"
 					onClick={() => toggleTool("rotate")}
 				>
-					<Icon svg={rotateIconSvg} />
+					<Icon svg={navigationIconSvg} />
 				</button>
 			)}
 			{tools.includes("depth") && volume && (

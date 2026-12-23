@@ -15,6 +15,7 @@ import { CellCountGroupContextProvider } from "./context/CellCountGroupContext";
 import { CellCountDrawContextProvider } from "./context/CellCountDrawContext";
 import { DrawContextProvider } from "./context/DrawContext";
 import { RotationContextProvider } from "./context/RotationContext";
+import { SlideMapContextProvider } from "./context/SlideMapContext";
 import { SliceContextProvider } from "./context/SliceContext";
 import { RulerContextProvider } from "./context/RulerContext";
 import { AdjustmentsContextProvider } from "./context/AdjustmentsContext";
@@ -27,7 +28,7 @@ import { AuthContextProvider, type AuthOptions } from "./context/AuthContext";
 import MapNode from "./components/MapNode";
 import AnnotationsPanel from "./components/annotation/AnnotationsPanel";
 import CellCountPanel from "./components/cell-count/CellCountPanel";
-import RotationPanel from "./components/rotation/RotationPanel";
+import NavigationPanel from "./components/navigation/NavigationPanel";
 import DepthPanel from "./components/depth/DepthPanel";
 import RulerPanel from "./components/ruler/RulerPanel";
 import AdjustmentsPanel from "./components/adjustments/AdjustmentsPanel";
@@ -181,12 +182,14 @@ function App({ source, tilerServiceUrl, annotationStoreUrl, realtimeHubUrl, mess
 																																<MessagesViewContextProvider baseUrl={annotationStoreUrl}>
 																																	<SmoothEdgesContextProvider baseUrl={annotationStoreUrl}>
 																																		<ReviewContextProvider baseUrl={annotationStoreUrl}>
-																																			<ViewerShell
-																																				fontSize={options?.fontSize}
-																																				tools={options?.tools}
-																																				storeUrl={annotationStoreUrl}
-																																				docsUrl={docsUrl}
-																																			/>
+																																			<SlideMapContextProvider>
+																																				<ViewerShell
+																																					fontSize={options?.fontSize}
+																																					tools={options?.tools}
+																																					storeUrl={annotationStoreUrl}
+																																					docsUrl={docsUrl}
+																																				/>
+																																			</SlideMapContextProvider>
 																																		</ReviewContextProvider>
 																																	</SmoothEdgesContextProvider>
 																																</MessagesViewContextProvider>
@@ -289,7 +292,7 @@ function ViewerShell({ fontSize, tools, storeUrl, docsUrl }: ViewerShellProps) {
 	const panelDefs: PanelDef[] = [
 		{ id: "annotations-panel", title: "Annotations", tool: "annotations", content: <AnnotationsPanel /> },
 		{ id: "cellcount-panel", title: "Cell Count", tool: "cellcount", content: <CellCountPanel /> },
-		{ id: "rotation-panel", title: "Rotate", tool: "rotate", content: <RotationPanel /> },
+		{ id: "rotation-panel", title: "Navigation", tool: "rotate", content: <NavigationPanel /> },
 		{ id: "depth-panel", title: "Depth", tool: "depth", content: <DepthPanel /> },
 		{ id: "ruler-panel", title: "Ruler", tool: "ruler", content: <RulerPanel /> },
 		{ id: "adjustments-panel", title: "Adjustments", tool: "adjustments", content: <AdjustmentsPanel /> },
