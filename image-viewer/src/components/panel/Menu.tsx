@@ -127,7 +127,9 @@ function Menu({ label, items, anchor, opener, openerToggles, keepsFocus, fontSiz
 			tabIndex={-1}
 			data-text-menu={keepsFocus || undefined}
 			onMouseDown={keepsFocus ? (event) => event.preventDefault() : undefined}
-			// React passes these up to the row it was opened from otherwise.
+			// React passes these up to what it was opened from otherwise, and a tag's
+			// inside a card that opens on a click.
+			onClick={(event) => event.stopPropagation()}
 			onContextMenu={(event) => {
 				event.stopPropagation();
 				event.preventDefault();

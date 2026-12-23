@@ -196,7 +196,8 @@
 
 .pn-menu {
 	position: fixed;
-	z-index: 40;
+	/* Over the filter sheet, whose chips have menus. */
+	z-index: 51;
 	box-sizing: border-box;
 	min-width: 11em;
 	max-width: 20em;

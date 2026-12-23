@@ -1101,8 +1101,14 @@ same list of `MenuItem`s, so neither can fall behind the other.
 | Right-click | Menu |
 | --- | --- |
 | Saved annotation or cell count | Edit, Add to group, Take out of the group, History, Send, Delete. An annotation is deleted straight away with an Undo on the toast; a count asks first, and can be put back from History |
-| A group, a collection, a slide tag | What its more button has |
-| Gallery slide, card or filmstrip | Open, Add tag, Take off a tag, Select (floating only), Copy link, Source and licence (where there's someone to credit). Tagging works docked too |
+| A group, a collection, a slide tag in the tag list | What its more button has |
+| Gallery slide, card, filmstrip or the open one's details | Add tag, Take off a tag, Select (floating only), Copy link, Copy name, Source and licence (where there's someone to credit). While selecting, Open and Select all showing instead of Select. Tagging works docked too |
+| One of several picked slides | Add tag and Take a tag off for all of them, Select all showing, Unselect all, Open |
+| The count of picked slides | Select all showing, Unselect all |
+| A tag on a gallery slide | Show slides with it, Take off this slide, Send, Manage tags (floating only) |
+| A change in the tag history | Show slides with its tag, Copy text |
+| The gallery's Filter button, with filters on | Clear filters, Clear search and filters |
+| A chip in the gallery's Filter sheet | Only this one, Everything but this one, Clear this section |
 | Ruler measurement, or the distance showing | Convert to annotation, Remove |
 | A chip on the On the map tab | Only this one, Show all, Open group |
 
@@ -1113,6 +1119,8 @@ same list of `MenuItem`s, so neither can fall behind the other.
   through it, right and left go in and back, and Escape gives the focus back.
   Its keys are caught before the map's, so Escape doesn't also clear what's
   picked. It's kept on screen with `computePopupPosition`.
+- `gallery/slideMenu.ts` has the gallery's items, and `saved/filterMenus.ts` the
+  filter chip's and Filter button's, which any `FilterSheet` can use.
 - `panel/RightClickMenu.tsx` - `RightClickRow` for a row, or
   `useRightClickMenu` for anything else.
 

@@ -1,6 +1,7 @@
 import { Chip, EitherPicker, FilterSection, FilterSheet } from "../saved/FilterSheet";
 import { toggled, type Either } from "../saved/filters";
-import { NO_GALLERY_FILTERS, UNKNOWN_KIND, activeGalleryFilterCount, type GalleryFacets, type GalleryFilters } from "./galleryFilters";
+import { chipMenuItems, filterButtonMenuItems } from "../saved/filterMenus";
+import { NO_GALLERY_FILTERS, UNKNOWN_KIND, activeGalleryFilterCount, type Facet, type GalleryFacets, type GalleryFilters } from "./galleryFilters";
 
 const KIND_LABEL: Record<string, string> = { brightfield: "Brightfield", fluorescence: "Fluorescence", [UNKNOWN_KIND]: "Not stated" };
 
@@ -10,9 +11,42 @@ const STACK_CHOICES: [Either, string][] = [
 	["no", "Flat"],
 ];
 
+interface FacetChipsProps<T> {
+	facets: Facet<T>[];
+	picked: T[];
+	onChange: (picked: T[]) => void;
+	nameOf?: (value: T) => string;
+	// The one set apart a little, like Not stated.
+	plain?: T;
+}
+
+// A section's chips, each with how many slides it covers.
+function FacetChips<T extends string | number>({ facets, picked, onChange, nameOf = String, plain }: FacetChipsProps<T>) {
+	const all = facets.map(({ value }) => value);
+	return (
+		<div className="saved-filter-chips">
+			{facets.map(({ value, count }) => (
+				<Chip
+					key={value}
+					className={value === plain ? "saved-filter-chip--plain" : ""}
+					on={picked.includes(value)}
+					onClick={() => onChange(toggled(picked, value))}
+					menu={{ name: nameOf(value), items: chipMenuItems(value, all, picked, onChange) }}
+				>
+					{nameOf(value)}
+					<span className="saved-filter-count">{count.toLocaleString()}</span>
+				</Chip>
+			))}
+		</div>
+	);
+}
+
 interface GalleryFilterMenuProps {
 	filters: GalleryFilters;
 	onChange: (filters: GalleryFilters) => void;
+	// Something's in the search box, which the button's menu can clear too.
+	searching: boolean;
+	onClearAll: () => void;
 	facets: GalleryFacets;
 	// Couldn't reach annotation-store - collections can't be filtered on.
 	collectionsUnknown: boolean;
@@ -24,34 +58,22 @@ interface GalleryFilterMenuProps {
 // The gallery's Filter button and sheet, laid out like the Saved lists' -
 // tags, kind, z-stack or not, objective, channels, collections and whether
 // anyone's on it now. Counts are over every slide.
-function GalleryFilterMenu({ filters, onChange, facets, collectionsUnknown, tagsNote }: GalleryFilterMenuProps) {
+function GalleryFilterMenu({ filters, onChange, searching, onClearAll, facets, collectionsUnknown, tagsNote }: GalleryFilterMenuProps) {
 	const set = (patch: Partial<GalleryFilters>) => onChange({ ...filters, ...patch });
+	const active = activeGalleryFilterCount(filters);
+	const onClear = () => onChange(NO_GALLERY_FILTERS);
 	return (
-		<FilterSheet active={activeGalleryFilterCount(filters)} onClear={() => onChange(NO_GALLERY_FILTERS)}>
+		<FilterSheet active={active} onClear={onClear} menu={filterButtonMenuItems({ active, searching, onClear, onClearAll })}>
 			<FilterSection title="Tags">
 				{facets.tags.length === 0 ? (
 					<p className="saved-filter-empty">{tagsNote ?? "No slide here has a tag yet. Select slides to tag them."}</p>
 				) : (
-					<div className="saved-filter-chips">
-						{facets.tags.map(({ value, count }) => (
-							<Chip key={value} on={filters.tags.includes(value)} onClick={() => set({ tags: toggled(filters.tags, value) })}>
-								{value}
-								<span className="saved-filter-count">{count.toLocaleString()}</span>
-							</Chip>
-						))}
-					</div>
+					<FacetChips facets={facets.tags} picked={filters.tags} onChange={(tags) => set({ tags })} />
 				)}
 			</FilterSection>
 
 			<FilterSection title="Kind">
-				<div className="saved-filter-chips">
-					{facets.kinds.map(({ value, count }) => (
-						<Chip key={value} className={value === UNKNOWN_KIND ? "saved-filter-chip--plain" : ""} on={filters.kinds.includes(value)} onClick={() => set({ kinds: toggled(filters.kinds, value) })}>
-							{KIND_LABEL[value] ?? value}
-							<span className="saved-filter-count">{count.toLocaleString()}</span>
-						</Chip>
-					))}
-				</div>
+				<FacetChips facets={facets.kinds} picked={filters.kinds} onChange={(kinds) => set({ kinds })} nameOf={(kind) => KIND_LABEL[kind] ?? kind} plain={UNKNOWN_KIND} />
 			</FilterSection>
 
 			<FilterSection title="Z-stack">
@@ -64,27 +86,13 @@ function GalleryFilterMenu({ filters, onChange, facets, collectionsUnknown, tags
 
 			{facets.objectives.length > 0 && (
 				<FilterSection title="Objective">
-					<div className="saved-filter-chips">
-						{facets.objectives.map(({ value, count }) => (
-							<Chip key={value} on={filters.objectives.includes(value)} onClick={() => set({ objectives: toggled(filters.objectives, value) })}>
-								x{Number(value.toFixed(1))}
-								<span className="saved-filter-count">{count.toLocaleString()}</span>
-							</Chip>
-						))}
-					</div>
+					<FacetChips facets={facets.objectives} picked={filters.objectives} onChange={(objectives) => set({ objectives })} nameOf={(power) => `x${Number(power.toFixed(1))}`} />
 				</FilterSection>
 			)}
 
 			{facets.channels.length > 0 && (
 				<FilterSection title="Channel">
-					<div className="saved-filter-chips">
-						{facets.channels.map(({ value, count }) => (
-							<Chip key={value} on={filters.channels.includes(value)} onClick={() => set({ channels: toggled(filters.channels, value) })}>
-								{value}
-								<span className="saved-filter-count">{count.toLocaleString()}</span>
-							</Chip>
-						))}
-					</div>
+					<FacetChips facets={facets.channels} picked={filters.channels} onChange={(channels) => set({ channels })} />
 				</FilterSection>
 			)}
 

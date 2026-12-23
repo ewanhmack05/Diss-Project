@@ -55,9 +55,12 @@ until the page was reloaded. Checked by stopping the tiler while a page of
 cards loaded and starting it again: every first try and `try=1` got a 502,
 every `try=2` loaded, none fell back.
 
-Right-click a slide to open it, add or take off a tag, select it, or copy a
-link to it (`?slide=`, without any invite in the address now). Selecting is
-floating only; the rest works docked too.
+Right-click a slide to add or take off a tag, select it, or copy its name or a
+link to it (`?slide=`, without any invite in the address now). The open slide's
+details, docked along the top or bottom, have the same menu. Selecting is
+floating only; the rest works docked too. While you're selecting, the menu also
+has **Open** and **Select all showing**, and with several slides picked it tags
+all of them - see [slide-tags.md](slide-tags.md#what-it-does).
 
 Slides can be tagged, and the Filter sheet narrows by tags - see
 [slide-tags.md](slide-tags.md).
@@ -74,7 +77,10 @@ in every layout:
   stated), Z-stack (z-stacks, flat), Objective, Channel (when any slide has
   channels), Collections (with, without) and People on it now (a live session
   on it or someone with it open). Each chip says how many slides it covers,
-  out of all of them, so chips don't vanish as others go on
+  out of all of them, so chips don't vanish as others go on. Right-click a chip
+  for **Only this one**, **Everything but this one** (turns on every other chip
+  in its section) or **Clear this section**, or the Filter button to clear the
+  filters without opening the sheet
 - **Pages** - cards come 24 to a page with the Saved lists' pager, opening on
   the page the open slide's on. Searching or filtering starts from the first.
   The strips aren't paged: they scroll, with the scrollbar or the arrows, and
@@ -273,8 +279,9 @@ the hub, and the viewer's move becoming two-way.
   dock side, moving along, thumbnail retries), `gallery/galleryFilters.test.ts`
   (search, every filter, chip counts, arrows over what's showing, pages),
   `gallery/slideTags.test.ts` (tags on slides, picking, a sent tag, history
-  lines, the calls), `gallery/slideMenu.test.ts` (what's in a slide's right-click
-  menu, docked and for a guest), `gallery/stripLayout.test.ts` (the CSS that keeps the bottom strip's
+  lines, the calls), `gallery/slideMenu.test.ts` (what's in each
+  right-click menu, docked, selecting and for a guest),
+  `saved/filterMenus.test.ts` (a filter chip's and the Filter button's), `gallery/stripLayout.test.ts` (the CSS that keeps the bottom strip's
   scrollbar in reach), `saved/sheetPlacement.test.ts` (the sheet coming up
   from the bottom dock), `gallery/moving.test.ts` (what the popup says),
   `open-layers/OpenLayers.test.ts` (each slide's own extent and ladder)

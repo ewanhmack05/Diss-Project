@@ -115,14 +115,18 @@ Guests stay on their session's slide, so they don't get the gallery.
   and, when the slides have them, objective and channel.
 - **Cards** come 24 to a page. A **Filmstrip** scrolls instead, with arrows
   for the previous and next slide.
-- **Right-click a slide** for **Add tag**, **Copy link** and, on some,
-  **Source and licence**.
+- **Right-click a slide** for **Add tag**, **Copy link**, **Copy name** and, on
+  some, **Source and licence**. Right-click a tag on it to see the other slides
+  with that tag.
+- **Right-click a filter** for **Only this one** or **Everything but this
+  one**, or the **Filter** button to clear them.
 
 If you'd lose something by going, such as a shape you haven't saved, it asks
 first: **Go to it** or **Stay here**.
 
 To tag several slides at once, float the gallery (drag it off the edge), open
-its menu and pick **Select slides**. **Manage tags** and **Tag history** are
+its menu and pick **Select slides**. Pick them, or right-click for **Select all
+showing**, then right-click one of them to tag them all. **Manage tags** and **Tag history** are
 in the same menu. Tags are shared: anyone signed in can see and change them.
 See [slide tags](slide-tags.md) and the [gallery](gallery.md).
 

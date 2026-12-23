@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { createPortal } from "react-dom";
 import { placeSheet, samePlacement, type SheetPlacement, type Side } from "./sheetPlacement";
 import type { Either } from "./filters";
+import { useRightClickMenu } from "../panel/RightClickMenu";
+import type { MenuItem } from "../panel/menuItems";
 import "./SavedFilterMenu.css";
 import Icon from "../../icons/Icon";
 import chevronDownSvg from "../../icons/chevron-down.svg?raw";
@@ -49,24 +51,32 @@ function Chip({
 	children,
 	label,
 	className = "",
+	menu,
 }: {
 	on: boolean;
 	onClick: () => void;
 	children: ReactNode;
 	label?: string;
 	className?: string;
+	// Its right-click menu - see chipMenuItems.
+	menu?: { name: string; items: MenuItem[] };
 }) {
+	const { onContextMenu, popup, isOpen } = useRightClickMenu(`Options for ${menu?.name}`, menu?.items);
 	return (
-		<button
-			type="button"
-			className={`saved-filter-chip${on ? " saved-filter-chip--on" : ""} ${className}`}
-			aria-pressed={on}
-			aria-label={label}
-			title={label}
-			onClick={onClick}
-		>
-			{children}
-		</button>
+		<>
+			<button
+				type="button"
+				className={`saved-filter-chip${on ? " saved-filter-chip--on" : ""}${isOpen ? " menu-open" : ""} ${className}`}
+				aria-pressed={on}
+				aria-label={label}
+				title={label}
+				onClick={onClick}
+				onContextMenu={onContextMenu}
+			>
+				{children}
+			</button>
+			{popup}
+		</>
 	);
 }
 
@@ -110,16 +120,19 @@ interface FilterSheetProps {
 	// How many filters are on - the badge, and whether Clear all does anything.
 	active: number;
 	onClear: () => void;
+	// The button's right-click menu - see filterButtonMenuItems.
+	menu?: MenuItem[];
 	children: ReactNode;
 }
 
 // A Filter button, and the sheet it opens against the panel's side (see
 // sheetPlacement). Changes apply as they're made, with the list still in
 // view; the badge says how many are on. What's in the sheet is up to the list.
-function FilterSheet({ active, onClear, children }: FilterSheetProps) {
+function FilterSheet({ active, onClear, menu, children }: FilterSheetProps) {
 	const [frame, setFrame] = useState<Frame | null>(null);
 	const toggleRef = useRef<HTMLButtonElement>(null);
 	const popupRef = useRef<HTMLDivElement>(null);
+	const { onContextMenu, popup, isOpen: menuOpen } = useRightClickMenu("Options for Filter", menu);
 	const open = frame !== null;
 	const close = () => setFrame(null);
 
@@ -146,8 +159,11 @@ function FilterSheet({ active, onClear, children }: FilterSheetProps) {
 	useEffect(() => {
 		if (!open) return;
 		const handlePointerDown = (event: PointerEvent) => {
-			const target = event.target as Node;
+			const target = event.target as Element;
 			const toggle = toggleRef.current;
+			// So does the menu of a chip or the button, which is on the page rather
+			// than in either.
+			if (target.closest(".pn-menu") && (toggle?.classList.contains("menu-open") || popupRef.current?.querySelector(".menu-open"))) return;
 			if (popupRef.current?.contains(target) || (toggle && panelOf(toggle).contains(target))) return;
 			setFrame(null);
 		};
@@ -180,17 +196,19 @@ function FilterSheet({ active, onClear, children }: FilterSheetProps) {
 			<button
 				ref={toggleRef}
 				type="button"
-				className={`saved-filter-toggle${active > 0 ? " saved-filter-toggle--active" : ""}`}
+				className={`saved-filter-toggle${active > 0 ? " saved-filter-toggle--active" : ""}${menuOpen ? " menu-open" : ""}`}
 				aria-expanded={open}
 				aria-haspopup="dialog"
 				aria-label={active > 0 ? `Filter, ${active} on` : "Filter"}
 				title="Filter"
 				onClick={() => (open ? close() : setFrame(frameFor(toggleRef.current!)))}
+				onContextMenu={onContextMenu}
 			>
 				<Icon svg={filterSvg} size={12} />
 				<span className="saved-filter-toggle-text">Filter</span>
 				{active > 0 && <span className="saved-filter-badge">{active}</span>}
 			</button>
+			{popup}
 
 			{open &&
 				createPortal(

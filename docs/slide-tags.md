@@ -19,17 +19,26 @@ done as tags rather than groups: a group is just the slides with a tag.
   slide instead of opening it. The bar at the bottom then says how many are picked, has a
   box to **Add tag** to all of them (it suggests existing tags as you type),
   and **Take off…**, listing the tags any of them have, with how many.
+  Right-click the count for **Select all showing** or **Unselect all**. Select
+  all picks what the search and filters let through, on every page, in place of
+  what was picked. It's greyed out past 1,000 slides, the most the store takes
+  at once.
 - **Right-click a slide** to add a tag to just that one - an existing tag or
-  a new one - or take one off. Works docked and in the filmstrip.
+  a new one - or take one off. Works docked and in the filmstrip. Right-click
+  one of several picked slides and it's for all of them, including any the
+  filters are hiding now, and the menu says how many.
+- **Right-click a tag** on a card to show the slides with it, take it off that
+  slide, send it, or go to the tag list (floating only).
 - **Manage tags** (in the header's menu, floating only) lists every tag with
   how many slides have it, and how many of those this tile server hasn't got.
-  Click one to filter the gallery to it; its own menu has **Show slides**,
-  **Rename**, **Send** and **Delete**.
+  Click one to filter the gallery to it; its own menu has **Select its slides**
+  (picks them, ready for another tag), **Rename**, **Send** and **Delete**.
   Renaming into a tag that's already there merges them, after asking.
   Deleting asks first. **Tag history** (the header's menu, or from the tag
   list) lists every change by anyone, newest
   first ("Alice deleted Patient 12, 3 slides"), with **Put back** on anything
-  that took tags off or renamed them. Taking off, renaming and deleting also
+  that took tags off or renamed them. Right-click a change to show the slides
+  with its tag, if it's still there, or copy the line. Taking off, renaming and deleting also
   put up a toast with **Put back**.
 
 A renamed or merged tag that was on in the filter stays on under its new
