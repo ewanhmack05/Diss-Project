@@ -3,7 +3,7 @@ import type { AnnotationGroup } from "../../../interfaces/AnnotationGroup";
 import type { CellCount } from "../../../interfaces/CellCount";
 import type { CellCountGroup } from "../../../interfaces/CellCountGroup";
 import type { ImageAdjustmentPreset } from "../../../interfaces/ImageAdjustment";
-import type { AnnotationOp } from "../../realtime/realtime";
+import { presetsOp, type AnnotationOp } from "../../realtime/realtime";
 import type { TextWas } from "../../realtime/putText";
 import { withWhen } from "../../realtime/storedText";
 
@@ -260,8 +260,8 @@ function byDay<T extends { created: string }>(items: T[], heading: (iso: string)
 }
 
 // Everyone else is told with a create per row, the same as an import, and an
-// update for each one that was already there. Image adjustments are
-// personal, so nobody else needs them. at is the store's stamp on the text
+// update for each one that was already there. Shared presets are just
+// loaded again. at is the store's stamp on the text
 // (see storedText.ts).
 function restoredOps(restored: Restored, at?: number): AnnotationOp[] {
 	// Groups first, so an annotation that's in one never arrives before it.
@@ -296,6 +296,7 @@ function restoredOps(restored: Restored, at?: number): AnnotationOp[] {
 			id: c.id,
 			data: withWhen(c, { at, putBack: true }),
 		})),
+		...restored.imageAdjustments.slice(0, 1).map((p) => presetsOp(p.collectionId!)),
 	];
 }
 

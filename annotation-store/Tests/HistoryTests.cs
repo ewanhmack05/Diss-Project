@@ -36,6 +36,13 @@ public class HistoryTests : IClassFixture<CellCountApiFactory>
         return (await response.Content.ReadFromJsonAsync<CollectionView>(Json))!;
     }
 
+    private static async Task<Guid> SessionAsync(HttpClient client)
+    {
+        var response = await client.PostAsJsonAsync("/sessions", new EnsureRequest(NewSlide()));
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<CollectionView>(Json))!.CollectionId;
+    }
+
     private static async Task<Annotation> AddAnnotationAsync(HttpClient client, Guid collectionId, string label = "a", Guid? groupId = null)
     {
         var response = await client.PostAsJsonAsync("/annotations",
@@ -412,7 +419,7 @@ public class HistoryTests : IClassFixture<CellCountApiFactory>
     public async Task ADeletedRow_CantBeChangedOrDeletedAgain()
     {
         var alice = As("alice");
-        var id = (await OwnAsync(alice)).CollectionId;
+        var id = await SessionAsync(alice);
         var annotation = await AddAnnotationAsync(alice, id);
         var cellCount = await AddCellCountAsync(alice, id);
         var adjustment = await AddAdjustmentAsync(alice, id);
@@ -541,7 +548,7 @@ public class HistoryTests : IClassFixture<CellCountApiFactory>
     public async Task Restore_OnlyPutsBackItsOwnChangeSet()
     {
         var alice = As("alice");
-        var id = (await OwnAsync(alice)).CollectionId;
+        var id = await SessionAsync(alice);
         var a = await AddAnnotationAsync(alice, id, "a");
         var b = await AddAnnotationAsync(alice, id, "b");
         var count = await AddCellCountAsync(alice, id);
@@ -560,6 +567,50 @@ public class HistoryTests : IClassFixture<CellCountApiFactory>
 
         Assert.Equal(new RestoreResult(0, 0, 0, 1, false), await CountsAsync(await RestoreAsync(alice, deleteAdjustment)));
         Assert.Single((await alice.GetFromJsonAsync<List<ImageAdjustments.ImageAdjustments>>($"/imageadjustments?collectionId={id}", Json))!);
+    }
+
+    [Fact]
+    public async Task Restore_OfAPresetDeletedFromAPersonalCollection_GoesBackToItsOwner_OnEverySlide()
+    {
+        var alice = As("alice");
+        var own = await OwnAsync(alice);
+        var preset = new ImageAdjustments.ImageAdjustments
+        {
+            ImageAdjustmentId = Guid.NewGuid(),
+            CollectionId = own.CollectionId,
+            SlideId = own.SlideId,
+            AdjustmentName = "Darker",
+            Adjustments = "{}",
+            Created = DateTimeOffset.UtcNow,
+            UserId = "alice",
+        };
+        var changeSet = new ChangeSet { Id = Guid.NewGuid(), CollectionId = own.CollectionId, UserId = "alice", UserName = "User alice", What = "delete image adjustment", Created = DateTimeOffset.UtcNow };
+        // As it was left before presets moved out of collections.
+        await WithDbAsync(async db =>
+        {
+            db.ChangeSets.Add(changeSet);
+            db.HistoryEntries.Add(new HistoryEntry
+            {
+                ChangeSetId = changeSet.Id,
+                CollectionId = own.CollectionId,
+                Entity = HistoryLog.ImageAdjustment,
+                EntityId = preset.ImageAdjustmentId,
+                Op = HistoryOp.Delete,
+                Before = System.Text.Json.JsonSerializer.Serialize(preset),
+            });
+            return await db.SaveChangesAsync();
+        });
+        Task<int> LeftAsync() => alice.GetFromJsonAsync<List<ChangeSetView>>($"/changesets?collectionId={own.CollectionId}", Json)
+            .ContinueWith(list => list.Result!.Single(c => c.Id == changeSet.Id).Deleted);
+        Assert.Equal(1, await LeftAsync());
+
+        Assert.Equal(new RestoreResult(0, 0, 0, 1, false), await CountsAsync(await RestoreAsync(alice, changeSet.Id)));
+
+        var back = (await alice.GetFromJsonAsync<List<ImageAdjustments.UserPreset>>("/userpresets", Json))!;
+        Assert.Contains(back, p => p.ImageAdjustmentId == preset.ImageAdjustmentId && p.AdjustmentName == "Darker");
+        Assert.False(await WithDbAsync(db => db.ImageAdjustments.AnyAsync(a => a.ImageAdjustmentId == preset.ImageAdjustmentId)));
+        Assert.Equal(0, await LeftAsync());
+        Assert.Equal(new RestoreResult(0, 0, 0, 0, false), await CountsAsync(await RestoreAsync(alice, changeSet.Id)));
     }
 
     [Fact]
@@ -610,7 +661,7 @@ public class HistoryTests : IClassFixture<CellCountApiFactory>
     public async Task EveryWrite_GoesInAChangeSet_WithWhoAndWhat()
     {
         var alice = As("alice");
-        var id = (await OwnAsync(alice)).CollectionId;
+        var id = await SessionAsync(alice);
 
         var post = await alice.PostAsJsonAsync("/annotations", new Annotation { CollectionId = id, Label = "a" });
         var annotation = (await post.Content.ReadFromJsonAsync<Annotation>(Json))!;
@@ -1727,7 +1778,7 @@ public class HistoryTests : IClassFixture<CellCountApiFactory>
     public async Task ARestore_AnswersWithTheRowsItPutBack()
     {
         var alice = As("alice");
-        var id = (await OwnAsync(alice)).CollectionId;
+        var id = await SessionAsync(alice);
         var annotation = await AddAnnotationAsync(alice, id, "kept label");
         var cellCount = await AddCellCountAsync(alice, id);
         var adjustment = await AddAdjustmentAsync(alice, id);

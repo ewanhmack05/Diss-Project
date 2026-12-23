@@ -263,13 +263,17 @@ function magnificationAt(resolution: number, resolutions: number[], objectivePow
 	return objectivePower !== null ? objectivePower / resolution : resolutions[0] / resolution;
 }
 
-// Formats a magnification ratio as "x1", "x40", "x0.3" etc - integer once it
-// reaches double digits (nobody needs "x40.2"), one or two decimal places
-// below that so small ratios don't all collapse to "x0".
+// To an integer once it reaches double digits (nobody needs "x40.2"), one or
+// two decimal places below that so small ratios don't all collapse to 0.
+function roundMagnification(value: number): number {
+	if (value >= 10) return Math.round(value);
+	if (value >= 1) return Math.round(value * 10) / 10;
+	return Math.round(value * 100) / 100;
+}
+
+// "x1", "x40", "x0.3" etc.
 function formatMagnification(value: number): string {
-	if (value >= 10) return `x${Math.round(value)}`;
-	if (value >= 1) return `x${Math.round(value * 10) / 10}`;
-	return `x${Math.round(value * 100) / 100}`;
+	return `x${roundMagnification(value)}`;
 }
 
 // A status bar above the overview map's own element, so its buttons stay put
@@ -594,6 +598,7 @@ export {
 	computeResolutionLadder,
 	capResolutionsAtNativeScale,
 	magnificationAt,
+	roundMagnification,
 	slideGeometry,
 	sliceSources,
 	clampOverviewBoxSize,

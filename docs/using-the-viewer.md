@@ -18,7 +18,7 @@ you point at a button.
 8. [Counting cells](#8-counting-cells)
 9. [Finding what's saved](#9-finding-whats-saved)
 10. [Measuring](#10-measuring)
-11. [Rotating](#11-rotating)
+11. [Navigation](#11-navigation)
 12. [Adjusting the image](#12-adjusting-the-image)
 13. [Working with others](#13-working-with-others)
 14. [Counting together](#14-counting-together)
@@ -40,7 +40,10 @@ or looking at someone else's collection, it depends on your role.
 | Draw, count, group, edit, delete | Yes | Yes | No | No |
 | Put things back from the history | Yes | Yes | No | No |
 | Gallery, collections and messages | Yes | Yes | Yes | No |
-| Save adjustment presets | Yes | Yes | Yes | No |
+| Save your own adjustment presets | Yes | Yes | Yes | No |
+| Share a preset with the session | Yes | Yes | No | No |
+| Save a preset to the image | Yes | Yes | Yes | No |
+| Apply a preset someone shared | Yes | Yes | Yes | Yes |
 | Invite people, change roles, lead the view, end the session | Yes | No | No | No |
 
 If a tab or button in this guide isn't there for you, your role is usually
@@ -323,14 +326,22 @@ Right-click a measurement for **Convert to annotation**, if you can edit, or
 
 Measuring pauses while a drawing tool or a count is on.
 
-## 11. Rotating
+## 11. Navigation
 
-Open **Rotate image**. Turn the dial, use the slider, type a number of
-degrees, or use a quick turn: -90°, -15°, +15° or +90°. **Reset** puts it back
-upright.
+Open **Navigation** to zoom, turn and move about the slide.
 
-Without the panel, hold Alt and Shift and drag the slide, or turn two fingers
-on a touch screen.
+- **Magnification** - use the slider, or type a number and press Enter. Its reset
+  goes back to the whole slide
+- **Rotation** - turn the dial, use the slider, type a number of degrees, or use the
+  quick turns. Alt+Shift+drag on the slide turns it too
+- **Slide screening** - each arrow moves exactly one screen, whatever the
+  magnification, so what was at one edge is now at the other. The button in the middle goes to the
+  middle of the slide
+- **Reset all** - back to the whole slide, the right way up
+
+One screen is the part of the slide you can see, so the toolbar and any docked
+panels don't count and nothing goes past behind them. Floating panels, the overview
+and the scale bar can still cover some of it.
 
 ## 12. Adjusting the image
 
@@ -339,8 +350,18 @@ Open **Adjustments** for **Brightness**, **Contrast**, **Gamma**, **Red**,
 slide itself. **Reset** puts every slider back.
 
 If you're signed in you can keep a set of sliders. Type a **Preset name** and
-press **Save**, then **Apply** it whenever you want. Its menu has **Update
-from sliders** and **Delete preset**.
+press **Save**, then **Apply** it on any slide. Only you can see it there. Its menu
+has **Update from sliders** and **Delete preset**, which you can **Undo** while
+the message is up.
+
+In a session, **Share with this session** in the menu puts a copy under **This
+session**, for anyone in it to apply. Applying one only changes your own view.
+Changing or deleting your own later doesn't change the copy. Anyone who can edit
+can update or delete a shared one.
+
+**Save to this image** in the menu puts a copy under **This image**, for
+everyone who opens that slide, in a session or not. Only you can update or
+delete it.
 
 ## 13. Working with others
 
@@ -570,7 +591,7 @@ onto one and let go, or right-click and then click one. On a touch screen,
 press and hold.
 
 It starts with **Freehand**, **Polygon**, **Rectangle**, **Ruler**,
-**Annotations**, **Gallery**, **Rotate** and **Adjustments**. Change them in
+**Annotations**, **Gallery**, **Navigation** and **Adjustments**. Change them in
 the **Wheel** tab, where each slot can be a shape, a panel or **Empty**. See
 [shortcut wheel](shortcut-wheel.md).
 

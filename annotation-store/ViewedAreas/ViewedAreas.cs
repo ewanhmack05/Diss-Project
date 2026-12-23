@@ -89,8 +89,11 @@ public static class ViewedAreaEndpoints
                 {
                     saved = new ViewedArea
                     {
-                        UserId = me, SlideId = add.SlideId, Rule = add.Rule,
-                        Columns = add.Columns, Rows = add.Rows,
+                        UserId = me,
+                        SlideId = add.SlideId,
+                        Rule = add.Rule,
+                        Columns = add.Columns,
+                        Rows = add.Rows,
                         Cells = new byte[(add.Columns * add.Rows + 7) / 8],
                         Started = now,
                     };

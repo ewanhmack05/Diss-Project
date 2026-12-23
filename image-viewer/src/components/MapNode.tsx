@@ -19,7 +19,7 @@ import PinchZoom from "ol/interaction/PinchZoom";
 import VectorLayer from "ol/layer/Vector";
 import WebGLVectorLayer from "ol/layer/WebGLVector";
 import VectorSource from "ol/source/Vector";
-import { OpenLayerMap, type Overview, type ShowSlide } from "./open-layers/OpenLayers";
+import { getExtent, OpenLayerMap, type Overview, type ShowSlide } from "./open-layers/OpenLayers";
 import {
 	annotationStyle,
 	annotationFlatStyle,
@@ -81,6 +81,7 @@ import { useAnnotationSelectContext } from "../context/AnnotationSelectContext";
 import { useAnnotationStoreContext } from "../context/AnnotationStoreContext";
 import { useDrawContext } from "../context/DrawContext";
 import { useRotationContext } from "../context/RotationContext";
+import { useSlideMapContext } from "../context/SlideMapContext";
 import { useRulerContext } from "../context/RulerContext";
 import { useAdjustmentsContext } from "../context/AdjustmentsContext";
 import { useCellCountDrawContext } from "../context/CellCountDrawContext";
@@ -159,7 +160,7 @@ function sketchOf(map: Map, feature: Feature<Geometry>, look: SketchLook) {
 
 // What the hub needs for one of your dots in a shared count.
 // Moves the map somewhere with a glide. The turn is done straight away with the
-// Rotate panel told, not animated: that panel sets the map straight on any
+// Navigation panel told, not animated: that panel sets the map straight on any
 // difference, which would stop the whole move partway.
 function glideTo(map: Map, target: { center: number[]; resolution: number; rotation?: number }, setRotationDegrees: (degrees: number) => void) {
 	const view = map.getView();
@@ -182,6 +183,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 	const { groupNamed } = useAnnotationGroupContext();
 	const { activeTool, colour, lineThickness, lineStyle, pending, setPending, quickDraw } = useDrawContext();
 	const { rotationDegrees, setRotationDegrees, resetRotation } = useRotationContext();
+	const { setSlideMap } = useSlideMapContext();
 	const {
 		slices,
 		current: currentSlice,
@@ -644,6 +646,15 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 			cancelled = true;
 		};
 	}, [source, emit, setSlices]);
+
+	// For the Navigation panel.
+	useEffect(() => {
+		const map = mapRef.current;
+		const details = slideMetadataRef.current;
+		if (!map || !details) return;
+		setSlideMap({ map, extent: getExtent(details), objectivePower: details.objectivePower });
+		return () => setSlideMap(null);
+	}, [mapVersion, setSlideMap]);
 
 	// The map lasts as long as the viewer does - a change of slide is dealt
 	// with above, on the one that's there.

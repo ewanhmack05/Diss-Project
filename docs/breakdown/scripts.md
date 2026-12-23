@@ -211,8 +211,8 @@ runs in one transaction, so it either all happens or none of it does.
 | `delete_stress_test.sql`           | Annotations and counts with notes `stress-test`, and their copies in the history                   | Every user, every slide |
 | `delete_all_annotations.sql`       | Every annotation                                                                                   | Everything              |
 | `delete_all_cell_counts.sql`       | Every cell count (ROI boxes cascade)                                                               | Everything              |
-| `delete_all_image_adjustments.sql` | Every preset                                                                                       | Everything              |
-| `delete_slide_data.sql`            | Annotations, counts and presets for one slide - edit the id                                        | One slide               |
+| `delete_all_image_adjustments.sql` | Every preset, people's own and shared                                                              | Everything              |
+| `delete_slide_data.sql`            | Annotations, counts and shared presets for one slide - edit the id                                 | One slide               |
 | `reset_all.sql`                    | Empties every table - collections, members, links, groups, change sets. Schema and migrations stay | Everything              |
 
 These delete straight from the tables without writing to the history, so

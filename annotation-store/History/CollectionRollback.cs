@@ -27,8 +27,8 @@ public record RollbackView(RollbackCounts Annotations, RollbackCounts Groups, Ro
 // The whole collection back to how it was just after a change: rows added since
 // are taken out, rows deleted since come back, and everything else goes back to
 // how it was, whoever changed it. A change of its own, so it can be gone back on
-// from the change before it. Image adjustments stay as they are - they're one
-// person's own presets, not the work being versioned. So do its name, who's in
+// from the change before it. Image adjustments stay as they are - they're ways
+// of looking at the slide, not the work being versioned. So do its name, who's in
 // it and its links - going back on the work never lets someone in again.
 //
 // How it was is worked out backwards, like ItemHistory: start from a state

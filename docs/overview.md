@@ -259,7 +259,7 @@ More in [annotation-store](breakdown/annotation-store.md#6-invite-links) and
 
 | Where                          | What                                                                                                                                                                       |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Postgres `annotationstore`** | Annotations, cell counts and their regions, groups, image adjustments, collections, members, invites, slide tags, your viewer settings, and the history with its snapshots |
+| **Postgres `annotationstore`** | Annotations, cell counts and their regions, groups, adjustment presets, collections, members, invites, slide tags, your viewer settings, and the history with its snapshots |
 | **Postgres `messaging`**       | Conversations, messages, what was attached, and who's read what                                                                                                            |
 | **Postgres `keycloak`**        | Accounts and the realm                                                                                                                                                     |
 | **Slide files**                | The images themselves. The tiler never writes to them                                                                                                                      |

@@ -130,7 +130,7 @@ public class CollectionsTests : IClassFixture<CellCountApiFactory>
     public async Task GetById_ReturnsEverythingInIt_ToMembers()
     {
         var alice = As("alice");
-        var collection = await EnsureAsync(alice, NewSlide());
+        var collection = (await (await alice.PostAsJsonAsync("/sessions", new EnsureRequest(NewSlide()))).Content.ReadFromJsonAsync<CollectionView>(Json))!;
         var id = collection.CollectionId;
         await alice.PostAsJsonAsync("/annotations", new Annotation { CollectionId = id, Label = "a" });
         await alice.PostAsJsonAsync("/annotations", new Annotation { CollectionId = id, Label = "b" });
@@ -199,7 +199,7 @@ public class CollectionsTests : IClassFixture<CellCountApiFactory>
     public async Task Delete_HidesItAndEverythingInIt_WithoutRemovingAnyRows()
     {
         var alice = As("alice");
-        var collection = await EnsureAsync(alice, NewSlide());
+        var collection = (await (await alice.PostAsJsonAsync("/sessions", new EnsureRequest(NewSlide()))).Content.ReadFromJsonAsync<CollectionView>(Json))!;
         var id = collection.CollectionId;
 
         var annotation = await (await alice.PostAsJsonAsync("/annotations", new Annotation { CollectionId = id, Label = "a" }))

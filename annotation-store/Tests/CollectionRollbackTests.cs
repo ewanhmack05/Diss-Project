@@ -467,7 +467,7 @@ public class CollectionRollbackTests : IClassFixture<CellCountApiFactory>
     public async Task ImageAdjustments_StayAsTheyAre()
     {
         var alice = As("alice");
-        var id = await OwnAsync(alice);
+        var id = (await (await alice.PostAsJsonAsync("/sessions", new EnsureRequest(Guid.NewGuid().ToString()))).Content.ReadFromJsonAsync<CollectionView>(Json))!.CollectionId;
         var (_, add) = await AddAsync(alice, id, "a");
         var preset = await alice.PostAsJsonAsync("/imageadjustments", new ImageAdjustments.ImageAdjustments { CollectionId = id, AdjustmentName = "p", Adjustments = "{}" });
         preset.EnsureSuccessStatusCode();

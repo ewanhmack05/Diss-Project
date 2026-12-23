@@ -325,6 +325,15 @@ function isRollbackOp(op: AnnotationOp): boolean {
 	return op.entity === "collection" && !!op.data && typeof op.data === "object" && "rolledBack" in op.data;
 }
 
+// A session's shared presets have changed, so everyone loads them again.
+function presetsOp(collectionId: string): AnnotationOp {
+	return { kind: "update", entity: "collection", id: collectionId, data: { presets: true } };
+}
+
+function isPresetsOp(op: AnnotationOp): boolean {
+	return op.entity === "collection" && !!op.data && typeof op.data === "object" && "presets" in op.data;
+}
+
 // What someone can actually see, as a closed ring: their unrotated box
 // turned by their rotation round the centre. Same maths OL uses for its own
 // rotated viewport. Starts at their top-left.
@@ -646,6 +655,8 @@ export {
 	tabChanges,
 	applyOp,
 	rollbackOp,
+	isPresetsOp,
+	presetsOp,
 	isRollbackOp,
 	viewportRing,
 	viewportShown,

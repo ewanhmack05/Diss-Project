@@ -70,6 +70,7 @@ public class GuestAccessTests : IClassFixture<CellCountApiFactory>
         $"/collections?slideId={slideId}",
         $"/collections/{collectionId}/membership",
         $"/annotations?collectionId={collectionId}",
+        $"/imageadjustments?collectionId={collectionId}",
         $"/annotations?collectionId={collectionId}&skip=0&take=10&search=a",
         $"/annotations/total?collectionId={collectionId}",
         $"/annotations/facets?collectionId={collectionId}",
@@ -198,6 +199,20 @@ public class GuestAccessTests : IClassFixture<CellCountApiFactory>
     }
 
     [Fact]
+    public async Task AGuest_GetsTheirSessionsSlidesPresets_AndNoOthers()
+    {
+        var seeded = await SeedAsync();
+        var elsewhere = await SeedAsync();
+        foreach (var slideId in new[] { seeded.SlideId, elsewhere.SlideId })
+            (await As("alice").PostAsJsonAsync("/userpresets", new ImageAdjustments.UserPresetRequest("p", "{}", SlideId: slideId))).EnsureSuccessStatusCode();
+        var guest = Guest(seeded.SessionId);
+
+        var preset = Assert.Single((await guest.GetFromJsonAsync<List<ImageAdjustments.UserPreset>>($"/slidepresets?slideId={seeded.SlideId}", Json))!);
+        Assert.Equal("", preset.UserId);
+        Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync($"/slidepresets?slideId={elsewhere.SlideId}")).StatusCode);
+    }
+
+    [Fact]
     public async Task AGuest_ForASessionThatsGone_GetsNotFound()
     {
         var guest = Guest(Guid.NewGuid());
@@ -241,7 +256,8 @@ public class GuestAccessTests : IClassFixture<CellCountApiFactory>
             (HttpMethod.Put, $"/annotationgroups/{seeded.GroupId}"),
             (HttpMethod.Delete, $"/annotationgroups/{seeded.GroupId}"),
             (HttpMethod.Post, $"/annotationgroups/{seeded.GroupId}/merge"),
-            (HttpMethod.Get, $"/imageadjustments?collectionId={id}"),
+            (HttpMethod.Get, "/userpresets"),
+            (HttpMethod.Post, "/userpresets"),
             (HttpMethod.Post, "/imageadjustments"),
             (HttpMethod.Put, $"/imageadjustments/{seeded.AdjustmentId}"),
             (HttpMethod.Delete, $"/imageadjustments/{seeded.AdjustmentId}"),

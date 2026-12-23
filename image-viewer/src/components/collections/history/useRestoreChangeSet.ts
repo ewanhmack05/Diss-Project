@@ -60,7 +60,7 @@ function useRestoreChangeSet(): (changeSet: ChangeSet) => Promise<void> {
 			annotationStore.addRestored([...restored.annotations, ...(restored.changedAnnotations ?? [])], at);
 			countGroups.addRestored([...(restored.cellCountGroups ?? []), ...(restored.changedCellCountGroups ?? [])]);
 			cellCountStore.addRestored([...restored.cellCounts, ...(restored.changedCellCounts ?? [])], at);
-			adjustments.addRestored(restored.imageAdjustments);
+			if (restored.imageAdjustments.length > 0) adjustments.reload();
 			// Forms first, so nobody's typing is saved on top of text their box
 			// hasn't got yet.
 			void Promise.allSettled(texts.map(putText)).then(() => restoredOps(restored, at).forEach(sendOp));
