@@ -339,8 +339,9 @@ Open **Navigation** to zoom, turn and move about the slide.
   middle of the slide
 - **Reset all** - back to the whole slide, the right way up
 
-One screen is the whole window, so that includes the strip behind the toolbar and
-any docked panels. Float or close the panels to see all of each screen.
+One screen is the part of the slide you can see, so the toolbar and any docked
+panels don't count and nothing goes past behind them. Floating panels, the overview
+and the scale bar can still cover some of it.
 
 ## 12. Adjusting the image
 

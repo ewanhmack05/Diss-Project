@@ -49,27 +49,27 @@ describe("panScreens", () => {
 	// As much of a map as it uses - a real one needs a page.
 	function mapAt(center: [number, number]) {
 		const view = new View({ center, resolution: 2, resolutions: [64, 32, 16, 8, 4, 2, 1] });
-		return { map: { getView: () => view, getSize: () => SIZE } as unknown as Map, view };
+		return { map: { getView: () => view } as unknown as Map, view };
 	}
 
 	it("counts quick presses in full", () => {
 		const { map, view } = mapAt([0, 0]);
-		panScreens(map, [1, 0]);
+		panScreens(map, [1, 0], SIZE);
 		vi.advanceTimersByTime(60);
-		panScreens(map, [1, 0]);
+		panScreens(map, [1, 0], SIZE);
 		vi.advanceTimersByTime(60);
-		panScreens(map, [0, -1]);
+		panScreens(map, [0, -1], SIZE);
 		vi.advanceTimersByTime(1000);
 		expect(view.getCenter()).toEqual([6000, -1700]);
 	});
 
 	it("starts from where you are after anything else moves the map", () => {
 		const { map, view } = mapAt([0, 0]);
-		panScreens(map, [1, 0]);
+		panScreens(map, [1, 0], SIZE);
 		vi.advanceTimersByTime(60);
 		view.cancelAnimations();
 		view.setCenter([500, -500]);
-		panScreens(map, [1, 0]);
+		panScreens(map, [1, 0], SIZE);
 		vi.advanceTimersByTime(1000);
 		expect(view.getCenter()).toEqual([3500, -500]);
 	});

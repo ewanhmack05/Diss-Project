@@ -2,7 +2,8 @@ import type Map from "ol/Map";
 
 type Coord = [number, number];
 
-// Screens across and up, so [0, 1] is one up.
+// Screens across and up, so [0, 1] is one up. A screen here is the part of the
+// map that shows - see visibleSize.
 type Step = readonly [across: number, up: number];
 
 const GLIDE_MS = 250;
@@ -17,14 +18,30 @@ function screenStep(center: readonly number[], resolution: number, rotation: num
 	return [center[0] + dx * cos - dy * sin, center[1] + dx * sin + dy * cos];
 }
 
+const docked = (...sides: string[]) => sides.map((side) => `.dock-edge--${side}:not(.dock-edge--probe)`).join();
+
+// The map's size without what the toolbar and docked panels cover, so a step
+// doesn't carry anything past behind them. Floating panels don't count, as
+// they can be anywhere.
+function visibleSize(map: Map): number[] | undefined {
+	const size = map.getSize();
+	const app = map.getTargetElement()?.closest(".app");
+	if (!size || !app) return size;
+	const covered = (selector: string, along: "width" | "height") =>
+		[...app.querySelectorAll(selector)].reduce((sum, element) => sum + element.getBoundingClientRect()[along], 0);
+	const width = size[0] - covered(docked("left", "right"), "width");
+	const height = size[1] - covered(`.toolbar,${docked("top", "bottom")}`, "height");
+	// Panels over all of a tiny window leave nothing to go by.
+	return [width > 0 ? width : size[0], height > 0 ? height : size[1]];
+}
+
 // Where each map's last step is going, while it's on the way.
 const goingTo = new WeakMap<Map, Coord>();
 
 // Quick presses count from where the last one was going, not from partway
 // there, so three presses is always three screens.
-function panScreens(map: Map, step: Step): void {
+function panScreens(map: Map, step: Step, size = visibleSize(map)): void {
 	const view = map.getView();
-	const size = map.getSize();
 	const resolution = view.getResolution();
 	const from = (view.getAnimating() && goingTo.get(map)) || view.getCenter();
 	if (!size || !resolution || !from) return;
