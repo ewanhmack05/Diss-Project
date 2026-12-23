@@ -10,6 +10,7 @@ import {
 import { deleteStillThere, failedStatus } from "../components/realtime/failedSave";
 import { isPresetsOp, isRollbackOp, presetsOp } from "../components/realtime/realtime";
 import { useRealtimeContext } from "./RealtimeContext";
+import { useImageViewerContext } from "./ImageViewerContext";
 import { useToastContext } from "./ToastContext";
 import { useEmitEvent } from "./EventContext";
 import { useCollectionContext } from "./CollectionContext";
@@ -27,6 +28,8 @@ interface AdjustmentsContextValue {
 	status: Status;
 	// Shared with the session you're in, for anyone in it to apply.
 	sessionPresets: ImageAdjustmentPreset[];
+	// Saved to this image by anyone, for anyone who opens it.
+	imagePresets: ImageAdjustmentPreset[];
 	savePreset: (name: string) => void;
 	// Loads its values onto your sliders - nobody else's change.
 	applyPreset: (preset: ImageAdjustmentPreset) => void;
@@ -34,7 +37,8 @@ interface AdjustmentsContextValue {
 	deletePreset: (preset: ImageAdjustmentPreset) => void;
 	// Puts a copy in the session, so changing yours later doesn't change theirs.
 	sharePreset: (preset: ImageAdjustmentPreset) => void;
-	// After a restore put some back.
+	// Puts a copy on this image. Only yours to change after.
+	savePresetToImage: (preset: ImageAdjustmentPreset) => void;
 	reload: () => void;
 }
 
@@ -55,10 +59,12 @@ function AdjustmentsContextProvider({ baseUrl, children }: AdjustmentsContextPro
 	const sessionId = session?.collectionId ?? null;
 	const { authFetch, user } = useAuthContext();
 	const { sendOp, onOp, onCatchUp } = useRealtimeContext();
+	const { slideId } = useImageViewerContext().source;
 
 	const [values, setValues] = useState<ImageAdjustmentValues>({ ...DEFAULT_ADJUSTMENTS });
 	const [presets, setPresets] = useState<ImageAdjustmentPreset[]>([]);
 	const [sessionPresets, setSessionPresets] = useState<ImageAdjustmentPreset[]>([]);
+	const [imagePresets, setImagePresets] = useState<ImageAdjustmentPreset[]>([]);
 	const [status, setStatus] = useState<Status>("loading");
 	const [reloads, setReloads] = useState(0);
 	const reload = useCallback(() => setReloads((current) => current + 1), []);
@@ -109,6 +115,21 @@ function AdjustmentsContextProvider({ baseUrl, children }: AdjustmentsContextPro
 		};
 	}, [load, sessionId, reloads, emit]);
 
+	useEffect(() => setImagePresets([]), [slideId]);
+	useEffect(() => {
+		let cancelled = false;
+		load(`/slidepresets?slideId=${encodeURIComponent(slideId)}`)
+			.then((loaded) => {
+				if (!cancelled) setImagePresets(loaded);
+			})
+			.catch(() => {
+				if (!cancelled) emit("imageadjustments:load-error");
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [load, slideId, reloads, emit]);
+
 	useEffect(() => onCatchUp(reload), [onCatchUp, reload]);
 	useEffect(
 		() =>
@@ -129,15 +150,16 @@ function AdjustmentsContextProvider({ baseUrl, children }: AdjustmentsContextPro
 
 	// Writes are optimistic, same as AnnotationStoreContext - shown straight
 	// away, and put back with a toast if annotation-store turns them down.
-	const listOf = (preset: ImageAdjustmentPreset) => (preset.collectionId ? setSessionPresets : setPresets);
+	const listOf = (preset: ImageAdjustmentPreset) => (preset.collectionId ? setSessionPresets : preset.slideId ? setImagePresets : setPresets);
 	const show = (preset: ImageAdjustmentPreset) =>
 		listOf(preset)((current) => [...current.filter((p) => p.imageAdjustmentId !== preset.imageAdjustmentId), preset].sort(byName));
 	const hide = (preset: ImageAdjustmentPreset) => listOf(preset)((current) => current.filter((p) => p.imageAdjustmentId !== preset.imageAdjustmentId));
 	// Everyone else asks the store for them again, so only once it's saved. So do
 	// we, in case theirs made us load the list before ours was in it.
 	const saved = (preset: ImageAdjustmentPreset) => {
-		if (!preset.collectionId) return;
-		sendOp(presetsOp(preset.collectionId));
+		if (!preset.collectionId && !preset.slideId) return;
+		const room = preset.collectionId ?? sessionId;
+		if (room) sendOp(presetsOp(room));
 		reload();
 	};
 
@@ -164,6 +186,12 @@ function AdjustmentsContextProvider({ baseUrl, children }: AdjustmentsContextPro
 		if (sessionId === null) return;
 		add({ ...preset, imageAdjustmentId: newId(), collectionId: sessionId }, "imageadjustment:shared");
 	};
+
+	const savePresetToImage = ({ adjustmentName, adjustments }: ImageAdjustmentPreset) =>
+		add(
+			{ imageAdjustmentId: newId(), adjustmentName, adjustments, created: new Date().toISOString(), slideId, userId: user.id },
+			"imageadjustment:on-image",
+		);
 
 	const applyPreset = (preset: ImageAdjustmentPreset) => setValues(parseAdjustments(preset.adjustments));
 
@@ -210,11 +238,13 @@ function AdjustmentsContextProvider({ baseUrl, children }: AdjustmentsContextPro
 				presets,
 				status,
 				sessionPresets,
+				imagePresets,
 				savePreset,
 				applyPreset,
 				updatePreset,
 				deletePreset,
 				sharePreset,
+				savePresetToImage,
 				reload,
 			}}
 		>

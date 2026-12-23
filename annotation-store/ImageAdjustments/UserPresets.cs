@@ -2,15 +2,17 @@ using System.Security.Claims;
 using System.Text.Json;
 using AnnotationStore.Annotations;
 using AnnotationStore.Auth;
+using AnnotationStore.Collections;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnnotationStore.ImageAdjustments;
 
 // One of a person's own adjustment presets, on every slide. Nobody else can
-// read it, and it isn't in any collection, so it has no history. One shared
-// with a session is a copy, in ImageAdjustments - the same names, so the
-// viewer reads both the same way.
+// read it, unless it's saved to an image (SlideId) - then it's only on that
+// one, for anyone who opens it, and still only its owner's to change. Not in
+// any collection, so it has no history. One shared with a session is a copy,
+// in ImageAdjustments - the same names, so the viewer reads both the same way.
 public class UserPreset
 {
     public Guid ImageAdjustmentId { get; set; }
@@ -19,9 +21,11 @@ public class UserPreset
     // JSON, as the viewer sent it.
     public string Adjustments { get; set; } = "";
     public DateTimeOffset Created { get; set; }
+    // The image it's saved to. Null for one that's just theirs.
+    public string? SlideId { get; set; }
 }
 
-public record UserPresetRequest(string? AdjustmentName, string? Adjustments, Guid? ImageAdjustmentId = null);
+public record UserPresetRequest(string? AdjustmentName, string? Adjustments, Guid? ImageAdjustmentId = null, string? SlideId = null);
 
 public static class UserPresetEndpoints
 {
@@ -29,15 +33,30 @@ public static class UserPresetEndpoints
     public const int MaxNameLength = 200;
     // The six sliders are about 100.
     public const int MaxAdjustmentsLength = 4096;
+    public const int MaxSlideIdLength = 200;
 
-    // No AllowGuests - a guest has no account to keep them on.
+    // Only the image's are for guests - they've no account to keep any on.
     public static void MapUserPresetEndpoints(this WebApplication app)
     {
         app.MapGet("/userpresets", async (ClaimsPrincipal user, AnnotationDbContext db) =>
         {
             var me = user.UserId();
-            return Results.Ok(await db.UserPresets.AsNoTracking().Where(p => p.UserId == me).OrderBy(p => p.AdjustmentName).ToListAsync());
+            return Results.Ok(await db.UserPresets.AsNoTracking().Where(p => p.UserId == me && p.SlideId == null).OrderBy(p => p.AdjustmentName).ToListAsync());
         });
+
+        // Everyone's that are saved to this image. UserId is only filled in on
+        // your own, as the rest are nobody's business. A guest only gets their
+        // own session's slide.
+        app.MapGet("/slidepresets", async (string slideId, ClaimsPrincipal user, AnnotationDbContext db) =>
+        {
+            var guestSession = user.GuestSessionId();
+            if (user.IsGuest() && !await db.Collections.AnyAsync(c => c.CollectionId == guestSession && c.Kind == CollectionKind.Session && c.SlideId == slideId))
+                return Results.NotFound();
+            var me = user.UserId();
+            var presets = await db.UserPresets.AsNoTracking().Where(p => p.SlideId == slideId).OrderBy(p => p.AdjustmentName).ToListAsync();
+            foreach (var preset in presets.Where(p => p.UserId != me)) preset.UserId = "";
+            return Results.Ok(presets);
+        }).AllowGuests();
 
         // Undoing a delete is this again, with the same id.
         app.MapPost("/userpresets", [RequestSizeLimit(MaxAdjustmentsLength * 8)] async (UserPresetRequest request, ClaimsPrincipal user, AnnotationDbContext db) =>
@@ -52,13 +71,15 @@ public static class UserPresetEndpoints
                 AdjustmentName = request.AdjustmentName!.Trim(),
                 Adjustments = request.Adjustments!,
                 Created = DateTimeOffset.UtcNow,
+                SlideId = request.SlideId,
             };
             db.UserPresets.Add(preset);
             await db.SaveChangesAsync();
             return Results.Created($"/userpresets/{id}", preset);
         });
 
-        // Someone else's is a 404, the same as one that isn't there.
+        // Someone else's is a 404, the same as one that isn't there. It stays on
+        // the image it's on.
         app.MapPut("/userpresets/{id:guid}", [RequestSizeLimit(MaxAdjustmentsLength * 8)] async (Guid id, UserPresetRequest request, ClaimsPrincipal user, AnnotationDbContext db) =>
         {
             if (Problem(request) is { } problem) return Results.BadRequest(problem);
@@ -85,6 +106,8 @@ public static class UserPresetEndpoints
         if (request.AdjustmentName.Length > MaxNameLength) return $"adjustmentName is at most {MaxNameLength} characters";
         if (request.Adjustments is null || request.Adjustments.Length > MaxAdjustmentsLength)
             return $"adjustments is required, at most {MaxAdjustmentsLength} characters";
+        if (request.SlideId is { } slide && (string.IsNullOrWhiteSpace(slide) || slide.Length > MaxSlideIdLength))
+            return $"slideId is at most {MaxSlideIdLength} characters, or left out";
         try
         {
             using var json = JsonDocument.Parse(request.Adjustments);

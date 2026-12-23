@@ -215,7 +215,8 @@ decides where everything is read from and saved to.
   id is the realtime room. Working alone there's no room at all and the
   viewer doesn't connect to it.
 - **Your presets are yours.** They're kept against you, not a collection, so
-  they're there on every slide. Sharing one puts a copy in the session.
+  they're there on every slide. Sharing one puts a copy in the session, and
+  saving one to the image puts a copy there for everyone who opens it.
 - **Role.** `canEdit` is false for viewers and in ended sessions. The stores
   check it before saving, so a viewer gets a "read only" toast rather than a 403.
 - **Being taken out or the session ending** - someone in the room tells

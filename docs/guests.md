@@ -76,6 +76,7 @@ No name claim, ever. A token is for one session only.
     `/cellcounts/groups`, `/cellcounts/{id}`
   - `GET /annotationgroups`
   - `GET /imageadjustments`
+  - `GET /slidepresets?slideId=`, their session's slide only
 - On those, a guest is Viewer on their own session, while it's a session, and
   404 on anything else. Every other endpoint is 401 for a guest token.
 

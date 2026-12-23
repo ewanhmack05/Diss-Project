@@ -128,6 +128,7 @@ A guest token only works on these, and is a 401 everywhere else:
   `/cellcounts/groups`, `/cellcounts/{id}`
 - `GET /annotationgroups`
 - `GET /imageadjustments`
+- `GET /slidepresets?slideId=` - their session's slide, 404 for any other
 
 On those a guest is a viewer of their own session (ended or not) and gets a
 404 for anything else, a personal collection included, even a shared one.
@@ -419,13 +420,16 @@ ties, so no row turns up on two pages.
 
 `{ imageAdjustmentId, adjustmentName, adjustments, created, userId }`, with
 `adjustments` the sliders as JSON text. Your own are on every slide, with no
-history:
+history, and one with a `slideId` is on that image for everyone:
 
-- `GET /userpresets` - yours, by name. A guest gets a 401
-- `POST /userpresets` - body `{ adjustmentName, adjustments, imageAdjustmentId? }`.
+- `GET /userpresets` - yours, by name, without the ones on an image. A guest
+  gets a 401
+- `GET /slidepresets?slideId=` - everyone's on that image, guests too. `userId`
+  is empty on anyone else's
+- `POST /userpresets` - body `{ adjustmentName, adjustments, imageAdjustmentId?, slideId? }`.
   201. A name up to 200 characters and a JSON object up to 4096, or a 400. An id
   that's in use is a 409. Undoing a delete is this with the old id
-- `PUT /userpresets/{id}` - body the same. 404 if it isn't yours
+- `PUT /userpresets/{id}` - the name and adjustments. 404 if it isn't yours
 - `DELETE /userpresets/{id}` - 204, or 404 if it isn't yours
 
 Shared with a session, with `collectionId` and `slideId` too, and in its history:
@@ -710,6 +714,7 @@ erDiagram
         Adjustments text "not null"
         UserId text "not null"
         Created timestamp_with_time_zone "not null"
+        SlideId text "null"
     }
 
     ViewedAreas {
@@ -1009,9 +1014,9 @@ One of a person's own viewer settings, like the shortcut wheel's slots, so it fo
 
 ### UserPresets
 
-One of a person's own adjustment presets, there on every slide. Only they can read it. Not in any collection and has no history. Before the `UserPresets` migration these were in `ImageAdjustments`, in the person's collection for one slide.
+One of a person's own adjustment presets, there on every slide, or on one image for everyone if it has a `SlideId`. Only they can change it, and only they can read it if it isn't on an image. Not in any collection and has no history. Before the `UserPresets` migration these were in `ImageAdjustments`, in the person's collection for one slide.
 
-**To make one:** `POST /userpresets` with `adjustmentName` and `adjustments`, for yourself. `PUT /userpresets/{id}` changes them, `DELETE /userpresets/{id}` removes it, and `GET /userpresets` lists yours. Guests don't have any.
+**To make one:** `POST /userpresets` with `adjustmentName` and `adjustments`, for yourself. `PUT /userpresets/{id}` changes them, `DELETE /userpresets/{id}` removes it, `GET /userpresets` lists yours, and `GET /slidepresets?slideId=` lists everyone's on an image. Guests don't have any.
 
 | Column | Type | Key | Set by | Notes |
 |---|---|---|---|---|
@@ -1020,7 +1025,9 @@ One of a person's own adjustment presets, there on every slide. Only they can re
 | `Adjustments` | text |  | client | The settings, a JSON object as text, up to 4096 characters |
 | `UserId` | text |  | server | Whose it is, from their token - never sent by the client |
 | `Created` | timestamp with time zone |  | server |  |
+| `SlideId` | text, null |  | client | The image it's saved to, for anyone who opens it. Null for one that's just theirs |
 
+- Index on `SlideId`
 - Index on `UserId`
 
 ### ViewedAreas

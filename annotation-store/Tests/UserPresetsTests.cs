@@ -79,6 +79,36 @@ public class UserPresetsTests(CellCountApiFactory factory) : IClassFixture<CellC
         Assert.Equal(preset.ImageAdjustmentId, Assert.Single(await ListAsync(alice)).ImageAdjustmentId);
     }
 
+    [Fact]
+    public async Task SavedToAnImage_IsForAnyoneOnIt_ButOnlyItsOwnersToChange()
+    {
+        var (alice, bob, slide) = (Someone(), Someone(), Guid.NewGuid().ToString());
+        var post = await alice.PostAsJsonAsync("/userpresets", new UserPresetRequest("Darker", Sliders, SlideId: slide));
+        var preset = (await post.Content.ReadFromJsonAsync<UserPreset>())!;
+        Task<List<UserPreset>?> OnAsync(HttpClient client, string id) => client.GetFromJsonAsync<List<UserPreset>>($"/slidepresets?slideId={id}");
+
+        var theirs = Assert.Single((await OnAsync(bob, slide))!);
+        Assert.Equal((preset.ImageAdjustmentId, "Darker", Sliders, ""), (theirs.ImageAdjustmentId, theirs.AdjustmentName, theirs.Adjustments, theirs.UserId));
+        Assert.Equal(preset.UserId, Assert.Single((await OnAsync(alice, slide))!).UserId);
+        Assert.Empty((await OnAsync(bob, "another"))!);
+        // Not in anyone's own list, the owner's included.
+        Assert.Empty(await ListAsync(alice));
+
+        var url = $"/userpresets/{preset.ImageAdjustmentId}";
+        Assert.Equal(HttpStatusCode.NotFound, (await bob.PutAsJsonAsync(url, new UserPresetRequest("mine", "{}"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await bob.DeleteAsync(url)).StatusCode);
+        (await alice.PutAsJsonAsync(url, new UserPresetRequest("Lighter", "{}"))).EnsureSuccessStatusCode();
+        Assert.Equal("Lighter", Assert.Single((await OnAsync(bob, slide))!).AdjustmentName);
+        (await alice.DeleteAsync(url)).EnsureSuccessStatusCode();
+        Assert.Empty((await OnAsync(bob, slide))!);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task SavedToNoImageInParticular_IsTurnedDown(string slide) =>
+        Assert.Equal(HttpStatusCode.BadRequest, (await Someone().PostAsJsonAsync("/userpresets", new UserPresetRequest("p", "{}", SlideId: slide))).StatusCode);
+
     [Theory]
     [InlineData("", "{}")]
     [InlineData("  ", "{}")]

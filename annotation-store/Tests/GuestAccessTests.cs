@@ -199,6 +199,20 @@ public class GuestAccessTests : IClassFixture<CellCountApiFactory>
     }
 
     [Fact]
+    public async Task AGuest_GetsTheirSessionsSlidesPresets_AndNoOthers()
+    {
+        var seeded = await SeedAsync();
+        var elsewhere = await SeedAsync();
+        foreach (var slideId in new[] { seeded.SlideId, elsewhere.SlideId })
+            (await As("alice").PostAsJsonAsync("/userpresets", new ImageAdjustments.UserPresetRequest("p", "{}", SlideId: slideId))).EnsureSuccessStatusCode();
+        var guest = Guest(seeded.SessionId);
+
+        var preset = Assert.Single((await guest.GetFromJsonAsync<List<ImageAdjustments.UserPreset>>($"/slidepresets?slideId={seeded.SlideId}", Json))!);
+        Assert.Equal("", preset.UserId);
+        Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync($"/slidepresets?slideId={elsewhere.SlideId}")).StatusCode);
+    }
+
+    [Fact]
     public async Task AGuest_ForASessionThatsGone_GetsNotFound()
     {
         var guest = Guest(Guid.NewGuid());

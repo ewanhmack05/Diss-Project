@@ -550,11 +550,16 @@ namespace AnnotationStore.Migrations
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("SlideId")
+                        .HasColumnType("text");
+
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.HasKey("ImageAdjustmentId");
+
+                    b.HasIndex("SlideId");
 
                     b.HasIndex("UserId");
 

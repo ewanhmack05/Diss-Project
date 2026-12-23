@@ -223,6 +223,7 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
 
         modelBuilder.Entity<UserPreset>().HasKey(p => p.ImageAdjustmentId);
         modelBuilder.Entity<UserPreset>().HasIndex(p => p.UserId);
+        modelBuilder.Entity<UserPreset>().HasIndex(p => p.SlideId);
 
         modelBuilder.Entity<ImageAdjustments.ImageAdjustments>().HasKey(a => a.ImageAdjustmentId);
         modelBuilder.Entity<ImageAdjustments.ImageAdjustments>().HasIndex(a => a.SlideId);

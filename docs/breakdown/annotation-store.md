@@ -155,6 +155,7 @@ erDiagram
   UserPresets {
     uuid ImageAdjustmentId PK
     text UserId
+    text SlideId "null unless on an image"
     text Adjustments "JSON"
   }
   ChangeSets {
@@ -320,6 +321,8 @@ Other rules from the endpoints:
 - Your own adjustment presets are in `UserPresets`, on every slide, and nobody
   else can read them. Sharing one puts a copy in the session's
   `ImageAdjustments`: anyone in it can read it, guests too, and editors can
+  change it. Saving one to the image is another `UserPresets` row with the
+  slide's id: anyone on that slide can read it, and only whoever saved it can
   change it. The `UserPresets` migration moved the ones that were in personal
   collections, and putting back one deleted before then goes there too.
 

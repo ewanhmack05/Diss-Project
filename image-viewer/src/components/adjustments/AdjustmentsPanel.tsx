@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useAdjustmentsContext } from "../../context/AdjustmentsContext";
 import { useAuthContext } from "../../context/AuthContext";
 import { useCollectionContext } from "../../context/CollectionContext";
@@ -34,11 +34,15 @@ const COLOUR: SliderField[] = [
 ];
 
 function AdjustmentsPanel() {
-	const { values, setValues, resetValues, presets, sessionPresets, status, savePreset, applyPreset, updatePreset, deletePreset, sharePreset } = useAdjustmentsContext();
+	const { values, setValues, resetValues, presets, sessionPresets, imagePresets, status, savePreset, applyPreset, updatePreset, deletePreset, sharePreset, savePresetToImage, reload } =
+		useAdjustmentsContext();
 	const { user } = useAuthContext();
 	const { session, canEdit } = useCollectionContext();
 	const layout = usePanelLayout();
 	const compact = layout === "tall-compact";
+	// Nobody outside a session is told when someone saves one to the image, so
+	// look again each time this opens.
+	useEffect(reload, [reload]);
 	const [presetName, setPresetName] = useState("");
 	// Sharing the right edge, presets start folded so the sliders fit.
 	const [presetsOpen, setPresetsOpen] = useState<boolean | null>(null);
@@ -72,7 +76,7 @@ function AdjustmentsPanel() {
 		</div>
 	);
 
-	const presetCount = status === "ready" && !user.guest ? <span className="pn-count">{presets.length + sessionPresets.length}</span> : null;
+	const presetCount = status === "ready" && !user.guest ? <span className="pn-count">{presets.length + sessionPresets.length + imagePresets.length}</span> : null;
 
 	const changes = (preset: ImageAdjustmentPreset): MenuItem[] => [
 		{ label: "Update from sliders", onSelect: () => updatePreset(preset) },
@@ -86,6 +90,10 @@ function AdjustmentsPanel() {
 				: { label: "Share with this session", onSelect: () => sharePreset(preset) },
 		];
 	};
+	const toImage = (preset: ImageAdjustmentPreset): MenuItem =>
+		alreadyShared(preset, imagePresets)
+			? { label: "Saved to this image", disabled: true }
+			: { label: "Save to this image", onSelect: () => savePresetToImage(preset) };
 	const list = (shown: ImageAdjustmentPreset[], items: (preset: ImageAdjustmentPreset) => MenuItem[]) => (
 		<ul className="adjustments-list">
 			{shown.map((preset) => {
@@ -156,10 +164,16 @@ function AdjustmentsPanel() {
 							{sessionPresets.length > 0 && (
 								<>
 									<p className="adjustments-group-h adjustments-list-h">This session</p>
-									{list(sessionPresets, (preset) => (canEdit ? changes(preset) : []))}
-									<p className="adjustments-group-h adjustments-list-h">Yours</p>
+									{list(sessionPresets, (preset) => [...(user.guest ? [] : [toImage(preset)]), ...(canEdit ? changes(preset) : [])])}
 								</>
 							)}
+							{imagePresets.length > 0 && (
+								<>
+									<p className="adjustments-group-h adjustments-list-h">This image</p>
+									{list(imagePresets, (preset) => (preset.userId === user.id && !user.guest ? changes(preset) : []))}
+								</>
+							)}
+							{sessionPresets.length + imagePresets.length > 0 && <p className="adjustments-group-h adjustments-list-h">Yours</p>}
 							{user.guest ? (
 								// A guest has no account to keep them on.
 								<p className="pn-empty">Sign in to save presets</p>
@@ -170,7 +184,7 @@ function AdjustmentsPanel() {
 							) : presets.length === 0 ? (
 								<p className="pn-empty">No presets yet</p>
 							) : (
-								list(presets, (preset) => [...share(preset), ...changes(preset)])
+								list(presets, (preset) => [...share(preset), toImage(preset), ...changes(preset)])
 							)}
 						</div>
 					)}

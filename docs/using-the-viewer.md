@@ -42,6 +42,7 @@ or looking at someone else's collection, it depends on your role.
 | Gallery, collections and messages | Yes | Yes | Yes | No |
 | Save your own adjustment presets | Yes | Yes | Yes | No |
 | Share a preset with the session | Yes | Yes | No | No |
+| Save a preset to the image | Yes | Yes | Yes | No |
 | Apply a preset someone shared | Yes | Yes | Yes | Yes |
 | Invite people, change roles, lead the view, end the session | Yes | No | No | No |
 
@@ -341,7 +342,7 @@ Open **Adjustments** for **Brightness**, **Contrast**, **Gamma**, **Red**,
 slide itself. **Reset** puts every slider back.
 
 If you're signed in you can keep a set of sliders. Type a **Preset name** and
-press **Save**, then **Apply** it on any slide. Only you can see it. Its menu
+press **Save**, then **Apply** it on any slide. Only you can see it there. Its menu
 has **Update from sliders** and **Delete preset**, which you can **Undo** while
 the message is up.
 
@@ -349,6 +350,10 @@ In a session, **Share with this session** in the menu puts a copy under **This
 session**, for anyone in it to apply. Applying one only changes your own view.
 Changing or deleting your own later doesn't change the copy. Anyone who can edit
 can update or delete a shared one.
+
+**Save to this image** in the menu puts a copy under **This image**, for
+everyone who opens that slide, in a session or not. Only you can update or
+delete it.
 
 ## 13. Working with others
 

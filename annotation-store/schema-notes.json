@@ -177,14 +177,15 @@
 		}
 	},
 	"UserPresets": {
-		"summary": "One of a person's own adjustment presets, there on every slide. Only they can read it. Not in any collection and has no history. Before the `UserPresets` migration these were in `ImageAdjustments`, in the person's collection for one slide.",
-		"make": "`POST /userpresets` with `adjustmentName` and `adjustments`, for yourself. `PUT /userpresets/{id}` changes them, `DELETE /userpresets/{id}` removes it, and `GET /userpresets` lists yours. Guests don't have any.",
+		"summary": "One of a person's own adjustment presets, there on every slide, or on one image for everyone if it has a `SlideId`. Only they can change it, and only they can read it if it isn't on an image. Not in any collection and has no history. Before the `UserPresets` migration these were in `ImageAdjustments`, in the person's collection for one slide.",
+		"make": "`POST /userpresets` with `adjustmentName` and `adjustments`, for yourself. `PUT /userpresets/{id}` changes them, `DELETE /userpresets/{id}` removes it, `GET /userpresets` lists yours, and `GET /slidepresets?slideId=` lists everyone's on an image. Guests don't have any.",
 		"columns": {
 			"ImageAdjustmentId": ["client or server", "Made by the store if it's left out"],
 			"UserId": ["server", "Whose it is, from their token - never sent by the client"],
 			"AdjustmentName": ["client", "What it's called in the list, up to 200 characters"],
 			"Adjustments": ["client", "The settings, a JSON object as text, up to 4096 characters"],
-			"Created": ["server", ""]
+			"Created": ["server", ""],
+			"SlideId": ["client", "The image it's saved to, for anyone who opens it. Null for one that's just theirs"]
 		}
 	},
 	"ViewedAreas": {

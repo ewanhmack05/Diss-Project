@@ -94,8 +94,9 @@ The viewer has to work on its own and together, so there are two kinds:
 Image adjustments always stay in the personal collection. Later changed: a
 collection is one slide, so a preset only worked on the slide it was saved on.
 They're the user's now, on every slide, and one can be copied into a session
-for its people to apply. Not saved to the image - nobody would own the list,
-and everyone's experiments would be in it.
+for its people to apply, or saved to the image for everyone who opens it.
+Nothing's saved to an image unless it's picked from the menu, and only whoever
+saved it can change it, so it doesn't fill up with everyone's experiments.
 
 #### Where it's at
 
