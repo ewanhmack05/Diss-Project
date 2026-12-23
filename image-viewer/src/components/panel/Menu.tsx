@@ -17,13 +17,16 @@ interface MenuProps {
 	opener: HTMLElement | null;
 	// A press on the opener is the opener's to deal with, like the more button.
 	openerToggles?: boolean;
+	// The opener is a box being typed in - it keeps the focus, as leaving it could
+	// save or close it. Up or down goes into the menu.
+	keepsFocus?: boolean;
 	fontSize?: string;
 	onClose: () => void;
 }
 
 // An open menu, from a more button or a right-click. Arrow keys move through
 // it, and Escape, scrolling or a press anywhere else closes it.
-function Menu({ label, items, anchor, opener, openerToggles, fontSize, onClose }: MenuProps) {
+function Menu({ label, items, anchor, opener, openerToggles, keepsFocus, fontSize, onClose }: MenuProps) {
 	const box = useRef<HTMLDivElement>(null);
 	const [path, setPath] = useState<string[]>([]);
 	const opened = openedItems(items, path);
@@ -40,10 +43,11 @@ function Menu({ label, items, anchor, opener, openerToggles, fontSize, onClose }
 	}, [anchor, opened.length, listed.length]);
 
 	useLayoutEffect(() => {
+		if (keepsFocus) return;
 		// Past the back button, if there's something to pick.
 		const focusable = box.current!.querySelectorAll<HTMLElement>("input, .pn-menu-list button:not(:disabled)");
 		(focusable[0] ?? box.current!).focus({ preventScroll: true });
-	}, [opened.length]);
+	}, [opened.length, keepsFocus]);
 
 	const close = useCallback(() => {
 		opener?.focus({ preventScroll: true });
@@ -55,6 +59,8 @@ function Menu({ label, items, anchor, opener, openerToggles, fontSize, onClose }
 	useEffect(() => {
 		const outside = (event: Event) => {
 			const target = event.target as Node;
+			// The menu of a box in this one is on top of it, not outside it.
+			if (!keepsFocus && target instanceof Element && target.closest("[data-text-menu]")) return false;
 			return !box.current?.contains(target) && !(openerToggles && opener?.contains(target));
 		};
 		const onPress = (event: Event) => {
@@ -67,6 +73,13 @@ function Menu({ label, items, anchor, opener, openerToggles, fontSize, onClose }
 				return;
 			}
 			const active = document.activeElement;
+			if (keepsFocus && active === opener) {
+				if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return onClose();
+				event.preventDefault();
+				event.stopPropagation();
+				box.current?.querySelector("button")?.focus();
+				return;
+			}
 			if (active instanceof HTMLInputElement || !box.current?.contains(active)) return;
 			const buttons = [...box.current.querySelectorAll<HTMLElement>("button:not(:disabled)")];
 			const at = buttons.indexOf(active as HTMLElement);
@@ -97,7 +110,7 @@ function Menu({ label, items, anchor, opener, openerToggles, fontSize, onClose }
 			window.removeEventListener("resize", onClose);
 			window.removeEventListener("blur", onClose);
 		};
-	}, [opener, openerToggles, onClose, close]);
+	}, [opener, openerToggles, keepsFocus, onClose, close]);
 
 	const back = page && (
 		<button type="button" className="pn-menu-back" onClick={() => setPath(path.slice(0, opened.length - 1))}>
@@ -112,10 +125,12 @@ function Menu({ label, items, anchor, opener, openerToggles, fontSize, onClose }
 			className="pn-menu themed-scroll"
 			style={{ fontSize }}
 			tabIndex={-1}
+			data-text-menu={keepsFocus || undefined}
+			onMouseDown={keepsFocus ? (event) => event.preventDefault() : undefined}
 			// React passes these up to the row it was opened from otherwise.
 			onContextMenu={(event) => {
 				event.stopPropagation();
-				if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+				event.preventDefault();
 			}}
 		>
 			{back}

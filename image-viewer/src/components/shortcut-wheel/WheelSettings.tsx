@@ -2,11 +2,8 @@ import { useState } from "react";
 import Icon from "../../icons/Icon";
 import resetSvg from "../../icons/reset.svg?raw";
 import { useShortcutWheelContext } from "./ShortcutWheelContext";
-import { ALL_SHORTCUTS, shortcutFromId, shortcutId, shortcutLabel } from "./wheelConfig";
+import { ALL_SHORTCUTS, SLOT_POSITIONS, shortcutFromId, shortcutId, shortcutLabel } from "./wheelConfig";
 import WheelFace from "./WheelFace";
-
-// Where each slot sits, for its label.
-const POSITIONS = ["top", "top right", "right", "bottom right", "bottom", "bottom left", "left", "top left"];
 
 const SHAPES = ALL_SHORTCUTS.filter((shortcut) => shortcut.kind === "shape");
 const PANELS = ALL_SHORTCUTS.filter((shortcut) => shortcut.kind === "panel");
@@ -39,7 +36,7 @@ function WheelSettings() {
 					{slots.map((slot, i) => (
 						<label key={i} className="wheel-settings-slot" onMouseEnter={() => setPointed(i)} onMouseLeave={() => setPointed(null)}>
 							<span className="wheel-settings-slot-name">
-								{i + 1} <span className="wheel-settings-slot-where">{POSITIONS[i]}</span>
+								{i + 1} <span className="wheel-settings-slot-where">{SLOT_POSITIONS[i]}</span>
 							</span>
 							<select
 								className="pn-field"

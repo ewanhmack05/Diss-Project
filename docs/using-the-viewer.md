@@ -595,6 +595,13 @@ It starts with **Freehand**, **Polygon**, **Rectangle**, **Ruler**,
 the **Wheel** tab, where each slot can be a shape, a panel or **Empty**. See
 [shortcut wheel](shortcut-wheel.md).
 
+### Right-clicking
+
+Most things have a menu of their own when you right-click them. Right-click a
+toolbar button to open it docked or put it on the wheel, or a panel's title bar
+to dock it without dragging. Where there's nothing to do, nothing opens. See
+[right-clicks](right-clicks.md).
+
 ## 19. Every shortcut
 
 Single-key shortcuts don't work while you're typing in a box.
@@ -616,7 +623,7 @@ Single-key shortcuts don't work while you're typing in a box.
 | Shift+scroll | Move through the slices |
 | Click an annotation | Find it in the Saved list, with Annotations open |
 | Right-click, or press and hold | Open the shortcut wheel |
-| Shift+right-click | Open the browser's own menu |
+| Shift+right-click | Open the browser's own menu, here or anywhere else |
 
 ### Drawing, picking and counting
 

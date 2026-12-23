@@ -7,36 +7,45 @@ import type { MenuItem } from "./menuItems";
 // computePopupPosition leaves 8px, which is a lot from a pointer.
 const CLOSER_PX = 6;
 const RIGHT_BUTTON = 2;
-const TYPING = "input:not([type=checkbox]), textarea, select";
+
+// Where a menu opens for a right-click. From the keyboard there's no pointer to
+// open at, so it goes by what it was on.
+function pointerAnchor(event: { button: number; clientX: number; clientY: number }, on: Element): () => Rect {
+	const { button, clientX, clientY } = event;
+	const { top, bottom, left } = on.getBoundingClientRect();
+	return () =>
+		button === RIGHT_BUTTON
+			? { top: clientY + CLOSER_PX, bottom: clientY - CLOSER_PX, left: clientX }
+			: { top: top + CLOSER_PX, bottom: bottom - CLOSER_PX, left };
+}
 
 interface OpenAt {
+	target: Element;
 	anchor: () => Rect;
 	opener: HTMLElement | null;
 	fontSize: string;
 }
 
 // A right-click (or the context menu key) on something in a panel opens its
-// menu. Shift+right-click, and one in a box you type in, gets the browser's
-// own. Put onContextMenu on the thing and popup anywhere beside it.
-function useRightClickMenu(label: string, items: MenuItem[] | undefined) {
+// menu. The innermost thing with one wins. Shift+right-click gets the browser's
+// own, and boxes you type in and highlighted text have theirs (see
+// RightClicks.tsx). Put onContextMenu on the thing and popup anywhere beside
+// it. items can be worked out from what was pointed at.
+function useRightClickMenu(label: string, given: MenuItem[] | undefined | ((target: Element) => MenuItem[])) {
 	const [at, setAt] = useState<OpenAt | null>(null);
 	const close = useCallback(() => setAt(null), []);
+	const itemsFor = (target: Element) => (typeof given === "function" ? given(target) : given);
+	const items = at && itemsFor(at.target);
 
 	const onContextMenu = (event: MouseEvent<HTMLElement>) => {
 		const target = event.target as Element;
-		if (!items?.length || event.shiftKey || target.closest(TYPING)) return;
+		if (event.shiftKey || event.isDefaultPrevented() || !itemsFor(target)?.length) return;
 		event.preventDefault();
 		const row = event.currentTarget;
-		const rect = row.getBoundingClientRect();
-		const { clientX, clientY } = event;
-		const pointed = event.button === RIGHT_BUTTON;
 		setAt({
-			// From the keyboard there's no pointer to open at.
-			anchor: () =>
-				pointed
-					? { top: clientY + CLOSER_PX, bottom: clientY - CLOSER_PX, left: clientX }
-					: { top: rect.top + CLOSER_PX, bottom: rect.bottom - CLOSER_PX, left: rect.left },
-			opener: target.closest("button") ?? row.querySelector("button"),
+			target,
+			anchor: pointerAnchor(event, row),
+			opener: target.closest<HTMLElement>("button, a, [tabindex]") ?? row.querySelector("button"),
 			// It goes on the page, where the panel's text size doesn't reach.
 			fontSize: getComputedStyle(row).fontSize,
 		});
@@ -69,4 +78,4 @@ function RightClickRow({ label, items, className, children }: RowProps) {
 	);
 }
 
-export { RightClickRow, useRightClickMenu };
+export { pointerAnchor, RightClickRow, useRightClickMenu };

@@ -9,6 +9,7 @@ const GROUPS: { title: string; pages: string[] | RegExp }[] = [
 			"docs/slide-tags.md",
 			"docs/layers.md",
 			"docs/shortcut-wheel.md",
+			"docs/right-clicks.md",
 			"docs/messaging.md",
 			"docs/guests.md",
 			"docs/auth.md",

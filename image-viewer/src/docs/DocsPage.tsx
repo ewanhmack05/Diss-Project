@@ -4,6 +4,9 @@ import { applyTheme, lastTheme } from "../components/theme/theme";
 import Icon from "../icons/Icon";
 import bookSvg from "../icons/book.svg?raw";
 import { hrefTo, placeIn, sourceUrl, type DocPlace } from "./address";
+import type { MenuItem } from "../components/panel/menuItems";
+import { useRightClickMenu } from "../components/panel/RightClickMenu";
+import { useCopyText } from "../components/panel/useCopyText";
 import { contentsOf, HOME, type DocPage } from "./contents";
 import { drawDiagrams } from "./diagrams";
 import { IMAGES, SOURCES } from "./files";
@@ -126,8 +129,26 @@ function DocsPage() {
 		if ((event.target as Element).closest("a")?.href === window.location.href) revisit();
 	};
 
+	const copyText = useCopyText();
+	// The article is written in as HTML, so its menus go by what was pointed at.
+	const menuFor = (target: Element): MenuItem[] => {
+		const link = target.closest("a");
+		if (link) {
+			return [
+				// One that opens in a new tab anyway only needs copying.
+				...(link.target ? [] : [{ label: "Open in new tab", onSelect: () => void window.open(link.href, "_blank", "noopener") }]),
+				{ label: "Copy link", onSelect: () => copyText(link.href, "the link") },
+			];
+		}
+		const code = target.closest(".docs-article pre:not(.docs-diagram)");
+		if (code) return [{ label: "Copy code", onSelect: () => copyText((code.textContent ?? "").trimEnd(), "the code") }];
+		const permalink = target.closest(".docs-article :is(h1, h2, h3, h4, h5, h6)")?.querySelector<HTMLAnchorElement>(".docs-permalink");
+		return permalink ? [{ label: "Copy link to this section", onSelect: () => copyText(permalink.href, "the link to this section") }] : [];
+	};
+	const { onContextMenu, popup } = useRightClickMenu("Options", menuFor);
+
 	return (
-		<div className="docs" data-menu={menuOpen || undefined} onClick={onClick}>
+		<div className="docs" data-menu={menuOpen || undefined} onClick={onClick} onContextMenu={onContextMenu}>
 			<header className="docs-bar">
 				<button type="button" className="pn-btn" aria-expanded={menuOpen} aria-controls="docs-side" onClick={() => setMenuAt(menuOpen ? null : visit)}>
 					{menuOpen ? "Close" : "Contents"}
@@ -212,6 +233,7 @@ function DocsPage() {
 					{page && <PageLinks previous={PAGES[index - 1]} next={PAGES[index + 1]} />}
 				</div>
 			</main>
+			{popup}
 		</div>
 	);
 }

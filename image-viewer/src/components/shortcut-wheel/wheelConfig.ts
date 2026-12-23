@@ -10,6 +10,9 @@ type WheelSlots = (WheelShortcut | null)[];
 
 const WHEEL_SLOT_COUNT = 8;
 
+// Where each slot sits.
+const SLOT_POSITIONS = ["top", "top right", "right", "bottom right", "bottom", "bottom left", "left", "top left"];
+
 const PANEL_ORDER: ToolId[] = ["annotations", "gallery", "realtime", "collections", "messages", "cellcount", "ruler", "rotate", "adjustments", "depth", "user"];
 
 const DEFAULT_SLOTS: WheelSlots = [
@@ -137,6 +140,7 @@ function afterLoad(stored: unknown, localRaw: string | null, unsynced: boolean):
 
 export {
 	WHEEL_SLOT_COUNT,
+	SLOT_POSITIONS,
 	DEFAULT_SLOTS,
 	ALL_SHORTCUTS,
 	shortcutId,

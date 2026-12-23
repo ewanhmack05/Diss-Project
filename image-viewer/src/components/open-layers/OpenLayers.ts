@@ -527,6 +527,8 @@ export function OpenLayerMap(
 	const overviewContainer = target.querySelector<HTMLElement>(".ol-overviewmap");
 	const statusBar = overviewContainer ? attachOverviewStatusBar(overview, overviewContainer) : null;
 	if (overviewContainer) {
+		// OverviewMap moves the slide on a press of any button.
+		overviewContainer.addEventListener("pointerdown", (event) => event.button === 2 && event.stopPropagation(), true);
 		// OverviewMap recomputes the box's width/height from scratch in its own
 		// 'postrender' handler (registered by addControl() above, so it runs
 		// before this one on the same event) - floor it right after, every

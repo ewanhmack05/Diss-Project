@@ -1116,9 +1116,10 @@ same list of `MenuItem`s, so neither can fall behind the other.
 - `panel/RightClickMenu.tsx` - `RightClickRow` for a row, or
   `useRightClickMenu` for anything else.
 
-Shift+right-click still gets the browser's own menu, and so does a
-right-click in a box you type in. On the map, right-click is the
-[shortcut wheel](../shortcut-wheel.md).
+Text boxes, highlighted text, the toolbar and title bars have menus too, and
+where there's nothing to open the browser's own is held back - see
+[Right-clicks](../right-clicks.md). Shift+right-click still gets it. On the map,
+right-click is the [shortcut wheel](../shortcut-wheel.md).
 
 **Converting a measurement** saves a line between its two points, named with
 its length ("7.3 mm"), in the colour and line the Draw tab is set to and on the

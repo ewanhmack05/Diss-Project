@@ -27,6 +27,9 @@ afternoon, medium a few days, large a week or more.
   Select, Copy link) and ruler measurements, which can be converted to an
   annotation named with their length. See
   [image-viewer.md](breakdown/image-viewer.md#right-click-menus)
+- **Right-clicks everywhere** - the browser's menu no longer opens. Toolbar
+  buttons, title bars, text boxes, highlighted text and the documentation page
+  have menus, with the tabs being filled in one at a time. See [right-clicks.md](right-clicks.md)
 - **User panel** - its own button at the right end of the toolbar, always
   there. An Account tab with who you are, Switch user and Sign out (out of
   Collaboration), and a Wheel tab with the shortcut wheel's settings (out
