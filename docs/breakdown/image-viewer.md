@@ -77,7 +77,7 @@ src/
   docs/              the documentation page (docs.html) - apart from the viewer, no sign-in
   newId.ts           UUIDs that work over plain http too
   interfaces/        Annotation, CellCount, ImageAdjustment, ImageSource
-  context/           21 providers, one per concern (section 3)
+  context/           22 providers, one per concern (section 3)
   components/
     MapNode.tsx      the OpenLayers map and everything drawn on it (~1500 lines)
     open-layers/     map, view, tile layer, overview, scale bar, styles, GeoJSON
@@ -89,6 +89,7 @@ src/
     gallery/         Gallery panel, ?slide= in the address, what a move would lose
     users/           Users tab, presence state, join with a code
     presence/        who's here, top left
+    viewed-areas/    the overview's shroud - what you've viewed on this slide
     rotation/ ruler/ adjustments/   one panel each, plus their maths
     toolbar/         toolbar, draggable panels, docking
     panel/           the parts every panel is built from - layout by dock state, header buttons, more and right-click menus, the grouped list, panel.css
@@ -458,7 +459,10 @@ builds the map once the slide's size has come back from the tiler:
   can be drawn outside it.
 - **Overview map** top right, with its own copy of the tile layer (layers
   can't be shared between maps), a viewport box that never shrinks below a
-  few pixels, and a status bar showing magnification (x1, x40).
+  few pixels, and a status bar showing magnification (x1, x40). The bar's
+  above the map so its buttons stay put when the map grows on hover. The eye
+  button puts a shroud over what you haven't viewed - see
+  [viewed-areas.md](../viewed-areas.md).
 - **Scale bar** bottom right, in µm or mm (or pixels on slides with no
   microns per pixel), always a round number.
 - `preload: Infinity` on the tile layer, so blurry lower-res tiles fill in
@@ -942,8 +946,10 @@ during a session:
   you're already in is in the Collections panel. Starting one picks how many
   editors a link lets in and "when two people change the same thing" - last
   change wins or first change wins - starting from the viewer's
-  `maxEditors` and `editPolicy` options in `index.tsx`. Neither can change
-  once it's started; Settings says which it is. It's named for the host and
+  `maxEditors` and `editPolicy` options in `index.tsx`. It also picks whether
+  the host sees what people have viewed (off to start with, see
+  [viewed-areas.md](../viewed-areas.md#the-reviewers-view)). None can change
+  once it's started; Settings says what they are. It's named for the host and
   when it started on their clock ("Bob Hughes's session, 17 Nov 14:05"), so
   two are never the same - annotation-store's own default has no date, as it
   doesn't know the host's time zone.
@@ -962,9 +968,10 @@ during a session:
 
 The other tabs:
 
-- **Active** (in a session) - for the host, Ask people to…; who's here
-  right now, guests included; and every member, with the host's role
-  changes and remove.
+- **Active** (in a session) - for the host, Ask people to…; everyone
+  in the session once, whoever's here first (`sessionPeople` in
+  [activeUsers.ts](../../image-viewer/src/components/realtime/activeUsers.ts)),
+  with the host's role changes and remove in each one's menu; and any guests.
 - **Settings** (the host, while the session's live) - who the link lets in
   as, when it runs out, stopping it, and what was fixed when the session
   started (editors through the link, and when two people change the same

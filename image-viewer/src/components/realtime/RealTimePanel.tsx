@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRealtimeContext } from "../../context/RealtimeContext";
 import { pointerProps, useViewportsContext } from "../../context/ViewportsContext";
 import { useCollectionContext, type Collection, type CollectionRole } from "../../context/CollectionContext";
@@ -19,7 +19,7 @@ import { LEAST_MAX_EDITORS, MOST_MAX_EDITORS, readMaxEditors, sessionSize } from
 import { EDIT_POLICY_CHOICES, type EditPolicy } from "./editPolicy";
 import { useEndSession } from "./useEndSession";
 import { defaultSessionName } from "../collections/shared-collection/sessions";
-import { activeUsers, splitActive, type ActiveKind, type ActiveUser } from "./activeUsers";
+import { activeUsers, sessionPeople, type ActiveUser, type SessionPerson } from "./activeUsers";
 import { useSliceContext } from "../../context/SliceContext";
 import InfoNote from "../info/InfoNote";
 import MoreMenu, { type MenuItem } from "../panel/MoreMenu";
@@ -27,6 +27,10 @@ import { PanelActions, PanelLead, usePanelLayout } from "../panel/PanelContext";
 import "./RealTimePanel.css";
 import Icon from "../../icons/Icon";
 import pencilSvg from "../../icons/pencil.svg?raw";
+import eyeSvg from "../../icons/eye.svg?raw";
+import { useReviewContext } from "../../context/ReviewContext";
+import { EVERYONE, seenBy } from "../viewed-areas/review";
+import { viewedTissuePercent } from "../viewed-areas/tissue";
 
 const ROLE_TEXT: Record<CollectionRole, string> = {
 	owner: "Host",
@@ -67,67 +71,118 @@ function Dot({ here, label }: { here: boolean; label: string }) {
 	return <span className={`rt-dot${here ? " here" : ""}`} role="img" aria-label={label} />;
 }
 
-function PeopleList({ session, controls }: { session: Collection; controls: boolean }) {
+// How much each person's viewed, for a host who can see it - null for
+// everyone else, so nothing about it shows.
+function useReview() {
+	const { canReview, areas, failed, picked, pick, watch, tissue } = useReviewContext();
+	useEffect(() => (canReview ? watch() : undefined), [canReview, watch]);
+	if (!canReview) return null;
+
+	const viewed = (who: string): string => {
+		if (!areas) return failed ? "" : "Loading…";
+		const theirs = who === EVERYONE ? areas : areas.filter((a) => a.userId === who);
+		if (theirs.length === 0) return "Nothing viewed yet";
+		const percent = tissue && viewedTissuePercent(seenBy(theirs, who, theirs[0].columns, theirs[0].rows), tissue);
+		// Never split over two lines.
+		return percent ? `${percent}\u00a0viewed` : "Has viewed some";
+	};
+	const button = (who: string, label: string) => (
+		<button
+			type="button"
+			className={`pn-ib${picked === who ? " on" : ""}`}
+			aria-pressed={picked === who}
+			aria-label={label}
+			title={picked === who ? "Stop showing it" : label}
+			onClick={(event) => {
+				// The rest of the row picks out where they're looking.
+				event.stopPropagation();
+				pick(picked === who ? null : who);
+			}}
+		>
+			<Icon svg={eyeSvg} size={18} />
+		</button>
+	);
+	return { viewed, button, failed };
+}
+
+// Everyone in the session once, here or not, with what they can do. Hover
+// someone who's here to pick out where they're looking. live is off when
+// there's no room to be in - ended, or only being looked at.
+function PeopleList({ session, controls, live }: { session: Collection; controls: boolean; live: boolean }) {
 	const { me, others } = useRealtimeContext();
 	const { setMemberRole, removeMember } = useCollectionContext();
 	const { user } = useAuthContext();
 	const { pointedAt, pointAt } = useViewportsContext();
 	const { deactivated } = usePresenceContext();
+	const { volume } = useSliceContext();
 	const emit = useEmitEvent();
 	const tellEveryone = useTellEveryone();
-	const online = new Set([me?.userId, ...others.map((p) => p.userId)]);
 	const size = sessionSize(session.members, session.maxEditors);
+	const review = useReview();
+	const people = sessionPeople(session.members, activeUsers(me, others));
+	const here = people.filter((person) => person.active).length;
 
 	const change = (action: Promise<void>) => action.then(tellEveryone).catch(() => emit("session:error"));
+	const actions = (person: SessionPerson): MenuItem[] => [
+		person.role === "editor"
+			? { label: "Change to view only", onSelect: () => change(setMemberRole(person.userId, "viewer")) }
+			: { label: "Let them edit", onSelect: () => change(setMemberRole(person.userId, "editor")) },
+		{ label: "Take out of the session", danger: true, onSelect: () => change(removeMember(person.userId)) },
+	];
+	// Where the menu would be, so the eyes line up.
+	const noMenu = controls && <span className="rt-no-menu" />;
 
 	return (
 		<section className="pn-sec">
 			<h3 className="pn-sec-h">
-				Members <span className="pn-count">{session.members.length}</span> · {size.large ? "large" : "small"}
+				People <span className="pn-count">{people.length}</span>
 			</h3>
 			<p className="pn-meta rt-gap">
+				{live && `${here} of ${people.length} here · `}
 				{size.editors} of {size.maxEditors} editing{size.full && " · new joiners view only"}
 			</p>
+			{review?.failed && <p className="pn-note warn">Couldn't load what people have viewed - trying again.</p>}
 			<ul className="rt-people">
-				{session.members.map((member) => {
-					const here = online.has(member.userId);
+				{review && (
+					<li className="pn-row rt-person">
+						<span className="rt-name">
+							<span className="rt-name-text">Everyone</span>
+							<span className="pn-meta">{review.viewed(EVERYONE)}</span>
+						</span>
+						{review.button(EVERYONE, "Show what everyone's viewed between them")}
+						{noMenu}
+					</li>
+				)}
+				{people.map((person) => {
+					const { userId, name, active } = person;
+					const isMe = userId === user.id;
+					const away = live && !active;
 					// Only someone else who's here has a viewport on the map to show.
-					const pointable = here && member.userId !== user.id;
-					const name = member.displayName || member.userId;
+					const pointable = !!active && !isMe;
+					const about = [
+						deactivated.has(userId) ? "Deactivated" : away && "Away",
+						ROLE_TEXT[person.role],
+						volume && active && active.slice !== null && `Slice ${active.slice + 1}`,
+						volume && active?.threeD && "In 3D",
+						review?.viewed(userId),
+					].filter(Boolean);
 					return (
 						<li
-							key={member.userId}
-							className={`pn-row rt-person${pointedAt === member.userId && pointable ? " sel" : ""}`}
-							title={pointable ? `Show where ${name} is looking` : member.userId}
-							{...(pointable ? pointerProps(member.userId, pointAt) : {})}
+							key={userId}
+							className={`pn-row rt-person${pointedAt === userId && pointable ? " sel" : ""}`}
+							title={pointable ? `Show where ${name} is looking` : undefined}
+							{...(pointable ? pointerProps(userId, pointAt) : {})}
 						>
-							<Dot here={here} label={here ? "Here now" : "Away"} />
+							{active ? <span className="rt-colour" style={{ background: active.colour }} aria-hidden="true" /> : <span className="rt-dot" aria-hidden="true" />}
 							<span className="rt-name">
-								<span className={`rt-name-text${here ? "" : " away"}`}>
+								<span className={`rt-name-text${away ? " away" : ""}`}>
 									{name}
-									{member.userId === user.id && " (you)"}
+									{isMe && " (you)"}
 								</span>
-								{deactivated.has(member.userId) ? <span className="pn-meta">Deactivated</span> : !here && <span className="pn-meta">Away</span>}
+								<span className="pn-meta">{about.join(" · ")}</span>
 							</span>
-							{controls && member.role !== "owner" ? (
-								<>
-									<select
-										className="pn-field rt-role"
-										aria-label={`What ${name} can do`}
-										value={member.role}
-										onChange={(e) => change(setMemberRole(member.userId, e.target.value as CollectionRole))}
-									>
-										<option value="editor">Can edit</option>
-										<option value="viewer">Can view</option>
-									</select>
-									<MoreMenu
-										label={`More for ${name}`}
-										items={[{ label: "Take out of the session", danger: true, onSelect: () => change(removeMember(member.userId)) }]}
-									/>
-								</>
-							) : (
-								<span className="pn-meta">{ROLE_TEXT[member.role]}</span>
-							)}
+							{review?.button(userId, isMe ? "Show what you've viewed" : `Show what ${name} has viewed`)}
+							{controls && person.member && person.role !== "owner" ? <MoreMenu label={`More for ${name}`} items={actions(person)} /> : noMenu}
 						</li>
 					);
 				})}
@@ -136,90 +191,68 @@ function PeopleList({ session, controls }: { session: Collection; controls: bool
 	);
 }
 
-const ACTIVE_TEXT: Record<ActiveKind, string> = {
-	host: "Host",
-	editor: "Can edit",
-	viewer: "Can view",
-	guest: "Guest",
-};
-
-// Everyone in the session right now, from the hub - members who are
-// connected, and guests, who aren't members so aren't in PeopleList. Hover
-// someone to pick out where they're looking. The host can ask a guest to
+// Guests in the session right now, from the hub - they aren't members, so
+// they aren't in PeopleList. Not there without any. The host can ask one to
 // make an account, to be let edit.
-function ActiveUsers({ controls }: { controls: boolean }) {
+function GuestsList({ controls }: { controls: boolean }) {
 	const { me, others, status, askToEdit } = useRealtimeContext();
 	const { pointedAt, pointAt } = useViewportsContext();
 	const { volume } = useSliceContext();
 	const emit = useEmitEvent();
 	const [asked, setAsked] = useState<Set<string>>(() => new Set());
-	const users = activeUsers(me, others);
-	// Still connecting, or the hub's away.
-	if (users.length === 0) return <p className="pn-empty">Nobody here yet.</p>;
-	const { signedIn, guests } = splitActive(users);
+	const guests = activeUsers(me, others).filter((user) => user.kind === "guest");
+	if (guests.length === 0) return null;
 
-	const ask = (user: ActiveUser) =>
-		Promise.all(user.connectionIds.map(askToEdit))
+	const ask = (guest: ActiveUser) =>
+		Promise.all(guest.connectionIds.map(askToEdit))
 			.then(() => {
-				setAsked((current) => new Set(current).add(user.userId));
+				setAsked((current) => new Set(current).add(guest.userId));
 				emit("request:sent");
 			})
 			.catch(() => emit("request:error"));
 
-	const row = (user: ActiveUser) => {
-		const where = [volume && user.slice !== null ? `Slice ${user.slice + 1}` : "", volume && user.threeD ? "In 3D" : ""].filter(Boolean).join(" · ");
-		return (
-			<li
-				key={user.userId}
-				className={`pn-row rt-person${pointedAt === user.userId && !user.me ? " sel" : ""}`}
-				title={user.me ? undefined : `Show where ${user.name} is looking`}
-				{...(user.me ? {} : pointerProps(user.userId, pointAt))}
-			>
-				<span className="rt-colour" style={{ background: user.colour }} aria-hidden="true" />
-				<span className="rt-name">
-					<span className="rt-name-text">
-						{user.name}
-						{user.me && " (you)"}
-					</span>
-					{where && <span className="pn-meta">{where}</span>}
-				</span>
-				{user.kind !== "guest" ? (
-					<span className="pn-meta">{ACTIVE_TEXT[user.kind]}</span>
-				) : (
-					controls && (
-						<button
-							type="button"
-							className="pn-btn rt-small"
-							disabled={status !== "connected" || asked.has(user.userId)}
-							aria-label={`Ask ${user.name} to make an account so they can edit`}
-							onClick={() => ask(user)}
-						>
-							{asked.has(user.userId) ? "Asked" : "Ask to edit"}
-						</button>
-					)
-				)}
-			</li>
-		);
-	};
-
 	return (
-		<>
-			<section className="pn-sec">
-				<h3 className="pn-sec-h">
-					Signed in <span className="pn-count">{signedIn.length}</span>
-				</h3>
-				{signedIn.length > 0 ? <ul className="rt-people">{signedIn.map(row)}</ul> : <p className="pn-meta">Nobody with an account.</p>}
-			</section>
-			<section className="pn-sec">
-				<h3 className="pn-sec-h">
-					Guests <span className="pn-count">{guests.length}</span>
-					<InfoNote label="About guests">
-						<p>Joined by link without an account. View only, and their names go when they leave.</p>
-					</InfoNote>
-				</h3>
-				{guests.length > 0 ? <ul className="rt-people">{guests.map(row)}</ul> : <p className="pn-meta">No guests.</p>}
-			</section>
-		</>
+		<section className="pn-sec">
+			<h3 className="pn-sec-h">
+				Guests <span className="pn-count">{guests.length}</span>
+				<InfoNote label="About guests">
+					<p>Joined by link without an account. View only, and their names go when they leave.</p>
+				</InfoNote>
+			</h3>
+			<ul className="rt-people">
+				{guests.map((guest) => {
+					const where = [volume && guest.slice !== null && `Slice ${guest.slice + 1}`, volume && guest.threeD && "In 3D"].filter(Boolean).join(" · ");
+					return (
+						<li
+							key={guest.userId}
+							className={`pn-row rt-person${pointedAt === guest.userId && !guest.me ? " sel" : ""}`}
+							title={guest.me ? undefined : `Show where ${guest.name} is looking`}
+							{...(guest.me ? {} : pointerProps(guest.userId, pointAt))}
+						>
+							<span className="rt-colour" style={{ background: guest.colour }} aria-hidden="true" />
+							<span className="rt-name">
+								<span className="rt-name-text">
+									{guest.name}
+									{guest.me && " (you)"}
+								</span>
+								{where && <span className="pn-meta">{where}</span>}
+							</span>
+							{controls && (
+								<button
+									type="button"
+									className="pn-btn rt-small"
+									disabled={status !== "connected" || asked.has(guest.userId)}
+									aria-label={`Ask ${guest.name} to make an account so they can edit`}
+									onClick={() => ask(guest)}
+								>
+									{asked.has(guest.userId) ? "Asked" : "Ask to edit"}
+								</button>
+							)}
+						</li>
+					);
+				})}
+			</ul>
+		</section>
 	);
 }
 
@@ -256,11 +289,15 @@ function StartOptions({
 	setMaxText,
 	policy,
 	setPolicy,
+	seesViewed,
+	setSeesViewed,
 }: {
 	maxText: string;
 	setMaxText: (text: string) => void;
 	policy: EditPolicy;
 	setPolicy: (policy: EditPolicy) => void;
+	seesViewed: boolean;
+	setSeesViewed: (on: boolean) => void;
 }) {
 	const chosenMax = readMaxEditors(maxText);
 	return (
@@ -300,7 +337,31 @@ function StartOptions({
 					</button>
 				))}
 			</div>
+			<span className="rt-label">
+				Show me what people viewed
+				<InfoNote label="About showing you what people viewed">
+					<ViewedNote />
+				</InfoNote>
+			</span>
+			<div className="pn-seg" role="group" aria-label="Show me what people viewed">
+				<button type="button" aria-pressed={!seesViewed} onClick={() => setSeesViewed(false)}>
+					Off
+				</button>
+				<button type="button" aria-pressed={seesViewed} onClick={() => setSeesViewed(true)}>
+					On
+				</button>
+			</div>
 		</div>
+	);
+}
+
+// What the setting does, for the (i) beside it.
+function ViewedNote() {
+	return (
+		<p>
+			On, you can see which parts of the slide each person has viewed, from before they joined too. They're told before they join. Guests aren't
+			included. Fixed once the session starts.
+		</p>
 	);
 }
 
@@ -321,6 +382,7 @@ function WorkingAlone({ compact, optionsOpen, joinOpen, sessions, mine, openColl
 	const [maxText, setMaxText] = useState(() => String(defaultMaxEditors));
 	const chosenMax = readMaxEditors(maxText);
 	const [policy, setPolicy] = useState(defaultEditPolicy);
+	const [seesViewed, setSeesViewed] = useState(false);
 	// Compact, the options fold to a line until asked for from the menu -
 	// but not while they need fixing.
 	const folded = compact && !optionsOpen && chosenMax !== null;
@@ -328,7 +390,7 @@ function WorkingAlone({ compact, optionsOpen, joinOpen, sessions, mine, openColl
 	const start = () => {
 		if (chosenMax === null) return;
 		setStarting(true);
-		startSession(defaultSessionName(user.name), chosenMax, policy)
+		startSession(defaultSessionName(user.name), chosenMax, policy, seesViewed)
 			.catch(() => emit("session:error"))
 			.finally(() => setStarting(false));
 	};
@@ -356,9 +418,10 @@ function WorkingAlone({ compact, optionsOpen, joinOpen, sessions, mine, openColl
 				) : folded ? (
 					<p className="pn-note">
 						Up to {chosenMax} editors · {EDIT_POLICY_CHOICES.find((c) => c.policy === policy)?.label}
+						{seesViewed && " · shows you what people viewed"}
 					</p>
 				) : (
-					<StartOptions maxText={maxText} setMaxText={setMaxText} policy={policy} setPolicy={setPolicy} />
+					<StartOptions maxText={maxText} setMaxText={setMaxText} policy={policy} setPolicy={setPolicy} seesViewed={seesViewed} setSeesViewed={setSeesViewed} />
 				)}
 			</section>
 
@@ -591,6 +654,15 @@ function SessionSettings({ session, inv }: { session: Collection; inv: SessionIn
 						</span>
 						<span>{policy?.label}</span>
 					</div>
+					<div className="rt-line">
+						<span className="rt-grow rt-label">
+							Show me what people viewed
+							<InfoNote label="About showing you what people viewed">
+								<ViewedNote />
+							</InfoNote>
+						</span>
+						<span>{session.hostSeesViewed ? "On" : "Off"}</span>
+					</div>
 					<p className="pn-meta">Fixed once started.</p>
 				</div>
 			</section>
@@ -598,15 +670,15 @@ function SessionSettings({ session, inv }: { session: Collection; inv: SessionIn
 	);
 }
 
-// Everyone in the session: asking people to do something (the host), who's
-// here right now, and every member with what they can do.
+// Asking people to do something (the host), everyone in the session with what
+// they can do, then any guests.
 function ActiveTab({ session }: { session: Collection | null }) {
 	const host = session?.myRole === "owner";
 	return (
 		<ViewBody>
 			{host && <AskPeople />}
-			<ActiveUsers controls={host} />
-			{session && <PeopleList session={session} controls={host} />}
+			{session && <PeopleList session={session} controls={host} live />}
+			<GuestsList controls={host} />
 		</ViewBody>
 	);
 }
@@ -729,6 +801,9 @@ function Joined({ session }: { session: Collection }) {
 				<SessionTitle session={session} editable={false} />
 				<LiveLine text={`Live · hosted by ${host?.displayName ?? "someone"}`} />
 				<span className="rt-badge">{user.guest ? "Guest · view only" : session.myRole === "viewer" ? "You can view" : "You can edit"}</span>
+				{session.hostSeesViewed && !user.guest && (
+					<p className="pn-note rt-told">{host?.displayName ?? "The host"} can see which parts of this slide you've viewed.</p>
+				)}
 			</section>
 			{user.guest && (
 				<section className="pn-sec">
@@ -755,7 +830,7 @@ function Ended({ session }: { session: Collection }) {
 				<SessionTitle session={session} editable={false} />
 				<p className="pn-note">Ended {session.ended ? formatLongDate(session.ended) : ""} · read-only</p>
 			</section>
-			<PeopleList session={session} controls={false} />
+			<PeopleList session={session} controls={false} live={false} />
 		</ViewBody>
 	);
 }
@@ -790,7 +865,7 @@ function Dormant({ session }: { session: Collection }) {
 					<p className="pn-meta rt-wrap">{isHost ? "Reopen it to work in it." : `Read-only until ${host?.displayName ?? "the host"} reopens it.`}</p>
 				)}
 			</section>
-			<PeopleList session={session} controls={false} />
+			<PeopleList session={session} controls={false} live={false} />
 		</ViewBody>
 	);
 }

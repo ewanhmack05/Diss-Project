@@ -50,6 +50,7 @@ Today's test data is harmless, but the system would keep all of this for real.
 | Sent copies         | Attachments on a message                                         | See [sent copies](#sent-copies)                                                    |
 | People's names      | `CreatedByName`, `DisplayName`, `history.ChangeSets`, `FromName` | Copied in when the row's written, and changed if they change it (see `KnownNames`) |
 | Who did what, when  | `history.ChangeSets`                                             | A record of a person's work. It could be read as a measure of them                 |
+| What someone viewed | `ViewedAreas`                                                    | Which parts of each slide a person had on screen, and when they started. A record of how they work, not just what they changed. The host of a session sees it if they started it that way, and people are told before they join |
 | Guests' typed names | The hub's memory only                                            | See [guests' names](#guests-names)                                                 |
 
 Two things about slides would need sorting out before a real one goes in. The tiler

@@ -11,6 +11,7 @@ using AnnotationStore.ImageAdjustments;
 using AnnotationStore.Paging;
 using AnnotationStore.Preferences;
 using AnnotationStore.SlideTags;
+using AnnotationStore.ViewedAreas;
 using DotNetEnv;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.ResponseCompression;
@@ -131,6 +132,7 @@ app.MapCellCountGroupEndpoints();
 app.MapSlideTagEndpoints();
 app.MapChangeSetEndpoints();
 app.MapPreferenceEndpoints();
+app.MapViewedAreaEndpoints();
 
 // Annotation endpoints
 

@@ -75,6 +75,21 @@
 	color: var(--chrome-text-secondary);
 }
 
+.invite-note--viewed {
+	display: flex;
+	align-items: center;
+	gap: 0.6em;
+	padding: 0.6em 0.7em;
+	color: var(--chrome-text);
+	border: 1px solid var(--panel-warn);
+	border-radius: 0.375em;
+}
+
+.invite-note--viewed .icon {
+	flex: none;
+	color: var(--panel-warn);
+}
+
 .invite-note--warning {
 	color: var(--panel-warn);
 }

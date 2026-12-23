@@ -20,6 +20,7 @@ const session = (extra: Partial<Collection> = {}): Collection => ({
 	lastAdded: null,
 	maxEditors: 5,
 	editPolicy: "lastWriteWins",
+	hostSeesViewed: false,
 	...extra,
 });
 

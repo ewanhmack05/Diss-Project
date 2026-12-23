@@ -5,6 +5,7 @@ using AnnotationStore.History;
 using AnnotationStore.ImageAdjustments;
 using AnnotationStore.Preferences;
 using AnnotationStore.SlideTags;
+using AnnotationStore.ViewedAreas;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -25,6 +26,7 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
     public DbSet<HistoryEntry> HistoryEntries => Set<HistoryEntry>();
     public DbSet<CollectionSnapshot> Snapshots => Set<CollectionSnapshot>();
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
+    public DbSet<ViewedArea> ViewedAreas => Set<ViewedArea>();
     public DbSet<Auth.KnownName> KnownNames => Set<Auth.KnownName>();
     public DbSet<SlideTag> SlideTags => Set<SlideTag>();
 
@@ -212,6 +214,11 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
 
         // One row per person per setting.
         modelBuilder.Entity<UserPreference>().HasKey(p => new { p.UserId, p.Key });
+
+        // One row per person per slide, for each rule it's been recorded under.
+        // Two saves at once: the second sees Cells has changed and goes again.
+        modelBuilder.Entity<ViewedArea>().HasKey(v => new { v.UserId, v.SlideId, v.Rule });
+        modelBuilder.Entity<ViewedArea>().Property(v => v.Cells).IsConcurrencyToken();
 
         modelBuilder.Entity<ImageAdjustments.ImageAdjustments>().HasKey(a => a.ImageAdjustmentId);
         modelBuilder.Entity<ImageAdjustments.ImageAdjustments>().HasIndex(a => a.SlideId);

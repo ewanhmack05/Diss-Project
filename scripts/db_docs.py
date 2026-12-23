@@ -39,6 +39,7 @@ TYPE_MEANINGS = {
     "integer": "A 32-bit whole number",
     "double precision": "A 64-bit decimal number",
     "boolean": "True or false",
+    "bytea": "Raw bytes",
     "text": "A string of any length. Can also hold JSON that's only stored and handed back",
     "jsonb": "JSON that Postgres has parsed and checked, so the database can read inside it",
     "timestamp with time zone": "A moment in time, kept in UTC. Postgres also calls it `timestamptz`",

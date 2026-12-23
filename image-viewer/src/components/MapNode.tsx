@@ -19,7 +19,7 @@ import PinchZoom from "ol/interaction/PinchZoom";
 import VectorLayer from "ol/layer/Vector";
 import WebGLVectorLayer from "ol/layer/WebGLVector";
 import VectorSource from "ol/source/Vector";
-import { OpenLayerMap, type ShowSlide } from "./open-layers/OpenLayers";
+import { OpenLayerMap, type Overview, type ShowSlide } from "./open-layers/OpenLayers";
 import {
 	annotationStyle,
 	annotationFlatStyle,
@@ -98,6 +98,7 @@ import type { Annotation } from "../interfaces/Annotation";
 import type { SharedDot } from "./realtime/realtime";
 import { useEmitEvent } from "../context/EventContext";
 import { ShapeTools, straightLine } from "./annotation/Tools";
+import ViewedAreas from "./viewed-areas/ViewedAreas";
 import "./MapNode.css";
 import { newId } from "../newId";
 import { useSliceContext } from "../context/SliceContext";
@@ -121,6 +122,7 @@ interface SlideMetadata {
 	objectivePower: number | null;
 	mppX: number | null;
 	mppY: number | null;
+	kind?: "brightfield" | "fluorescence" | null;
 	// Missing from a tiler from before volumes - see readSlices.
 	slices?: Slice[];
 	defaultSlice?: number;
@@ -173,7 +175,7 @@ function sharedDotOf(feature: Feature<Point>): Omit<SharedDot, "connectionId"> {
 	return { id: String(feature.getId()), x, y, colour: feature.get("colour") as string };
 }
 
-function MapNode() {
+function MapNode({ storeUrl }: { storeUrl: string }) {
 	const { source } = useImageViewerContext();
 	const { annotations, selectedAnnotationId, viewedAnnotationId, setViewedAnnotationId, annotationsSource, addAnnotation } =
 		useAnnotationStoreContext();
@@ -265,6 +267,7 @@ function MapNode() {
 	const tilesRef = useRef<ReturnType<typeof OpenLayerMap>["tiles"] | null>(null);
 	// Set once the map's built - see OpenLayerMap.
 	const showSlideRef = useRef<ShowSlide | null>(null);
+	const overviewRef = useRef<Overview | null>(null);
 	const setSmoothEdgesRef = useRef<((smooth: boolean) => void) | null>(null);
 	const smoothEdges = useSmoothEdgesContext().view === "on";
 	// Read once the slide's details are in, which is after the render that asked.
@@ -351,7 +354,7 @@ function MapNode() {
 	const rulerLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
 	const roiFeatureRef = useRef<Feature<Polygon> | null>(null);
 	const roiDragRef = useRef<RoiDrag | null>(null);
-	const slideMetadataRef = useRef<SlideMetadata | null>(null);
+	const slideMetadataRef = useRef<(SlideMetadata & { id: string; url: string }) | null>(null);
 	const wasCountingRef = useRef(false);
 	// One entry per tally click this session, in order - the dot Feature it
 	// placed, or null if withAnnotation was off at the time. Undo pops one
@@ -392,7 +395,7 @@ function MapNode() {
 			})
 			.then((metadata) => {
 				if (cancelled || !mapElement.current) return;
-				slideMetadataRef.current = metadata;
+				slideMetadataRef.current = { ...metadata, id: source.slideId, url: slideUrl };
 				const { slices: slideSlices, defaultSlice, sectionMicrons } = readSlices(metadata);
 				setSlideSize({ width: metadata.width, height: metadata.height, mppX: metadata.mppX, mppY: metadata.mppY, tileSize: metadata.tileSize });
 				// Another slide on the map that's already there - its tiles and
@@ -562,7 +565,7 @@ function MapNode() {
 				shownRoiLayerRef.current = shownRoiLayer;
 				viewedRoiLayerRef.current = viewedRoiLayer;
 				rulerLayerRef.current = rulerLayer;
-				const { map, tiles, overviewMap, showSlide, setSmoothEdges } = OpenLayerMap(
+				const { map, tiles, overview, showSlide, setSmoothEdges } = OpenLayerMap(
 					mapElement.current,
 					{ width: metadata.width, height: metadata.height },
 					{ baseUrl: `${slideUrl}/`, tileSize: metadata.tileSize, smoothEdges: smoothEdgesRef.current },
@@ -590,15 +593,16 @@ function MapNode() {
 						remoteViewportsLayer,
 					],
 				);
-				overviewMap.addLayer(
+				overview.map.addLayer(
 					new VectorLayer({
 						source: remoteViewportsSourceRef.current,
-						style: (feature) => remoteViewportOverviewStyle(feature, overviewMap.getSize()?.[0] ?? 0),
+						style: (feature) => remoteViewportOverviewStyle(feature, overview.map.getSize()?.[0] ?? 0),
 					}),
 				);
 				lessDetail?.follow(map);
 				mapRef.current = map;
 				tilesRef.current = tiles;
+				overviewRef.current = overview;
 				showSlideRef.current = showSlide;
 				setSmoothEdgesRef.current = setSmoothEdges;
 				// For scripts/map_bench.js, which turns layers off one at a time to
@@ -655,6 +659,7 @@ function MapNode() {
 			lessDetailRef.current = null;
 			mapRef.current = null;
 			tilesRef.current = null;
+			overviewRef.current = null;
 			showSlideRef.current = null;
 			setSmoothEdgesRef.current = null;
 		},
@@ -1911,6 +1916,7 @@ function MapNode() {
 				mppX={slideSize?.mppX ?? null}
 				mppY={slideSize?.mppY ?? null}
 			/>
+			<ViewedAreas storeUrl={storeUrl} mapRef={mapRef} overviewRef={overviewRef} slideRef={slideMetadataRef} mapVersion={mapVersion} active={!volume && !error} />
 			{volume && depthView === "3d" && slideSize && !error && (
 				<Suspense fallback={<div className="volume-view" />}>
 					<VolumeView

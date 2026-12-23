@@ -58,6 +58,11 @@
 	overflow-y: auto;
 }
 
+/* A bit tighter than other panels, so more people fit before it scrolls. */
+.rt-body > .pn-sec {
+	padding-block: 0.7em;
+}
+
 .rt-stack {
 	display: flex;
 	flex-direction: column;
@@ -209,6 +214,25 @@
 	padding: 0.3em 0;
 }
 
+/* Role, how much they've viewed and the rest, on a second line if need be. */
+.rt-name .pn-meta {
+	white-space: normal;
+}
+
+/* As wide as the menu button it stands in for - buttons have the browser's
+   own font size, not the panel's. */
+.rt-no-menu {
+	flex: none;
+	font: 13.3333px sans-serif;
+	width: 2.5em;
+}
+
+/* Never cut short - it's what they've agreed to. */
+.rt-told {
+	margin-top: 0.6em;
+	white-space: normal;
+}
+
 .rt-name-text {
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -222,11 +246,6 @@
 
 .rt-person.sel .rt-name-text {
 	color: var(--panel-accent);
-}
-
-.rt-role {
-	height: 2.2em;
-	padding: 0 0.3em;
 }
 
 /* An active user's colour - the same as their viewport box on the map. */

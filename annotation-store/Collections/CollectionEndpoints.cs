@@ -33,11 +33,14 @@ public record CollectionView(
     // How many editors an edit link lets in before others join view only - see SessionSize.
     int MaxEditors = SessionSize.DefaultMaxEditors,
     // What happens when two people change the same thing - see Conflicts/EditConflicts.cs.
-    EditPolicy EditPolicy = EditPolicy.LastWriteWins);
+    EditPolicy EditPolicy = EditPolicy.LastWriteWins,
+    // The host can see what everyone in it has viewed - see ViewedAreas/ViewedAreas.cs.
+    bool HostSeesViewed = false);
 
-// MaxEditors and EditPolicy are for POST /sessions only - see SessionSize
-// and Conflicts/EditConflicts.cs. Null is the default.
-public record EnsureRequest(string SlideId, string? CollectionName = null, int? MaxEditors = null, EditPolicy? EditPolicy = null);
+// MaxEditors, EditPolicy and HostSeesViewed are for POST /sessions only - see
+// SessionSize, Conflicts/EditConflicts.cs and ViewedAreas/ViewedAreas.cs. Null
+// is the default.
+public record EnsureRequest(string SlideId, string? CollectionName = null, int? MaxEditors = null, EditPolicy? EditPolicy = null, bool HostSeesViewed = false);
 
 public record RenameRequest(string CollectionName);
 
@@ -101,7 +104,9 @@ public record InvitePreview(
     IReadOnlyList<string> People,
     // What accepting would give you now - Viewer on an edit link once the
     // session's editors are full (see SessionSize).
-    CollectionRole JoinsAs);
+    CollectionRole JoinsAs,
+    // Joining lets the host see which parts of the slide you've viewed.
+    bool HostSeesViewed);
 
 // GET /invites/{code}/guest - see docs/guests.md. Status is the same as
 // InvitePreview's.
@@ -326,7 +331,7 @@ public static class CollectionEndpoints
 
             var collection = await CreateAsync(db, user, request.SlideId, CollectionKind.Session,
                 string.IsNullOrWhiteSpace(request.CollectionName) ? $"{user.DisplayName()}'s session" : request.CollectionName, maxEditors,
-                request.EditPolicy ?? EditPolicy.LastWriteWins);
+                request.EditPolicy ?? EditPolicy.LastWriteWins, request.HostSeesViewed);
             return Results.Created($"/collections/{collection.CollectionId}", View(collection, user.UserId()));
         });
 
@@ -634,7 +639,8 @@ public static class CollectionEndpoints
                 StatusOf(invite, collection),
                 collection.Members.Any(m => m.UserId == me),
                 collection.Members.Where(m => m.UserId != me).Select(m => m.DisplayName).ToList(),
-                SessionSize.RoleOnJoin(invite.Role, current, SessionSize.Editors(collection.Members), collection.MaxEditors)));
+                SessionSize.RoleOnJoin(invite.Role, current, SessionSize.Editors(collection.Members), collection.MaxEditors),
+                collection.HostSeesViewed));
         });
 
         // What someone without an account sees before joining as a guest, and
@@ -738,7 +744,8 @@ public static class CollectionEndpoints
 
     private static async Task<Collections> CreateAsync(
         AnnotationDbContext db, ClaimsPrincipal user, string slideId, CollectionKind kind, string name,
-        int maxEditors = SessionSize.DefaultMaxEditors, EditPolicy editPolicy = EditPolicy.LastWriteWins)
+        int maxEditors = SessionSize.DefaultMaxEditors, EditPolicy editPolicy = EditPolicy.LastWriteWins,
+        bool hostSeesViewed = false)
     {
         var now = DateTimeOffset.UtcNow;
         var collection = new Collections
@@ -751,6 +758,7 @@ public static class CollectionEndpoints
             Created = now,
             MaxEditors = maxEditors,
             EditPolicy = editPolicy,
+            HostSeesViewed = hostSeesViewed,
         };
         collection.Members.Add(new CollectionMember
         {
@@ -782,5 +790,6 @@ public static class CollectionEndpoints
             .Select(m => new MemberView(m.UserId, m.DisplayName, m.Role))
             .ToList(),
         MaxEditors: collection.MaxEditors,
-        EditPolicy: collection.EditPolicy);
+        EditPolicy: collection.EditPolicy,
+        HostSeesViewed: collection.HostSeesViewed);
 }

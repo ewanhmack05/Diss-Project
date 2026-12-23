@@ -94,11 +94,10 @@ No name claim, ever. A token is for one session only.
   script plus space `.` `_` `'` `-`, and at least one letter or number. The
   profanity check is in the viewer only.
 - `Participant` has `guest: true` for a guest. Guests aren't members, so the
-  viewer's Collaboration panel shows them on its **Active** tab - everyone in
-  the room right now, from the hub, in two groups: **Signed in** (host,
-  then editors, then viewers) and **Guests**. The tab is only there while
-  you're in a session. **Members**, on the Session tab, is everyone in the
-  session, here or not, and never has guests in it.
+  viewer's Collaboration panel shows them on its **Active** tab under
+  **Guests**, from the hub, which only shows when there are some. **People**
+  above it is everyone else in the session once, here or not, and never has
+  guests in it. The tab is only there while you're in a session.
 - `RefreshRole` does nothing for a guest.
 - `SendAnnotationOp` and `SendDocUpdate` are refused for anyone view only,
   guest or not. Before this, the hub passed them on from anyone in the room.
@@ -117,7 +116,7 @@ account instead:
   [auth/README.md](../auth/README.md#making-an-account)), and come back to
   `?invite=<the same code>`. The guest pass is dropped on the way out.
 - Back with an account, it's the normal invite card. They join as the link
-  allows, and the host can make them an editor from the Members list.
+  allows, and the host can make them an editor from the People list.
 
 ## The name filter
 
@@ -136,10 +135,7 @@ quotes other than `'` aren't allowed), but not swearing.
 
 - **Keycloak ids are visible.** `GET /collections` gives guests each
   member's Keycloak `sub` along with their name and role, and the hub sends
-  every participant's `userId` to everyone in the room. The Members list also
-  shows a member's id as the hover text when there's no viewport to point
-  at (`RealTimePanel.tsx`, `title={... : member.userId}`) - for everyone,
-  not just guests. A `sub` is a random UUID - it can't be used to sign in or
+  every participant's `userId` to everyone in the room. A `sub` is a random UUID - it can't be used to sign in or
   look anyone up without Keycloak's admin API - but it does let someone
   spot the same person across sessions. The fix if it's wanted: a stand-in
   id per session (a keyed hash of the real id and the session id, using the

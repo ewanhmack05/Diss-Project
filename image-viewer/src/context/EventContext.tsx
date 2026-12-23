@@ -38,6 +38,7 @@ const TOAST_MESSAGES: Record<string, { message: string; variant: "success" | "er
 	"slide:load-error": { message: "Couldn't reach the tile server", variant: "error" },
 	"collection:load-error": { message: "Couldn't reach the annotation store", variant: "error" },
 	"preferences:save-error": { message: "Couldn't save your settings - they're kept in this browser and go next time", variant: "error" },
+	"viewed-areas:save-error": { message: "Couldn't save what you've viewed - it keeps trying while this page is open", variant: "error" },
 	"imageadjustment:created": { message: "Preset saved", variant: "success" },
 	"imageadjustment:created:error": { message: "Couldn't save preset - it's been taken off", variant: "error" },
 	"imageadjustment:updated": { message: "Preset updated", variant: "success" },

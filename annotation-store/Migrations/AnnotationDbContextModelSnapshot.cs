@@ -346,6 +346,9 @@ namespace AnnotationStore.Migrations
                     b.Property<DateTimeOffset?>("Ended")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("HostSeesViewed")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasColumnType("text");
@@ -379,6 +382,7 @@ namespace AnnotationStore.Migrations
                             CollectionName = "Slide tags",
                             Created = new DateTimeOffset(new DateTime(2026, 12, 13, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             EditPolicy = "LastWriteWins",
+                            HostSeesViewed = false,
                             Kind = "Library",
                             MaxEditors = 6,
                             Shared = false,
@@ -582,6 +586,39 @@ namespace AnnotationStore.Migrations
                         .IsUnique();
 
                     b.ToTable("SlideTags");
+                });
+
+            modelBuilder.Entity("AnnotationStore.ViewedAreas.ViewedArea", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SlideId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Rule")
+                        .HasColumnType("text");
+
+                    b.Property<byte[]>("Cells")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<int>("Columns")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Rows")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("Started")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("Updated")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "SlideId", "Rule");
+
+                    b.ToTable("ViewedAreas");
                 });
 
             modelBuilder.Entity("AnnotationStore.Annotations.Annotation", b =>

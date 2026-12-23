@@ -1,7 +1,7 @@
 {
 	"Collections": {
 		"summary": "A workspace for one slide, and what everything else hangs off. `Kind` says which sort: `Personal` is one person's own for that slide, made the first time they open it, and `Session` is one people work in together. Deleting one only sets `Deleted`, since it holds everything in it, and its owner can bring it back.",
-		"make": "`POST /collections/ensure` with `slideId` gets your personal one, making it if needed. `POST /sessions` with `slideId` starts a session, and can take its name, `maxEditors` and `editPolicy`.",
+		"make": "`POST /collections/ensure` with `slideId` gets your personal one, making it if needed. `POST /sessions` with `slideId` starts a session, and can take its name, `maxEditors`, `editPolicy` and `hostSeesViewed`.",
 		"columns": {
 			"CollectionId": ["server", "The id everything in it points at"],
 			"CollectionName": [
@@ -15,6 +15,7 @@
 				"`LastWriteWins` or `FirstComeWins` - what happens when two people change the same thing. A personal one stays `LastWriteWins`"
 			],
 			"Ended": ["host", "Sessions only. Once set it's read only for everyone and its links stop working"],
+			"HostSeesViewed": ["host", "Sessions only. On, the host can see what everyone in it has viewed. Fixed when it starts"],
 			"Kind": ["server", "`Personal`, `Session`, or `Library` for the one hidden collection slide tags' history hangs off"],
 			"MaxEditors": ["host", "Sessions only. How many editors an edit link lets in before anyone else joins view only"],
 			"Shared": ["owner", "Personal only. On, anyone signed in can look at it, read only"],
@@ -173,6 +174,20 @@
 			"Key": ["client", "Which setting, from the URL. Only ones the store knows - `shortcut-wheel` for now"],
 			"Value": ["client", "The setting as JSON, up to 4096 characters. What's in it is the viewer's business"],
 			"Updated": ["server", "When it was last saved"]
+		}
+	},
+	"ViewedAreas": {
+		"summary": "Which parts of a slide one person has viewed, for the shroud on the viewer's overview. The slide is a grid of cells, row by row from the top. Not in any collection and has no history, as it only ever grows and changes every few seconds. Only its owner can read it, and guests don't have any. See `docs/viewed-areas.md`.",
+		"make": "`POST /viewedareas` with the cells newly viewed, for yourself. It adds to the row, or makes it. Nothing takes cells away.",
+		"columns": {
+			"UserId": ["server", "Whose it is, from their token - never sent by the client"],
+			"SlideId": ["client", "The tiler's id for the slide. Not a foreign key - slides are files, not rows"],
+			"Rule": ["client", "What the viewer counted as viewed, such as `x8 for 250ms, 1024 cells`. Each rule has a row of its own, since they can't be compared"],
+			"Columns": ["client", "Cells across the slide. Fixed once the row's made"],
+			"Rows": ["client", "Cells down the slide. Fixed once the row's made"],
+			"Cells": ["server", "A bit per cell, 1 once it's been viewed, lowest bit of each byte first. Sent and read as runs of cells, not bits"],
+			"Started": ["server", "When the first of it was saved"],
+			"Updated": ["server", "When it was last added to"]
 		}
 	},
 	"history.ChangeSets": {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Participant } from "./realtime";
-import { activeUsers, splitActive } from "./activeUsers";
+import { activeUsers, sessionPeople } from "./activeUsers";
 
 const person = (userId: string, extra: Partial<Participant> = {}): Participant => ({
 	connectionId: `c-${userId}`,
@@ -71,24 +71,6 @@ describe("activeUsers", () => {
 	it("is empty before joining, with nobody else there", () => {
 		expect(activeUsers(null, [])).toEqual([]);
 	});
-});
-
-describe("splitActive", () => {
-	it("puts guests apart from people signed in, keeping each in order", () => {
-		const users = activeUsers(person("me", { displayName: "Me" }), [
-			person("g2", { displayName: "Guest 2", guest: true }),
-			person("h", { displayName: "Host", host: true, canEdit: true }),
-			person("g1", { displayName: "Guest 1", guest: true }),
-		]);
-		const { signedIn, guests } = splitActive(users);
-		expect(signedIn.map((u) => u.name)).toEqual(["Host", "Me"]);
-		expect(guests.map((u) => u.name)).toEqual(["Guest 1", "Guest 2"]);
-	});
-
-	it("copes with nobody in one group", () => {
-		expect(splitActive(activeUsers(null, [person("g", { guest: true })])).signedIn).toEqual([]);
-		expect(splitActive(activeUsers(null, [person("a")])).guests).toEqual([]);
-	});
 
 	it("says which slice each person's on, from their first tab that's sent one", () => {
 		const viewport = (z: number | null) => ({ center: [0, 0] as [number, number], resolution: 1, rotation: 0, extent: [0, 0, 1, 1] as [number, number, number, number], z });
@@ -124,5 +106,37 @@ describe("splitActive", () => {
 		];
 		const users = activeUsers(null, others);
 		expect(Object.fromEntries(users.map((u) => [u.userId, u.threeD]))).toEqual({ ann: true, bob: false, cy: false });
+	});
+});
+
+describe("sessionPeople", () => {
+	const members = [
+		{ userId: "h", displayName: "Host", role: "owner" as const },
+		{ userId: "amy", displayName: "Amy", role: "editor" as const },
+		{ userId: "bob", displayName: "", role: "viewer" as const },
+	];
+
+	it("has everyone once, whoever's here first", () => {
+		const people = sessionPeople(members, activeUsers(person("bob"), [person("h", { host: true })]));
+		expect(people.map((p) => [p.name, p.role, !!p.active])).toEqual([
+			["Host", "owner", true],
+			["bob", "viewer", true],
+			["Amy", "editor", false],
+		]);
+	});
+
+	it("goes by the saved role, not what the room last heard", () => {
+		const [amy] = sessionPeople([members[1]], activeUsers(null, [person("amy", { canEdit: false })]));
+		expect(amy.role).toBe("editor");
+	});
+
+	it("has someone who's just joined before the members load again", () => {
+		const people = sessionPeople(members, activeUsers(null, [person("new", { canEdit: true })]));
+		expect(people[0]).toMatchObject({ userId: "new", role: "editor", member: false });
+		expect(people).toHaveLength(4);
+	});
+
+	it("leaves guests out", () => {
+		expect(sessionPeople([], activeUsers(null, [person("g", { guest: true })]))).toEqual([]);
 	});
 });

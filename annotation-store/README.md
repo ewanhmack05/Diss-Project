@@ -87,7 +87,7 @@ viewer, without being a member.
 | `GET /collections/{id}/export`              | members, or anyone if shared | Its annotations and cell counts (dots and ROI included), oldest first - what the viewer's GeoJSON export reads                                                                                                                                           |
 | `GET /collections/{id}/membership`          | members                      | Your role, its kind and whether it's ended - what the realtime hub checks before letting you into a session's room                                                                                                                                       |
 | `POST /collections/ensure`                  | anyone                       | Get or create your own for `{ slideId }`                                                                                                                                                                                                                 |
-| `POST /sessions`                            | anyone                       | Start a session on `{ slideId, collectionName?, maxEditors?, editPolicy? }`, hosted by you. `editPolicy` is `lastWriteWins` (the default) or `firstComeWins` - see below. One at a time per slide - with one not ended, it's a 409 with that one instead |
+| `POST /sessions`                            | anyone                       | Start a session on `{ slideId, collectionName?, maxEditors?, editPolicy?, hostSeesViewed? }`, hosted by you. `hostSeesViewed` (off by default) lets you see [what everyone viewed](#viewed-areas). `editPolicy` is `lastWriteWins` (the default) or `firstComeWins` - see below. One at a time per slide - with one not ended, it's a 409 with that one instead |
 | `PUT /collections/{id}`                     | owner                        | Rename                                                                                                                                                                                                                                                   |
 | `PUT /collections/{id}/sharing`             | owner                        | Personal only - `{ shared }`. Lets anyone signed in view it, read-only                                                                                                                                                                                   |
 | `POST /collections/{id}/import`             | editor, owner                | `{ annotations, cellCounts, groups?, source? }` from a GeoJSON import or something sent in a message, saved together and stamped as you. `source` says where it came from - see [where a change came from](#where-a-change-came-from)                    |
@@ -413,6 +413,30 @@ Endpoints and rules are in [docs/slide-tags.md](../docs/slide-tags.md).
 Bad `skip`/`take` is a 400. Paging is newest first with the id breaking
 ties, so no row turns up on two pages.
 
+### Viewed areas
+
+Which parts of a slide you've viewed, for the shroud on the viewer's overview
+(see [docs/viewed-areas.md](../docs/viewed-areas.md)). Not per collection and
+not in any change set. A guest gets a 401. It's yours only, unless you join a
+session started with `hostSeesViewed` - the invite's preview says so first.
+
+- `GET /viewedareas?slideId=&rule=` - `{ slideId, rule, columns, rows, runs,
+  started, updated }`. `runs` is start, length pairs of the cells viewed,
+  counted row by row from the top left. Empty, with null dates, when nothing's
+  saved
+- `POST /viewedareas` - `{ slideId, rule, columns, rows, runs }`, adding those
+  cells to what's there. 204. Nothing's ever taken away, so sending the same
+  thing twice is fine and two tabs can't undo each other. A run off the slide,
+  or a grid that isn't the size of the one saved, is a 400
+- `GET /collections/{id}/viewedareas?rule=` - `[{ userId, columns, rows, runs,
+  started, updated }]`, for the host of a session with `hostSeesViewed`. Everyone
+  in it who's viewed any of its slide, from before they joined too. 403 for
+  anyone else in it, or if it wasn't started that way - it can't be turned on
+  later. Still there once it's ended, but not for anyone who's left
+
+`rule` is what the viewer counted as viewed (`x8 for 250ms, 1024 cells`). Each has its own
+record.
+
 ### Preferences
 
 A person's own viewer settings, so they follow them to any browser. Not
@@ -577,6 +601,7 @@ erDiagram
 
     Collections {
         CollectionId uuid PK "not null"
+        HostSeesViewed boolean "not null"
         Shared boolean "not null"
         MaxEditors integer "not null"
         CollectionName text "not null"
@@ -658,6 +683,17 @@ erDiagram
         Updated timestamp_with_time_zone "not null"
     }
 
+    ViewedAreas {
+        UserId text PK "not null"
+        SlideId text PK "not null"
+        Rule text PK "not null"
+        Cells bytea "not null"
+        Columns integer "not null"
+        Rows integer "not null"
+        Started timestamp_with_time_zone "not null"
+        Updated timestamp_with_time_zone "not null"
+    }
+
     AnnotationGroups |o--o{ Annotations : "Annotations(GroupId) -> AnnotationGroups(Id)"
     CellCountGroups |o--o{ CellCounts : "CellCounts(GroupId) -> CellCountGroups(Id)"
     CellCounts ||--o| RegionsOfInterest : "RegionsOfInterest(CellCountId) -> CellCounts(Id)"
@@ -684,6 +720,7 @@ The diagram puts underscores in a type with spaces, since it can't draw them oth
 | `integer` | A 32-bit whole number |
 | `double precision` | A 64-bit decimal number |
 | `boolean` | True or false |
+| `bytea` | Raw bytes |
 | `text` | A string of any length. Can also hold JSON that's only stored and handed back |
 | `jsonb` | JSON that Postgres has parsed and checked, so the database can read inside it |
 | `timestamp with time zone` | A moment in time, kept in UTC. Postgres also calls it `timestamptz` |
@@ -708,11 +745,12 @@ The diagram puts underscores in a type with spaces, since it can't draw them oth
 
 A workspace for one slide, and what everything else hangs off. `Kind` says which sort: `Personal` is one person's own for that slide, made the first time they open it, and `Session` is one people work in together. Deleting one only sets `Deleted`, since it holds everything in it, and its owner can bring it back.
 
-**To make one:** `POST /collections/ensure` with `slideId` gets your personal one, making it if needed. `POST /sessions` with `slideId` starts a session, and can take its name, `maxEditors` and `editPolicy`.
+**To make one:** `POST /collections/ensure` with `slideId` gets your personal one, making it if needed. `POST /sessions` with `slideId` starts a session, and can take its name, `maxEditors`, `editPolicy` and `hostSeesViewed`.
 
 | Column | Type | Key | Set by | Notes |
 |---|---|---|---|---|
 | `CollectionId` | uuid | PK | server | The id everything in it points at |
+| `HostSeesViewed` | boolean |  | host | Sessions only. On, the host can see what everyone in it has viewed. Fixed when it starts |
 | `Shared` | boolean |  | owner | Personal only. On, anyone signed in can look at it, read only |
 | `MaxEditors` | integer |  | host | Sessions only. How many editors an edit link lets in before anyone else joins view only |
 | `CollectionName` | text |  | client or server | What it's called in the Collections panel. Sent when a session starts, otherwise made from your name. Can be renamed |
@@ -939,6 +977,23 @@ One of a person's own viewer settings, like the shortcut wheel's slots, so it fo
 | `Key` | text | PK | client | Which setting, from the URL. Only ones the store knows - `shortcut-wheel` for now |
 | `Value` | text |  | client | The setting as JSON, up to 4096 characters. What's in it is the viewer's business |
 | `Updated` | timestamp with time zone |  | server | When it was last saved |
+
+### ViewedAreas
+
+Which parts of a slide one person has viewed, for the shroud on the viewer's overview. The slide is a grid of cells, row by row from the top. Not in any collection and has no history, as it only ever grows and changes every few seconds. Only its owner can read it, and guests don't have any. See `docs/viewed-areas.md`.
+
+**To make one:** `POST /viewedareas` with the cells newly viewed, for yourself. It adds to the row, or makes it. Nothing takes cells away.
+
+| Column | Type | Key | Set by | Notes |
+|---|---|---|---|---|
+| `UserId` | text | PK | server | Whose it is, from their token - never sent by the client |
+| `SlideId` | text | PK | client | The tiler's id for the slide. Not a foreign key - slides are files, not rows |
+| `Rule` | text | PK | client | What the viewer counted as viewed, such as `x8 for 250ms, 1024 cells`. Each rule has a row of its own, since they can't be compared |
+| `Cells` | bytea |  | server | A bit per cell, 1 once it's been viewed, lowest bit of each byte first. Sent and read as runs of cells, not bits |
+| `Columns` | integer |  | client | Cells across the slide. Fixed once the row's made |
+| `Rows` | integer |  | client | Cells down the slide. Fixed once the row's made |
+| `Started` | timestamp with time zone |  | server | When the first of it was saved |
+| `Updated` | timestamp with time zone |  | server | When it was last added to |
 
 ### history.ChangeSets
 

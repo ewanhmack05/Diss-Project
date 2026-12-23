@@ -1,3 +1,4 @@
+import type { CollectionMember, CollectionRole } from "../../context/CollectionContext";
 import { inThreeD, type Participant } from "./realtime";
 
 type ActiveKind = "host" | "editor" | "viewer" | "guest";
@@ -56,11 +57,37 @@ function activeUsers(me: Participant | null, others: Participant[]): ActiveUser[
 	return [...byUser.values()].sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
 
-// People with an account, and guests - shown apart, each still in the order
-// activeUsers puts them in.
-function splitActive(users: ActiveUser[]): { signedIn: ActiveUser[]; guests: ActiveUser[] } {
-	return { signedIn: users.filter((u) => u.kind !== "guest"), guests: users.filter((u) => u.kind === "guest") };
+interface SessionPerson {
+	userId: string;
+	name: string;
+	role: CollectionRole;
+	// Them in the room, or null while they're away.
+	active: ActiveUser | null;
+	// Not yet for someone who's only just joined, until the list loads again.
+	member: boolean;
 }
 
-export { activeUsers, splitActive };
-export type { ActiveKind, ActiveUser };
+const ROLE_OF: Record<Exclude<ActiveKind, "guest">, CollectionRole> = { host: "owner", editor: "editor", viewer: "viewer" };
+
+// Everyone in a session once, whoever's here first - its members, in the
+// order annotation-store has them (the host, then by role and name), and
+// anyone in the room who isn't in that yet. Not guests.
+function sessionPeople(members: readonly CollectionMember[], users: readonly ActiveUser[]): SessionPerson[] {
+	const byId = new Map(users.map((user) => [user.userId, user]));
+	const people = members.map((member): SessionPerson => ({
+		userId: member.userId,
+		name: member.displayName || member.userId,
+		role: member.role,
+		active: byId.get(member.userId) ?? null,
+		member: true,
+	}));
+	const known = new Set(members.map((member) => member.userId));
+	for (const user of users) {
+		if (user.kind === "guest" || known.has(user.userId)) continue;
+		people.push({ userId: user.userId, name: user.name, role: ROLE_OF[user.kind], active: user, member: false });
+	}
+	return [...people.filter((person) => person.active), ...people.filter((person) => !person.active)];
+}
+
+export { activeUsers, sessionPeople };
+export type { ActiveUser, SessionPerson };

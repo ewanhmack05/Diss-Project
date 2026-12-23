@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import Icon from "../../icons/Icon";
+import eyeSvg from "../../icons/eye.svg?raw";
 import { useCollectionContext, type InvitePreview } from "../../context/CollectionContext";
 import { useImageViewerContext } from "../../context/ImageViewerContext";
 import { useAuthContext } from "../../context/AuthContext";
@@ -171,6 +173,12 @@ function InviteGate({ children }: { children: ReactNode }) {
 				<dt>In it now</dt>
 				<dd>{preview.people.length > 0 ? peopleLine(preview.people) : "Nobody else yet"}</dd>
 			</dl>
+			{preview.hostSeesViewed && (
+				<p className="invite-note invite-note--viewed">
+					<Icon svg={eyeSvg} size={18} />
+					<span>{preview.hostName || "The host"} can see which parts of this slide you've viewed, including before you joined.</span>
+				</p>
+			)}
 			{preview.alreadyMember && <p className="invite-note">You're already in this session.</p>}
 			{preview.joinsAs !== preview.role && (
 				<p className="invite-note">This session has as many editors as it lets in, so you'll join view only. The host can still let you edit.</p>

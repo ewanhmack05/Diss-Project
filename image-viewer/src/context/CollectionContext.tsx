@@ -46,6 +46,9 @@ interface Collection {
 	// What happens when two people change the same thing - picked by the
 	// host. Personal ones are always lastWriteWins. See editPolicy.ts.
 	editPolicy: EditPolicy;
+	// Sessions only - the host can see what everyone in it has viewed. Fixed
+	// when it starts. See ReviewContext.
+	hostSeesViewed: boolean;
 }
 
 interface Invite {
@@ -71,6 +74,8 @@ interface InvitePreview {
 	// What joining now would give you - view only on an edit link once the
 	// session's editors are full.
 	joinsAs: CollectionRole;
+	// Joining lets the host see which parts of the slide you've viewed.
+	hostSeesViewed: boolean;
 }
 
 interface CollectionContextValue {
@@ -109,7 +114,7 @@ interface CollectionContextValue {
 	// after - see it below.
 	// One per slide - with one already going, that's the one you go into.
 	// maxEditors and editPolicy are what the host picked - see the defaults.
-	startSession: (name?: string, maxEditors?: number, editPolicy?: EditPolicy) => Promise<void>;
+	startSession: (name?: string, maxEditors?: number, editPolicy?: EditPolicy, hostSeesViewed?: boolean) => Promise<void>;
 	// What the start box begins at - the viewer's maxEditors option, inside
 	// annotation-store's limits.
 	defaultMaxEditors: number;
@@ -337,7 +342,7 @@ function CollectionContextProvider({ baseUrl, maxEditors, editPolicy, children }
 	const startingPolicy = defaultEditPolicy(editPolicy);
 
 	const startSession = useCallback(
-		async (name?: string, chosenMax?: number, chosenPolicy?: EditPolicy) => {
+		async (name?: string, chosenMax?: number, chosenPolicy?: EditPolicy, hostSeesViewed = false) => {
 			// 409 is annotation-store handing back the one you've already got.
 			const response = await authFetch(`${baseUrl}/sessions`, {
 				method: "POST",
@@ -347,6 +352,7 @@ function CollectionContextProvider({ baseUrl, maxEditors, editPolicy, children }
 					collectionName: name,
 					maxEditors: chosenMax ?? startingMax,
 					editPolicy: chosenPolicy ?? startingPolicy,
+					hostSeesViewed,
 				}),
 			});
 			if (!response.ok && response.status !== 409) throw new Error(String(response.status));

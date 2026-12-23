@@ -7,6 +7,7 @@ import {
 	followMainView,
 	OVERVIEW_CONTEXT,
 	overviewView,
+	wholeSlideView,
 	getExtent,
 	computeResolutionLadder,
 	niceScaleValue,
@@ -272,6 +273,25 @@ describe("overview following the main view", () => {
 		const before = overview.getCenter();
 		followMainView(overview, main, undefined);
 		expect(overview.getCenter()).toEqual(before);
+	});
+});
+
+describe("wholeSlideView", () => {
+	const { extent, projection } = slideGeometry({ width: 101832, height: 219976 }, 256, 40);
+
+	it("stays on the whole slide whatever OverviewMap asks for", () => {
+		const view = wholeSlideView(projection, extent, [160, 160]);
+		view.setViewportSize([160, 160]);
+		const stillWhole = () => {
+			expect(view.getResolution()).toBeCloseTo(219976 / 160);
+			expect(view.getCenter()).toEqual([101832 / 2, -219976 / 2]);
+		};
+		stillWhole();
+		// Its own re-frame, then its recentre.
+		view.fit([500, -1500, 1500, -500]);
+		stillWhole();
+		view.setCenter([500, -500]);
+		stillWhole();
 	});
 });
 

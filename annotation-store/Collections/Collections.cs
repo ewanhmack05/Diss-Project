@@ -38,6 +38,9 @@ public class Collections
     // set by whoever started it (the viewer's editPolicy option). Personal
     // collections are one person, so they stay LastWriteWins.
     public EditPolicy EditPolicy { get; set; } = EditPolicy.LastWriteWins;
+    // Sessions only - the host can see what everyone in it has viewed. Set when
+    // it starts and never after, as people are told before they join.
+    public bool HostSeesViewed { get; set; }
 
     // Set when it's deleted - it's hidden rather than removed, so its owner
     // can bring it back with everything in it. Who deleted it, and when, is

@@ -53,6 +53,42 @@
 	transition: top 200ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* Whose viewed areas are on the slide, and the way out of it. Where the
+   slice is on a volume - this is never on one. */
+.viewed-areas-review {
+	position: absolute;
+	top: calc(1em + var(--dock-top-inset, 0em));
+	left: 50%;
+	transform: translateX(-50%);
+	display: flex;
+	align-items: center;
+	gap: 0.75em;
+	max-width: calc(100% - 2em);
+	box-sizing: border-box;
+	padding: 0.35em 0.35em 0.35em 0.9em;
+	font-family: var(--sans);
+	font-size: 0.95em;
+	color: var(--chrome-text);
+	background: var(--chrome-bg);
+	border-radius: 0.4em;
+	box-shadow: 0 0 0 1px var(--chrome-edge);
+}
+
+.viewed-areas-review button {
+	flex: none;
+	padding: 0.35em 0.7em;
+	font: inherit;
+	color: inherit;
+	background: none;
+	border: 1px solid var(--accent);
+	border-radius: 0.3em;
+	cursor: pointer;
+}
+
+.viewed-areas-review button:hover {
+	color: var(--accent);
+}
+
 /* Restyle OpenLayers' default zoom control to match the dark, translucent
    chrome used elsewhere (toolbar, side panel) instead of its stock blue. */
 .map-node .ol-zoom {
@@ -95,8 +131,8 @@
 	padding: 0.25em;
 }
 
-/* OL's own default collapse button - replaced by the one in our status bar
-   below, which uses the same setCollapsed() API rather than relying on
+/* OL's own default collapse button - replaced by the one in our status bar,
+   which uses the same setCollapsed() API rather than relying on
    OL's internal (undocumented) button markup. */
 .map-node .ol-overviewmap > button {
 	display: none;
@@ -113,8 +149,9 @@
 
 /* Bigger on hover, so other people's views (and their names, see
    remoteViewportOverviewStyle) are readable. The delay stops it opening
-   when the pointer just passes over on the way somewhere else. */
-.map-node .ol-overviewmap:hover .ol-overviewmap-map {
+   when the pointer just passes over on the way somewhere else. Only the map
+   itself, so going for the bar's buttons doesn't open it. */
+.map-node .ol-overviewmap-map:hover {
 	width: min(24em, 45vw, 45vh);
 	height: min(24em, 45vw, 45vh);
 	transition-delay: 150ms;
@@ -129,7 +166,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.5em;
-	margin-top: 0.25em;
+	margin-bottom: 0.25em;
 	font-family: var(--sans);
 	font-size: 0.85em;
 	color: var(--chrome-text);
@@ -157,6 +194,53 @@
 	cursor: pointer;
 }
 
+/* Folded away there's nothing under the bar. */
+.map-node .ol-overviewmap.ol-collapsed .ol-overviewmap-statusbar {
+	margin-bottom: 0;
+}
+
+.map-node .ol-overviewmap-slot {
+	display: flex;
+	gap: 0.25em;
+	margin-left: auto;
+}
+
+.map-node .viewed-areas-tissue {
+	margin: 0.4em 0 0;
+	font-family: var(--sans);
+	font-size: 0.75em;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.2;
+	color: var(--chrome-text);
+}
+
+.map-node .ol-collapsed .viewed-areas-tissue {
+	display: none;
+}
+
+/* The same reset as the toggle above, for the same reason. */
+.map-node .ol-overviewmap button.viewed-areas-button {
+	position: static;
+	display: flex;
+	width: auto;
+	height: auto;
+	margin: 0;
+	padding: 0.15em 0.35em;
+	font-size: 1em;
+	color: var(--chrome-text);
+	background: none;
+	border: none;
+	border-radius: 0.25em;
+	cursor: pointer;
+}
+
+.map-node .ol-overviewmap button.viewed-areas-button[aria-pressed="true"] {
+	color: var(--accent);
+	box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.map-node .ol-overviewmap button.viewed-areas-button:hover,
+.map-node .ol-overviewmap button.viewed-areas-button:focus,
 .map-node .ol-overviewmap-toggle:hover,
 .map-node .ol-overviewmap-toggle:focus {
 	color: var(--accent);

@@ -86,8 +86,17 @@ Open **User**, the last button on the toolbar. It has **Sign out**, or
 - **Fullscreen** - the first toolbar button, or F.
 
 The **overview** shows the area around you, with a box for what's on screen.
-Drag the box or click somewhere to go there. The bar under it says how far
+Drag the box or click somewhere to go there. The bar above it says how far
 you're zoomed in, such as "x20", and its arrow folds the overview away.
+
+The **eye** beside the arrow shows which parts of the slide you've viewed. The
+overview is dimmed except where you've been, zoomed in close enough and for long
+enough to see it. The button that appears next to it switches the overview to the whole
+slide, to see what's left, and back to following you. On a brightfield slide it
+also says how much of the tissue you've viewed. It's found by colour, so it's a
+guide, not proof. It's only
+yours, and it's saved, so it carries on next time. A guest's is kept until they
+reload the page. It isn't there on a z-stack.
 
 The scale bar at the bottom right is in µm or mm. It's in px on a slide that
 doesn't say how big its pixels are.
@@ -346,9 +355,12 @@ and you see it as it happens.
 3. Pick what happens **When two people change the same thing**. **Last change
    wins** keeps the later one. **First change wins** asks the second person
    which to keep. Labels and notes are typed together either way.
-4. Press **Start a session**.
+4. Turn on **Show me what people viewed** if you want to see which parts of the
+   slide each person has looked at. It's off to start with, and people are told
+   before they join.
+5. Press **Start a session**.
 
-Those two are fixed once it's started. You can host one session on a slide at
+Those are fixed once it's started. You can host one session on a slide at
 a time.
 
 ### Inviting people
@@ -374,10 +386,24 @@ you there.
 Once there are as many editors as the host set, anyone else joining can only
 view, even from an edit link. Nobody already editing is moved down.
 
-The host can change that under **Active**: set anyone to **Can edit** or
-**Can view**, past the limit if they like, or use **Take out of the
-session**. Guests can't be made editors. **Ask to edit** asks them to make an
+**People**, under **Active**, has everyone in the session, whoever's here first.
+The host can change what someone can do from the menu by their name: **Let them
+edit**, past the limit if they like, **Change to view only**, or **Take out of
+the session**. Guests can't be made editors. **Ask to edit** asks them to make an
 account.
+
+### Seeing what people have viewed
+
+If the host turned on **Show me what people viewed**, each person under
+**Active** says how much of the tissue they've viewed. Only the host sees this. It counts
+from before they joined, and leaves out guests.
+
+- Press the **eye** by a name to dim everything they haven't viewed, on the slide
+  and the overview
+- The eye by **Everyone** dims what nobody has viewed
+- **Stop showing** at the top of the slide takes it off
+
+It shows what was on their screen, not what they noticed.
 
 ### Seeing where people are
 

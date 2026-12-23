@@ -80,6 +80,7 @@ import {
 	useGalleryViewContext,
 } from "./context/ChoicePreference";
 import ApplyTheme from "./components/theme/ApplyTheme";
+import { ReviewContextProvider } from "./context/ReviewContext";
 import type { EditPolicy } from "./components/realtime/editPolicy";
 import "./App.css";
 
@@ -179,12 +180,14 @@ function App({ source, tilerServiceUrl, annotationStoreUrl, realtimeHubUrl, mess
 																															<GalleryViewContextProvider baseUrl={annotationStoreUrl}>
 																																<MessagesViewContextProvider baseUrl={annotationStoreUrl}>
 																																	<SmoothEdgesContextProvider baseUrl={annotationStoreUrl}>
-																																		<ViewerShell
-																																			fontSize={options?.fontSize}
-																																			tools={options?.tools}
-																																			storeUrl={annotationStoreUrl}
-																																			docsUrl={docsUrl}
-																																		/>
+																																		<ReviewContextProvider baseUrl={annotationStoreUrl}>
+																																			<ViewerShell
+																																				fontSize={options?.fontSize}
+																																				tools={options?.tools}
+																																				storeUrl={annotationStoreUrl}
+																																				docsUrl={docsUrl}
+																																			/>
+																																		</ReviewContextProvider>
 																																	</SmoothEdgesContextProvider>
 																																</MessagesViewContextProvider>
 																															</GalleryViewContextProvider>
@@ -535,7 +538,7 @@ function ViewerShell({ fontSize, tools, storeUrl, docsUrl }: ViewerShellProps) {
 
 	return (
 		<div ref={appRef} className="app" style={shellStyle}>
-			<MapNode />
+			<MapNode storeUrl={storeUrl} />
 			<MoveGuard />
 			<ShortcutWheel tools={tools} />
 

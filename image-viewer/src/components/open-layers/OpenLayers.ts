@@ -220,6 +220,23 @@ function followMainView(overview: View, main: View, mainSize: number[] | undefin
 	overview.fit(frame);
 }
 
+// The whole slide, whatever the main view does. OverviewMap re-frames itself
+// each time the main view moves, and can't be told not to - with one zoom level
+// and nothing past the slide's edges, there's nowhere for it to go.
+function wholeSlideView(projection: Projection, extent: number[], size: number[]): View {
+	const resolution = Math.max(getWidth(extent) / size[0], getHeight(extent) / size[1]);
+	return new View({
+		projection,
+		extent,
+		showFullExtent: true,
+		smoothResolutionConstraint: false,
+		smoothExtentConstraint: false,
+		center: getCenter(extent),
+		resolutions: [resolution],
+		resolution,
+	});
+}
+
 interface BaseLayerSpec {
 	baseUrl: string;
 	tileSize: number;
@@ -255,7 +272,8 @@ function formatMagnification(value: number): string {
 	return `x${Math.round(value * 100) / 100}`;
 }
 
-// A status bar attached below the overview map's own element: current zoom
+// A status bar above the overview map's own element, so its buttons stay put
+// when the map under it grows on hover: current zoom
 // as a magnification factor, and a collapse/expand toggle (using
 // OverviewMap's public setCollapsed API rather than moving its internal
 // button, which isn't part of its documented interface). Appended as a
@@ -266,12 +284,16 @@ function formatMagnification(value: number): string {
 //
 // The view is the slide's (see OpenLayerMap), so what comes back is called
 // with each slide's own - it reads the zoom off that one from then on.
-function attachOverviewStatusBar(overview: OverviewMap, container: HTMLElement): WatchZoom {
+function attachOverviewStatusBar(overview: OverviewMap, container: HTMLElement): { watchZoom: WatchZoom; slot: HTMLElement } {
 	const bar = document.createElement("div");
 	bar.className = "ol-overviewmap-statusbar";
 
 	const zoomLabel = document.createElement("span");
 	zoomLabel.className = "ol-overviewmap-zoom";
+
+	// For MapNode to put its own controls in.
+	const slot = document.createElement("span");
+	slot.className = "ol-overviewmap-slot";
 
 	const toggleButton = document.createElement("button");
 	toggleButton.type = "button";
@@ -290,16 +312,18 @@ function attachOverviewStatusBar(overview: OverviewMap, container: HTMLElement):
 	updateToggleIcon();
 
 	bar.appendChild(zoomLabel);
+	bar.appendChild(slot);
 	bar.appendChild(toggleButton);
-	container.appendChild(bar);
+	container.prepend(bar);
 
-	return (view, resolutions, objectivePower) => {
+	const watchZoom: WatchZoom = (view, resolutions, objectivePower) => {
 		const updateZoomLabel = () => {
 			zoomLabel.textContent = formatMagnification(magnificationAt(view.getResolution() ?? 1, resolutions, objectivePower));
 		};
 		updateZoomLabel();
 		return view.on("change:resolution", updateZoomLabel);
 	};
+	return { watchZoom, slot };
 }
 
 // Largest "nice" value (a 1-2-5 progression scaled by a power of ten) that
@@ -409,6 +433,16 @@ function slideGeometry(size: ImageSize, tileSize: number, objectivePower: number
 // Puts another slide on a map that's already built - see OpenLayerMap.
 type ShowSlide = (size: ImageSize, spec: BaseLayerSpec, objectivePower?: number | null, mppX?: number | null) => void;
 
+// The overview, for what MapNode adds to it.
+interface Overview {
+	map: Map;
+	slot: HTMLElement | null;
+	// The box round the bar and the map.
+	element: HTMLElement | null;
+	// Shows the whole slide rather than following the main view, or goes back.
+	showWholeSlide: (whole: boolean) => void;
+}
+
 export function OpenLayerMap(
 	target: HTMLElement,
 	size: ImageSize,
@@ -416,7 +450,7 @@ export function OpenLayerMap(
 	objectivePower: number | null = null,
 	mppX: number | null = null,
 	extraLayers: BaseLayer[] = [],
-): { map: Map; tiles: SliceLayers<TileLayerSource>; overviewMap: Map; showSlide: ShowSlide; setSmoothEdges: (smooth: boolean) => void } {
+): { map: Map; tiles: SliceLayers<TileLayerSource>; overview: Overview; showSlide: ShowSlide; setSmoothEdges: (smooth: boolean) => void } {
 	const first = slideGeometry(size, spec.tileSize, objectivePower);
 	// Layers can't be shared between two Map instances, so the overview has
 	// its own copy - always the default slice.
@@ -457,18 +491,37 @@ export function OpenLayerMap(
 	// jumped between zoom levels and lagged behind a drag. Both views are
 	// looked up when it runs, since each slide has its own.
 	const overviewMap = overview.getOverviewMap();
-	const follow = () => followMainView(overviewMap.getView(), map.getView(), map.getSize());
+	let wholeSlide = false;
+	let shown = { spec, geometry: first, size };
+	const follow = () => {
+		if (!wholeSlide) followMainView(overviewMap.getView(), map.getView(), map.getSize());
+	};
+	const frameOverview = () => {
+		const { projection, extent } = shown.geometry;
+		const overviewSize = overviewMap.getSize();
+		// No size while it's folded away - it's framed when it gets one.
+		const fits = wholeSlide && overviewSize && overviewSize[0] > 0 && overviewSize[1] > 0;
+		overviewMap.setView(fits ? wholeSlideView(projection, extent, overviewSize) : overviewView(projection, extent));
+		follow();
+	};
+	const showWholeSlide = (whole: boolean) => {
+		if (whole === wholeSlide) return;
+		wholeSlide = whole;
+		frameOverview();
+		map.render();
+	};
 	map.on("change:size", follow);
 	// Grows when hovered (see MapNode.css). OL resizes its canvas itself, but
 	// the frame needs refitting to the new size and the viewport box is only
 	// redrawn on a main map render.
 	overviewMap.on("change:size", () => {
-		follow();
+		if (wholeSlide) frameOverview();
+		else follow();
 		map.render();
 	});
 
 	const overviewContainer = target.querySelector<HTMLElement>(".ol-overviewmap");
-	const watchZoom = overviewContainer ? attachOverviewStatusBar(overview, overviewContainer) : null;
+	const statusBar = overviewContainer ? attachOverviewStatusBar(overview, overviewContainer) : null;
 	if (overviewContainer) {
 		// OverviewMap recomputes the box's width/height from scratch in its own
 		// 'postrender' handler (registered by addControl() above, so it runs
@@ -497,7 +550,7 @@ export function OpenLayerMap(
 		unByKey(viewKeys);
 		const view = map.getView();
 		viewKeys = [view.on("change", follow), scaleBar.watch(view, slideMppX)];
-		if (watchZoom) viewKeys.push(watchZoom(view, geometry.resolutions, slideObjectivePower));
+		if (statusBar) viewKeys.push(statusBar.watchZoom(view, geometry.resolutions, slideObjectivePower));
 		view.fit(geometry.extent);
 	};
 	watchView(first, objectivePower, mppX);
@@ -507,7 +560,6 @@ export function OpenLayerMap(
 	// or thrown away and whatever's on the other layers is left alone. The
 	// tile layers go back in the pool until the caller shows a slice of the
 	// new slide.
-	let shown = { spec, geometry: first, size };
 	const showSlide: ShowSlide = (nextSize, nextSpec, nextObjectivePower = null, nextMppX = null) => {
 		const next = slideGeometry(nextSize, nextSpec.tileSize, nextObjectivePower);
 		shown = { spec: nextSpec, geometry: next, size: nextSize };
@@ -516,7 +568,7 @@ export function OpenLayerMap(
 		overviewLayer.setSource(sources(null));
 		// The overview's first, so it's already the new slide's when the main
 		// map tells the control its view changed.
-		overviewMap.setView(overviewView(next.projection, next.extent));
+		frameOverview();
 		map.setView(olView(next.projection, next.viewResolutions));
 		watchView(next, nextObjectivePower, nextMppX);
 	};
@@ -530,13 +582,14 @@ export function OpenLayerMap(
 		overviewLayer.setSource(sources(null));
 	};
 
-	return { map, tiles, overviewMap, showSlide, setSmoothEdges };
+	return { map, tiles, overview: { map: overviewMap, slot: statusBar?.slot ?? null, element: overviewContainer, showWholeSlide }, showSlide, setSmoothEdges };
 }
 
 export {
 	getExtent,
 	overviewView,
 	followMainView,
+	wholeSlideView,
 	OVERVIEW_CONTEXT,
 	computeResolutionLadder,
 	capResolutionsAtNativeScale,
@@ -548,4 +601,4 @@ export {
 	chooseScaleBarLength,
 	formatScaleLength,
 };
-export type { ImageSize, BaseLayerSpec, ShowSlide };
+export type { ImageSize, BaseLayerSpec, ShowSlide, Overview };
