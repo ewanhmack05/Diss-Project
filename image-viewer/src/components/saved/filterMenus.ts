@@ -16,16 +16,21 @@ function chipMenuItems<T>(value: T, all: readonly T[], picked: readonly T[], onC
 interface FilterButtonMenu {
 	// How many filters are on.
 	active: number;
-	// There's something in the search box too.
-	searching: boolean;
 	onClear: () => void;
-	onClearAll: () => void;
+	// Clears the search box too. Left out when there's nothing in it.
+	onClearAll?: () => void;
+	// Just your own. Left out where that isn't a filter.
+	mine?: { on: boolean; onToggle: () => void };
 }
 
-// A Filter button. With no filters on there's nothing to clear.
-function filterButtonMenuItems({ active, searching, onClear, onClearAll }: FilterButtonMenu): MenuItem[] {
-	if (active === 0) return [];
-	return [{ label: "Clear filters", onSelect: onClear }, ...(searching ? [{ label: "Clear search and filters", onSelect: onClearAll }] : [])];
+// A Filter button. With no filters on there's nothing to clear, and with only
+// your own on, everyone's clears it.
+function filterButtonMenuItems({ active, onClear, onClearAll, mine }: FilterButtonMenu): MenuItem[] {
+	return [
+		...(mine ? [{ label: mine.on ? "Everyone's" : "Only mine", onSelect: mine.onToggle }] : []),
+		...(active > (mine?.on ? 1 : 0) ? [{ label: "Clear filters", onSelect: onClear }] : []),
+		...(active > 0 && onClearAll ? [{ label: "Clear search and filters", onSelect: onClearAll }] : []),
+	];
 }
 
 export { chipMenuItems, filterButtonMenuItems };

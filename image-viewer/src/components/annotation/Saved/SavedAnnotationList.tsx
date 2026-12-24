@@ -4,6 +4,8 @@ import { useAnnotationStoreContext } from "../../../context/AnnotationStoreConte
 import { ShapeOrder, ShapeTools } from "../Tools";
 import { LinePreview, ShapeGlyph } from "../ShapeGlyph";
 import { annotationFacts } from "../annotationFacts";
+import { detailsMenuItems, groupHeadingItems } from "../annotationMenus";
+import { useAnnotationMenu } from "../useAnnotationMenu";
 import Icon from "../../../icons/Icon";
 import eyeSvg from "../../../icons/eye.svg?raw";
 import eyeOffSvg from "../../../icons/eye-off.svg?raw";
@@ -14,11 +16,12 @@ import { GroupedList, ListDetails, ListRow, SplitDetails, type ListGroup, type O
 import { mostUsedColour } from "../../panel/grouping";
 import { useAnnotationSelectContext } from "../../../context/AnnotationSelectContext";
 import { useLayersContext } from "../../../context/LayersContext";
-import { UNGROUPED, toggledAll } from "../../collections/map/layers";
+import { UNGROUPED, isShown, toggledAll } from "../../collections/map/layers";
 import GroupPage from "../Select/GroupPage";
 import PickedActions from "../Select/PickedActions";
-import { useDeleteAnnotations } from "../Select/useDeleteAnnotations";
-import { groupMenuItems } from "../../panel/menuItems";
+import { useOnlyOnMap } from "../Select/useOnlyOnMap";
+import { foldMenuItems } from "../../panel/menuItems";
+import { useCopyText } from "../../panel/useCopyText";
 import { formatShortDate } from "../../saved/savedDates";
 import { sliceTagText } from "../../depth/markers";
 import { SAVED_PAGE_SIZE, clampPage, isFiltered } from "../../saved/paging";
@@ -56,7 +59,6 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 		viewedAnnotationId,
 		setViewedAnnotationId,
 		setMapFilter,
-		updateMany,
 		savedClears,
 		savedGoTo,
 		goToSaved,
@@ -69,13 +71,15 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 	// Same as the search - kept through an edit, and back to the first page
 	// when changed.
 	const [filters, setFilters] = useState<SavedFilters>(NO_FILTERS);
-	const { groups, createGroup } = useAnnotationGroupContext();
-	const deleteAnnotations = useDeleteAnnotations();
+	const { groups } = useAnnotationGroupContext();
+	const { menuFor, send } = useAnnotationMenu();
+	const onlyOnMap = useOnlyOnMap();
+	const copyText = useCopyText();
 	// One open at a time. Kept through an edit too, so Back lands on it.
 	const [openId, setOpenId] = useState<string | null>(null);
 	// The group whose page is showing, in place of the list.
 	const [groupOf, setGroupOf] = useState<string | null>(null);
-	const { selectedIds, toggle } = useAnnotationSelectContext();
+	const { selectedIds, select, toggle } = useAnnotationSelectContext();
 	const { hidden, toggle: toggleLayer, setRow } = useLayersContext();
 	// The one whose timeline is showing, in place of the list.
 	const [historyOf, setHistoryOf] = useState<{
@@ -157,7 +161,17 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 
 	const editing = annotations.find((a) => a.id === selectedAnnotationId);
 	if (editing && canEdit) {
-		return <SavedAnnotationEdit key={editing.id} annotation={editing} onBack={() => setSelectedAnnotationId(null)} />;
+		return (
+			<SavedAnnotationEdit
+				key={editing.id}
+				annotation={editing}
+				onBack={() => setSelectedAnnotationId(null)}
+				onHistory={() => {
+					setSelectedAnnotationId(null);
+					setHistoryOf({ id: editing.id, name: editing.label });
+				}}
+			/>
+		);
 	}
 
 	if (historyOf) {
@@ -196,11 +210,6 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 		const name = annotation.label || "this annotation";
 		const view = () => setViewedAnnotationId(isViewing ? null : annotation.id);
 		const history = () => setHistoryOf({ id: annotation.id, name: annotation.label });
-		const send = () =>
-			sendToSomeone({
-				label: name,
-				pick: { kind: "annotations", ids: [annotation.id] },
-			});
 		const edit = () => setSelectedAnnotationId(annotation.id);
 		return (
 			<ListRow
@@ -225,23 +234,15 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 					onToggle: view,
 					label: isViewing ? `Stop viewing ${name}` : `View ${name} on map`,
 				}}
-				menu={[
-					{ label: "Edit", onSelect: edit, disabled: !canEdit },
-					...(canEdit
-						? groupMenuItems({
-								groups,
-								groupId: annotation.groupId,
-								onMove: (groupId) => updateMany([annotation.id], { groupId }),
-								onNew: (newName) => void createGroup(newName, [annotation.id]).catch(() => {}),
-							})
-						: []),
-					{ label: "History", onSelect: history },
-					...(messaging !== "off" ? [{ label: "Send", onSelect: send }] : []),
-					...(canEdit ? [{ label: "Delete", danger: true, onSelect: () => deleteAnnotations([annotation.id]) }] : []),
-				]}
+				menu={menuFor(annotation, { onHistory: history })}
 			>
 				<ListDetails
 					facts={annotationFacts(annotation, user.id)}
+					menu={{
+						label: `Copy from ${annotation.label}`,
+						// With your name rather than You, as it's for pasting somewhere else.
+						items: (term) => detailsMenuItems(annotation.label, annotationFacts(annotation, ""), term, copyText),
+					}}
 					actions={
 						<>
 							<button type="button" className="pn-btn" onClick={view}>
@@ -250,8 +251,8 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 							<button type="button" className="pn-btn" onClick={history}>
 								History
 							</button>
-							{messaging !== "off" && (
-								<button type="button" className="pn-btn" onClick={send}>
+							{send && (
+								<button type="button" className="pn-btn" onClick={() => send(annotation)}>
 									Send
 								</button>
 							)}
@@ -270,11 +271,23 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 	const anyShown = layerKeys.some((key) => !hidden.groups.has(key));
 	const toggleAllLabel = `${anyShown ? "Hide" : "Show"} all ${filtered ? "listed " : ""}groups on the map`;
 
+	// Folded, so every group's in sight - unless there's only one, or it's been
+	// searched, when the matches are what's wanted.
+	const startOpen = filtered || sections.length === 1;
+	const fold = foldMenuItems(
+		sections.map((group) => group.id),
+		openGroups,
+		startOpen,
+		setOpenGroups,
+	);
+
 	const listGroups: ListGroup[] = sections.map((group) => {
 		const page = clampPage(pages.get(group.id) ?? 0, group.items.length, SAVED_PAGE_SIZE);
 		const layerKey = group.id ?? UNGROUPED;
 		const shown = !hidden.groups.has(layerKey);
 		const id = group.id;
+		// The ones listed, so Pick these never picks one a filter's left out.
+		const onMap = group.items.filter((a) => isShown(a, hidden)).map((a) => a.id);
 		return {
 			id,
 			name: group.name,
@@ -285,24 +298,21 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 				onToggle: () => toggleLayer("groups", layerKey),
 				label: shown ? `Hide ${group.name} on the map` : `Show ${group.name} on the map`,
 			},
-			menu:
-				id === null
-					? []
-					: [
-							{ label: "Open group", onSelect: () => setGroupOf(id) },
-							...(messaging !== "off"
-								? [
-										{
-											label: "Send",
-											onSelect: () =>
-												sendToSomeone({
-													label: `Group: ${group.name}`,
-													pick: { kind: "group" as const, id },
-												}),
-										},
-									]
-								: []),
-						],
+			menu: groupHeadingItems({
+				onOpen: id === null ? null : () => setGroupOf(id),
+				onPick: canEdit ? () => select(onMap, false) : null,
+				shown: onMap.length,
+				only: onlyOnMap(id, group.name),
+				fold,
+				onSend:
+					id === null || messaging === "off"
+						? null
+						: () =>
+								sendToSomeone({
+									label: `Group: ${group.name}`,
+									pick: { kind: "group", id },
+								}),
+			}),
 			rows: () =>
 				group.items.length === 0 ? (
 					<li className="pn-meta gl-empty">Nothing in it yet</li>
@@ -352,6 +362,7 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 							shapes={SHAPE_CHOICES}
 							colours
 							groups={groupChoices}
+							menus
 						/>
 					</div>
 					{listGroups.length === 0 ? (
@@ -362,14 +373,12 @@ function SavedAnnotationList({ onTotal }: { onTotal?: (total: ListTotal | null) 
 							label="Saved annotations"
 							openGroups={openGroups}
 							onOpenGroups={setOpenGroups}
-							// Folded, so every group's in sight - unless there's only one, or
-							// it's been searched, when the matches are what's wanted.
-							startOpen={filtered || listGroups.length === 1}
+							startOpen={startOpen}
 						/>
 					)}
 				</div>
 			</SplitDetails>
-			{canEdit && selectedIds.size > 0 && <PickedActions />}
+			{canEdit && selectedIds.size > 0 && <PickedActions clears />}
 		</>
 	);
 }

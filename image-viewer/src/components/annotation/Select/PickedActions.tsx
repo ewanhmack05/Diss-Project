@@ -2,23 +2,21 @@ import { useState } from "react";
 import { useAnnotationGroupContext } from "../../../context/AnnotationGroupContext";
 import { useAnnotationSelectContext } from "../../../context/AnnotationSelectContext";
 import { useAnnotationStoreContext } from "../../../context/AnnotationStoreContext";
-import { useDialogContext } from "../../../context/DialogContext";
-import { useMessagingContext } from "../../../context/MessagingContext";
 import ColourPicker from "../../colour-picker/ColourPicker";
 import MoreMenu from "../../panel/MoreMenu";
+import { useRightClickMenu } from "../../panel/RightClickMenu";
 import { DefaultColour } from "../Tools";
-import { plural, useDeleteAnnotations } from "./useDeleteAnnotations";
+import { plural } from "../annotationMenus";
+import { usePickedMenu } from "./usePickedMenu";
 import "./Select.css";
 
 // What can be done to the picked annotations all at once - recolour, group,
-// send or delete. The foot of the Groups tab and the Saved list.
-function PickedActions() {
-	const { selectedIds, clear } = useAnnotationSelectContext();
+// send or delete. The foot of the Groups tab and the Saved list. clears gives
+// its menu Clear picks - the Groups tab has a button for it.
+function PickedActions({ clears = false }: { clears?: boolean }) {
+	const { selectedIds } = useAnnotationSelectContext();
 	const { annotations, updateMany } = useAnnotationStoreContext();
 	const { groups, createGroup } = useAnnotationGroupContext();
-	const { showDialog } = useDialogContext();
-	const { status: messaging, sendToSomeone } = useMessagingContext();
-	const deleteAnnotations = useDeleteAnnotations();
 	const [open, setOpen] = useState<"group" | "colour" | null>(null);
 	const [colour, setColour] = useState(DefaultColour);
 	const [newName, setNewName] = useState("");
@@ -26,7 +24,8 @@ function PickedActions() {
 	const [busy, setBusy] = useState(false);
 
 	const ids = [...selectedIds];
-	const inAGroup = annotations.filter((a) => a.groupId && selectedIds.has(a.id)).length;
+	const menu = usePickedMenu(clears);
+	const { onContextMenu, popup } = useRightClickMenu(`Options for ${ids.length.toLocaleString()} picked`, menu);
 	// The group picked to add to, if it's still there.
 	const target = groups.find((g) => g.id === addTo);
 	const adding = target ? ids.filter((id) => annotations.find((a) => a.id === id)?.groupId !== target.id).length : 0;
@@ -39,20 +38,6 @@ function PickedActions() {
 			.catch(() => {})
 			.finally(() => setBusy(false));
 	};
-
-	const confirmDelete = () =>
-		showDialog({
-			title: `Delete ${plural(ids.length)}?`,
-			message: "They'll be gone for everyone in this collection. You'll have a few seconds to undo it.",
-			actions: [
-				{
-					label: "Delete",
-					variant: "danger",
-					onClick: () => deleteAnnotations(ids),
-				},
-				{ label: "Cancel" },
-			],
-		});
 
 	const flip = (next: "group" | "colour") => setOpen((current) => (current === next ? null : next));
 
@@ -112,7 +97,7 @@ function PickedActions() {
 					)}
 				</section>
 			)}
-			<div className="pn-foot sel-picked">
+			<div className="pn-foot sel-picked" onContextMenu={onContextMenu}>
 				<span className="sel-picked-count pn-num">{ids.length.toLocaleString()} picked</span>
 				<button type="button" className="pn-btn" aria-pressed={open === "group"} onClick={() => flip("group")}>
 					Group
@@ -120,29 +105,8 @@ function PickedActions() {
 				<button type="button" className="pn-btn" aria-pressed={open === "colour"} onClick={() => flip("colour")}>
 					Recolour
 				</button>
-				<MoreMenu
-					label="More for the picked annotations"
-					items={[
-						...(messaging !== "off"
-							? [
-									{
-										label: `Send ${plural(ids.length)}`,
-										onSelect: () => sendToSomeone({ label: plural(ids.length), pick: { kind: "annotations", ids } }),
-									},
-								]
-							: []),
-						...(inAGroup > 0
-							? [
-									{
-										label: `Take ${inAGroup === ids.length ? "them" : inAGroup} out of their groups`,
-										onSelect: () => updateMany(ids, { groupId: null }),
-									},
-								]
-							: []),
-						{ label: "Clear picks", onSelect: clear },
-						{ label: `Delete ${plural(ids.length)}`, danger: true, onSelect: confirmDelete },
-					]}
-				/>
+				<MoreMenu label="More for the picked annotations" items={menu} />
+				{popup}
 			</div>
 		</>
 	);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NO_FILTERS, PALETTE, activeFilterCount, filterKey, filterParams, matchesSearch, passes, toggled, type SavedFilters } from "./filters";
+import { CUSTOM_COLOUR, NO_FILTERS, PALETTE, activeFilterCount, coloursPicked, filterKey, filterParams, matchesSearch, passes, pickColours, toggled, type SavedFilters } from "./filters";
 
 function params(filters: SavedFilters): URLSearchParams {
 	const query = new URLSearchParams();
@@ -139,5 +139,15 @@ describe("matchesSearch", () => {
 		expect(matchesSearch(item, "mitoses")).toBe(true);
 		expect(matchesSearch(item, "poly")).toBe(true);
 		expect(matchesSearch(item, "stroma")).toBe(false);
+	});
+});
+
+describe("coloursPicked and pickColours", () => {
+	it("counts custom as one more colour, there and back", () => {
+		const filters = { colours: ["#fb0909"], customColour: true };
+		expect(coloursPicked(filters)).toEqual(["#fb0909", CUSTOM_COLOUR]);
+		expect(pickColours(coloursPicked(filters))).toEqual(filters);
+		expect(coloursPicked(NO_FILTERS)).toEqual([]);
+		expect(pickColours(["#fb0909"])).toEqual({ colours: ["#fb0909"], customColour: false });
 	});
 });

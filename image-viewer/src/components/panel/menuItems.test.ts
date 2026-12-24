@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { groupMenuItems, openedItems, type MenuItem } from "./menuItems";
+import { foldMenuItems, groupMenuItems, managedGroupItems, openedItems, type MenuItem } from "./menuItems";
 
 const GROUPS = [
 	{ id: "a", name: "Margins" },
@@ -33,6 +33,45 @@ describe("groupMenuItems", () => {
 		const [add] = groupMenuItems({ groups: [], groupId: undefined, onMove: vi.fn(), onNew });
 		add.items![0].ask!.onSave("Tumour");
 		expect(onNew).toHaveBeenCalledWith("Tumour");
+	});
+});
+
+describe("managedGroupItems", () => {
+	const own = [{ label: "Pick these" }];
+
+	it("adds what's picked, then the list's own, then the rest", () => {
+		const all = { onAddPicked: vi.fn(), menu: own, onRename: vi.fn(), onOpen: vi.fn(), onDelete: vi.fn() };
+		expect(labels(managedGroupItems({ picked: 3, ...all }))).toEqual(["Add 3 picked", "Pick these", "Rename", "Notes and more", "Delete group"]);
+		expect(labels(managedGroupItems({ picked: 0, ...all }))).toEqual(["Pick these", "Rename", "Notes and more", "Delete group"]);
+	});
+
+	it("is only the list's own for Ungrouped", () => {
+		expect(labels(managedGroupItems({ picked: 3, menu: own }))).toEqual(["Pick these"]);
+		expect(managedGroupItems({ picked: 3 })).toEqual([]);
+	});
+});
+
+describe("foldMenuItems", () => {
+	it("folds them all while any's open, then opens them all", () => {
+		const onOpenGroups = vi.fn();
+		const [fold] = foldMenuItems(["a", null], new Map([["gone", true], ["a", true]]), false, onOpenGroups);
+		expect(fold.label).toBe("Fold every group");
+		fold.onSelect!();
+		const folded = onOpenGroups.mock.calls[0][0];
+		expect(folded).toEqual(new Map<string | null, boolean>([["gone", true], ["a", false], [null, false]]));
+		const [open] = foldMenuItems(["a", null], folded, true, onOpenGroups);
+		expect(open.label).toBe("Open every group");
+		open.onSelect!();
+		expect(onOpenGroups.mock.calls[1][0].get(null)).toBe(true);
+	});
+
+	it("goes by how they start until they're touched", () => {
+		expect(labels(foldMenuItems(["a", "b"], new Map(), true, vi.fn()))).toEqual(["Fold every group"]);
+		expect(labels(foldMenuItems(["a", "b"], new Map(), false, vi.fn()))).toEqual(["Open every group"]);
+	});
+
+	it("leaves a list of one to a click", () => {
+		expect(foldMenuItems(["a"], new Map(), true, vi.fn())).toEqual([]);
 	});
 });
 

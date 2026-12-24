@@ -289,7 +289,9 @@
 }
 
 /* The row a right-click menu is for. */
-.pn-row.menu-open {
+.pn-row.menu-open,
+.gm-member.menu-open,
+.history-version.menu-open {
 	background: var(--panel-hover);
 }
 

@@ -52,5 +52,42 @@ function groupMenuItems({ groups, groupId, onMove, onNew }: GroupMenu): MenuItem
 	];
 }
 
-export { groupMenuItems, openedItems, opensPage };
-export type { MenuItem };
+interface ManagedGroupMenu {
+	// How many are picked.
+	picked: number;
+	onAddPicked?: () => void;
+	// The list's own items, before Rename.
+	menu?: MenuItem[];
+	onRename?: () => void;
+	onOpen?: () => void;
+	onDelete?: () => void;
+}
+
+// A group on a Groups tab.
+function managedGroupItems({ picked, onAddPicked, menu = [], onRename, onOpen, onDelete }: ManagedGroupMenu): MenuItem[] {
+	return [
+		...(onAddPicked && picked > 0 ? [{ label: `Add ${picked.toLocaleString()} picked`, onSelect: onAddPicked }] : []),
+		...menu,
+		...(onRename ? [{ label: "Rename", onSelect: onRename }] : []),
+		...(onOpen ? [{ label: "Notes and more", onSelect: onOpen }] : []),
+		...(onDelete ? [{ label: "Delete group", danger: true, onSelect: onDelete }] : []),
+	];
+}
+
+type OpenGroups = ReadonlyMap<string | null, boolean>;
+
+// Folds every group listed, or opens them all once they're folded. Nothing for
+// a list of one, which a click folds.
+function foldMenuItems(ids: readonly (string | null)[], openGroups: OpenGroups, startOpen: boolean, onOpenGroups: (openGroups: OpenGroups) => void): MenuItem[] {
+	if (ids.length < 2) return [];
+	const open = !ids.some((id) => openGroups.get(id) ?? startOpen);
+	return [
+		{
+			label: open ? "Open every group" : "Fold every group",
+			onSelect: () => onOpenGroups(new Map([...openGroups, ...ids.map((id): [string | null, boolean] => [id, open])])),
+		},
+	];
+}
+
+export { foldMenuItems, groupMenuItems, managedGroupItems, openedItems, opensPage };
+export type { MenuItem, OpenGroups };

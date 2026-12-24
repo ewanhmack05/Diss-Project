@@ -18,12 +18,14 @@ import Icon from "../../../icons/Icon";
 import chevronLeftSvg from "../../../icons/chevron-left.svg?raw";
 import { shownInGroup } from "../../collections/map/layers";
 import MoreMenu from "../../panel/MoreMenu";
+import { useRightClickMenu } from "../../panel/RightClickMenu";
+import { useCopyText } from "../../panel/useCopyText";
+import { groupPageItems, plural } from "../annotationMenus";
+import { useOnlyOnMap } from "./useOnlyOnMap";
 import "./Select.css";
 
 // Group notes save once you pause, like an annotation's.
 const NOTES_MAX = 10_000;
-
-const plural = (n: number) => `${n} ${n === 1 ? "annotation" : "annotations"}`;
 
 interface GroupPageProps {
 	group: AnnotationGroup;
@@ -172,6 +174,21 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 			],
 		});
 
+	const onlyOnMap = useOnlyOnMap();
+	const copyText = useCopyText();
+	const menu = groupPageItems({
+		editable,
+		only: onlyOnMap(group.id, group.name),
+		count: members.length,
+		onDeleteAnnotations: confirmDeleteAnnotations,
+		onDeleteGroup: confirmDeleteGroup,
+	});
+	const headMenu = useRightClickMenu(`Options for ${group.name}`, menu);
+	const notesMenu = useRightClickMenu(
+		`Notes for ${group.name}`,
+		group.notes ? [{ label: "Copy notes", onSelect: () => copyText(group.notes, "the notes") }] : undefined,
+	);
+
 	return (
 		<div className="sel-page">
 			<button type="button" className="an-back" onClick={onBack}>
@@ -179,7 +196,8 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 				{backLabel}
 			</button>
 
-			<section className="pn-sec">
+			<section className="pn-sec" onContextMenu={headMenu.onContextMenu}>
+				{headMenu.popup}
 				<div className="sel-line">
 					{editable ? (
 						<input
@@ -200,15 +218,7 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 					) : (
 						<h2 className="sel-page-title">{group.name}</h2>
 					)}
-					{editable && (
-						<MoreMenu
-							label={`More options for ${group.name}`}
-							items={[
-								{ label: `Delete its ${plural(members.length)}`, danger: true, disabled: members.length === 0, onSelect: confirmDeleteAnnotations },
-								{ label: "Delete the group, keep its annotations", danger: true, onSelect: confirmDeleteGroup },
-							]}
-						/>
-					)}
+					{menu.length > 0 && <MoreMenu label={`More options for ${group.name}`} items={menu} />}
 				</div>
 				<div className="sel-line sel-page-count">
 					<span className="sel-count pn-num">{plural(members.length)}</span>
@@ -261,7 +271,12 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 						}}
 					/>
 				) : (
-					<p className="pn-note">{group.notes || "No notes."}</p>
+					<>
+						<p className="pn-note" onContextMenu={notesMenu.onContextMenu}>
+							{group.notes || "No notes."}
+						</p>
+						{notesMenu.popup}
+					</>
 				)}
 			</section>
 

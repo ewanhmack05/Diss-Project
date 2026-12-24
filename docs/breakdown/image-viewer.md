@@ -872,7 +872,8 @@ A folded group fetches nothing.
   and it goes again once you stop.
 - **Right-click a row** for the same menu as its more button, at the pointer:
   Edit, Add to group (or Move to another group and Take out), History, Send
-  and Delete. See [Right-click menus](#right-click-menus).
+  and Delete, and for annotations Recolour and Draw another like this. See
+  [Right-click menus](#right-click-menus).
 - **Cell count search and filters run on the server**, across every row, not
   just the page. Typing waits 250ms after the last key before asking.
 - **Filters** - who saved it, shape, colour (palette colours or Custom),
@@ -1100,8 +1101,20 @@ same list of `MenuItem`s, so neither can fall behind the other.
 
 | Right-click | Menu |
 | --- | --- |
-| Saved annotation or cell count | Edit, Add to group, Take out of the group, History, Send, Delete. An annotation is deleted straight away with an Undo on the toast; a count asks first, and can be put back from History |
-| A group, a collection, a slide tag in the tag list | What its more button has |
+| Saved annotation | Edit, Recolour, Draw another like this (its shape, colour and line, on the Draw tab), Add to group or Move to another group, Take out of the group, History, Send, Delete, which is straight away with an Undo on the toast. View only has History and Send. The foot of its edit form has the same without Edit and Recolour |
+| An open annotation's details | Copy this line or Copy notes, Copy all details |
+| A group's heading in the Saved annotations | Open group, Pick these, Only this group on the map or Show the rest again, Fold or Open every group, Send |
+| A group on the annotations Groups tab | Add what's picked, Pick these, Only this group on the map, Send, Rename, Notes and more, Delete group |
+| An annotation in an open group on that tab | View on map, Show in Saved, Edit, Add to or Move to another group, Delete. One found to add has the first two |
+| The bar for the picked annotations, or the count on the Groups tab | Send, Take out of their groups, Clear picks (Saved only), Delete |
+| The name and count on a group's page | Only this group on the map, and for editors its two deletes. View only can copy its notes |
+| The annotations Filter button | Only mine or Everyone's, Clear filters |
+| A person, shape, colour or group in that Filter sheet | Only this one, Everything but this one, Clear this section |
+| Colour, in an annotation's edit form | Draw in this colour, Copy colour code |
+| Slices, in the same form | Start at, End at or Only the slice showing |
+| A version in an item's history, or a value before or after a change | Copy details, or Copy text or Copy colour code. The same in Collections |
+| Saved cell count | Edit, Add to group, Take out of the group, History, Send, Delete, which asks first, and can be put back from History |
+| A group of cell counts, a collection, a slide tag in the tag list | What its more button has |
 | Gallery slide, card, filmstrip or the open one's details | Add tag, Take off a tag, Select (floating only), Copy link, Copy name, Source and licence (where there's someone to credit). While selecting, Open and Select all showing instead of Select. Tagging works docked too |
 | One of several picked slides | Add tag and Take a tag off for all of them, Select all showing, Unselect all, Open |
 | The count of picked slides | Select all showing, Unselect all |
@@ -1119,8 +1132,9 @@ same list of `MenuItem`s, so neither can fall behind the other.
   through it, right and left go in and back, and Escape gives the focus back.
   Its keys are caught before the map's, so Escape doesn't also clear what's
   picked. It's kept on screen with `computePopupPosition`.
-- `gallery/slideMenu.ts` has the gallery's items, and `saved/filterMenus.ts` the
-  filter chip's and Filter button's, which any `FilterSheet` can use.
+- `gallery/slideMenu.ts` has the gallery's items, `annotation/annotationMenus.ts`
+  the annotations', and `saved/filterMenus.ts` the filter chip's and Filter
+  button's, which any `FilterSheet` can use.
 - `panel/RightClickMenu.tsx` - `RightClickRow` for a row, or
   `useRightClickMenu` for anything else.
 

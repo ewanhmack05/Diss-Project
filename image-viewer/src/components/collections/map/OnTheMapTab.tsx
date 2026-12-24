@@ -7,7 +7,7 @@ import { useLayersContext } from "../../../context/LayersContext";
 import GroupPage from "../../annotation/Select/GroupPage";
 import { useRightClickMenu } from "../../panel/RightClickMenu";
 import type { MenuItem } from "../../panel/menuItems";
-import { UNGROUPED, groupsIn, isOnlyShown, onlyShowing, peopleIn, reasons, type Chip, type Hidden } from "./layers";
+import { UNGROUPED, groupsIn, isOnlyShown, peopleIn, reasons, toggledOnly, type Chip, type Hidden } from "./layers";
 import { useMapTally } from "./useMapTally";
 import "./OnTheMap.css";
 
@@ -94,7 +94,7 @@ function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
 	// From the row as it is when it's applied - two clicks then a double-click
 	// arrive faster than renders. What's hidden comes out of what's picked on
 	// the Groups tab, which watches for it.
-	const only = (row: Row, key: string) => setRow(row, (current) => (isOnlyShown(rows[row], current, key) ? new Set() : onlyShowing(rows[row], key)));
+	const only = (row: Row, key: string) => setRow(row, (current) => toggledOnly(rows[row], current, key));
 
 	const title =
 		active.collectionId === personalCollectionId

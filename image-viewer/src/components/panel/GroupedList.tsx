@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Rea
 import { createPortal } from "react-dom";
 import { usePanelLayout } from "./PanelContext";
 import MoreMenu, { type MenuItem } from "./MoreMenu";
-import { RightClickRow } from "./RightClickMenu";
+import { RightClickRow, useRightClickMenu } from "./RightClickMenu";
+import type { OpenGroups } from "./menuItems";
 import Icon from "../../icons/Icon";
 import chevronDownSvg from "../../icons/chevron-down.svg?raw";
 import chevronRightSvg from "../../icons/chevron-right.svg?raw";
@@ -83,13 +84,11 @@ function Slots({ eye, menu, menuLabel }: { eye?: Eye; menu?: MenuItem[]; menuLab
 
 // A list's items under their groups, each group folding away. Shared by the
 // saved annotations and saved cell counts, so both read the same.
-// What someone's opened or folded themselves, by group id. Kept by the list
-// rather than in here, so it's the same after an edit form has been in its place.
-type OpenGroups = ReadonlyMap<string | null, boolean>;
-
 interface GroupedListProps {
 	groups: ListGroup[];
 	label: string;
+	// What someone's opened or folded themselves, by group id. Kept by the list
+	// rather than in here, so it's the same after an edit form has been in its place.
 	openGroups: OpenGroups;
 	onOpenGroups: (openGroups: OpenGroups) => void;
 	// How a group starts, before anyone's touched it.
@@ -169,11 +168,23 @@ function ListRow({ glyph, name, meta, open, onOpen, picked, onPick, eye, menu, c
 	);
 }
 
+interface ListDetailsProps {
+	facts: [string, ReactNode][];
+	actions?: ReactNode;
+	// The facts' right-click menu. items hears which one was pointed at, by its
+	// term - null between them.
+	menu?: { label: string; items: (term: string | null) => MenuItem[] };
+}
+
 // Label and value pairs, then the row's buttons.
-function ListDetails({ facts, actions }: { facts: [string, ReactNode][]; actions?: ReactNode }) {
+function ListDetails({ facts, actions, menu }: ListDetailsProps) {
+	const { onContextMenu, popup } = useRightClickMenu(
+		menu?.label ?? "",
+		menu && ((target) => menu.items(target.closest(".gl-fact")?.querySelector("dt")?.textContent ?? null)),
+	);
 	return (
 		<>
-			<dl className="gl-facts">
+			<dl className="gl-facts" onContextMenu={onContextMenu}>
 				{facts.map(([term, value]) => (
 					<div key={term} className="gl-fact">
 						<dt>{term}</dt>
@@ -181,6 +192,7 @@ function ListDetails({ facts, actions }: { facts: [string, ReactNode][]; actions
 					</div>
 				))}
 			</dl>
+			{popup}
 			{actions && <div className="gl-actions">{actions}</div>}
 		</>
 	);

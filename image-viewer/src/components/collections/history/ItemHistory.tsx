@@ -1,14 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useAuthContext } from "../../../context/AuthContext";
 import { useAnnotationStoreContext } from "../../../context/AnnotationStoreContext";
 import { useCellCountStoreContext } from "../../../context/CellCountStoreContext";
 import { useCollectionContext } from "../../../context/CollectionContext";
 import Icon from "../../../icons/Icon";
 import chevronLeftSvg from "../../../icons/chevron-left.svg?raw";
+import { useRightClickMenu } from "../../panel/RightClickMenu";
+import { useCopyText } from "../../panel/useCopyText";
 import SavedPager from "../../saved/SavedPager";
 import { dayHeading, formatFullDate, formatTime, timeAgo } from "../../saved/savedDates";
 import ChangeIcon from "./ChangeIcon";
 import ChangeLineItem from "./ChangeLines";
+import type { ChangeLine } from "./changes";
 import { byDay, initials } from "./history";
 import {
 	asLines,
@@ -18,6 +21,7 @@ import {
 	previewPath,
 	timelinePath,
 	versionKind,
+	versionText,
 	versionTitle,
 	type Item,
 	type ItemPreview,
@@ -38,6 +42,19 @@ function BackButton({ label, onClick }: { label: string; onClick: () => void }) 
 			<Icon svg={chevronLeftSvg} size={12} />
 			{label}
 		</button>
+	);
+}
+
+function VersionRow({ version, lines, children }: { version: ItemVersion; lines: ChangeLine[]; children: ReactNode }) {
+	const copyText = useCopyText();
+	const { onContextMenu, popup, isOpen } = useRightClickMenu("Options for this version", [
+		{ label: "Copy details", onSelect: () => copyText(versionText(version, lines), "the details") },
+	]);
+	return (
+		<li className={`history-version${isOpen ? " menu-open" : ""}`} onContextMenu={onContextMenu}>
+			{children}
+			{popup}
+		</li>
 	);
 }
 
@@ -224,7 +241,7 @@ function ItemHistory({ item, backLabel, onBack, onWentBack }: ItemHistoryProps) 
 							{day.items.map((version) => {
 								const lines = asLines(version.changes, timeline.groups);
 								return (
-									<li key={version.id} className="history-version">
+									<VersionRow key={version.id} version={version} lines={lines}>
 										<div className="history-version-head" title={`${version.userName || "Someone"}, ${formatFullDate(version.created)}`}>
 											<ChangeIcon kind={versionKind(version)} className="co-h-icon" />
 											<span className="co-h-label">{versionTitle(version)}</span>
@@ -246,7 +263,7 @@ function ItemHistory({ item, backLabel, onBack, onWentBack }: ItemHistoryProps) 
 												{version.op === "delete" ? "Back to how it was when deleted" : "Go back to this"}
 											</button>
 										)}
-									</li>
+									</VersionRow>
 								);
 							})}
 						</ul>

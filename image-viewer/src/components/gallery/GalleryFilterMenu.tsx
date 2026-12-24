@@ -63,7 +63,7 @@ function GalleryFilterMenu({ filters, onChange, searching, onClearAll, facets, c
 	const active = activeGalleryFilterCount(filters);
 	const onClear = () => onChange(NO_GALLERY_FILTERS);
 	return (
-		<FilterSheet active={active} onClear={onClear} menu={filterButtonMenuItems({ active, searching, onClear, onClearAll })}>
+		<FilterSheet active={active} onClear={onClear} menu={filterButtonMenuItems({ active, onClear, onClearAll: searching ? onClearAll : undefined })}>
 			<FilterSection title="Tags">
 				{facets.tags.length === 0 ? (
 					<p className="saved-filter-empty">{tagsNote ?? "No slide here has a tag yet. Select slides to tag them."}</p>

@@ -191,6 +191,10 @@ describe("shownInGroup", () => {
 	it("is nothing for a group with nothing in it", () => {
 		expect(shownInGroup(annotations, "empty", NONE_HIDDEN)).toEqual([]);
 	});
+
+	it("is the ones with no group for Ungrouped", () => {
+		expect(shownInGroup(annotations, UNGROUPED, NONE_HIDDEN)).toEqual(["d"]);
+	});
 });
 
 describe("onlyShowing and isOnlyShown", () => {

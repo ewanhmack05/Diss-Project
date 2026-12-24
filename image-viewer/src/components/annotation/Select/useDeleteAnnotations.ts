@@ -1,7 +1,6 @@
 import { UNDO_DELETE_MS, useAnnotationStoreContext } from "../../../context/AnnotationStoreContext";
 import { useToastContext } from "../../../context/ToastContext";
-
-const plural = (n: number) => `${n} ${n === 1 ? "annotation" : "annotations"}`;
+import { plural } from "../annotationMenus";
 
 // Deletes them straight away, with a toast to undo it.
 function useDeleteAnnotations() {

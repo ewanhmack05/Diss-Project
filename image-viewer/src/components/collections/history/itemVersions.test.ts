@@ -10,9 +10,11 @@ import {
 	previewPath,
 	timelinePath,
 	versionKind,
+	versionText,
 	versionTitle,
 	wentBackMessage,
 } from "./itemVersions";
+import { formatFullDate } from "../../saved/savedDates";
 import type { Annotation } from "../../../interfaces/Annotation";
 import type { CellCount } from "../../../interfaces/CellCount";
 import type { Restored } from "./history";
@@ -51,6 +53,22 @@ describe("isItemEntity", () => {
 		expect(isItemEntity("cellCount")).toBe(true);
 		expect(isItemEntity("group")).toBe(false);
 		expect(isItemEntity("imageAdjustment")).toBe(false);
+	});
+});
+
+describe("versionText", () => {
+	const created = "2026-09-30T10:00:00Z";
+	const change = (column: string, before: unknown, after: unknown) => ({ entity: "annotation", column, before, after, count: 1, names: ["Region 4"] });
+
+	it("says who, when and what changed", () => {
+		const lines = asLines([change("Label", "Region 4", "Gland 4"), change("Notes", "", "Check this")], {});
+		expect(versionText({ op: "update", what: "edit annotation", userName: "Ana Ruiz", created }, lines)).toBe(
+			`Changed by Ana Ruiz, ${formatFullDate(created)}\nLabel: Region 4 → Gland 4\nNotes: (empty) → Check this`,
+		);
+	});
+
+	it("is one line when nothing changed, by someone with no name", () => {
+		expect(versionText({ op: "create", what: "add annotation", userName: "", created }, [])).toBe(`Added by someone, ${formatFullDate(created)}`);
 	});
 });
 

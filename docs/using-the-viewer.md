@@ -233,6 +233,10 @@ Click an annotation on the slide to find it in the Saved list, then press
 can still come back from the
 [history](#17-history-and-putting-things-back).
 
+Right-click one in the list for **Recolour**, or **Draw another like this** to
+start a new shape with the same tool, colour and line. On a slide with depth,
+right-click **Slices** while editing to start or end it at the slice you're on.
+
 ### Changing several at once
 
 On the **Groups** tab, pick what you want:
@@ -251,12 +255,16 @@ Make a group by typing a name on the Groups tab. If something's picked, it
 goes straight in. A group's menu has:
 
 - **Pick these** and **Send**.
+- **Only (its name) on the map**, then **Show the rest again**.
 - **Rename**.
 - **Notes and more**, for its notes, recolouring all of it, or merging it into
   another group.
 - **Delete group**, which leaves its annotations where they are.
 
 The eye beside a group hides it on your map. Nobody else's changes.
+
+Open a group and right-click an annotation in it to see it on the map, find it in
+Saved, edit it or move it to another group.
 
 ## 8. Counting cells
 
@@ -303,6 +311,8 @@ Everyone gets it, guests included.
   shows what's changed and **Edit** changes it.
 - Right-click a row for the same things, plus moving it to a group, sending
   it and deleting it.
+- For annotations, right-click **Filter** for **Only mine**, one of the filters
+  for **Only this one**, or an open row's details to copy them.
 
 **Point at an annotation** on the slide for its label, size and who made it.
 This works while the Annotations panel is open and you aren't drawing,

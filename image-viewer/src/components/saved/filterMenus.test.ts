@@ -45,7 +45,7 @@ describe("chipMenuItems", () => {
 });
 
 describe("filterButtonMenuItems", () => {
-	const menu = (active: number, searching: boolean) => filterButtonMenuItems({ active, searching, onClear: vi.fn(), onClearAll: vi.fn() });
+	const menu = (active: number, searching: boolean) => filterButtonMenuItems({ active, onClear: vi.fn(), onClearAll: searching ? vi.fn() : undefined });
 
 	it("clears the filters, and the search too when there is one", () => {
 		expect(labels(menu(2, false))).toEqual(["Clear filters"]);
@@ -54,5 +54,13 @@ describe("filterButtonMenuItems", () => {
 
 	it("has nothing with no filters on", () => {
 		expect(menu(0, true)).toEqual([]);
+	});
+
+	it("narrows to your own, and back to everyone's", () => {
+		const mine = (active: number, on: boolean) => labels(filterButtonMenuItems({ active, onClear: vi.fn(), mine: { on, onToggle: vi.fn() } }));
+		expect(mine(0, false)).toEqual(["Only mine"]);
+		expect(mine(1, false)).toEqual(["Only mine", "Clear filters"]);
+		expect(mine(1, true)).toEqual(["Everyone's"]);
+		expect(mine(2, true)).toEqual(["Everyone's", "Clear filters"]);
 	});
 });
