@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useCellCountStoreContext } from "../../../context/CellCountStoreContext";
 import type { CellCount } from "../../../interfaces/CellCount";
 import { countSummary } from "../CellCountDots";
-import { toggleViewedCellCountId } from "../CellCountView";
+import { countFacts } from "../countFacts";
+import { countDetailsItems, countGroupItems } from "../countMenus";
+import { useCountMenu } from "../useCountMenu";
+import { useCopyText } from "../../panel/useCopyText";
 import CellCountColourSwatch from "../CellCountColourSwatch";
 import CountedBy, { ColourCounts } from "../CountedBy";
 import SavedCountEdit from "./SavedCountEdit";
@@ -15,17 +18,13 @@ import { useSavedFacets } from "../../saved/useSavedFacets";
 import { savedBy } from "../../saved/savedBy";
 import { useAuthContext } from "../../../context/AuthContext";
 import { useCollectionContext } from "../../../context/CollectionContext";
-import { useDialogContext } from "../../../context/DialogContext";
 import { useCellCountGroupContext } from "../../../context/CellCountGroupContext";
-import { useMessagingContext } from "../../../context/MessagingContext";
 import { CountGroupPage, NewGroupForm } from "./CountGroups";
-import { useDeleteGroup, useSendGroup } from "./useCountGroups";
+import { useDeleteGroup, useGroupMapItem, useSendGroup } from "./useCountGroups";
 import { countMeta, currentPicks, mainColour, savedGroups } from "./savedGroups";
 import { GroupedList, ListDetails, ListRow, SplitDetails, type ListGroup, type OpenGroups } from "../../panel/GroupedList";
 import { mostUsedColour } from "../../panel/grouping";
-import type { MenuItem } from "../../panel/MoreMenu";
 import MoreMenu from "../../panel/MoreMenu";
-import { groupMenuItems } from "../../panel/menuItems";
 import { PanelActions } from "../../panel/PanelContext";
 import type { ListTotal } from "../../saved/useSavedTotal";
 import CountGroupRows from "./CountGroupRows";
@@ -44,12 +43,11 @@ interface SavedCountRowProps {
 }
 
 function SavedCountRow({ cellCount, open, onToggle, onHistory, picked, onPick }: SavedCountRowProps) {
-	const { viewedCellCountId, setSelectedCellCountId, setViewedCellCountId, deleteCellCount } = useCellCountStoreContext();
 	const { canEdit } = useCollectionContext();
 	const { user } = useAuthContext();
-	const { groups, createGroup, moveToGroup } = useCellCountGroupContext();
-	const { showDialog } = useDialogContext();
-	const { status: messaging, sendToSomeone } = useMessagingContext();
+	const { groups, moveToGroup } = useCellCountGroupContext();
+	const { menuFor, viewOf, send, edit } = useCountMenu();
+	const copyText = useCopyText();
 	const groupName = groups.find((g) => g.id === cellCount.groupId)?.name;
 	const by = savedBy(cellCount, user.id);
 	// From the summary the list sends - the dots themselves only load for
@@ -57,27 +55,9 @@ function SavedCountRow({ cellCount, open, onToggle, onHistory, picked, onPick }:
 	// out from its dots.
 	const { colourCounts, placedByCounts, dots } = cellCount;
 	const { colours, people } = useMemo(() => countSummary({ colourCounts, placedByCounts, dots }), [colourCounts, placedByCounts, dots]);
-	const isViewing = viewedCellCountId === cellCount.id;
-	// Nothing to draw without dots or a location.
-	const canView = cellCount.withAnnotation && cellCount.locationX !== null && cellCount.locationY !== null;
+	const { viewing: isViewing, canView, onView: toggleView } = viewOf(cellCount);
 	const noView = "Nothing to show - no dots or location were recorded";
-	const toggleView = () => setViewedCellCountId(toggleViewedCellCountId(viewedCellCountId, cellCount.id));
-	const send =
-		messaging === "off"
-			? null
-			: () =>
-					sendToSomeone({
-						label: cellCount.label || "this cell count",
-						pick: { kind: "cellCount", id: cellCount.id },
-					});
-	const edit = () => setSelectedCellCountId(cellCount.id);
 	const slice = countSliceText(cellCount);
-	const confirmDelete = () =>
-		showDialog({
-			title: `Delete ${cellCount.label}?`,
-			message: "It'll be gone for everyone in this collection. It can be put back from the collection's history.",
-			actions: [{ label: "Delete", variant: "danger", onClick: () => deleteCellCount(cellCount.id) }, { label: "Cancel" }],
-		});
 
 	const facts: [string, ReactNode][] = [
 		["Colours", colours.length > 0 ? <ColourCounts key="colours" colours={colours} /> : "Tally only, no dots"],
@@ -110,21 +90,6 @@ function SavedCountRow({ cellCount, open, onToggle, onHistory, picked, onPick }:
 	if (by) facts.push(["Saved by", by]);
 	facts.push(["Saved", formatLongDate(cellCount.created)]);
 
-	const menu: MenuItem[] = [
-		{ label: "Edit", disabled: !canEdit, onSelect: edit },
-		...(canEdit
-			? groupMenuItems({
-					groups,
-					groupId: cellCount.groupId,
-					onMove: (groupId) => void moveToGroup([cellCount.id], groupId).catch(() => {}),
-					onNew: (newName) => void createGroup(newName, [cellCount.id]).catch(() => {}),
-				})
-			: []),
-		{ label: "History", onSelect: onHistory },
-		...(send ? [{ label: "Send", onSelect: send }] : []),
-		...(canEdit ? [{ label: "Delete", danger: true, onSelect: confirmDelete }] : []),
-	];
-
 	return (
 		<ListRow
 			glyph={<CellCountColourSwatch breakdown={colours} className="cc-swatch" />}
@@ -148,10 +113,14 @@ function SavedCountRow({ cellCount, open, onToggle, onHistory, picked, onPick }:
 				label: isViewing ? `Hide ${cellCount.label} from the map` : `View ${cellCount.label} on the map`,
 				disabledReason: canView ? undefined : noView,
 			}}
-			menu={menu}
+			menu={menuFor(cellCount, onHistory)}
 		>
 			<ListDetails
 				facts={facts}
+				menu={{
+					label: `Copy from ${cellCount.label}`,
+					items: () => countDetailsItems(cellCount.label, cellCount.count, countFacts(cellCount, groupName), copyText),
+				}}
 				actions={
 					<>
 						<button type="button" className="pn-btn" disabled={!canView} title={canView ? undefined : noView} onClick={toggleView}>
@@ -161,11 +130,11 @@ function SavedCountRow({ cellCount, open, onToggle, onHistory, picked, onPick }:
 							History
 						</button>
 						{send && (
-							<button type="button" className="pn-btn" onClick={send}>
+							<button type="button" className="pn-btn" onClick={() => send(cellCount)}>
 								Send
 							</button>
 						)}
-						<button type="button" className="pn-btn pn-btn-primary" disabled={!canEdit} onClick={edit}>
+						<button type="button" className="pn-btn pn-btn-primary" disabled={!canEdit} onClick={() => edit(cellCount)}>
 							Edit
 						</button>
 					</>
@@ -195,6 +164,7 @@ function SavedCountList({ onTotal, picks }: { onTotal?: (total: ListTotal | null
 	const { groups } = useCellCountGroupContext();
 	const confirmDelete = useDeleteGroup();
 	const sendGroup = useSendGroup();
+	const groupMapItem = useGroupMapItem();
 	// A group's own page, in place of the list.
 	const [openGroupId, setOpenGroupId] = useState<string | null>(null);
 	const openGroup = groups.find((g) => g.id === openGroupId);
@@ -255,7 +225,17 @@ function SavedCountList({ onTotal, picks }: { onTotal?: (total: ListTotal | null
 
 	const editing = cellCounts.find((c) => c.id === selectedCellCountId);
 	if (editing && canEdit) {
-		return <SavedCountEdit key={editing.id} cellCount={editing} onBack={() => setSelectedCellCountId(null)} />;
+		return (
+			<SavedCountEdit
+				key={editing.id}
+				cellCount={editing}
+				onBack={() => setSelectedCellCountId(null)}
+				onHistory={() => {
+					setSelectedCellCountId(null);
+					setHistoryOf({ id: editing.id, name: editing.label });
+				}}
+			/>
+		);
 	}
 
 	if (historyOf) {
@@ -310,40 +290,17 @@ function SavedCountList({ onTotal, picks }: { onTotal?: (total: ListTotal | null
 	const startOpen = filtered || sections.length === 1;
 	const listGroups: ListGroup[] = sections.map((listed) => {
 		const open = openGroups.get(listed.id) ?? startOpen;
-		const pickThese = picks && open && listed.count > 0 ? [{ label: "Pick these", onSelect: () => picks.addAll(shownRef.current.get(listed.id) ?? []) }] : [];
 		const group = groups.find((g) => g.id === listed.id);
-		const menu: MenuItem[] = group
-			? [
-					...pickThese,
-					{ label: "Open group", onSelect: () => setOpenGroupId(group.id) },
-					{
-						label: "Show in the list",
-						disabled: group.count === 0,
-						onSelect: () => showGroup(group.id),
-					},
-					...(sendGroup
-						? [
-								{
-									label: "Send",
-									disabled: group.count === 0,
-									onSelect: () => sendGroup(group),
-								},
-							]
-						: []),
-					...(canEdit
-						? [
-								{
-									label: "Delete group",
-									danger: true,
-									onSelect: () => confirmDelete(group),
-								},
-							]
-						: []),
-				]
-			: [
-					...pickThese,
-					{ label: "Show in the list", onSelect: () => showGroup(listed.id ?? NO_GROUP) },
-				];
+		const pickThese = picks && open && listed.count > 0 ? [{ label: "Pick these", onSelect: () => picks.addAll(shownRef.current.get(listed.id) ?? []) }] : [];
+		const rest = countGroupItems({
+			onOpen: group ? () => setOpenGroupId(group.id) : null,
+			map: groupMapItem(listed.id ?? NO_GROUP, listed.name, group?.count === 0),
+			onShow: () => showGroup(listed.id ?? NO_GROUP),
+			onSend: group && sendGroup ? () => sendGroup(group) : null,
+			onDelete: group && canEdit ? () => confirmDelete(group) : null,
+			empty: group?.count === 0,
+		});
+		const menu = [...pickThese, ...rest];
 		return {
 			id: listed.id,
 			name: listed.name,
@@ -399,6 +356,7 @@ function SavedCountList({ onTotal, picks }: { onTotal?: (total: ListTotal | null
 							myId={user.id}
 							roi
 							groups={groupChoices}
+							menus
 						/>
 					</div>
 				)}
@@ -411,7 +369,7 @@ function SavedCountList({ onTotal, picks }: { onTotal?: (total: ListTotal | null
 					)}
 				</div>
 			</SplitDetails>
-			{picks && pickedNow.length > 0 && <CountPickedActions picked={pickedNow} onClear={picks.clear} />}
+			{picks && pickedNow.length > 0 && <CountPickedActions picked={pickedNow} onClear={picks.clear} clears />}
 		</>
 	);
 }

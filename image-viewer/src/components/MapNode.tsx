@@ -54,6 +54,7 @@ import { degreesToRadians, radiansToDegrees } from "./rotation/rotation";
 import { pixelDistance, physicalDistanceMicrons, measurementLabel } from "./ruler/ruler";
 import { parseCellCountDots, dotFeatures, dotsFromHistory } from "./cell-count/CellCountDots";
 import { computeViewedCellCountExtent } from "./cell-count/CellCountView";
+import { lookAtPoint } from "./navigation/navigation";
 import { compareCounts } from "./cell-count/comparison/compare";
 import {
 	followSlice,
@@ -111,10 +112,6 @@ import { isTypingTarget } from "../typing";
 
 // three.js only loads the first time someone opens a volume in 3D.
 const VolumeView = lazy(() => import("./depth/VolumeView"));
-
-// How far in the 2D map goes when a click in 3D sends it somewhere - 4 slide
-// pixels to a screen pixel, about a millimetre across on a laptop.
-const LOOK_AT_RESOLUTION = 4;
 
 interface SlideMetadata {
 	width: number;
@@ -1878,12 +1875,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 	useEffect(() => {
 		const map = mapRef.current;
 		if (!map || !depthLookAt) return;
-		const view = map.getView();
-		view.animate({
-			center: [depthLookAt.x, -depthLookAt.y],
-			resolution: Math.min(view.getResolution() ?? LOOK_AT_RESOLUTION, LOOK_AT_RESOLUTION),
-			duration: 400,
-		});
+		lookAtPoint(map, [depthLookAt.x, -depthLookAt.y]);
 	}, [depthLookAt]);
 
 	// PageUp/PageDown and Shift+wheel move through a volume's slices. Not in

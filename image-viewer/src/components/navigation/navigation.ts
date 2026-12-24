@@ -18,6 +18,17 @@ function screenStep(center: readonly number[], resolution: number, rotation: num
 	return [center[0] + dx * cos - dy * sin, center[1] + dx * sin + dy * cos];
 }
 
+// How far in going to one point goes - 4 slide pixels to a screen pixel, about a
+// millimetre across on a laptop.
+const LOOK_AT_RESOLUTION = 4;
+
+// Goes to one point, zooming in if it's far out.
+function lookAtPoint(map: Map, center: Coord): void {
+	const view = map.getView();
+	view.cancelAnimations();
+	view.animate({ center, resolution: Math.min(view.getResolution() ?? LOOK_AT_RESOLUTION, LOOK_AT_RESOLUTION), duration: 400 });
+}
+
 const docked = (...sides: string[]) => sides.map((side) => `.dock-edge--${side}:not(.dock-edge--probe)`).join();
 
 // The map's size without what the toolbar and docked panels cover, so a step
@@ -55,5 +66,5 @@ function panScreens(map: Map, step: Step, size = visibleSize(map)): void {
 	});
 }
 
-export { GLIDE_MS, panScreens, screenStep };
+export { GLIDE_MS, lookAtPoint, panScreens, screenStep };
 export type { Step };

@@ -59,18 +59,42 @@ interface ManagedGroupMenu {
 	// The list's own items, before Rename.
 	menu?: MenuItem[];
 	onRename?: () => void;
+	// See mergeMenuItems.
+	merge?: MenuItem[];
 	onOpen?: () => void;
 	onDelete?: () => void;
 }
 
 // A group on a Groups tab.
-function managedGroupItems({ picked, onAddPicked, menu = [], onRename, onOpen, onDelete }: ManagedGroupMenu): MenuItem[] {
+function managedGroupItems({ picked, onAddPicked, menu = [], onRename, merge = [], onOpen, onDelete }: ManagedGroupMenu): MenuItem[] {
 	return [
 		...(onAddPicked && picked > 0 ? [{ label: `Add ${picked.toLocaleString()} picked`, onSelect: onAddPicked }] : []),
 		...menu,
 		...(onRename ? [{ label: "Rename", onSelect: onRename }] : []),
+		...merge,
 		...(onOpen ? [{ label: "Notes and more", onSelect: onOpen }] : []),
 		...(onDelete ? [{ label: "Delete group", danger: true, onSelect: onDelete }] : []),
+	];
+}
+
+// Merging a group into one of the others. Nothing when there are none.
+function mergeMenuItems<T extends { name: string }>(others: readonly T[], onMerge: (into: T) => void): MenuItem[] {
+	return others.length > 0 ? [{ label: "Merge into", items: others.map((g) => ({ label: g.name, onSelect: () => onMerge(g) })) }] : [];
+}
+
+interface PickedGroupMenu {
+	count: number;
+	inAGroup: number;
+	onUngroup: () => void;
+	// Null on a Groups tab, which has a Clear button.
+	onClear: (() => void) | null;
+}
+
+// What the picked annotations and picked counts both have.
+function pickedGroupItems({ count, inAGroup, onUngroup, onClear }: PickedGroupMenu): MenuItem[] {
+	return [
+		...(inAGroup > 0 ? [{ label: `Take ${inAGroup === count ? "them" : inAGroup} out of their groups`, onSelect: onUngroup }] : []),
+		...(onClear ? [{ label: "Clear picks", onSelect: onClear }] : []),
 	];
 }
 
@@ -89,5 +113,5 @@ function foldMenuItems(ids: readonly (string | null)[], openGroups: OpenGroups, 
 	];
 }
 
-export { foldMenuItems, groupMenuItems, managedGroupItems, openedItems, opensPage };
-export type { MenuItem, OpenGroups };
+export { foldMenuItems, groupMenuItems, managedGroupItems, mergeMenuItems, openedItems, opensPage, pickedGroupItems };
+export type { MenuItem, OpenGroups, PickedGroupMenu };

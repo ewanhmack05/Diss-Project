@@ -2,7 +2,7 @@ import Map from "ol/Map";
 import View from "ol/View";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { viewportFrom, viewportRing } from "../realtime/realtime";
-import { panScreens, screenStep } from "./navigation";
+import { lookAtPoint, panScreens, screenStep } from "./navigation";
 
 const SIZE: [number, number] = [1500, 850];
 
@@ -61,6 +61,17 @@ describe("panScreens", () => {
 		panScreens(map, [0, -1], SIZE);
 		vi.advanceTimersByTime(1000);
 		expect(view.getCenter()).toEqual([6000, -1700]);
+	});
+
+	it("goes to a point, zooming in only from further out", () => {
+		const { map, view } = mapAt([0, 0]);
+		lookAtPoint(map, [300, -400]);
+		vi.advanceTimersByTime(1000);
+		expect([view.getCenter(), view.getResolution()]).toEqual([[300, -400], 2]);
+		view.setResolution(32);
+		lookAtPoint(map, [500, -600]);
+		vi.advanceTimersByTime(1000);
+		expect([view.getCenter(), view.getResolution()]).toEqual([[500, -600], 4]);
 	});
 
 	it("starts from where you are after anything else moves the map", () => {

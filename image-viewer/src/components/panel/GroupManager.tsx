@@ -26,6 +26,8 @@ interface ManagedGroup {
 	onDelete?: () => void;
 	// Anything else for its menu, before Rename.
 	menu?: MenuItem[];
+	// See mergeMenuItems.
+	merge?: MenuItem[];
 	// What's in it and the lookup to add more, shown while it's open.
 	body: ReactNode;
 }

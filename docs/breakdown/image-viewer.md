@@ -689,6 +689,7 @@ stateDiagram-v2
   PlacingROI --> Setup: Cancel
   Counting --> Saving: Stop
   Saving --> Setup: Save or discard
+  Counting --> Setup: Discard
 ```
 
 - **Before starting** you pick whether clicks drop a visible dot ("with
@@ -913,8 +914,9 @@ viewing one you've never paged to).
 Both **Groups** tabs are built the same way, on
 [GroupManager.tsx](../../image-viewer/src/components/panel/GroupManager.tsx):
 what's picked at the top, then every group (Ungrouped last) with its swatch,
-how many are in it, an eye and a menu - Add picked, Pick these, Send, Rename
-(in place), Notes and more (the group's own page) and Delete. Opening a group
+how many are in it, an eye and a menu - Add picked, only this one on the
+map, Send, Rename (in place), Notes and more (the group's own page) and Delete,
+with Pick these for annotations and Merge into for cell counts. Opening a group
 lists what's in it, each with a button to take it out, and a lookup to find
 more to add. A new group is made from what's picked, or empty.
 
@@ -927,7 +929,8 @@ more to add. A new group is made from what's picked, or empty.
   time, as the list leaves dots out. The map keeps each count's dots and only
   redraws one whose dots change
   ([shownCounts.ts](../../image-viewer/src/components/cell-count-map/shownCounts.ts)).
-  Yours alone, and cleared when you move collection.
+  Yours alone, and cleared when you move collection. A group's right-click menu
+  in Saved draws it too, which view only people can use.
 
 ## 12. Working together
 
@@ -1108,13 +1111,25 @@ same list of `MenuItem`s, so neither can fall behind the other.
 | An annotation in an open group on that tab | View on map, Show in Saved, Edit, Add to or Move to another group, Delete. One found to add has the first two |
 | The bar for the picked annotations, or the count on the Groups tab | Send, Take out of their groups, Clear picks (Saved only), Delete |
 | The name and count on a group's page | Only this group on the map, and for editors its two deletes. View only can copy its notes |
-| The annotations Filter button | Only mine or Everyone's, Clear filters |
+| The Filter button in Saved annotations or cell counts | Only mine or Everyone's, Clear filters |
 | A person, shape, colour or group in that Filter sheet | Only this one, Everything but this one, Clear this section |
 | Colour, in an annotation's edit form | Draw in this colour, Copy colour code |
 | Slices, in the same form | Start at, End at or Only the slice showing |
 | A version in an item's history, or a value before or after a change | Copy details, or Copy text or Copy colour code. The same in Collections |
-| Saved cell count | Edit, Add to group, Take out of the group, History, Send, Delete, which asks first, and can be put back from History |
-| A group of cell counts, a collection, a slide tag in the tag list | What its more button has |
+| Saved cell count | Edit, Add to group or Move to another group, Take out of the group, History, Send, Delete, which asks first, and can be put back from History. View only has History and Send. The top of its edit form has the same, with View on map in place of Edit |
+| A cell count's details, saved or not | Copy count, Copy notes, Copy all details |
+| A group's heading in the Saved cell counts | Pick these (while it's open), Open group, Show on or Hide from the map, Show in the list, Send, Delete group |
+| The top of a cell count group's page | Show on or Hide from the map, Delete group. View only can copy its name and notes |
+| A group on the cell count Groups tab | Add what's picked, Only this on the map, Send, Rename, Merge into, Notes and more, Delete group |
+| A cell count in an open group on that tab | View on map, Edit, Add to or Move to another group. One found to add has the first two |
+| The bar for the picked cell counts | Take out of their groups, Clear picks (Saved only) |
+| The last count saved, on the New tab | View on map, Edit, Send, Copy count |
+| The dot or box colour | Copy colour code, Match the box colour or Match the dot colour |
+| The running count | Copy count, and Discard this count when you're counting on your own, which asks first if anything's been counted |
+| A click in a count's History | Go to this dot, Copy position |
+| A comparison's agreement or table | Copy table, tab separated for a spreadsheet, Copy agreement |
+| Someone else's name in Cell Count | Message, Hide or Show where they're looking while they're here |
+| A collection, a slide tag in the tag list | What its more button has |
 | Gallery slide, card, filmstrip or the open one's details | Add tag, Take off a tag, Select (floating only), Copy link, Copy name, Source and licence (where there's someone to credit). While selecting, Open and Select all showing instead of Select. Tagging works docked too |
 | One of several picked slides | Add tag and Take a tag off for all of them, Select all showing, Unselect all, Open |
 | The count of picked slides | Select all showing, Unselect all |
@@ -1133,8 +1148,9 @@ same list of `MenuItem`s, so neither can fall behind the other.
   Its keys are caught before the map's, so Escape doesn't also clear what's
   picked. It's kept on screen with `computePopupPosition`.
 - `gallery/slideMenu.ts` has the gallery's items, `annotation/annotationMenus.ts`
-  the annotations', and `saved/filterMenus.ts` the filter chip's and Filter
-  button's, which any `FilterSheet` can use.
+  the annotations', `cell-count/countMenus.ts` the cell counts',
+  `presence/personMenu.ts` a person's, and `saved/filterMenus.ts` the
+  filter chip's and Filter button's, which any `FilterSheet` can use.
 - `panel/RightClickMenu.tsx` - `RightClickRow` for a row, or
   `useRightClickMenu` for anything else.
 

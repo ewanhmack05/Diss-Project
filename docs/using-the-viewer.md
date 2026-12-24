@@ -288,13 +288,19 @@ You can change dot size and colour part way through, for different kinds of
 cell.
 
 **Recount** throws the count away and starts again, so there's no going back
-to a stopped count to add more.
+to a stopped count to add more. To give up on one part way, right-click the
+number and pick **Discard this count**.
+
+Right-click a click under **History** and pick **Go to this dot** to see which
+cell it was. Right-click the dot or box colour to match it to the other one.
 
 On a slide with depth, a count belongs to the slice you started on. If you
 move to another, the panel says which slice it's on, with **Go back to it**.
 
 Counts can have groups too, on the **Groups** tab. Tick counts in **Saved** to
-pick them.
+pick them. Right-click a group there for **Only this on the map** or **Merge
+into**, or in **Saved** for **Show on the map**, which works if you're view only
+too.
 
 ## 9. Finding what's saved
 
@@ -311,8 +317,8 @@ Everyone gets it, guests included.
   shows what's changed and **Edit** changes it.
 - Right-click a row for the same things, plus moving it to a group, sending
   it and deleting it.
-- For annotations, right-click **Filter** for **Only mine**, one of the filters
-  for **Only this one**, or an open row's details to copy them.
+- Right-click **Filter** for **Only mine**, one of the filters for **Only this
+  one**, or an open row's details to copy them.
 
 **Point at an annotation** on the slide for its label, size and who made it.
 This works while the Annotations panel is open and you aren't drawing,
@@ -506,6 +512,11 @@ you agree.
    they **Missed** and how many **Only them** found. Cells that not everyone
    found are ringed.
 5. **Save my count** keeps yours. **Done** closes it without saving.
+   To keep the results, right-click the table first and pick **Copy table**,
+   then paste it into a spreadsheet.
+
+In either one, right-click someone's name to message them, or to hide or show
+where they're looking.
 
 ## 15. Messages and sending
 

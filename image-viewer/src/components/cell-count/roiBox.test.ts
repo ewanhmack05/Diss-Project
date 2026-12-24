@@ -1,8 +1,15 @@
 import { fromExtent } from "ol/geom/Polygon";
 import { describe, expect, it } from "vitest";
-import { RoiBoxColour, roiColourOf, roiFeature, roiFromGeoJson, roiToGeoJson } from "./roiBox";
+import { RoiBoxColour, boxColour, roiColourOf, roiFeature, roiFromGeoJson, roiToGeoJson } from "./roiBox";
 
 describe("roiBox", () => {
+	it("goes by the box you've joined, not the one you'd picked", () => {
+		const joined = roiToGeoJson(roiFeature(fromExtent([0, 0, 100, 50]), "#FB0909"));
+		expect(boxColour(joined, "#168304")).toBe("#FB0909");
+		expect(boxColour(null, "#168304")).toBe("#168304");
+		expect(boxColour(null, "#16830480")).toBe("#168304");
+	});
+
 	it("keeps its colour through GeoJson, and saves nothing else about how it's drawn", () => {
 		const roi = roiFeature(fromExtent([0, 0, 100, 50]), "#FB0909");
 		roi.set("kind", "roi");

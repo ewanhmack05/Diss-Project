@@ -1,6 +1,6 @@
 import type { SliceRange } from "../../interfaces/Annotation";
 import { isOnlyShown, type Chip } from "../collections/map/layers";
-import type { MenuItem } from "../panel/menuItems";
+import { pickedGroupItems, type MenuItem, type PickedGroupMenu } from "../panel/menuItems";
 import type { annotationFacts } from "./annotationFacts";
 import { NamedColours, type LineStyleName, type ShapeTool } from "./Tools";
 
@@ -152,24 +152,18 @@ function groupPageItems({ editable, only, count, onDeleteAnnotations, onDeleteGr
 	];
 }
 
-interface PickedMenu {
-	count: number;
-	inAGroup: number;
+interface PickedMenu extends PickedGroupMenu {
 	// Null with messages off.
 	onSend: (() => void) | null;
-	onUngroup: () => void;
-	// Null on the Groups tab, which has a Clear button.
-	onClear: (() => void) | null;
 	onDelete: () => void;
 }
 
 // Everything picked, together.
-function pickedMenuItems({ count, inAGroup, onSend, onUngroup, onClear, onDelete }: PickedMenu): MenuItem[] {
+function pickedMenuItems({ onSend, onDelete, ...picked }: PickedMenu): MenuItem[] {
 	return [
-		...(onSend ? [{ label: `Send ${plural(count)}`, onSelect: onSend }] : []),
-		...(inAGroup > 0 ? [{ label: `Take ${inAGroup === count ? "them" : inAGroup} out of their groups`, onSelect: onUngroup }] : []),
-		...(onClear ? [{ label: "Clear picks", onSelect: onClear }] : []),
-		{ label: `Delete ${plural(count)}`, danger: true, onSelect: onDelete },
+		...(onSend ? [{ label: `Send ${plural(picked.count)}`, onSelect: onSend }] : []),
+		...pickedGroupItems(picked),
+		{ label: `Delete ${plural(picked.count)}`, danger: true, onSelect: onDelete },
 	];
 }
 

@@ -10,21 +10,31 @@ import CountedBy, { ColourCounts } from "../CountedBy";
 import CellCountColourSwatch from "../CellCountColourSwatch";
 import CountSection from "../CountSection";
 import { ListDetails } from "../../panel/GroupedList";
-import MoreMenu from "../../panel/MoreMenu";
+import { useCopyText } from "../../panel/useCopyText";
+import { useCellCountGroupContext } from "../../../context/CellCountGroupContext";
+import { countFacts } from "../countFacts";
+import { countDetailsItems } from "../countMenus";
+import { useCountMenu } from "../useCountMenu";
 import BackBar from "./BackBar";
 import "./SavedCountList.css";
 
 interface SavedCountEditProps {
 	cellCount: CellCount;
 	onBack: () => void;
+	// Closes the form and shows its timeline.
+	onHistory: () => void;
 }
 
 // Same as SavedAnnotationEdit: label and notes are shared live, so several
 // people can type in them at once, and everything saves as it changes.
 // The rest are facts about how it was counted - they still ride along in the
 // PUT body unchanged (the endpoint overwrites whatever it's given).
-function SavedCountEdit({ cellCount, onBack }: SavedCountEditProps) {
+function SavedCountEdit({ cellCount, onBack, onHistory }: SavedCountEditProps) {
 	const { storedText, updateCellCount, deleteCellCount } = useCellCountStoreContext();
+	const { groups } = useCellCountGroupContext();
+	const { menuFor } = useCountMenu();
+	const copyText = useCopyText();
+	const groupName = groups.find((g) => g.id === cellCount.groupId)?.name;
 
 	// Read by the save, which outlives any one render.
 	const { withAnnotation, withRoi, count, dotSize } = cellCount;
@@ -75,12 +85,11 @@ function SavedCountEdit({ cellCount, onBack }: SavedCountEditProps) {
 		["Count", count],
 		["Dot size", `${dotSize}px`],
 	);
+	if (groupName) facts.push(["Group", groupName]);
 
 	return (
 		<>
-			<BackBar onBack={onBack}>
-				<MoreMenu label="More for this count" items={[{ label: "Delete", danger: true, onSelect: handleDelete }]} />
-			</BackBar>
+			<BackBar onBack={onBack} name={cellCount.label} menu={menuFor(cellCount, onHistory, handleDelete)} />
 			<div className="pn-cols cc-cols themed-scroll">
 				<CountSection className="cc-form">
 					<label className="cc-field">
@@ -93,10 +102,16 @@ function SavedCountEdit({ cellCount, onBack }: SavedCountEditProps) {
 						<textarea className="pn-field cc-notes" maxLength={NOTES_MAX} rows={3} placeholder="Any thoughts on this count" {...fieldProps("notes")} />
 					</label>
 					<p className="pn-meta">Saves as you go</p>
-					<EditingWith editors={editors} />
+					<EditingWith editors={editors} menus />
 				</CountSection>
 				<CountSection title="Details" fold>
-					<ListDetails facts={facts} />
+					<ListDetails
+						facts={facts}
+						menu={{
+							label: `Copy from ${cellCount.label}`,
+							items: () => countDetailsItems(cellCount.label, count, countFacts(cellCount, groupName), copyText),
+						}}
+					/>
 				</CountSection>
 			</div>
 			<div className="pn-foot cc-foot">

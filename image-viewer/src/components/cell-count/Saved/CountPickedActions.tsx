@@ -2,10 +2,13 @@ import { useState } from "react";
 import { useCellCountGroupContext } from "../../../context/CellCountGroupContext";
 import type { CellCount } from "../../../interfaces/CellCount";
 import MoreMenu from "../../panel/MoreMenu";
+import { pickedGroupItems } from "../../panel/menuItems";
+import { useRightClickMenu } from "../../panel/RightClickMenu";
 
-// The foot of the Groups tab once counts are picked - put them in a new group
-// or one that's there, or take them out.
-function CountPickedActions({ picked, onClear }: { picked: CellCount[]; onClear: () => void }) {
+// The foot of the Groups tab and the Saved list once counts are picked - put
+// them in a new group or one that's there, or take them out. clears gives its
+// menu Clear picks - the Groups tab has a button for it.
+function CountPickedActions({ picked, onClear, clears = false }: { picked: CellCount[]; onClear: () => void; clears?: boolean }) {
 	const { groups, createGroup, moveToGroup } = useCellCountGroupContext();
 	const [open, setOpen] = useState(false);
 	const [newName, setNewName] = useState("");
@@ -24,6 +27,9 @@ function CountPickedActions({ picked, onClear }: { picked: CellCount[]; onClear:
 			.catch(() => {})
 			.finally(() => setBusy(false));
 	};
+
+	const menu = pickedGroupItems({ count: ids.length, inAGroup, onUngroup: () => run(moveToGroup(ids, null)), onClear: clears ? onClear : null });
+	const { onContextMenu, popup } = useRightClickMenu(`Options for the ${ids.length.toLocaleString()} picked`, menu);
 
 	return (
 		<>
@@ -72,25 +78,13 @@ function CountPickedActions({ picked, onClear }: { picked: CellCount[]; onClear:
 					)}
 				</section>
 			)}
-			<div className="pn-foot cc-picked">
+			<div className="pn-foot cc-picked" onContextMenu={onContextMenu}>
 				<span className="cc-picked-count pn-num">{ids.length.toLocaleString()} picked</span>
 				<button type="button" className="pn-btn" aria-pressed={open} onClick={() => setOpen((current) => !current)}>
 					Group
 				</button>
-				<MoreMenu
-					label="More for the picked counts"
-					items={[
-						...(inAGroup > 0
-							? [
-									{
-										label: `Take ${inAGroup === ids.length ? "them" : inAGroup} out of their groups`,
-										onSelect: () => run(moveToGroup(ids, null)),
-									},
-								]
-							: []),
-						{ label: "Clear picks", onSelect: onClear },
-					]}
-				/>
+				{menu.length > 0 && <MoreMenu label="More for the picked counts" items={menu} />}
+				{popup}
 			</div>
 		</>
 	);

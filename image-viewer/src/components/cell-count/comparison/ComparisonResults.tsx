@@ -2,7 +2,10 @@ import { useMemo } from "react";
 import { useComparisonContext } from "../../../context/ComparisonContext";
 import { useRealtimeContext } from "../../../context/RealtimeContext";
 import { compareCounts } from "./compare";
+import { useRightClickMenu } from "../../panel/RightClickMenu";
+import { useCopyText } from "../../panel/useCopyText";
 import CountSection from "../CountSection";
+import { agreementPercent, resultsItems } from "../countMenus";
 import "./Comparison.css";
 
 // The reveal. The map shows everyone's dots with a ring round each cell
@@ -21,21 +24,33 @@ function ComparisonResults() {
 				: null,
 		[results],
 	);
+	const copyText = useCopyText();
+	const { onContextMenu, popup } = useRightClickMenu(
+		"Copy the results",
+		results && summary
+			? resultsItems(
+					results.counters.map((c) => c.displayName),
+					summary,
+					copyText,
+				)
+			: undefined,
+	);
 	if (!results || !summary) return null;
 
 	return (
 		<>
 			<div className="pn-cols cc-cols themed-scroll">
 				<CountSection title="Agreement">
-					<p className="cc-text">
-						<span className="cc-big pn-num">{Math.round(summary.agreement * 100)}%</span> agreement
+					<p className="cc-text" onContextMenu={onContextMenu}>
+						<span className="cc-big pn-num">{agreementPercent(summary)}</span> agreement
 					</p>
-					<p className="pn-meta">
+					<p className="pn-meta" onContextMenu={onContextMenu}>
 						{summary.agreed} of {summary.cells.length} cells found by everyone
 					</p>
+					{popup}
 				</CountSection>
 				<CountSection title="Counts" className="cmp-counts">
-					<table className="cmp-table pn-num">
+					<table className="cmp-table pn-num" onContextMenu={onContextMenu}>
 						<thead>
 							<tr>
 								<th />

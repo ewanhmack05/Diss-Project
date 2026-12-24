@@ -27,8 +27,14 @@ function roiFromGeoJson(geoJson: string): Feature<Geometry> {
 	return roiFeature(saved.getGeometry()!, saved.get("colour"));
 }
 
+// The colour of the box being counted in: someone else's when you've joined
+// theirs, or the one you've picked.
+function boxColour(joinedGeoJson: string | null, picked: string): string {
+	return joinedGeoJson ? (roiFromGeoJson(joinedGeoJson).get("colour") as string) : roiColourOf(picked);
+}
+
 function roiToGeoJson(roi: Feature<Geometry>): string {
 	return featureToGeoJson(new Feature({ geometry: roi.getGeometry(), colour: roi.get("colour") }));
 }
 
-export { RoiBoxColour, roiColourOf, roiFeature, roiFromGeoJson, roiToGeoJson };
+export { RoiBoxColour, boxColour, roiColourOf, roiFeature, roiFromGeoJson, roiToGeoJson };

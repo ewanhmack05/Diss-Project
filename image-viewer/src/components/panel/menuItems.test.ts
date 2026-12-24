@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { foldMenuItems, groupMenuItems, managedGroupItems, openedItems, type MenuItem } from "./menuItems";
+import { foldMenuItems, groupMenuItems, managedGroupItems, mergeMenuItems, openedItems, pickedGroupItems, type MenuItem } from "./menuItems";
 
 const GROUPS = [
 	{ id: "a", name: "Margins" },
@@ -45,9 +45,43 @@ describe("managedGroupItems", () => {
 		expect(labels(managedGroupItems({ picked: 0, ...all }))).toEqual(["Pick these", "Rename", "Notes and more", "Delete group"]);
 	});
 
+	it("merges between Rename and Notes and more", () => {
+		const merge = mergeMenuItems(GROUPS, vi.fn());
+		expect(labels(managedGroupItems({ picked: 0, onRename: vi.fn(), merge, onOpen: vi.fn() }))).toEqual(["Rename", "Merge into", "Notes and more"]);
+	});
+
 	it("is only the list's own for Ungrouped", () => {
 		expect(labels(managedGroupItems({ picked: 3, menu: own }))).toEqual(["Pick these"]);
 		expect(managedGroupItems({ picked: 3 })).toEqual([]);
+	});
+});
+
+describe("mergeMenuItems", () => {
+	it("offers every other group", () => {
+		const onMerge = vi.fn();
+		const [merge] = mergeMenuItems(GROUPS, onMerge);
+		expect(labels(merge.items)).toEqual(["Margins", "Vessels"]);
+		merge.items![1].onSelect!();
+		expect(onMerge).toHaveBeenCalledWith(GROUPS[1]);
+	});
+
+	it("has nothing with no other group", () => {
+		expect(mergeMenuItems([], vi.fn())).toEqual([]);
+	});
+});
+
+describe("pickedGroupItems", () => {
+	const menu = (inAGroup: number, onClear: (() => void) | null) => labels(pickedGroupItems({ count: 3, inAGroup, onUngroup: vi.fn(), onClear }));
+
+	it("takes out the ones in a group, and clears in Saved", () => {
+		expect(menu(3, vi.fn())).toEqual(["Take them out of their groups", "Clear picks"]);
+		expect(menu(2, vi.fn())).toEqual(["Take 2 out of their groups", "Clear picks"]);
+		expect(menu(0, vi.fn())).toEqual(["Clear picks"]);
+	});
+
+	it("has nothing on a Groups tab when none are in one", () => {
+		expect(menu(3, null)).toEqual(["Take them out of their groups"]);
+		expect(menu(0, null)).toEqual([]);
 	});
 });
 
