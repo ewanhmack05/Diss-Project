@@ -21,6 +21,9 @@ How that's kept:
 The guest's own browser keeps the token and name in `sessionStorage`, so a
 reload doesn't throw them out. That goes when the tab closes.
 
+The pass also says which slide the session is on. The viewer opens that one
+and puts it in the address, whatever `?slide=` the link had.
+
 ## Flow
 
 ```mermaid

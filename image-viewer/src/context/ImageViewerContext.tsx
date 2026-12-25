@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ImageSource } from "../interfaces/ImageSource";
-import { searchWithSlide, slideFromSearch } from "../components/gallery/slideUrl";
+import { searchWithSlide, slideToOpen } from "../components/gallery/slideUrl";
+import { useAuthContext } from "./AuthContext";
 import { useEmitEvent } from "./EventContext";
 
 // Asked before the slide changes. Resolves false to stay where you are -
@@ -28,10 +29,6 @@ interface ImageViewerContextProviderProps {
 	children: ReactNode;
 }
 
-function slideInAddress(startSlideId: string): string {
-	return slideFromSearch(window.location.search) ?? startSlideId;
-}
-
 function addressFor(slideId: string, startSlideId: string): string {
 	const { pathname, search, hash } = window.location;
 	return pathname + searchWithSlide(search, slideId, startSlideId) + hash;
@@ -40,9 +37,11 @@ function addressFor(slideId: string, startSlideId: string): string {
 // Which slide is open. It starts on the one the viewer was given unless the
 // address says another (?slide=), and the address follows it from then on,
 // so back and forward move between slides and a copied link opens the same one.
+// A guest is always on their session's slide.
 function ImageViewerContextProvider({ tilerUrl, startSlideId, children }: ImageViewerContextProviderProps) {
 	const emit = useEmitEvent();
-	const [slideId, setSlideId] = useState(() => slideInAddress(startSlideId));
+	const guestSlideId = useAuthContext().user.guest?.slideId;
+	const [slideId, setSlideId] = useState(() => slideToOpen(window.location.search, startSlideId, guestSlideId));
 	const slideIdRef = useRef(slideId);
 	const guardRef = useRef<MoveGuard | null>(null);
 
@@ -82,7 +81,8 @@ function ImageViewerContextProvider({ tilerUrl, startSlideId, children }: ImageV
 	// hears of it, so saying no puts the slide you're on back in it.
 	useEffect(() => {
 		const follow = async () => {
-			const next = slideInAddress(startSlideId);
+			const next = slideToOpen(window.location.search, startSlideId, guestSlideId);
+			if (guestSlideId) window.history.replaceState(window.history.state, "", addressFor(guestSlideId, startSlideId));
 			if (next === slideIdRef.current) return;
 			if (await allowed(next)) show(next);
 			else window.history.pushState(window.history.state, "", addressFor(slideIdRef.current, startSlideId));
@@ -90,7 +90,7 @@ function ImageViewerContextProvider({ tilerUrl, startSlideId, children }: ImageV
 		follow();
 		window.addEventListener("popstate", follow);
 		return () => window.removeEventListener("popstate", follow);
-	}, [allowed, show, startSlideId]);
+	}, [allowed, show, startSlideId, guestSlideId]);
 
 	const setMoveGuard = useCallback((guard: MoveGuard | null) => {
 		guardRef.current = guard;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSlideId, searchWithSlide, slideFromSearch } from "./slideUrl";
+import { isSlideId, searchWithSlide, slideFromSearch, slideToOpen } from "./slideUrl";
 
 describe("slideFromSearch", () => {
 	it("reads ?slide=", () => {
@@ -28,6 +28,30 @@ describe("slideFromSearch", () => {
 
 	it("takes ids with dots, dashes and underscores in", () => {
 		expect(slideFromSearch("?slide=CMU-1_small.v2")).toBe("CMU-1_small.v2");
+	});
+});
+
+describe("slideToOpen", () => {
+	it("is the address's slide, or the start one", () => {
+		expect(slideToOpen("?slide=001", "003")).toBe("001");
+		expect(slideToOpen("?invite=abc", "003")).toBe("003");
+	});
+
+	// It used to open the start slide, where the guest's session isn't.
+	it("puts a guest on their session's slide", () => {
+		expect(slideToOpen("?invite=abc", "003", "000")).toBe("000");
+		expect(slideToOpen("?invite=abc", "003", "003")).toBe("003");
+	});
+
+	it("keeps a guest there when the address says another slide", () => {
+		expect(slideToOpen("?invite=abc&slide=001", "003", "000")).toBe("000");
+		expect(slideToOpen("?slide=001", "003", "003")).toBe("003");
+	});
+
+	it("still does after a reload, from the address it left", () => {
+		const left = searchWithSlide("?slide=001", "000", "003");
+		expect(left).toBe("?slide=000");
+		expect(slideToOpen(left, "003", "000")).toBe("000");
 	});
 });
 
