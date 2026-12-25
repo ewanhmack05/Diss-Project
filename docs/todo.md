@@ -24,7 +24,8 @@ afternoon, medium a few days, large a week or more.
   [image-viewer.md](breakdown/image-viewer.md#hovering-an-annotation)
 - **Right-click menus** - on saved annotations and cell counts (Edit, Add to
   group, History, Send, Delete), everything else on the
-  Annotations and Cell Count tabs, the Navigation panel, the overview, groups,
+  Annotations and Cell Count tabs, the Navigation panel, the overview, the
+  Depth tab and the 3D view, groups,
   collections, gallery slides (tags, Select, Copy link) and ruler measurements,
   which can be converted to an annotation named with their length. See
   [image-viewer.md](breakdown/image-viewer.md#right-click-menus)

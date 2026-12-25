@@ -247,7 +247,7 @@ function NavigationContextProvider({ children }: { children: ReactNode }) {
 
 	// Under Follow, the host's cut too - it's part of where you're looking
 	// into the block. Only changes, so cutting it yourself (which breaks Follow,
-	// see DepthPanel) isn't fought.
+	// see useBlock) isn't fought.
 	const cut = followedCut(leader?.screen, mode, following, volume);
 	const cutKey = cut ? `${cut.cut} ${cut.cutPosition}` : "";
 	useEffect(() => {

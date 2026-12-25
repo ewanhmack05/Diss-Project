@@ -48,7 +48,7 @@ function useRightClickMenu(label: string, given: MenuItem[] | undefined | ((targ
 			opener: target.closest<HTMLElement>("button, a, input, [tabindex]") ?? row.querySelector("button"),
 			// It goes on the page, where the panel's text size doesn't reach. The
 			// panel's rather than the row's, as a tag or a chip is smaller.
-			fontSize: getComputedStyle(row.closest(".draggable-panel, .saved-filter-popup, .ol-overviewmap") ?? row).fontSize,
+			fontSize: getComputedStyle(row.closest(".draggable-panel, .saved-filter-popup, .ol-overviewmap, .volume-view") ?? row).fontSize,
 		});
 	};
 

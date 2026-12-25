@@ -141,7 +141,7 @@ isn't on the toolbar.
 **To change slice**, use Page Up and Page Down, or hold Shift and scroll. The
 Depth panel has a slider and arrows too, and a button back to the slice the
 slide opened on. It warns you when there are missing cuts beside the one
-you're on.
+you're on. Right-click the slider to type a slice number, or go to either end.
 
 **To see it as a block**, press **3D** in the Depth panel.
 
@@ -154,6 +154,13 @@ you're on.
   **True depth** makes it as thick as the sections are.
 - **Outline and grid** turns the guide lines on or off, and **Reset view**
   turns the block back to where it started.
+- Right-click a slider to put it back, **Slices drawn** to start or end at the
+  slice you're on, or the **Block** heading to put everything back.
+- Right-click the tissue to go to that slice without leaving 3D, start a box
+  there, or set the slices drawn from it. The host can point everyone at it.
+  Right-click the space round the block to go back to 2D or reset it.
+- Right-click someone's name to go to the slice they're on. The host can ask
+  them to look too.
 
 **To mark a box across slices** (if you can edit):
 
@@ -163,7 +170,8 @@ you're on.
 4. Click a slice to set how deep it goes.
 5. Give it a label, check the slices and press **Save**.
 
-Escape or **Cancel** stops part way. It's saved as a rectangle, so it's in
+Escape or **Cancel** stops part way, and right-clicking the block can start
+again. It's saved as a rectangle, so it's in
 the Saved list and on the map for each slice it covers. More in
 [z-stacks](zstack.md) and [working together in 3D](volume-live.md).
 
@@ -677,6 +685,7 @@ Single-key shortcuts don't work while you're typing in a box.
 | Drag | Turn the block |
 | Scroll | Zoom |
 | Right-drag | Move the block |
+| Right-click | Open a menu for the tissue, or for the space round it |
 | Click | Open that spot in 2D |
 | Shift+click | Point everyone at it, if you're hosting and others are there |
 | Escape | Stop marking a box |

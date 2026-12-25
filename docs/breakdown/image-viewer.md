@@ -1146,12 +1146,25 @@ same list of `MenuItem`s, so neither can fall behind the other.
 | The overview | Show the whole slide or Follow where I am, while viewed areas are off. For a host who can see what people viewed, Show what someone viewed or Show someone else's |
 | How much tissue has been viewed | Copy |
 | The note saying whose viewed areas are showing | Show someone else's |
+| The slice number, slider or marks | Go to a typed slice, First slice, Last slice, Copy slice number |
+| The Block heading | Reset block settings |
+| Slices drawn | Draw all, Start at, End at or Only the slice showing |
+| Where, Opacity, Depth or Gap between slices | Reset to 50%, 100%, x1 or none |
+| The tissue in 3D | Go to the slice pointed at, Mark a box from here (editors), Point everyone here (a host with others there), Slices drawn from that slice, Reset view |
+| The space round the block | Back to 2D, Reset view, Hide or Show outline and grid, Draw all, Reset block settings |
+| Anywhere in 3D while placing a box | Start the box again, Cancel the box |
+| Someone's name in 3D | Go to the slice they're on, Ask them to look here (host) |
 
-The ones that move the slide are greyed out while a host presents to you.
+The ones that move the slide are greyed out while a host presents to you. The
+Depth tab and the 3D view have no menus then.
+
+A right-drag moves the block in 3D, so its menu opens when the button's let go,
+and only if the pointer moved 5 px or less (`pressDoes` in `depthMenus.ts`). It
+stays on the spot that was clicked, however the block's drawn after that.
 
 - `panel/menuItems.ts` - the item type and the group items. An item can do
   something (`onSelect`), open more choices in the menu's place (`items`) or
-  ask for some text first (`ask`), like a new group's name.
+  ask for some text first (`ask`), like a new group's name or a slice number.
 - `panel/Menu.tsx` - the open menu, for both. Arrow keys, Home and End move
   through it, right and left go in and back, and Escape gives the focus back.
   Its keys are caught before the map's, so Escape doesn't also clear what's
@@ -1160,6 +1173,7 @@ The ones that move the slide are greyed out while a host presents to you.
   the annotations', `cell-count/countMenus.ts` the cell counts',
   `navigation/navigationMenus.ts` the Navigation panel's and the magnification's,
   `viewed-areas/viewedAreasMenus.ts` the overview's and its note's,
+  `depth/depthMenus.ts` the Depth tab's and the 3D view's,
   `presence/personMenu.ts` a person's, and `saved/filterMenus.ts` the
   filter chip's and Filter button's, which any `FilterSheet` can use.
 - `panel/RightClickMenu.tsx` - `RightClickRow` for a row, or

@@ -172,12 +172,13 @@ function Menu({ label, items, anchor, opener, openerToggles, keepsFocus, fontSiz
 	);
 }
 
-function AskForm({ label, submit, onSave }: { label: string; submit: string; onSave: (text: string) => void }) {
+function AskForm({ label, submit, valid, onSave }: NonNullable<MenuItem["ask"]>) {
 	const [typed, setTyped] = useState("");
 	const text = typed.trim();
+	const ok = text !== "" && (valid?.(text) ?? true);
 	const save = (event: FormEvent) => {
 		event.preventDefault();
-		if (text) onSave(text);
+		if (ok) onSave(text);
 	};
 	return (
 		<form className="pn-menu-ask" onSubmit={save}>
@@ -189,7 +190,7 @@ function AskForm({ label, submit, onSave }: { label: string; submit: string; onS
 				maxLength={MAX_TYPED}
 				onChange={(e) => setTyped(e.target.value)}
 			/>
-			<button type="submit" className="pn-btn pn-btn-primary" disabled={!text}>
+			<button type="submit" className="pn-btn pn-btn-primary" disabled={!ok}>
 				{submit}
 			</button>
 		</form>

@@ -8,8 +8,9 @@ interface MenuItem {
 	disabled?: boolean;
 	// More choices, shown in the menu's place with a way back.
 	items?: MenuItem[];
-	// Something typed first, like a name for a new group.
-	ask?: { label: string; submit: string; onSave: (text: string) => void };
+	// Something typed first, like a name for a new group. It can't be sent while
+	// it isn't valid.
+	ask?: { label: string; submit: string; valid?: (text: string) => boolean; onSave: (text: string) => void };
 }
 
 const opensPage = (item: MenuItem) => !!item.items || !!item.ask;

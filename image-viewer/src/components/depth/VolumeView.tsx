@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { useSliceContext } from "../../context/SliceContext";
@@ -28,6 +28,12 @@ import { useRealtimeContext } from "../../context/RealtimeContext";
 import { useNavigationContext } from "../../context/NavigationContext";
 import { useAnnotationStoreContext } from "../../context/AnnotationStoreContext";
 import { useDrawContext } from "../../context/DrawContext";
+import { useCollectionContext } from "../../context/CollectionContext";
+import { useEmitEvent } from "../../context/EventContext";
+import type { MenuItem } from "../panel/menuItems";
+import { useRightClickMenu } from "../panel/RightClickMenu";
+import { nameItems, placingItems, pressDoes, spaceItems, tissueItems, type Press } from "./depthMenus";
+import { useBlock } from "./useBlock";
 import {
 	boxEdges,
 	boxFromHits,
@@ -72,8 +78,6 @@ interface VolumeViewProps {
 // Where the camera starts - up and to the right, looking down at the front
 // of the block, like DPLab's.
 const START_POSITION = new THREE.Vector3(1.3, 1.05, 2.2);
-// A click that moves less than this many pixels is a click, not a drag.
-const CLICK_SLOP_PX = 5;
 // How long the cut has to stay put before its face is sharpened, so dragging
 // the slider doesn't start and drop a fetch for every step.
 const FACE_SETTLE_MS = 250;
@@ -103,6 +107,13 @@ interface Person {
 	kind: "camera" | "box";
 	anchor: Vec3;
 	faded: boolean;
+}
+
+// A spot on the tissue that's been clicked: where on the slide, and where in
+// the block for a "look here".
+interface TissueSpot {
+	corner: Hit;
+	point: Vec3;
 }
 
 // Everything the scene holds, kept between renders.
@@ -142,6 +153,34 @@ function clearGroup(group: THREE.Group): void {
 	}
 }
 
+interface NameProps {
+	person: Person;
+	buttonRef: (element: HTMLButtonElement | null) => void;
+	items: MenuItem[];
+	onGo: () => void;
+}
+
+// Someone's name, by their camera or view box.
+function Name({ person, buttonRef, items, onGo }: NameProps) {
+	const { onContextMenu, popup } = useRightClickMenu(`Options for ${person.name}`, items);
+	return (
+		<>
+			<button
+				type="button"
+				ref={buttonRef}
+				className={`volume-view-label${person.faded ? " volume-view-label--faded" : ""}`}
+				style={{ background: person.colour }}
+				title={person.kind === "camera" ? `Go to where ${person.name} is looking` : `Open ${person.name}'s view in 2D`}
+				onClick={onGo}
+				onContextMenu={onContextMenu}
+			>
+				{person.name}
+			</button>
+			{popup}
+		</>
+	);
+}
+
 // The volume as a block in 3D: turn it round, zoom, pan, cut into it. Click
 // the tissue to go to that slice and place in 2D. Drawn only when something
 // changes, not every frame.
@@ -151,6 +190,8 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 		current,
 		settings,
 		cameraReset,
+		showSlice,
+		setView,
 		openInTwoD,
 		sectionMicrons,
 		reportCamera,
@@ -163,6 +204,8 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 	} = useSliceContext();
 	const { me, others, askToLook, sendSketch, clearSketch } = useRealtimeContext();
 	const { annotations } = useAnnotationStoreContext();
+	const { canEdit } = useCollectionContext();
+	const emit = useEmitEvent();
 	const isOnTheMap = useOnTheMap();
 	const { colour: drawColour } = useDrawContext();
 	// The last pulse that's run its course - one that already had when this
@@ -172,8 +215,9 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 	const pulseRef = useRef<HTMLDivElement | null>(null);
 	const pulseWorldRef = useRef<Vec3 | null>(null);
 	const { mode, leader, following, viewportsHidden, breakAway } = useNavigationContext();
+	const drawnBlock = useBlock();
 	// In Present the host turns the block for everyone - your controls are off.
-	const locked = following && mode === "present";
+	const { locked } = drawnBlock;
 	// Read by the controls' listeners, set up once with the scene.
 	const followRef = useRef({ following, mode, breakAway });
 	useEffect(() => {
@@ -616,6 +660,11 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 		if (typeof them.viewport.z === "number") openInTwoD(them.viewport.z, them.viewport.center[0], -them.viewport.center[1]);
 	};
 
+	const askOne = ({ connectionId }: Person) =>
+		askToLook([connectionId])
+			.then(() => emit("request:sent"))
+			.catch(() => emit("request:error"));
+
 	// Which slice is drawn sharp - see detailSlice.
 	const wantedDetail = useMemo(() => {
 		if (!volume) return null;
@@ -761,14 +810,68 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 	// The host in a session with others in it can point everyone at a spot.
 	const pointing = !!me?.host && others.length > 0;
 
-	// A click (not a drag) on the tissue opens that slice and place in 2D.
+	const pointEveryone = useCallback(
+		(point: Vec3) => {
+			askToLook(null, point).catch(() => {});
+			showPulse(point, me?.colour ?? "#fff");
+		},
+		[askToLook, showPulse, me?.colour],
+	);
+
+	// What the open menu's for: the tissue that was under the right-click, or
+	// null for the space round it.
+	const [pointed, setPointed] = useState<TissueSpot | null>(null);
+	const { onContextMenu, popup } = useRightClickMenu(
+		pointed ? `Options for slice ${pointed.corner.slice + 1}` : "Options for the 3D view",
+		locked || !volume
+			? undefined
+			: marking
+				? placingItems(marking, setMarking)
+				: pointed
+					? tissueItems({
+							block: drawnBlock,
+							slice: pointed.corner.slice,
+							current,
+							onShow: showSlice,
+							onMark: canEdit ? () => setMarking({ stage: "second", first: pointed.corner, box: null }) : null,
+							onPoint: pointing ? () => pointEveryone(pointed.point) : null,
+						})
+					: spaceItems(drawnBlock, () => setView("2d")),
+	);
+
+	// Shift+right-click gets the browser's own menu, so the controls can't have
+	// it: they hold that menu back, and on a Mac it takes the letting go too.
+	useEffect(() => {
+		const host = hostRef.current;
+		if (!host) return;
+		const leave = (event: MouseEvent) => {
+			if (event.shiftKey && event.button === 2) event.stopPropagation();
+		};
+		host.addEventListener("pointerdown", leave, true);
+		host.addEventListener("contextmenu", leave, true);
+		return () => {
+			host.removeEventListener("pointerdown", leave, true);
+			host.removeEventListener("contextmenu", leave, true);
+		};
+	}, []);
+
+	// The press on the block that's still down. A ref, as the effect below can
+	// run again partway through one.
+	const pressRef = useRef<(Press & { x: number; y: number }) | null>(null);
+
+	// A click (not a drag) on the tissue opens that slice and place in 2D, and a
+	// right-click opens a menu.
 	useEffect(() => {
 		const scene = sceneRef.current;
 		if (!scene || !volume) return;
 		const canvas = scene.renderer.domElement;
-		let down: { x: number; y: number } | null = null;
 		const onDown = (event: PointerEvent) => {
-			down = { x: event.clientX, y: event.clientY };
+			pressRef.current = { button: event.button, moved: 0, asked: false, x: event.clientX, y: event.clientY };
+		};
+		// Comes with the button still down on a Mac or Linux. On Windows it's after
+		// onUp, which has already opened the menu.
+		const onAsked = () => {
+			if (pressRef.current) pressRef.current.asked = true;
 		};
 		// The ray from the camera through a point on the screen, in the scene.
 		const rayAt = (clientX: number, clientY: number): Ray => {
@@ -780,7 +883,7 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 			return { origin: [origin.x, origin.y, origin.z], direction: [direction.x, direction.y, direction.z] };
 		};
 		// The tissue under a point on the screen, or null.
-		const tissueAt = (clientX: number, clientY: number) => {
+		const tissueAt = (clientX: number, clientY: number): TissueSpot | null => {
 			const scenic = rayAt(clientX, clientY);
 			const ray = textureRay(scenic.origin, scenic.direction, size);
 			const plane = cutPlane(settings.cut, settings.cutPosition);
@@ -793,7 +896,11 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 			});
 			if (!hit) return null;
 			const slice = volume.layerSlice[hit.layer];
-			return slice === null ? null : { hit, slice, corner: { x: hit.x * slideWidth, y: hit.y * slideHeight, slice } as Hit };
+			if (slice === null) return null;
+			return {
+				corner: { x: hit.x * slideWidth, y: hit.y * slideHeight, slice },
+				point: [hit.x - 0.5, 0.5 - hit.y, layerZ(hit.layer, volume.depth, 1)],
+			};
 		};
 
 		// The box the pointer makes at this stage: the opposite corner on the
@@ -816,7 +923,9 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 		let frame = 0;
 		let lastMove: PointerEvent | null = null;
 		const onMove = (event: PointerEvent) => {
-			if ((marking?.stage !== "second" && marking?.stage !== "depth") || down) return;
+			const press = pressRef.current;
+			if (press) press.moved = Math.max(press.moved, Math.hypot(event.clientX - press.x, event.clientY - press.y));
+			if ((marking?.stage !== "second" && marking?.stage !== "depth") || press) return;
 			lastMove = event;
 			if (frame) return;
 			frame = requestAnimationFrame(() => {
@@ -827,9 +936,18 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 		};
 
 		const onUp = (event: PointerEvent) => {
-			const start = down;
-			down = null;
-			if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) > CLICK_SLOP_PX) return;
+			const press = pressRef.current;
+			pressRef.current = null;
+			const does = press && pressDoes(press);
+			if (does === "menu") {
+				setPointed(tissueAt(event.clientX, event.clientY));
+				// The controls hold back the browser's own event, and on a Mac or
+				// Linux it comes before anyone knows if this is a drag.
+				canvas.parentElement?.dispatchEvent(
+					new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: event.clientX, clientY: event.clientY }),
+				);
+			}
+			if (does !== "click") return;
 			// Naming one - clicks don't go anywhere until it's saved or not.
 			if (marking?.stage === "form") return;
 			// The second click fixes the box across the slice - two on the same
@@ -846,7 +964,6 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 			}
 			const at = tissueAt(event.clientX, event.clientY);
 			if (!at) return;
-			const { hit, slice } = at;
 			// The first click is a corner on the tissue, and says which slice.
 			if (marking?.stage === "first") {
 				setMarking({ stage: "second", first: at.corner, box: null });
@@ -854,21 +971,21 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 			}
 			// The host, with Shift: point everyone at it, rather than going there.
 			if (event.shiftKey && pointing) {
-				const spot: Vec3 = [hit.x - 0.5, 0.5 - hit.y, layerZ(hit.layer, volume.depth, 1)];
-				askToLook(null, spot).catch(() => {});
-				showPulse(spot, me?.colour ?? "#fff");
+				pointEveryone(at.point);
 				return;
 			}
-			openInTwoD(slice, hit.x * slideWidth, hit.y * slideHeight);
+			openInTwoD(at.corner.slice, at.corner.x, at.corner.y);
 		};
 		canvas.addEventListener("pointerdown", onDown);
 		canvas.addEventListener("pointerup", onUp);
 		canvas.addEventListener("pointermove", onMove);
+		canvas.addEventListener("contextmenu", onAsked);
 		return () => {
 			cancelAnimationFrame(frame);
 			canvas.removeEventListener("pointerdown", onDown);
 			canvas.removeEventListener("pointerup", onUp);
 			canvas.removeEventListener("pointermove", onMove);
+			canvas.removeEventListener("contextmenu", onAsked);
 		};
 	}, [
 		volume,
@@ -880,9 +997,7 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 		slideHeight,
 		openInTwoD,
 		pointing,
-		askToLook,
-		showPulse,
-		me?.colour,
+		pointEveryone,
 		marking,
 		setMarking,
 	]);
@@ -946,7 +1061,8 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 	}, [annotations, isOnTheMap, others, myBox, drawColour, volume, size, slideWidth, slideHeight]);
 
 	return (
-		<div className={`volume-view${locked ? " volume-view--locked" : ""}${placing ? " volume-view--marking" : ""}`} ref={hostRef}>
+		<div className={`volume-view${locked ? " volume-view--locked" : ""}${placing ? " volume-view--marking" : ""}`}>
+			<div className="volume-view-block" ref={hostRef} onContextMenu={onContextMenu} />
 			{!volume && !error && (
 				<div className="volume-view-status">
 					Loading slices {progress.done} of {progress.total}
@@ -963,21 +1079,24 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 				/>
 			)}
 			{people.map((person) => (
-				<button
+				<Name
 					key={person.connectionId}
-					type="button"
-					ref={(element) => {
+					person={person}
+					buttonRef={(element) => {
 						if (element) labelRefs.current.set(person.connectionId, element);
 						else labelRefs.current.delete(person.connectionId);
 					}}
-					className={`volume-view-label${person.faded ? " volume-view-label--faded" : ""}`}
-					style={{ background: person.colour }}
-					title={person.kind === "camera" ? `Go to where ${person.name} is looking` : `Open ${person.name}'s view in 2D`}
-					onClick={() => goTo(person)}
-				>
-					{person.name}
-				</button>
+					items={nameItems({
+						name: person.name,
+						slice: others.find((p) => p.connectionId === person.connectionId)?.viewport?.z,
+						current,
+						onShow: showSlice,
+						onAsk: me?.host ? () => askOne(person) : null,
+					})}
+					onGo={() => goTo(person)}
+				/>
 			))}
+			{popup}
 			{volume && (sharpening !== null || faceProgress) && (
 				<div className="volume-view-sharpening">
 					{[

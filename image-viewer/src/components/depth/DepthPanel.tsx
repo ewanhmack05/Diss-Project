@@ -1,9 +1,10 @@
 import { useState, type ChangeEvent } from "react";
 import { useSliceContext } from "../../context/SliceContext";
-import { useNavigationContext } from "../../context/NavigationContext";
 import { useRealtimeContext } from "../../context/RealtimeContext";
 import { PanelActions, usePanelLayout } from "../panel/PanelContext";
-import MoreMenu from "../panel/MoreMenu";
+import MoreMenu, { type MenuItem } from "../panel/MoreMenu";
+import { RightClickRow, useRightClickMenu } from "../panel/RightClickMenu";
+import { useCopyText } from "../panel/useCopyText";
 import Icon from "../../icons/Icon";
 import resetSvg from "../../icons/reset.svg?raw";
 import chevronLeftSvg from "../../icons/chevron-left.svg?raw";
@@ -13,6 +14,8 @@ import { gapsAround, sliceLabel } from "./slices";
 import { spacingText, type CutAxis } from "./volume";
 import MarkerSection from "./MarkerSection";
 import SliceRangeBar from "./SliceRangeBar";
+import { blockViewItems, gapItems, opacityItems, rangeItems, resetBlockItem, sliceItems, stretchItems, whereItems } from "./depthMenus";
+import { useBlock } from "./useBlock";
 import "./DepthPanel.css";
 
 const MARKS_WITH_GAPS = 60;
@@ -32,28 +35,14 @@ function numberFrom(event: ChangeEvent<HTMLInputElement>): number | null {
 // Moving through a volume's slices, flat or as a block. Only offered when
 // the slide has more than one slice (see Toolbar).
 function DepthPanel() {
-	const { slices, current, defaultSlice, showSlice, step, view, setView, settings, changeSettings, resetCamera } = useSliceContext();
+	const { slices, current, defaultSlice, showSlice, step, view, setView } = useSliceContext();
 	// Past this, a mark per slice with space between doesn't fit, so they close up.
 	const dense = slices.length > MARKS_WITH_GAPS;
-	const { following, mode, breakAway } = useNavigationContext();
-	// Under Follow the block's the host's - changing it yourself breaks away.
-	const yourOwnMove = () => {
-		if (following && mode === "follow") breakAway();
-	};
-	const cutYourself = (change: { cut?: CutAxis; cutPosition?: number }) => {
-		yourOwnMove();
-		changeSettings(change);
-	};
-	const resetView = () => {
-		yourOwnMove();
-		resetCamera();
-	};
-	// In Present the host moves everyone - the same lock as panning.
-	const locked = following && mode === "present";
+	const block = useBlock();
+	const { settings, count, locked, onChange: changeSettings, onCut: cutYourself, onResetView: resetView } = block;
 	// The host, with others in the session, can point everyone at a spot in 3D.
 	const { me, others } = useRealtimeContext();
 	const pointing = !!me?.host && others.length > 0;
-	const count = slices.length;
 	const gaps = gapsAround(slices, current);
 	const layout = usePanelLayout();
 	const compact = layout === "tall-compact";
@@ -61,6 +50,11 @@ function DepthPanel() {
 	const [blockOpen, setBlockOpen] = useState<boolean | null>(null);
 	const showBlock = blockOpen ?? !compact;
 	const threeD = view === "3d";
+
+	// Nothing's yours to change while someone presents.
+	const unlessLocked = (items: MenuItem[]) => (locked ? undefined : items);
+	const sliceMenu = useRightClickMenu(`Options for slice ${current + 1} of ${count}`, unlessLocked(sliceItems({ current, count, onShow: showSlice, copy: useCopyText() })));
+	const blockMenu = useRightClickMenu("Options for the block", unlessLocked([resetBlockItem(block)]));
 
 	const hint = locked
 		? null
@@ -75,12 +69,7 @@ function DepthPanel() {
 					label="More depth options"
 					items={[
 						{ label: `Back to slice ${defaultSlice + 1}`, disabled: locked || current === defaultSlice, onSelect: () => showSlice(defaultSlice) },
-						...(threeD
-							? [
-									{ label: "Reset view", disabled: locked, onSelect: resetView },
-									{ label: settings.guides ? "Hide outline and grid" : "Show outline and grid", disabled: locked, onSelect: () => changeSettings({ guides: !settings.guides }) },
-								]
-							: []),
+						...(threeD ? blockViewItems(block) : []),
 					]}
 				/>
 			</PanelActions>
@@ -96,7 +85,9 @@ function DepthPanel() {
 						</button>
 					</div>
 					<div className="depth-slice-row">
-						<span className="depth-slice-label pn-num">{sliceLabel(current, count)}</span>
+						<span className="depth-slice-label pn-num" onContextMenu={sliceMenu.onContextMenu}>
+							{sliceLabel(current, count)}
+						</span>
 						<button type="button" className="pn-ib" aria-label="Previous slice" title="Previous slice (Page Up)" disabled={locked || current === 0} onClick={() => step(-1)}>
 							<Icon svg={chevronLeftSvg} size={12} />
 						</button>
@@ -125,12 +116,13 @@ function DepthPanel() {
 							const value = numberFrom(event);
 							if (value !== null) showSlice(value);
 						}}
+						onContextMenu={sliceMenu.onContextMenu}
 						disabled={locked}
 						aria-label="Slice"
 						aria-valuetext={sliceLabel(current, count)}
 					/>
 					{/* One mark per slice, under the slider. A gap is a break in the row. */}
-					<div className={`depth-marks${dense ? " dense" : ""}`} aria-hidden="true">
+					<div className={`depth-marks${dense ? " dense" : ""}`} aria-hidden="true" onContextMenu={sliceMenu.onContextMenu}>
 						{slices.map((slice) => (
 							<span
 								key={slice.index}
@@ -146,11 +138,12 @@ function DepthPanel() {
 						</p>
 					)}
 					{hint && <p className="pn-meta depth-hint">{hint}</p>}
+					{sliceMenu.popup}
 				</section>
 
 				{threeD && (
 					<section className="pn-col pn-sec depth-block">
-						<h3 className="pn-sec-h">
+						<h3 className="pn-sec-h" onContextMenu={blockMenu.onContextMenu}>
 							<button type="button" className="pn-fold" aria-expanded={showBlock} onClick={() => setBlockOpen(!showBlock)}>
 								<Icon svg={showBlock ? chevronDownSvg : chevronRightSvg} size={10} />
 								Block
@@ -159,16 +152,17 @@ function DepthPanel() {
 								<Icon svg={resetSvg} size={16} />
 							</button>
 						</h3>
+						{blockMenu.popup}
 						{showBlock && (
 							// The presenter's block while they present - see NavigationContext. Turning it is still yours.
 							<fieldset className="depth-settings" disabled={locked}>
-								<div className="pn-sl stack">
+								<RightClickRow label="Options for slices drawn" items={unlessLocked(rangeItems(block, current))} className="pn-sl stack">
 									<span>Slices drawn</span>
 									<span className="pn-num depth-value">
 										{settings.firstSlice + 1}-{settings.lastSlice + 1}
 									</span>
 									<SliceRangeBar range={settings} count={count} onChange={(range) => changeSettings({ firstSlice: range.firstSlice, lastSlice: range.lastSlice })} />
-								</div>
+								</RightClickRow>
 
 								<div className="pn-sl stack">
 									<span>Cut</span>
@@ -183,7 +177,7 @@ function DepthPanel() {
 								</div>
 
 								{settings.cut !== "none" && (
-									<div className="pn-sl stack">
+									<RightClickRow label="Options for where the cut is" items={unlessLocked(whereItems(block))} className="pn-sl stack">
 										<label htmlFor="depth-cut-position">Where</label>
 										<span className="pn-num depth-value">{Math.round(settings.cutPosition * 100)}%</span>
 										<input
@@ -198,10 +192,10 @@ function DepthPanel() {
 												if (value !== null) cutYourself({ cutPosition: value });
 											}}
 										/>
-									</div>
+									</RightClickRow>
 								)}
 
-								<div className="pn-sl stack">
+								<RightClickRow label="Options for opacity" items={unlessLocked(opacityItems(block))} className="pn-sl stack">
 									<label htmlFor="depth-opacity">Opacity</label>
 									<span className="pn-num depth-value">{Math.round(settings.opacity * 100)}%</span>
 									<input
@@ -216,9 +210,9 @@ function DepthPanel() {
 											if (value !== null) changeSettings({ opacity: value });
 										}}
 									/>
-								</div>
+								</RightClickRow>
 
-								<div className="pn-sl stack">
+								<RightClickRow label="Options for depth" items={unlessLocked(stretchItems(block))} className="pn-sl stack">
 									<label htmlFor="depth-stretch">Depth</label>
 									<span className="pn-num depth-value">{settings.trueDepth ? "True" : `x${settings.stretch.toFixed(2).replace(/\.?0+$/, "")}`}</span>
 									<input
@@ -233,9 +227,9 @@ function DepthPanel() {
 											if (value !== null) changeSettings({ stretch: value, trueDepth: false });
 										}}
 									/>
-								</div>
+								</RightClickRow>
 
-								<div className="pn-sl stack">
+								<RightClickRow label="Options for the gap between slices" items={unlessLocked(gapItems(block))} className="pn-sl stack">
 									<label htmlFor="depth-spacing">Gap between slices</label>
 									<span className="pn-num depth-value">{spacingText(settings.spacing)}</span>
 									<input
@@ -250,7 +244,7 @@ function DepthPanel() {
 											if (value !== null) changeSettings({ spacing: value });
 										}}
 									/>
-								</div>
+								</RightClickRow>
 
 								<div className="depth-chips">
 									<button type="button" className="pn-chip" aria-pressed={settings.trueDepth} title="As thick as the sections are" onClick={() => changeSettings({ trueDepth: !settings.trueDepth })}>

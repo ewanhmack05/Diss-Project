@@ -38,15 +38,20 @@ interface VolumeSettings {
 	guides: boolean;
 }
 
-const DEFAULT_SETTINGS: Omit<VolumeSettings, "firstSlice" | "lastSlice"> = {
-	cut: "none",
-	cutPosition: 0.5,
-	opacity: 1,
-	stretch: 1,
-	trueDepth: false,
-	spacing: 0,
-	guides: true,
-};
+// The whole block, with no cut.
+function defaultSettings(count: number): VolumeSettings {
+	return {
+		cut: "none",
+		cutPosition: 0.5,
+		opacity: 1,
+		stretch: 1,
+		trueDepth: false,
+		spacing: 0,
+		firstSlice: 0,
+		lastSlice: Math.max(0, count - 1),
+		guides: true,
+	};
+}
 
 interface SliceContextValue {
 	// The open slide's slices - one for a flat slide.
@@ -106,10 +111,6 @@ interface Pulse {
 
 const SliceContext = createContext<SliceContextValue | null>(null);
 
-function allSlices(count: number): Pick<VolumeSettings, "firstSlice" | "lastSlice"> {
-	return { firstSlice: 0, lastSlice: Math.max(0, count - 1) };
-}
-
 // Which slice of a volume is showing, and whether it's shown flat or as a
 // block. Kept apart from the map so the Depth tab, the toolbar, the keyboard
 // and the 3D view can all move it, and so it can later go out live with the
@@ -121,7 +122,7 @@ function SliceContextProvider({ children }: { children: ReactNode }) {
 	const [current, setCurrent] = useState(0);
 	const [sectionMicrons, setSectionMicrons] = useState<number | null>(null);
 	const [view, setViewState] = useState<DepthView>("2d");
-	const [settings, setSettings] = useState<VolumeSettings>({ ...DEFAULT_SETTINGS, ...allSlices(1) });
+	const [settings, setSettings] = useState(() => defaultSettings(1));
 	const [cameraReset, setCameraReset] = useState(0);
 	const [lookAt, setLookAt] = useState<{ x: number; y: number; id: number } | null>(null);
 	// Read by step and showSlice, which shouldn't change identity with every
@@ -136,7 +137,7 @@ function SliceContextProvider({ children }: { children: ReactNode }) {
 		setSectionMicrons(thickness);
 		// A new slide starts flat, with the whole block and no cut.
 		setViewState("2d");
-		setSettings({ ...DEFAULT_SETTINGS, ...allSlices(next.length) });
+		setSettings(defaultSettings(next.length));
 		setLookAt(null);
 		setPulse(null);
 		setCameraGoal(null);
@@ -270,5 +271,5 @@ function useSliceContext(): SliceContextValue {
 	return context;
 }
 
-export { SliceContextProvider, useSliceContext };
+export { defaultSettings, SliceContextProvider, useSliceContext };
 export type { DepthView, VolumeSettings, Pulse, Marking };
