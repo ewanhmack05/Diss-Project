@@ -383,21 +383,25 @@ and the scale bar can still cover some of it.
 
 Open **Adjustments** for **Brightness**, **Contrast**, **Gamma**, **Red**,
 **Green** and **Blue**. This only changes how the slide looks to you, not the
-slide itself. **Reset** puts every slider back.
+slide itself. **Reset** puts every slider back. Right-click a slider to put back
+just that one, or the tone or colour ones together, or to copy its number.
 
 If you're signed in you can keep a set of sliders. Type a **Preset name** and
 press **Save**, then **Apply** it on any slide. Only you can see it there. Its menu
-has **Update from sliders** and **Delete preset**, which you can **Undo** while
-the message is up.
+has **Rename**, **Update from sliders** and **Delete preset**, which you can
+**Undo** while the message is up. Right-clicking a preset opens the same menu.
 
 In a session, **Share with this session** in the menu puts a copy under **This
 session**, for anyone in it to apply. Applying one only changes your own view.
 Changing or deleting your own later doesn't change the copy. Anyone who can edit
-can update or delete a shared one.
+can rename, update or delete a shared one.
 
 **Save to this image** in the menu puts a copy under **This image**, for
-everyone who opens that slide, in a session or not. Only you can update or
-delete it.
+everyone who opens that slide, in a session or not. Only you can rename, update
+or delete it.
+
+**Save to your presets** in the menu of one under **This session** or **This
+image** keeps a copy of your own, to use on any slide.
 
 ## 13. Working with others
 

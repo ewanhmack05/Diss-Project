@@ -218,7 +218,8 @@ decides where everything is read from and saved to.
   viewer doesn't connect to it.
 - **Your presets are yours.** They're kept against you, not a collection, so
   they're there on every slide. Sharing one puts a copy in the session, and
-  saving one to the image puts a copy there for everyone who opens it.
+  saving one to the image puts a copy there for everyone who opens it. Either
+  can be copied back to your own.
 - **Role.** `canEdit` is false for viewers and in ended sessions. The stores
   check it before saving, so a viewer gets a "read only" toast rather than a 403.
 - **Being taken out or the session ending** - someone in the room tells
@@ -733,7 +734,7 @@ happen in the viewer.
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Navigation**        | Zoom, rotation, and arrows that pan exactly one screen (`screenStep`), less the toolbar and docked panels (`visibleSize`). Quick presses count from where the last was going. It gets the map from `SlideMapContext`. Rotation is a dial and buttons, plus OpenLayers' own Alt+Shift+drag and pinch. Map and panel stay in sync both ways, compared with a small tolerance so they don't fight over rounding.                                    |
 | **Ruler**             | A two-point line `Draw`. Distance in µm using the slide's microns per pixel, or pixels without. One line on the map at a time; the panel keeps the last 10 on this slide under Recent, and any of them can be put back on the map. Right-click one to zoom to it, copy it or convert it to an annotation. Closing the panel takes the line off; moving slide clears the list. |
-| **Image adjustments** | Brightness, contrast, gamma and red/green/blue gain. Sliders update WebGL style variables on the tile layer - no shader rebuild, so dragging is smooth. Settings can be saved as named presets, yours on every slide, and an editor can share a copy with the session (`AdjustmentsContext`). Everyone else hears through a `collection` op and loads the list again. |
+| **Image adjustments** | Brightness, contrast, gamma and red/green/blue gain. Sliders update WebGL style variables on the tile layer - no shader rebuild, so dragging is smooth. Settings can be saved as named presets, yours on every slide, and an editor can share a copy with the session (`AdjustmentsContext`). Right-click a slider to put back just that one or its group, or a preset to copy, rename, update or delete it. Everyone else hears through a `collection` op and loads the list again. |
 | **Fullscreen**        | The browser's Fullscreen API.                                                                                                                                                                                               |
 | **RealTime**          | Session and Users tabs - see [section 12](#12-working-together).                                                                                                                                                            |
 | **Collections**       | Yours, your sessions and other people's shared ones, GeoJSON export and import - see [section 5](#the-collections-panel).                                                                                                   |
@@ -1138,6 +1139,8 @@ same list of `MenuItem`s, so neither can fall behind the other.
 | The gallery's Filter button, with filters on | Clear filters, Clear search and filters |
 | A chip in the gallery's Filter sheet | Only this one, Everything but this one, Clear this section |
 | Ruler measurement, or the distance showing | Zoom to it (in 2D, on the slice it was measured on), Copy distance, Convert to annotation, Remove. View only has no Convert, and it's greyed out once a session's ended or with no collection open |
+| An Adjustments slider | Reset to 0.00 or 1.00, Reset tone sliders or Reset colour sliders, Copy value |
+| An adjustment preset | Share with this session (one of yours, for editors), Save to your presets (one that's shared or on the image), Save to this image, Rename, Update from sliders, Delete preset. The last three are for editors on a shared one, and only for whoever saved it on an image's. A guest has none |
 | A chip on the On the map tab | Only this one, Show all, Open group |
 | The magnification slider | Go to x5, x10, x20 and x40, up to what the slide was scanned at, or Go to full detail when it doesn't say |
 | The rotation dial or slider | Turn to 90°, 180° or 270° |
@@ -1164,7 +1167,8 @@ stays on the spot that was clicked, however the block's drawn after that.
 
 - `panel/menuItems.ts` - the item type and the group items. An item can do
   something (`onSelect`), open more choices in the menu's place (`items`) or
-  ask for some text first (`ask`), like a new group's name or a slice number.
+  ask for some text first (`ask`), like a new name for a group or preset, or a
+  slice number.
 - `panel/Menu.tsx` - the open menu, for both. Arrow keys, Home and End move
   through it, right and left go in and back, and Escape gives the focus back.
   Its keys are caught before the map's, so Escape doesn't also clear what's
@@ -1175,6 +1179,7 @@ stays on the spot that was clicked, however the block's drawn after that.
   `viewed-areas/viewedAreasMenus.ts` the overview's and its note's,
   `depth/depthMenus.ts` the Depth tab's and the 3D view's,
   `ruler/rulerMenus.ts` a measurement's,
+  `adjustments/adjustmentMenus.ts` the sliders' and presets',
   `presence/personMenu.ts` a person's, and `saved/filterMenus.ts` the
   filter chip's and Filter button's, which any `FilterSheet` can use.
 - `panel/RightClickMenu.tsx` - `RightClickRow` for a row, or

@@ -5,11 +5,14 @@ import { useCollectionContext } from "../../context/CollectionContext";
 import type { ImageAdjustmentPreset } from "../../interfaces/ImageAdjustment";
 import { usePanelLayout } from "../panel/PanelContext";
 import MoreMenu, { type MenuItem } from "../panel/MoreMenu";
+import { RightClickRow } from "../panel/RightClickMenu";
+import { useCopyText } from "../panel/useCopyText";
 import Icon from "../../icons/Icon";
 import resetSvg from "../../icons/reset.svg?raw";
 import chevronDownSvg from "../../icons/chevron-down.svg?raw";
 import chevronRightSvg from "../../icons/chevron-right.svg?raw";
-import { alreadyShared, isDefaultAdjustments, type ImageAdjustmentValues } from "./adjustments";
+import { imagePresetItems, ownPresetItems, sessionPresetItems, sliderItems, type PresetMenu } from "./adjustmentMenus";
+import { isDefaultAdjustments, type ImageAdjustmentValues } from "./adjustments";
 import "./AdjustmentsPanel.css";
 
 interface SliderField {
@@ -34,8 +37,9 @@ const COLOUR: SliderField[] = [
 ];
 
 function AdjustmentsPanel() {
-	const { values, setValues, resetValues, presets, sessionPresets, imagePresets, status, savePreset, applyPreset, updatePreset, deletePreset, sharePreset, savePresetToImage, reload } =
-		useAdjustmentsContext();
+	const adjustments = useAdjustmentsContext();
+	const { values, setValues, resetValues, presets, sessionPresets, imagePresets, status, savePreset, applyPreset, reload } = adjustments;
+	const copy = useCopyText();
 	const { user } = useAuthContext();
 	const { session, canEdit } = useCollectionContext();
 	const layout = usePanelLayout();
@@ -63,8 +67,13 @@ function AdjustmentsPanel() {
 		setPresetName("");
 	};
 
-	const slider = ({ key, label, min, max, dot }: SliderField) => (
-		<div key={key} className="pn-sl">
+	const slider = ({ key, label, min, max, dot }: SliderField, group: "tone" | "colour", sliders: SliderField[]) => (
+		<RightClickRow
+			key={key}
+			label={`Options for ${key}`}
+			items={sliderItems({ slider: key, group, sliders: sliders.map((s) => s.key), values, onChange: setValues, copy })}
+			className="pn-sl"
+		>
 			<label htmlFor={`adjustments-${key}`} className="adjustments-label">
 				{dot && <span className="adjustments-dot" style={{ background: dot }} />}
 				{label}
@@ -73,40 +82,27 @@ function AdjustmentsPanel() {
 			<output htmlFor={`adjustments-${key}`} className="pn-num adjustments-value">
 				{values[key].toFixed(2)}
 			</output>
-		</div>
+		</RightClickRow>
 	);
 
 	const presetCount = status === "ready" && !user.guest ? <span className="pn-count">{presets.length + sessionPresets.length + imagePresets.length}</span> : null;
 
-	const changes = (preset: ImageAdjustmentPreset): MenuItem[] => [
-		{ label: "Update from sliders", onSelect: () => updatePreset(preset) },
-		{ label: "Delete preset", danger: true, onSelect: () => deletePreset(preset) },
-	];
-	const share = (preset: ImageAdjustmentPreset): MenuItem[] => {
-		if (!session || !canEdit) return [];
-		return [
-			alreadyShared(preset, sessionPresets)
-				? { label: "Shared with this session", disabled: true }
-				: { label: "Share with this session", onSelect: () => sharePreset(preset) },
-		];
-	};
-	const toImage = (preset: ImageAdjustmentPreset): MenuItem =>
-		alreadyShared(preset, imagePresets)
-			? { label: "Saved to this image", disabled: true }
-			: { label: "Save to this image", onSelect: () => savePresetToImage(preset) };
-	const list = (shown: ImageAdjustmentPreset[], items: (preset: ImageAdjustmentPreset) => MenuItem[]) => (
+	const presetMenu: PresetMenu = { ...adjustments, userId: user.id, guest: !!user.guest, inSession: !!session, canEdit };
+	const list = (shown: ImageAdjustmentPreset[], items: (preset: ImageAdjustmentPreset, menu: PresetMenu) => MenuItem[]) => (
 		<ul className="adjustments-list">
 			{shown.map((preset) => {
-				const menu = items(preset);
+				const menu = items(preset, presetMenu);
 				return (
-					<li key={preset.imageAdjustmentId} className="pn-row">
-						<span className="adjustments-preset-name" title={preset.adjustmentName}>
-							{preset.adjustmentName}
-						</span>
-						<button type="button" className="pn-btn adjustments-apply" aria-label={`Apply ${preset.adjustmentName}`} onClick={() => applyPreset(preset)}>
-							Apply
-						</button>
-						{menu.length > 0 && <MoreMenu label={`More options for ${preset.adjustmentName}`} items={menu} />}
+					<li key={preset.imageAdjustmentId}>
+						<RightClickRow label={`Options for ${preset.adjustmentName}`} items={menu} className="pn-row">
+							<span className="adjustments-preset-name" title={preset.adjustmentName}>
+								{preset.adjustmentName}
+							</span>
+							<button type="button" className="pn-btn adjustments-apply" aria-label={`Apply ${preset.adjustmentName}`} onClick={() => applyPreset(preset)}>
+								Apply
+							</button>
+							{menu.length > 0 && <MoreMenu label={`More options for ${preset.adjustmentName}`} items={menu} />}
+						</RightClickRow>
 					</li>
 				);
 			})}
@@ -143,11 +139,11 @@ function AdjustmentsPanel() {
 					<div className="adjustments-groups">
 						<div className="adjustments-group">
 							<p className="adjustments-group-h">Tone</p>
-							{TONE.map(slider)}
+							{TONE.map((field) => slider(field, "tone", TONE))}
 						</div>
 						<div className="adjustments-group">
 							<p className="adjustments-group-h">Colour</p>
-							{COLOUR.map(slider)}
+							{COLOUR.map((field) => slider(field, "colour", COLOUR))}
 						</div>
 					</div>
 				</section>
@@ -164,13 +160,13 @@ function AdjustmentsPanel() {
 							{sessionPresets.length > 0 && (
 								<>
 									<p className="adjustments-group-h adjustments-list-h">This session</p>
-									{list(sessionPresets, (preset) => [...(user.guest ? [] : [toImage(preset)]), ...(canEdit ? changes(preset) : [])])}
+									{list(sessionPresets, sessionPresetItems)}
 								</>
 							)}
 							{imagePresets.length > 0 && (
 								<>
 									<p className="adjustments-group-h adjustments-list-h">This image</p>
-									{list(imagePresets, (preset) => (preset.userId === user.id && !user.guest ? changes(preset) : []))}
+									{list(imagePresets, imagePresetItems)}
 								</>
 							)}
 							{sessionPresets.length + imagePresets.length > 0 && <p className="adjustments-group-h adjustments-list-h">Yours</p>}
@@ -184,7 +180,7 @@ function AdjustmentsPanel() {
 							) : presets.length === 0 ? (
 								<p className="pn-empty">No presets yet</p>
 							) : (
-								list(presets, (preset) => [...share(preset), toImage(preset), ...changes(preset)])
+								list(presets, ownPresetItems)
 							)}
 						</div>
 					)}
