@@ -1,5 +1,9 @@
 import { useRef } from "react";
 import type { CollectionRole } from "../../context/CollectionContext";
+import { useRightClickMenu } from "../panel/RightClickMenu";
+import type { MenuItem } from "../panel/menuItems";
+import { useCopyText } from "../panel/useCopyText";
+import { inviteItems, inviteSettingsItems } from "./realtimeMenus";
 import { HOURS, useCopy, type SessionInviteState } from "./useSessionInvite";
 import { formatLongDate } from "../saved/savedDates";
 import { sessionSize } from "./sessionSize";
@@ -14,6 +18,11 @@ function linkFor(code: string): string {
 	return `${window.location.origin}${window.location.pathname}?invite=${encodeURIComponent(code)}`;
 }
 
+// The link's menu, but not on what's beside it to press or pick from.
+function useLinkMenu(items: MenuItem[]) {
+	return useRightClickMenu("Options for the invite link", (target) => (target.closest("button, label") ? [] : items));
+}
+
 // The link and code to copy, and making one. Compact, the code, the line
 // about it and remaking it are in the header menu instead.
 function InviteLink({ inv, compact, onChange }: { inv: SessionInviteState; compact: boolean; onChange: () => void }) {
@@ -21,18 +30,21 @@ function InviteLink({ inv, compact, onChange }: { inv: SessionInviteState; compa
 	const copy = useCopy();
 	const inputRef = useRef<HTMLInputElement>(null);
 	const codeRef = useRef<HTMLInputElement>(null);
+	const { onContextMenu, popup } = useLinkMenu(inviteItems(inv));
 
 	return (
 		<section className="pn-sec">
 			<h3 className="pn-sec-h">Invite</h3>
+			{popup}
 			{invite ? (
-				<div className="rt-stack">
+				<div className="rt-stack" onContextMenu={onContextMenu}>
 					<div className="rt-line">
 						<input
 							ref={inputRef}
 							className="pn-field rt-grow"
 							type="text"
 							readOnly
+							data-own-menu
 							aria-label="Invite link"
 							value={linkFor(invite.code)}
 							onFocus={(e) => e.target.select()}
@@ -53,6 +65,7 @@ function InviteLink({ inv, compact, onChange }: { inv: SessionInviteState; compa
 									ref={codeRef}
 									type="text"
 									readOnly
+									data-own-menu
 									aria-label="Invite code"
 									className="pn-field rt-grow rt-code"
 									value={invite.code}
@@ -92,11 +105,14 @@ function InviteLink({ inv, compact, onChange }: { inv: SessionInviteState; compa
 // link straight away. Stopping it is in the header menu.
 function InviteSettings({ inv }: { inv: SessionInviteState }) {
 	const { session, invite, role, hours, busy, change } = inv;
+	const copyText = useCopyText();
+	const { onContextMenu, popup } = useLinkMenu(invite ? inviteSettingsItems(inv, linkFor(invite.code), invite.code, copyText) : []);
 
 	return (
 		<section className="pn-sec">
 			<h3 className="pn-sec-h">Invite link</h3>
-			<div className="rt-stack">
+			{popup}
+			<div className="rt-stack" onContextMenu={onContextMenu}>
 				<span className="pn-meta">People who join can</span>
 				<div className="pn-seg" role="group" aria-label="People who join can">
 					{(["editor", "viewer"] as const).map((option) => (

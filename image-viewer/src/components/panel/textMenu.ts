@@ -1,9 +1,10 @@
 import type { MenuItem } from "./menuItems";
 
 // Boxes you type in. Sliders, tick boxes, colours and dropdowns are inputs
-// too, but there's no text in them to cut or paste.
+// too, but there's no text in them to cut or paste. Nor in one with
+// data-own-menu, which only shows something to copy.
 const NOT_TYPED = ["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"];
-const TYPING_BOX = `input${NOT_TYPED.map((type) => `:not([type=${type}])`).join("")}, textarea`;
+const TYPING_BOX = `input${NOT_TYPED.map((type) => `:not([type=${type}])`).join("")}:not([data-own-menu]), textarea`;
 
 interface TextMenu {
 	// Some of its text is highlighted.

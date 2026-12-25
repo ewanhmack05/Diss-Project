@@ -142,7 +142,13 @@ function CellCounterDuring() {
 						) : (
 							<ul className="cc-list">
 								{sharedContributors.map((contributor) => (
-									<Person key={contributor.connectionId} userId={contributor.userId} name={contributor.displayName} className="cc-list-row">
+									<Person
+										key={contributor.connectionId}
+										userId={contributor.userId}
+										connectionId={contributor.connectionId}
+										name={contributor.displayName}
+										className="cc-list-row"
+									>
 										<span className="cc-dot" style={{ background: contributor.colour }} />
 										<span className="cc-list-name">
 											{contributor.displayName}

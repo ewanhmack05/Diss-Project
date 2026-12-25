@@ -5,13 +5,11 @@ import "./EditingWith.css";
 interface EditingWithProps {
 	// Connection ids with the doc open, from useSharedFields.
 	editors: string[];
-	// Right-click menus on their names.
-	menus?: boolean;
 }
 
 // Everyone else who has the same edit form open. Renders nothing when it's
 // just you.
-function EditingWith({ editors, menus = false }: EditingWithProps) {
+function EditingWith({ editors }: EditingWithProps) {
 	const { others } = useRealtimeContext();
 	const coEditors = others.filter((participant) => editors.includes(participant.connectionId));
 	if (coEditors.length === 0) return null;
@@ -21,7 +19,8 @@ function EditingWith({ editors, menus = false }: EditingWithProps) {
 			{coEditors.map((participant) => (
 				<Person
 					key={participant.connectionId}
-					userId={menus ? participant.userId : undefined}
+					userId={participant.userId}
+					connectionId={participant.connectionId}
 					name={participant.displayName}
 					className="editing-with-person"
 				>

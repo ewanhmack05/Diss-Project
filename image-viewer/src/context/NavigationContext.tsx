@@ -39,9 +39,12 @@ interface NavigationContextValue {
 	// You moved the map yourself. Only does anything in Follow.
 	breakAway: () => void;
 	followAgain: () => void;
-	// Where the host asked you to look, once you said yes. The map goes there
-	// once for each new one (see MapNode).
+	// Where the host asked you to look, once you said yes, or someone you went
+	// to. The map goes there once for each new one (see MapNode).
 	lookAt: { viewport: Viewport; id: number } | null;
+	// Takes you to where someone's looking: their slice, and into 3D to their
+	// camera if they're in it, or back to 2D if they aren't.
+	goTo: (viewport: Viewport) => void;
 }
 
 const NavigationContext = createContext<NavigationContextValue | null>(null);
@@ -262,12 +265,28 @@ function NavigationContextProvider({ children }: { children: ReactNode }) {
 	const followingRef = useRef(following);
 	// Read by the request handler, which isn't set up again for these.
 	const volumeRef = useRef(volume);
+	const viewRef = useRef(view);
 	const othersRef = useRef(others);
 	useEffect(() => {
 		followingRef.current = following;
 		volumeRef.current = volume;
+		viewRef.current = view;
 		othersRef.current = others;
 	});
+	const goTo = useCallback(
+		(viewport: Viewport) => {
+			const inBlock = lookIn3d(viewport, volumeRef.current);
+			if (inBlock) {
+				setView("3d");
+				if (inBlock.slice !== null) showSlice(inBlock.slice);
+				goToCamera(inBlock.camera);
+				return;
+			}
+			if (viewRef.current === "3d") setView("2d");
+			setLookAt((current) => ({ viewport, id: (current?.id ?? 0) + 1 }));
+		},
+		[setView, showSlice, goToCamera],
+	);
 	useEffect(
 		() =>
 			onRequest((request) => {
@@ -278,14 +297,10 @@ function NavigationContextProvider({ children }: { children: ReactNode }) {
 					const colour = othersRef.current.find((p) => p.connectionId === request.fromConnectionId)?.colour ?? "#fff";
 					if (inBlock) showPulse(inBlock.point, colour);
 					if (followingRef.current) return;
-					const go = inBlock
-						? () => {
-								setView("3d");
-								if (inBlock.slice !== null) showSlice(inBlock.slice);
-								goToCamera(inBlock.camera);
-								showPulse(inBlock.point, colour);
-							}
-						: () => setLookAt((current) => ({ viewport: request.data, id: (current?.id ?? 0) + 1 }));
+					const go = () => {
+						goTo(request.data);
+						if (inBlock) showPulse(inBlock.point, colour);
+					};
 					addToast(`${request.fromName} wants you to look at something${inBlock ? " in 3D" : ""}`, "info", {
 						actions: [{ label: "Go", primary: true, onClick: go }, { label: "Not now" }],
 					});
@@ -298,7 +313,7 @@ function NavigationContextProvider({ children }: { children: ReactNode }) {
 					});
 				}
 			}),
-		[onRequest, addToast, openTool, showPulse, setView, showSlice, goToCamera],
+		[onRequest, addToast, openTool, showPulse, goTo],
 	);
 
 	const breakAway = useCallback(() => {
@@ -308,7 +323,7 @@ function NavigationContextProvider({ children }: { children: ReactNode }) {
 	const followAgain = useCallback(() => setBrokeAway(false), []);
 
 	return (
-		<NavigationContext.Provider value={{ mode, leader, following, viewportsHidden: viewportsHidden(mode, !!me?.host, following), presenting, hostScreen, breakAway, followAgain, lookAt }}>
+		<NavigationContext.Provider value={{ mode, leader, following, viewportsHidden: viewportsHidden(mode, !!me?.host, following), presenting, hostScreen, breakAway, followAgain, lookAt, goTo }}>
 			{children}
 		</NavigationContext.Provider>
 	);

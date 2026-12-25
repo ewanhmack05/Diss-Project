@@ -35,6 +35,7 @@ function ComparisonWaiting() {
 								key={counter.connectionId}
 								// A comparison only knows people by connection.
 								userId={others.find((p) => p.connectionId === counter.connectionId)?.userId}
+								connectionId={counter.connectionId}
 								name={counter.displayName}
 								className="cc-list-row"
 							>

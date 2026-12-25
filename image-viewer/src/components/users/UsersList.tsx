@@ -6,6 +6,7 @@ import { useEmitEvent } from "../../context/EventContext";
 import { useMessagingContext } from "../../context/MessagingContext";
 import { newId } from "../../newId";
 import { useSentThings } from "../messages/useSentThings";
+import Person from "../presence/Person";
 import { describeUser, whyCantInvite, type ListedUser } from "./presence";
 import Icon from "../../icons/Icon";
 import arrowRightSvg from "../../icons/arrow-right.svg?raw";
@@ -65,7 +66,14 @@ function UsersList() {
 		const theirSlide = person.online?.slideId;
 		const elsewhere = !!theirSlide && theirSlide !== source.slideId;
 		return (
-			<li key={person.userId} className="pn-row us-person" title={person.userId}>
+			<Person
+				key={person.userId}
+				place="users"
+				userId={joined ? person.userId : undefined}
+				name={person.displayName || person.userId}
+				className="pn-row us-person"
+				title={person.userId}
+			>
 				<span className={`us-dot${person.online ? " here" : ""}`} role="img" aria-label={person.online ? "Online" : "Offline"} />
 				<span className="us-about">
 					<span className={`us-name${person.online ? "" : " away"}`}>{person.displayName || person.userId}</span>
@@ -105,7 +113,7 @@ function UsersList() {
 						{sending === person.userId ? "Sending…" : joined ? "Joined" : wasAsked ? "Ask again" : "Invite"}
 					</button>
 				)}
-			</li>
+			</Person>
 		);
 	};
 

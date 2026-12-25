@@ -430,7 +430,8 @@ The host has a link and a code under **Invite**, each with **Copy**. Press
 **Make a link** if there isn't one. In **Settings** you choose whether people
 who join can **Edit** or **View only**, and whether the link lasts 1 hour, 24
 hours or 7 days. **Make a new link** stops the old one working, and **Stop
-this link** in the panel's menu stops it without making another.
+this link** in the panel's menu stops it without making another. Right-click the
+link to change who it lets in or when it expires without going to **Settings**.
 
 To ask someone directly, find them under **Users** and press **Invite**. It
 goes to them as a message.
@@ -450,8 +451,9 @@ view, even from an edit link. Nobody already editing is moved down.
 **People**, under **Active**, has everyone in the session, whoever's here first.
 The host can change what someone can do from the menu by their name: **Let them
 edit**, past the limit if they like, **Change to view only**, or **Take out of
-the session**. Guests can't be made editors. **Ask to edit** asks them to make an
-account.
+the session**, which asks again first. Right-clicking someone opens the same menu,
+and their name over the slide has it too, so it works with the panel shut. Guests
+can't be made editors. **Ask to edit** asks them to make an account.
 
 ### Seeing what people have viewed
 
@@ -476,10 +478,13 @@ they're on another slice.
 
 - Click a name to turn their box off or on.
 - Point at a name to pick their box out.
+- Right-click a name for **Only show theirs**, **Go to where they're looking**, in
+  3D too, and **Message**.
 
 Once a session has more people than its editor limit, boxes start off, and
 only the people who can edit have their names showing. The rest are under
-"+N more", which has a search, **Show all** and **Hide all**.
+"+N more", which has a search, **Show all** and **Hide all**. Right-click it for
+those two without opening it.
 
 ### Leading the view
 
@@ -491,11 +496,13 @@ The host picks one under **Navigation**:
 - **Present** - people see the host's view and can't move. Panels the host
   opens open for them too, and the host's adjustments are used until it ends.
 
-Viewport boxes are hidden while following or presenting.
+Viewport boxes are hidden while following or presenting. Right-click **Everyone is
+following you** or **You're presenting** to switch or stop without the panel.
 
 The host can also ask rather than take over. **Look here** asks people to look
 where the host is, and **Open a tab…** asks them to open a panel. Each person
-gets **Go** or **Open**, and **Not now**. In 3D, the host can Shift-click the
+gets **Go** or **Open**, and **Not now**. To ask one person, right-click them and pick
+**Ask them to…**. In 3D, the host can Shift-click the
 block to point everyone at a spot.
 
 ### Leaving and ending
@@ -537,8 +544,8 @@ you agree.
    To keep the results, right-click the table first and pick **Copy table**,
    then paste it into a spreadsheet.
 
-In either one, right-click someone's name to message them, or to hide or show
-where they're looking.
+In either one, right-click someone's name to message them, go to where they're
+looking, or hide or show their box.
 
 ## 15. Messages and sending
 

@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigationContext } from "../../context/NavigationContext";
 import { pointerProps, useViewportsContext } from "../../context/ViewportsContext";
+import { useRightClickMenu } from "../panel/RightClickMenu";
 import { viewportShown, type Participant } from "../realtime/realtime";
+import { everyoneItems } from "../realtime/realtimeMenus";
 import { HIDDEN_TITLE, matchesName, peopleByName } from "./chips";
+import Person from "./Person";
 
 interface MorePeopleProps {
 	// Everyone else in the session, not just the ones without a chip - the
@@ -26,7 +29,9 @@ function MorePeople({ others, hiddenCount, large }: MorePeopleProps) {
 	useEffect(() => {
 		if (!open) return;
 		const onDown = (e: PointerEvent) => {
-			if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+			const target = e.target as Element;
+			// The menu of someone in the list is on the page rather than in it.
+			if (!rootRef.current?.contains(target) && !target.closest(".pn-menu")) setOpen(false);
 		};
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === "Escape") setOpen(false);
@@ -46,6 +51,15 @@ function MorePeople({ others, hiddenCount, large }: MorePeopleProps) {
 	const people = peopleByName(others);
 	const found = people.filter((p) => matchesName(p, search));
 	const onCount = people.filter((p) => viewportShown(p.userId, shown, large)).length;
+	const { onContextMenu, popup } = useRightClickMenu(
+		"Everyone's boxes",
+		everyoneItems(viewportsHidden, (on) =>
+			setManyShown(
+				people.map((p) => p.userId),
+				on,
+			),
+		),
+	);
 
 	return (
 		<div className="presence-more" ref={rootRef}>
@@ -55,9 +69,11 @@ function MorePeople({ others, hiddenCount, large }: MorePeopleProps) {
 				aria-expanded={open}
 				aria-haspopup="dialog"
 				onClick={() => setOpen((current) => !current)}
+				onContextMenu={onContextMenu}
 			>
 				+{hiddenCount.toLocaleString()} more
 			</button>
+			{popup}
 			{open && (
 				<div className="presence-more-panel" role="dialog" aria-label="Everyone in this session">
 					<div className="presence-more-head">
@@ -110,7 +126,7 @@ function MorePeople({ others, hiddenCount, large }: MorePeopleProps) {
 							{found.map((person) => {
 								const on = !viewportsHidden && viewportShown(person.userId, shown, large);
 								return (
-									<li key={person.userId}>
+									<Person key={person.userId} place="chip" userId={person.userId} name={person.displayName}>
 										<button
 											type="button"
 											className={`presence-more-row${on ? "" : " presence-more-row--off"}${pointedAt === person.userId ? " presence-more-row--pointed" : ""}`}
@@ -124,7 +140,7 @@ function MorePeople({ others, hiddenCount, large }: MorePeopleProps) {
 											<span className="presence-more-name">{person.displayName}</span>
 											<span className="presence-more-role">{person.host ? "host" : person.canEdit ? "editing" : "view only"}</span>
 										</button>
-									</li>
+									</Person>
 								);
 							})}
 						</ul>

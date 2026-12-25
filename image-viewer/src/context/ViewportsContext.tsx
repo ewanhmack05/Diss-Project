@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type FocusEvent, type ReactNode } from "react";
 import { pickedBoxes } from "../components/realtime/realtime";
 import { useAuthContext } from "./AuthContext";
 
@@ -62,12 +62,13 @@ function useViewportsContext(): ViewportsContextValue {
 	return context;
 }
 
-// Hover and keyboard focus on a name both point at that person.
+// Hover and keyboard focus on a name both point at that person. Not focus from
+// the mouse, or closing a name's menu would leave them pointed at.
 function pointerProps(userId: string, pointAt: (userId: string | null) => void) {
 	return {
 		onMouseEnter: () => pointAt(userId),
 		onMouseLeave: () => pointAt(null),
-		onFocus: () => pointAt(userId),
+		onFocus: (event: FocusEvent) => event.target.matches(":focus-visible") && pointAt(userId),
 		onBlur: () => pointAt(null),
 	};
 }

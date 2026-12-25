@@ -979,7 +979,8 @@ The other tabs:
 - **Active** (in a session) - for the host, Ask people to…; everyone
   in the session once, whoever's here first (`sessionPeople` in
   [activeUsers.ts](../../image-viewer/src/components/realtime/activeUsers.ts)),
-  with the host's role changes and remove in each one's menu; and any guests.
+  with a menu for going to where they're looking, messaging them and the
+  host's role changes and remove; and any guests.
 - **Settings** (the host, while the session's live) - who the link lets in
   as, when it runs out, stopping it, and what was fixed when the session
   started (editors through the link, and when two people change the same
@@ -1012,6 +1013,10 @@ the 3D view. Break away from Follow and they come back.
 The host can also **ask** everyone, or one person, to look where they are or
 open a panel. It comes up as a toast with Go / Not now.
 
+**Going to someone** from their menu is `goTo`, the same as Go on that toast:
+their view and slice in 2D, or into 3D to their camera if they're in it. Someone
+in two tabs has a name over the slide for each, and each goes to its own.
+
 On a **volume** the viewport carries the slice (`z`), so all of this works in
 depth too:
 
@@ -1024,7 +1029,8 @@ depth too:
   box as before.
 - The Active list says which slice each person's on. Not your own row, and
   not the Users tab, which only has app-wide presence.
-- Go on a "look here" takes you to the host's slice too.
+- Go on a "look here" takes you to the host's slice too, and back to 2D if
+  they asked from there.
 - Everyone's screen says whether they're in 2D or 3D and how their block's
   drawn (`Screen.depth`). Someone in 3D has a **3D** tag on their chip and
   "in 3D" in the Active list.
@@ -1129,7 +1135,16 @@ same list of `MenuItem`s, so neither can fall behind the other.
 | The running count | Copy count, and Discard this count when you're counting on your own, which asks first if anything's been counted |
 | A click in a count's History | Go to this dot, Copy position |
 | A comparison's agreement or table | Copy table, tab separated for a spreadsheet, Copy agreement |
-| Someone else's name in Cell Count | Message, Hide or Show where they're looking while they're here |
+| Someone else's name in Cell Count, or beside an edit form you both have open | Hide or Show where they're looking, Only show theirs or Show everyone's, Go to where they're looking, Message. Only Message once they've gone |
+| Someone else on the Active tab | The same, and for the host Ask them to… (Look here, or open a tab), Let them edit or Change to view only, and Take out of the session, which asks again in the menu. A guest has no Message or role |
+| Someone else's name over the slide, or in the list +N more opens | The same without Hide or Show, which a click does. For a guest the host also has Ask to edit |
+| +N more | Show all, Hide all |
+| Everyone is following you, or You're presenting | Let everyone move freely, Switch to Present or Switch to Follow me |
+| Someone on the Users tab who's in the session you host | Let them edit or Change to view only, Take out of the session |
+| Someone in an ended session, or one nobody's in | Message |
+| The invite link, its code or the line under them | Make it view only or Let people edit, Change when it expires, Stop this link |
+| The invite link's settings | Copy invite link, Copy invite code, Make a new link, Stop this link |
+| The line about a count going on | Open Cell Count (editors), Copy the number of cells (a shared count) |
 | A collection, a slide tag in the tag list | What its more button has |
 | Gallery slide, card, filmstrip or the open one's details | Add tag, Take off a tag, Select (floating only), Copy link, Copy name, Source and licence (where there's someone to credit). While selecting, Open and Select all showing instead of Select. Tagging works docked too |
 | One of several picked slides | Add tag and Take a tag off for all of them, Select all showing, Unselect all, Open |
@@ -1159,7 +1174,8 @@ same list of `MenuItem`s, so neither can fall behind the other.
 | Someone's name in 3D | Go to the slice they're on, Ask them to look here (host) |
 
 The ones that move the slide are greyed out while a host presents to you. The
-Depth tab and the 3D view have no menus then.
+Depth tab and the 3D view have no menus then. Boxes and going to someone are
+greyed out in Follow and Present, for the host too.
 
 A right-drag moves the block in 3D, so its menu opens when the button's let go,
 and only if the pointer moved 5 px or less (`pressDoes` in `depthMenus.ts`). It
@@ -1180,7 +1196,9 @@ stays on the spot that was clicked, however the block's drawn after that.
   `depth/depthMenus.ts` the Depth tab's and the 3D view's,
   `ruler/rulerMenus.ts` a measurement's,
   `adjustments/adjustmentMenus.ts` the sliders' and presets',
-  `presence/personMenu.ts` a person's, and `saved/filterMenus.ts` the
+  `presence/personMenu.ts` a person's, wherever their name is (`usePersonItems`
+  works out which apply), `realtime/realtimeMenus.ts` the rest of Collaboration's,
+  and `saved/filterMenus.ts` the
   filter chip's and Filter button's, which any `FilterSheet` can use.
 - `panel/RightClickMenu.tsx` - `RightClickRow` for a row, or
   `useRightClickMenu` for anything else. `useRightClickMenuOn` is for what

@@ -102,7 +102,7 @@ function SavedCountEdit({ cellCount, onBack, onHistory }: SavedCountEditProps) {
 						<textarea className="pn-field cc-notes" maxLength={NOTES_MAX} rows={3} placeholder="Any thoughts on this count" {...fieldProps("notes")} />
 					</label>
 					<p className="pn-meta">Saves as you go</p>
-					<EditingWith editors={editors} menus />
+					<EditingWith editors={editors} />
 				</CountSection>
 				<CountSection title="Details" fold>
 					<ListDetails
