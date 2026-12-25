@@ -1139,6 +1139,15 @@ same list of `MenuItem`s, so neither can fall behind the other.
 | A chip in the gallery's Filter sheet | Only this one, Everything but this one, Clear this section |
 | Ruler measurement, or the distance showing | Convert to annotation, Remove |
 | A chip on the On the map tab | Only this one, Show all, Open group |
+| The magnification slider | Go to x5, x10, x20 and x40, up to what the slide was scanned at, or Go to full detail when it doesn't say |
+| The rotation dial or slider | Turn to 90°, 180° or 270° |
+| A screening arrow | Half a screen this way |
+| The magnification above the overview | Zoom out to the whole slide, the slider's jumps, Copy magnification |
+| The overview | Show the whole slide or Follow where I am, while viewed areas are off. For a host who can see what people viewed, Show what someone viewed or Show someone else's |
+| How much tissue has been viewed | Copy |
+| The note saying whose viewed areas are showing | Show someone else's |
+
+The ones that move the slide are greyed out while a host presents to you.
 
 - `panel/menuItems.ts` - the item type and the group items. An item can do
   something (`onSelect`), open more choices in the menu's place (`items`) or
@@ -1149,10 +1158,13 @@ same list of `MenuItem`s, so neither can fall behind the other.
   picked. It's kept on screen with `computePopupPosition`.
 - `gallery/slideMenu.ts` has the gallery's items, `annotation/annotationMenus.ts`
   the annotations', `cell-count/countMenus.ts` the cell counts',
+  `navigation/navigationMenus.ts` the Navigation panel's and the magnification's,
+  `viewed-areas/viewedAreasMenus.ts` the overview's and its note's,
   `presence/personMenu.ts` a person's, and `saved/filterMenus.ts` the
   filter chip's and Filter button's, which any `FilterSheet` can use.
 - `panel/RightClickMenu.tsx` - `RightClickRow` for a row, or
-  `useRightClickMenu` for anything else.
+  `useRightClickMenu` for anything else. `useRightClickMenuOn` is for what
+  React didn't make, like the overview.
 
 Text boxes, highlighted text, the toolbar and title bars have menus too, and
 where there's nothing to open the browser's own is held back - see

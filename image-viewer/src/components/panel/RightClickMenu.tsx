@@ -1,4 +1,4 @@
-import { useCallback, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Rect } from "../colour-picker/popupPosition";
 import Menu from "./Menu";
@@ -37,18 +37,18 @@ function useRightClickMenu(label: string, given: MenuItem[] | undefined | ((targ
 	const itemsFor = (target: Element) => (typeof given === "function" ? given(target) : given);
 	const items = at && itemsFor(at.target);
 
-	const onContextMenu = (event: MouseEvent<HTMLElement>) => {
+	const onContextMenu = (event: MouseEvent<Element> | globalThis.MouseEvent) => {
 		const target = event.target as Element;
-		if (event.shiftKey || event.isDefaultPrevented() || !itemsFor(target)?.length) return;
+		if (event.shiftKey || event.defaultPrevented || !itemsFor(target)?.length) return;
 		event.preventDefault();
-		const row = event.currentTarget;
+		const row = event.currentTarget as Element;
 		setAt({
 			target,
 			anchor: pointerAnchor(event, row),
-			opener: target.closest<HTMLElement>("button, a, [tabindex]") ?? row.querySelector("button"),
+			opener: target.closest<HTMLElement>("button, a, input, [tabindex]") ?? row.querySelector("button"),
 			// It goes on the page, where the panel's text size doesn't reach. The
 			// panel's rather than the row's, as a tag or a chip is smaller.
-			fontSize: getComputedStyle(row.closest(".draggable-panel, .saved-filter-popup") ?? row).fontSize,
+			fontSize: getComputedStyle(row.closest(".draggable-panel, .saved-filter-popup, .ol-overviewmap") ?? row).fontSize,
 		});
 	};
 
@@ -59,6 +59,17 @@ function useRightClickMenu(label: string, given: MenuItem[] | undefined | ((targ
 		createPortal(<Menu label={label} items={items} anchor={at.anchor} opener={at.opener} fontSize={at.fontSize} onClose={close} />, document.body);
 
 	return { onContextMenu, popup, isOpen: !!popup };
+}
+
+// The same for something React didn't make, like the overview. Gives back the popup.
+function useRightClickMenuOn(element: HTMLElement | null, label: string, given: MenuItem[] | undefined) {
+	const { onContextMenu, popup } = useRightClickMenu(label, given);
+	// Every render, as the items can be different.
+	useEffect(() => {
+		element?.addEventListener("contextmenu", onContextMenu);
+		return () => element?.removeEventListener("contextmenu", onContextMenu);
+	});
+	return popup;
 }
 
 interface RowProps {
@@ -79,4 +90,4 @@ function RightClickRow({ label, items, className, children }: RowProps) {
 	);
 }
 
-export { pointerAnchor, RightClickRow, useRightClickMenu };
+export { pointerAnchor, RightClickRow, useRightClickMenu, useRightClickMenuOn };

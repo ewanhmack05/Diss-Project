@@ -8,6 +8,8 @@ interface SlideMap {
 	map: Map;
 	extent: Extent;
 	objectivePower: number | null;
+	// The magnification above the overview.
+	zoomLabel: HTMLElement | null;
 }
 
 interface SlideMapContextValue {

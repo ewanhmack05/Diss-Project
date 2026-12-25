@@ -91,6 +91,8 @@ Open **User**, the last button on the toolbar. It has **Sign out**, or
 The **overview** shows the area around you, with a box for what's on screen.
 Drag the box or click somewhere to go there. The bar above it says how far
 you're zoomed in, such as "x20", and its arrow folds the overview away.
+Right-click the magnification to jump to another or copy it, or the overview for
+**Show the whole slide**.
 
 The **eye** beside the arrow shows which parts of the slide you've viewed. The
 overview is dimmed except where you've been, zoomed in close enough and for long
@@ -99,7 +101,8 @@ slide, to see what's left, and back to following you. On a brightfield slide it
 also says how much of the tissue you've viewed. It's found by colour, so it's a
 guide, not proof. It's only
 yours, and it's saved, so it carries on next time. A guest's is kept until they
-reload the page. It isn't there on a z-stack.
+reload the page. It isn't there on a z-stack. Right-click how much you've viewed
+to copy it.
 
 The scale bar at the bottom right is in µm or mm. It's in px on a slide that
 doesn't say how big its pixels are.
@@ -351,12 +354,15 @@ Measuring pauses while a drawing tool or a count is on.
 Open **Navigation** to zoom, turn and move about the slide.
 
 - **Magnification** - use the slider, or type a number and press Enter. Its reset
-  goes back to the whole slide
+  goes back to the whole slide. Right-click the slider for x5, x10, x20 or x40, up
+  to what the slide was scanned at
 - **Rotation** - turn the dial, use the slider, type a number of degrees, or use the
-  quick turns. Alt+Shift+drag on the slide turns it too
+  quick turns. Alt+Shift+drag on the slide turns it too. Right-click the dial or the
+  slider to turn to exactly 90°, 180° or 270°
 - **Slide screening** - each arrow moves exactly one screen, whatever the
   magnification, so what was at one edge is now at the other. The button in the middle goes to the
-  middle of the slide
+  middle of the slide. Right-click an arrow to move half a screen, which leaves an
+  overlap
 - **Reset all** - back to the whole slide, the right way up
 
 One screen is the part of the slide you can see, so the toolbar and any docked
@@ -442,7 +448,9 @@ from before they joined, and leaves out guests.
 - Press the **eye** by a name to dim everything they haven't viewed, on the slide
   and the overview
 - The eye by **Everyone** dims what nobody has viewed
-- **Stop showing** at the top of the slide takes it off
+- **Stop showing** at the top of the slide takes it off. Right-click the note beside
+  it to go to someone else's
+- Right-click the overview to pick someone without opening the panel
 
 It shows what was on their screen, not what they noticed.
 

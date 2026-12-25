@@ -1,4 +1,5 @@
 import type Map from "ol/Map";
+import type { SlideMap } from "../../context/SlideMapContext";
 
 type Coord = [number, number];
 
@@ -27,6 +28,19 @@ function lookAtPoint(map: Map, center: Coord): void {
 	const view = map.getView();
 	view.cancelAnimations();
 	view.animate({ center, resolution: Math.min(view.getResolution() ?? LOOK_AT_RESOLUTION, LOOK_AT_RESOLUTION), duration: 400 });
+}
+
+// The view keeps it within its own limits.
+function zoomToResolution(map: Map, resolution: number): void {
+	const view = map.getView();
+	view.cancelAnimations();
+	view.setResolution(resolution);
+}
+
+function showWholeSlide({ map, extent }: Pick<SlideMap, "map" | "extent">): void {
+	const view = map.getView();
+	view.cancelAnimations();
+	view.fit(extent, { duration: GLIDE_MS });
 }
 
 const docked = (...sides: string[]) => sides.map((side) => `.dock-edge--${side}:not(.dock-edge--probe)`).join();
@@ -66,5 +80,5 @@ function panScreens(map: Map, step: Step, size = visibleSize(map)): void {
 	});
 }
 
-export { GLIDE_MS, lookAtPoint, panScreens, screenStep };
+export { GLIDE_MS, lookAtPoint, panScreens, screenStep, showWholeSlide, zoomToResolution };
 export type { Step };

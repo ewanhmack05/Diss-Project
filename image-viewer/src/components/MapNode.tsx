@@ -100,6 +100,7 @@ import type { Annotation } from "../interfaces/Annotation";
 import type { SharedDot } from "./realtime/realtime";
 import { useEmitEvent } from "../context/EventContext";
 import { ShapeTools, straightLine } from "./annotation/Tools";
+import ZoomLabelMenu from "./navigation/ZoomLabelMenu";
 import ViewedAreas from "./viewed-areas/ViewedAreas";
 import "./MapNode.css";
 import { newId } from "../newId";
@@ -644,12 +645,12 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 		};
 	}, [source, emit, setSlices]);
 
-	// For the Navigation panel.
+	// For the Navigation panel, and the magnification's menu.
 	useEffect(() => {
 		const map = mapRef.current;
 		const details = slideMetadataRef.current;
 		if (!map || !details) return;
-		setSlideMap({ map, extent: getExtent(details), objectivePower: details.objectivePower });
+		setSlideMap({ map, extent: getExtent(details), objectivePower: details.objectivePower, zoomLabel: overviewRef.current?.zoomLabel ?? null });
 		return () => setSlideMap(null);
 	}, [mapVersion, setSlideMap]);
 
@@ -1920,6 +1921,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 				mppY={slideSize?.mppY ?? null}
 			/>
 			<ViewedAreas storeUrl={storeUrl} mapRef={mapRef} overviewRef={overviewRef} slideRef={slideMetadataRef} mapVersion={mapVersion} active={!volume && !error} />
+			<ZoomLabelMenu />
 			{volume && depthView === "3d" && slideSize && !error && (
 				<Suspense fallback={<div className="volume-view" />}>
 					<VolumeView

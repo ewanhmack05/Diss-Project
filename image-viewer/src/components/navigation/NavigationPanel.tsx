@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigationContext } from "../../context/NavigationContext";
 import { useRotationContext } from "../../context/RotationContext";
 import { useSlideMapContext } from "../../context/SlideMapContext";
 import Icon from "../../icons/Icon";
@@ -6,8 +7,10 @@ import arrowSvg from "../../icons/arrow-right.svg?raw";
 import locateSvg from "../../icons/locate.svg?raw";
 import resetSvg from "../../icons/reset.svg?raw";
 import { magnificationAt, roundMagnification } from "../open-layers/OpenLayers";
+import { useRightClickMenu } from "../panel/RightClickMenu";
 import RotationPanel from "../rotation/RotationPanel";
-import { GLIDE_MS, panScreens, type Step } from "./navigation";
+import { GLIDE_MS, panScreens, showWholeSlide, zoomToResolution, type Step } from "./navigation";
+import { arrowItems, magnificationItems } from "./navigationMenus";
 import "./NavigationPanel.css";
 
 const ARROWS: { way: string; step: Step }[] = [
@@ -19,6 +22,7 @@ const ARROWS: { way: string; step: Step }[] = [
 
 function MagnificationSection({ onReset }: { onReset: () => void }) {
 	const { slideMap } = useSlideMapContext();
+	const { presenting } = useNavigationContext();
 	const [resolution, setResolution] = useState<number | null>(null);
 	// What's being typed. Goes on the map with Enter or on leaving the box, so
 	// typing 40 doesn't stop off at 4.
@@ -33,6 +37,18 @@ function MagnificationSection({ onReset }: { onReset: () => void }) {
 		return () => view.un("change:resolution", read);
 	}, [slideMap]);
 
+	const { onContextMenu, popup } = useRightClickMenu(
+		"Options for magnification",
+		slideMap
+			? magnificationItems({
+					scannedAt: slideMap.objectivePower,
+					furthest: slideMap.map.getView().getMaxResolution(),
+					presenting,
+					onGo: (to) => zoomToResolution(slideMap.map, to),
+				})
+			: undefined,
+	);
+
 	if (!slideMap || resolution === null) return null;
 	const view = slideMap.map.getView();
 	const furthest = view.getMaxResolution();
@@ -41,11 +57,7 @@ function MagnificationSection({ onReset }: { onReset: () => void }) {
 	const least = magnification(furthest);
 	const most = magnification(view.getMinResolution());
 
-	// The view keeps it within its own limits.
-	const zoomTo = (to: number) => {
-		view.cancelAnimations();
-		view.setResolution((resolution * now) / to);
-	};
+	const zoomTo = (to: number) => zoomToResolution(slideMap.map, (resolution * now) / to);
 	const enter = () => {
 		const to = Number(typed);
 		if (typed !== null && to > 0) zoomTo(to);
@@ -71,6 +83,7 @@ function MagnificationSection({ onReset }: { onReset: () => void }) {
 					step="any"
 					value={Math.log2(now)}
 					onChange={(event) => zoomTo(2 ** Number(event.target.value))}
+					onContextMenu={onContextMenu}
 				/>
 				<input
 					className="pn-field pn-num"
@@ -85,7 +98,30 @@ function MagnificationSection({ onReset }: { onReset: () => void }) {
 				/>
 				<span aria-hidden="true">x</span>
 			</div>
+			{popup}
 		</section>
+	);
+}
+
+function ScreenArrow({ way, step }: { way: string; step: Step }) {
+	const { slideMap } = useSlideMapContext();
+	const { presenting } = useNavigationContext();
+	const pan = (by: Step) => slideMap && panScreens(slideMap.map, by);
+	const { onContextMenu, popup } = useRightClickMenu("Options for moving this way", arrowItems(step, presenting, pan));
+	return (
+		<>
+			<button
+				type="button"
+				className={`pn-btn navigation-arrow navigation-arrow--${way}`}
+				aria-label={`One screen ${way}`}
+				title={`One screen ${way}`}
+				onClick={() => pan(step)}
+				onContextMenu={onContextMenu}
+			>
+				<Icon svg={arrowSvg} size={20} />
+			</button>
+			{popup}
+		</>
 	);
 }
 
@@ -94,12 +130,7 @@ function NavigationPanel() {
 	const { slideMap } = useSlideMapContext();
 	const { resetRotation } = useRotationContext();
 
-	const showWhole = () => {
-		if (!slideMap) return;
-		const view = slideMap.map.getView();
-		view.cancelAnimations();
-		view.fit(slideMap.extent, { duration: GLIDE_MS });
-	};
+	const showWhole = () => slideMap && showWholeSlide(slideMap);
 	const centre = () => {
 		if (!slideMap) return;
 		const [left, bottom, right, top] = slideMap.extent;
@@ -122,16 +153,7 @@ function NavigationPanel() {
 				<h3 className="pn-sec-h">Slide screening</h3>
 				<div className="navigation-arrows" role="group" aria-label="Move one screen">
 					{ARROWS.map(({ way, step }) => (
-						<button
-							key={way}
-							type="button"
-							className={`pn-btn navigation-arrow navigation-arrow--${way}`}
-							aria-label={`One screen ${way}`}
-							title={`One screen ${way}`}
-							onClick={() => slideMap && panScreens(slideMap.map, step)}
-						>
-							<Icon svg={arrowSvg} size={20} />
-						</button>
+						<ScreenArrow key={way} way={way} step={step} />
 					))}
 					<button type="button" className="pn-ib navigation-centre" aria-label="Middle of the slide" title="Middle of the slide" onClick={centre}>
 						<Icon svg={locateSvg} size={18} />

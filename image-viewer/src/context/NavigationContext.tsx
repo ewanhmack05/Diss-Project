@@ -30,6 +30,8 @@ interface NavigationContextValue {
 	// Whether your view is on the host's right now. In Follow you can move
 	// away (see breakAway), in Present you can't.
 	following: boolean;
+	// The host's moving everyone, you included.
+	presenting: boolean;
 	// Nobody's viewport is drawn, on the map or in 3D - see viewportsHidden.
 	viewportsHidden: boolean;
 	// The host's screen while they present - null otherwise.
@@ -306,7 +308,7 @@ function NavigationContextProvider({ children }: { children: ReactNode }) {
 	const followAgain = useCallback(() => setBrokeAway(false), []);
 
 	return (
-		<NavigationContext.Provider value={{ mode, leader, following, viewportsHidden: viewportsHidden(mode, !!me?.host, following), hostScreen, breakAway, followAgain, lookAt }}>
+		<NavigationContext.Provider value={{ mode, leader, following, viewportsHidden: viewportsHidden(mode, !!me?.host, following), presenting, hostScreen, breakAway, followAgain, lookAt }}>
 			{children}
 		</NavigationContext.Provider>
 	);

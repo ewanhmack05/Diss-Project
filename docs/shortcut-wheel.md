@@ -104,7 +104,8 @@ drawing, selecting and cell counting are untouched. The 3D view sits beside
 the map's element, not in it, so right-drag still moves the block there.
 
 The overview map and the scale bar sit on the map but aren't the slide, so the
-wheel doesn't open on them.
+wheel doesn't open on them. The overview and its magnification have menus of
+their own.
 
 Right-clicks in the panels - rows, gallery slides, measurements, map chips -
 open their own menus and are left alone. See
