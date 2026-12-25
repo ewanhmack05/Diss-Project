@@ -7,9 +7,14 @@ import { RightClickRow } from "../panel/RightClickMenu";
 import { useAnnotationGroupContext } from "../../context/AnnotationGroupContext";
 import { useAnnotationStoreContext } from "../../context/AnnotationStoreContext";
 import { useCollectionContext } from "../../context/CollectionContext";
+import { useNavigationContext } from "../../context/NavigationContext";
+import { useSliceContext } from "../../context/SliceContext";
+import { useSlideMapContext } from "../../context/SlideMapContext";
 import { useToolbarContext } from "../../context/ToolbarContext";
+import { useCopyText } from "../panel/useCopyText";
 import { newId } from "../../newId";
 import { MEASUREMENTS, measurementAnnotation } from "./rulerAnnotation";
+import { measurementMenuItems, zoomToMeasurement } from "./rulerMenus";
 import Icon from "../../icons/Icon";
 import eyeSvg from "../../icons/eye.svg?raw";
 import eyeOffSvg from "../../icons/eye-off.svg?raw";
@@ -34,8 +39,12 @@ function RulerPanel() {
 	const { raiseTool, setPanelTab } = useToolbarContext();
 	const { addAnnotation } = useAnnotationStoreContext();
 	const { groupNamed } = useAnnotationGroupContext();
-	const { canEdit, collectionId } = useCollectionContext();
+	const { active, canEdit, collectionId } = useCollectionContext();
 	const { counting } = useCellCountDrawContext();
+	const { presenting } = useNavigationContext();
+	const { view, setView, showSlice } = useSliceContext();
+	const { slideMap } = useSlideMapContext();
+	const copyText = useCopyText();
 	const layout = usePanelLayout();
 	const wide = layout.startsWith("wide");
 	// The map only measures while no drawing tool or count wants the clicks.
@@ -53,10 +62,16 @@ function RulerPanel() {
 		if (!pending) setPanelTab("annotations", "saved");
 		raiseTool("annotations");
 	};
-	const menuFor = (measurement: Measurement): MenuItem[] => [
-		{ label: "Convert to annotation", disabled: !canEdit || collectionId === null, onSelect: () => convert(measurement) },
-		{ label: "Remove", danger: true, onSelect: () => removeMeasurement(measurement.id) },
-	];
+	const menuFor = (measurement: Measurement): MenuItem[] =>
+		measurementMenuItems({
+			presenting,
+			viewOnly: active?.myRole === "viewer",
+			canSave: canEdit && collectionId !== null,
+			onZoom: () => slideMap && zoomToMeasurement(measurement, slideMap.map, { view, setView, showSlice, showMeasurement }),
+			onCopy: () => copyText(measurementLabel(measurement), "the distance"),
+			onConvert: () => convert(measurement),
+			onRemove: () => removeMeasurement(measurement.id),
+		});
 
 	const foot = (
 		<div className="pn-foot">

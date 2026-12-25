@@ -54,7 +54,7 @@ import { degreesToRadians, radiansToDegrees } from "./rotation/rotation";
 import { pixelDistance, physicalDistanceMicrons, measurementLabel } from "./ruler/ruler";
 import { parseCellCountDots, dotFeatures, dotsFromHistory } from "./cell-count/CellCountDots";
 import { computeViewedCellCountExtent } from "./cell-count/CellCountView";
-import { lookAtPoint } from "./navigation/navigation";
+import { lookAtPoint, zoomToExtent } from "./navigation/navigation";
 import { compareCounts } from "./cell-count/comparison/compare";
 import {
 	followSlice,
@@ -1169,12 +1169,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 			const map = mapRef.current;
 			const extent = annotationsSource.getFeatureById(id)?.getGeometry()?.getExtent();
 			if (!map || !extent) return;
-			map.getView().fit(extent, {
-				size: map.getSize(),
-				padding: [80, 80, 80, 80],
-				minResolution: 1,
-				duration: 400,
-			});
+			zoomToExtent(map, extent);
 		},
 		[annotationsSource],
 	);
@@ -1272,12 +1267,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 		roiFeatureRef.current = feature;
 		roiSourceRef.current.addFeature(feature);
 
-		map.getView().fit(feature.getGeometry()!.getExtent(), {
-			size: map.getSize(),
-			padding: [80, 80, 80, 80],
-			minResolution: 1,
-			duration: 400,
-		});
+		zoomToExtent(map, feature.getGeometry()!.getExtent());
 	}, [counting, withRoi, boxSizeMicrons, roiColour, fixedRoiGeoJson]);
 
 	// Hosting a comparison - once the box is confirmed, tell the hub, which
@@ -1388,7 +1378,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 
 		const extent = roi.getGeometry()?.getExtent();
 		if (extent) {
-			map.getView().fit(extent, { size: map.getSize(), padding: [80, 80, 80, 80], minResolution: 1, duration: 400 });
+			zoomToExtent(map, extent);
 		}
 	}, [comparisonResults, mapVersion]);
 
@@ -1700,12 +1690,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 		const extent = computeViewedCellCountExtent(dots.length > 0 ? viewedDotsSourceRef.current.getExtent() : null, roiExtent, location);
 		if (!extent) return;
 
-		map.getView().fit(extent, {
-			size: map.getSize(),
-			padding: [80, 80, 80, 80],
-			minResolution: 1,
-			duration: 400,
-		});
+		zoomToExtent(map, extent);
 		// Only what's drawn or fitted to - on cellCounts, anyone's edit to any
 		// count would draw this one again and move the map back to it.
 	}, [

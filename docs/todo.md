@@ -27,7 +27,8 @@ afternoon, medium a few days, large a week or more.
   Annotations and Cell Count tabs, the Navigation panel, the overview, the
   Depth tab and the 3D view, groups,
   collections, gallery slides (tags, Select, Copy link) and ruler measurements,
-  which can be converted to an annotation named with their length. See
+  which can be zoomed to, copied or converted to an annotation named with their
+  length. See
   [image-viewer.md](breakdown/image-viewer.md#right-click-menus)
 - **Right-clicks everywhere** - the browser's menu no longer opens. Toolbar
   buttons, title bars, text boxes, highlighted text and the documentation page

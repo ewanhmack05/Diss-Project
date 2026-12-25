@@ -352,8 +352,10 @@ The distance is in µm or mm, or in px if the slide doesn't say how big its
 pixels are. The last 10 are under **Recent**. Click one to show it again, and
 use **Hide line** to take it off the slide.
 
-Right-click a measurement for **Convert to annotation**, if you can edit, or
-**Remove**. **Clear all** is in the panel's menu.
+Right-click a measurement, or the distance showing, for **Zoom to it**, **Copy
+distance**, **Convert to annotation**, if you can edit, or **Remove**. On a
+z-stack, **Zoom to it** goes to the slice you measured on too. **Clear all** is
+in the panel's menu.
 
 Measuring pauses while a drawing tool or a count is on.
 

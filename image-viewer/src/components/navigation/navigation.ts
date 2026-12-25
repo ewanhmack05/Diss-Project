@@ -1,4 +1,5 @@
 import type Map from "ol/Map";
+import type { Extent } from "ol/extent";
 import type { SlideMap } from "../../context/SlideMapContext";
 
 type Coord = [number, number];
@@ -28,6 +29,12 @@ function lookAtPoint(map: Map, center: Coord): void {
 	const view = map.getView();
 	view.cancelAnimations();
 	view.animate({ center, resolution: Math.min(view.getResolution() ?? LOOK_AT_RESOLUTION, LOOK_AT_RESOLUTION), duration: 400 });
+}
+
+// Fits something on the screen with room round it, no closer than the slide's
+// own pixels.
+function zoomToExtent(map: Map, extent: Extent): void {
+	map.getView().fit(extent, { size: map.getSize(), padding: [80, 80, 80, 80], minResolution: 1, duration: 400 });
 }
 
 // The view keeps it within its own limits.
@@ -80,5 +87,5 @@ function panScreens(map: Map, step: Step, size = visibleSize(map)): void {
 	});
 }
 
-export { GLIDE_MS, lookAtPoint, panScreens, screenStep, showWholeSlide, zoomToResolution };
+export { GLIDE_MS, lookAtPoint, panScreens, screenStep, showWholeSlide, zoomToExtent, zoomToResolution };
 export type { Step };

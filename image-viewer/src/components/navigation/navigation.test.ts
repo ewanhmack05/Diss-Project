@@ -2,7 +2,7 @@ import Map from "ol/Map";
 import View from "ol/View";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { viewportFrom, viewportRing } from "../realtime/realtime";
-import { lookAtPoint, panScreens, screenStep, showWholeSlide, zoomToResolution } from "./navigation";
+import { lookAtPoint, panScreens, screenStep, showWholeSlide, zoomToExtent, zoomToResolution } from "./navigation";
 
 const SIZE: [number, number] = [1500, 850];
 
@@ -96,6 +96,17 @@ describe("panScreens", () => {
 		lookAtPoint(map, [500, -600]);
 		vi.advanceTimersByTime(1000);
 		expect([view.getCenter(), view.getResolution()]).toEqual([[500, -600], 4]);
+	});
+
+	it("fits a line with room round it, and goes to full detail for one with no length", () => {
+		const { map, view } = mapAt([0, 0]);
+		const sized = { ...map, getSize: () => SIZE } as unknown as Map;
+		zoomToExtent(sized, [1000, -3000, 9000, -2000]);
+		vi.advanceTimersByTime(1000);
+		expect([view.getCenter(), view.getResolution()]).toEqual([[5000, -2500], 8000 / (SIZE[0] - 160)]);
+		zoomToExtent(sized, [300, -400, 300, -400]);
+		vi.advanceTimersByTime(1000);
+		expect([view.getCenter(), view.getResolution()]).toEqual([[300, -400], 1]);
 	});
 
 	it("starts from where you are after anything else moves the map", () => {
