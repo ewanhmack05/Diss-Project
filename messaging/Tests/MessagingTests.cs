@@ -668,4 +668,18 @@ public class MessagingTests(MessagingApiFactory factory) : IClassFixture<Messagi
         Assert.Equal(10, reads.Count);
         Assert.All(reads, r => Assert.True(r.Hidden && r.LastRead is not null));
     }
+
+    [PostgresFact]
+    public async Task AddingTheSameThingAtTheSameMoment_AllWork_AndLeaveOneRowEach()
+    {
+        var bobId = NewUser("bob");
+        var sent = await Task.WhenAll(Enumerable.Range(0, 40).Select(_ => SendToAsync(factory.As(NewUser("alice")), bobId, attachment: Sent())));
+
+        var responses = await Task.WhenAll(sent.Concat(sent).OrderBy(m => m.Id).Select(m => factory.As(bobId).PostAsync($"/messages/{m.Id}/added", null)));
+
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MessagingDbContext>();
+        Assert.Equal(40, await db.AttachmentAdds.CountAsync(a => a.UserId == bobId));
+    }
 }

@@ -274,7 +274,14 @@ public static partial class Endpoints
         var add = await db.AttachmentAdds.FirstOrDefaultAsync(a => a.MessageId == id && a.UserId == me, cancellationToken);
         if (add is null) db.AttachmentAdds.Add(new AttachmentAdd { MessageId = id, UserId = me, LastAdded = now });
         else add.LastAdded = now;
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException failed) when (failed.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Added twice at the same moment - the first one's time stands.
+        }
         Added.Add(1, new KeyValuePair<string, object?>("attachment", message.Attachment.Kind.ToString()));
         return Results.Ok(View(message, now).Attachment);
     }
