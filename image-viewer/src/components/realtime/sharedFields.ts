@@ -36,6 +36,9 @@ interface DocTransport {
 	send: (update: Uint8Array) => void;
 }
 
+// What we need of an input or textarea.
+type TextBox = Pick<HTMLTextAreaElement, "value" | "setSelectionRange"> & Record<"selectionStart" | "selectionEnd", number | null>;
+
 // Marks updates that came from the hub, so they aren't sent back.
 const REMOTE = Symbol("remote");
 // Text put in by us but not typed by anyone here - an old version put back.
@@ -74,6 +77,18 @@ function transformIndex(index: number, delta: Delta): number {
 		}
 	}
 	return result;
+}
+
+// Puts a change in the box as it arrives. Left to the next render, a key pressed
+// before it would be compared with text the box doesn't have yet, and take
+// everyone else's out. New text from code moves the caret to the end, so it's put
+// back - only in the box being typed in, as that can take the focus.
+function showInBox(box: TextBox, text: string, delta: Delta | null, typing: boolean): void {
+	if (box.value === text) return;
+	const move = (index: number) => Math.min(delta ? transformIndex(index, delta) : index, text.length);
+	const [start, end] = [move(box.selectionStart ?? 0), move(box.selectionEnd ?? 0)];
+	box.value = text;
+	if (typing) box.setSelectionRange(start, end);
 }
 
 class SharedFields<F extends string> {
@@ -284,5 +299,5 @@ class SharedFields<F extends string> {
 	}
 }
 
-export { SharedFields, textDiff, transformIndex };
-export type { BoxChar, FieldChange, DocTransport };
+export { SharedFields, showInBox, textDiff, transformIndex };
+export type { BoxChar, FieldChange, DocTransport, TextBox };

@@ -1,0 +1,278 @@
+{
+  "before": [
+    {
+      "name": "One at a time",
+      "tries": 20,
+      "right": 20,
+      "wrong": []
+    },
+    {
+      "name": "At once, 30ms a key",
+      "tries": 20,
+      "right": 19,
+      "wrong": [
+        {
+          "samSees": "Nt a fold. een on sections 23 to 26. oBeside a small vessel. ",
+          "joSees": "Nt a fold. een on sections 23 to 26. oBeside a small vessel. "
+        }
+      ]
+    },
+    {
+      "name": "At once, 60 and 90ms a key",
+      "tries": 20,
+      "right": 4,
+      "wrong": [
+        {
+          "samSees": "Not afold Beside a small vessel. Seen on sections 23 to 26. ",
+          "joSees": "Not afold Beside a small vessel. Seen on sections 23 to 26. "
+        },
+        {
+          "samSees": "No  fold. Beside a small vessel. Seen on sections 23 to 26. ",
+          "joSees": "No  fold. Beside a small vessel. Seen on sections 23 to 26. "
+        },
+        {
+          "samSees": "No a fold. Beside a small vessel. Seen on sections 23 to 26. ",
+          "joSees": "No a fold. Beside a small vessel. Seen on sections 23 to 26. "
+        },
+        {
+          "samSees": "No a fod Beside a small vessel. Seen on sections 23 to 26. ",
+          "joSees": "No a fod Beside a small vessel. Seen on sections 23 to 26. "
+        },
+        {
+          "samSees": "Not afold Beside a small vessel. Seen on sections 23 to 26. ",
+          "joSees": "Not afold Beside a small vessel. Seen on sections 23 to 26. "
+        },
+        {
+          "samSees": "No a fold.Beside a small vessel. Seen on sections 23 to 26. ",
+          "joSees": "No a fold.Beside a small vessel. Seen on sections 23 to 26. "
+        },
+        {
+          "samSees": "Not afold. Beside a small vessel. Seen on sections 23 to 26. ",
+          "joSees": "Not afold. Beside a small vessel. Seen on sections 23 to 26. "
+        },
+        {
+          "samSees": "No a fol. Beside a small vessel. Seen on sections 23 to 26. ",
+          "joSees": "No a fol. Beside a small vessel. Seen on sections 23 to 26. "
+        },
+        {
+          "samSees": "Not a fold Beside a small vessel. Seen on sections 23 to 26. ",
+          "joSees": "Not a fold Beside a small vessel. Seen on sections 23 to 26. "
+        },
+        {
+          "samSees": "No a fl. Beside a small vessel. Seen on sections 23 to 26. ",
+          "joSees": "No a fl. Beside a small vessel. Seen on sections 23 to 26. "
+        },
+        {
+          "samSees": "Not a fol.Beside a small vessel. Seen on sections 23 to 26. ",
+          "joSees": "Not a fol.Beside a small vessel. Seen on sections 23 to 26. "
+        },
+        {
+          "samSees": "No a fld. Beside a small vessel. Seen on sections 23 to 26. ",
+          "joSees": "No a fld. Beside a small vessel. Seen on sections 23 to 26. "
+        },
+        {
+          "samSees": "No  fol. Beside a small vessel. Seen on sections 23 to 26. ",
+          "joSees": "No  fol. Beside a small vessel. Seen on sections 23 to 26. "
+        },
+        {
+          "samSees": "No a fold. Beside a small vessel. Seen on sections 23 to 26. ",
+          "joSees": "No a fold. Beside a small vessel. Seen on sections 23 to 26. "
+        },
+        {
+          "samSees": "No afold Beside a small vessel. Seen on sections 23 to 26. ",
+          "joSees": "No afold Beside a small vessel. Seen on sections 23 to 26. "
+        },
+        {
+          "samSees": "Not  od. Beside a small vessel. Seen on sections 23 to 26. ",
+          "joSees": "Not  od. Beside a small vessel. Seen on sections 23 to 26. "
+        }
+      ]
+    },
+    {
+      "name": "At once, 150 and 200ms a key",
+      "tries": 20,
+      "right": 5,
+      "wrong": [
+        {
+          "samSees": "Not a fold. 23 to 26.  Beside a small vessel. Seen on section",
+          "joSees": "Not a fold. 23 to 26.  Beside a small vessel. Seen on section"
+        },
+        {
+          "samSees": "Nota old. ections 23 to 26. fon  Beside a small vessel. Seen",
+          "joSees": "Nota old. ections 23 to 26. fon  Beside a small vessel. Seen"
+        },
+        {
+          "samSees": "Nota fold. 23 to 26.  on section Beside a small vessel. Seen",
+          "joSees": "Nota fold. 23 to 26.  on section Beside a small vessel. Seen"
+        },
+        {
+          "samSees": "Nota old. ections 23 to 26. fon  Beside a small vessel. Seen",
+          "joSees": "Nota old. ections 23 to 26. fon  Beside a small vessel. Seen"
+        },
+        {
+          "samSees": "Nota fold. on sections 23 to 26.  Beside a small vessel. Seen",
+          "joSees": "Nota fold. on sections 23 to 26.  Beside a small vessel. Seen"
+        },
+        {
+          "samSees": "Not a fod. 23 to 26.  ionlBeside a small vessel. Seen on sec",
+          "joSees": "Not a fod. 23 to 26.  ionlBeside a small vessel. Seen on sec"
+        },
+        {
+          "samSees": "Nota old. ections 23 to 26. fon  Beside a small vessel. Seen",
+          "joSees": "Nota old. ections 23 to 26. fon  Beside a small vessel. Seen"
+        },
+        {
+          "samSees": "Not a fol. ons 23 to 26. dBeside a small vessel. Seen on sect",
+          "joSees": "Not a fol. ons 23 to 26. dBeside a small vessel. Seen on sect"
+        },
+        {
+          "samSees": "Nota old. ections 23 to 26. fon  Beside a small vessel. Seen",
+          "joSees": "Nota old. ections 23 to 26. fon  Beside a small vessel. Seen"
+        },
+        {
+          "samSees": "Nota ol. ons 23 to 26. dectfon  Beside a small vessel. Seen",
+          "joSees": "Nota ol. ons 23 to 26. dectfon  Beside a small vessel. Seen"
+        },
+        {
+          "samSees": "Nota fold. on sections 23 to 26.  Beside a small vessel. Seen",
+          "joSees": "Nota fold. on sections 23 to 26.  Beside a small vessel. Seen"
+        },
+        {
+          "samSees": "Nota old. ections 23 to 26. fon  Beside a small vessel. Seen",
+          "joSees": "Nota old. ections 23 to 26. fon  Beside a small vessel. Seen"
+        },
+        {
+          "samSees": "Nota fold. on sections 23 to 26.  Beside a small vessel. Seen",
+          "joSees": "Nota fold. on sections 23 to 26.  Beside a small vessel. Seen"
+        },
+        {
+          "samSees": "Nota fol. ons 23 to 26. don sect Beside a small vessel. Seen",
+          "joSees": "Nota fol. ons 23 to 26. don sect Beside a small vessel. Seen"
+        },
+        {
+          "samSees": "Nota fold. 23 to 26.  on section Beside a small vessel. Seen",
+          "joSees": "Nota fold. 23 to 26.  on section Beside a small vessel. Seen"
+        }
+      ]
+    },
+    {
+      "name": "At once, in the same place",
+      "tries": 20,
+      "right": 0,
+      "wrong": [
+        {
+          "samSees": "Beside a small vessel. See  od.  on sections 23 to 26. nNo",
+          "joSees": "Beside a small vessel. See  od.  on sections 23 to 26. nNo"
+        },
+        {
+          "samSees": "Beside a small vessel. See a fld  on sections 23 to 26. nNo",
+          "joSees": "Beside a small vessel. See a fld  on sections 23 to 26. nNo"
+        },
+        {
+          "samSees": "Beside a small vessel. See  ol. on sections 23 to 26. nNo",
+          "joSees": "Beside a small vessel. See  ol. on sections 23 to 26. nNo"
+        },
+        {
+          "samSees": "Beside a small vessel. Seen onfl.sections 23 to 26.  Not a",
+          "joSees": "Beside a small vessel. Seen onfl.sections 23 to 26.  Not a"
+        },
+        {
+          "samSees": "Beside a small vessel. See  fol. on sections 23 to 26. nNo",
+          "joSees": "Beside a small vessel. See  fol. on sections 23 to 26. nNo"
+        },
+        {
+          "samSees": "Beside a small vessel. See  fod.  on sections 23 to 26. nNo",
+          "joSees": "Beside a small vessel. See  fod.  on sections 23 to 26. nNo"
+        },
+        {
+          "samSees": "Beside a small vessel. See  fold. on sections 23 to 26. nNo",
+          "joSees": "Beside a small vessel. See  fold. on sections 23 to 26. nNo"
+        },
+        {
+          "samSees": "Beside a small vessel. See  old. on sections 23 to 26. nNo",
+          "joSees": "Beside a small vessel. See  old. on sections 23 to 26. nNo"
+        },
+        {
+          "samSees": "Beside a small vessel. See  fod  on sections 23 to 26. nNo",
+          "joSees": "Beside a small vessel. See  fod  on sections 23 to 26. nNo"
+        },
+        {
+          "samSees": "Beside a small vessel. See a fol. on sections 23 to 26. nNo",
+          "joSees": "Beside a small vessel. See a fol. on sections 23 to 26. nNo"
+        },
+        {
+          "samSees": "Beside a small vessel. See  old. on sections 23 to 26. nNo",
+          "joSees": "Beside a small vessel. See  old. on sections 23 to 26. nNo"
+        },
+        {
+          "samSees": "Beside a small vessel. See  od  on sections 23 to 26. nNo",
+          "joSees": "Beside a small vessel. See  od  on sections 23 to 26. nNo"
+        },
+        {
+          "samSees": "Beside a small vessel. See  fol. on sections 23 to 26. nNo",
+          "joSees": "Beside a small vessel. See  fol. on sections 23 to 26. nNo"
+        },
+        {
+          "samSees": "Beside a small vessel. See a fold.  on sections 23 to 26. nNo",
+          "joSees": "Beside a small vessel. See a fold.  on sections 23 to 26. nNo"
+        },
+        {
+          "samSees": "Beside a small vessel. See a fl. on sections 23 to 26. nNo",
+          "joSees": "Beside a small vessel. See a fl. on sections 23 to 26. nNo"
+        },
+        {
+          "samSees": "Beside a small vessel. See  od.  on sections 23 to 26. nNo",
+          "joSees": "Beside a small vessel. See  od.  on sections 23 to 26. nNo"
+        },
+        {
+          "samSees": "Beside a small vessel. See  od.  on sections 23 to 26. nNo",
+          "joSees": "Beside a small vessel. See  od.  on sections 23 to 26. nNo"
+        },
+        {
+          "samSees": "Beside a small vessel. Seen onfl.sections 23 to 26.  Not a",
+          "joSees": "Beside a small vessel. Seen onfl.sections 23 to 26.  Not a"
+        },
+        {
+          "samSees": "Beside a small vessel. See  fl. on sections 23 to 26. nNo",
+          "joSees": "Beside a small vessel. See  fl. on sections 23 to 26. nNo"
+        },
+        {
+          "samSees": "Beside a small vessel. Seenafol.n sections 23 to 26.  Not",
+          "joSees": "Beside a small vessel. Seenafol.n sections 23 to 26.  Not"
+        }
+      ]
+    }
+  ],
+  "after": [
+    {
+      "name": "One at a time",
+      "tries": 20,
+      "right": 20,
+      "wrong": []
+    },
+    {
+      "name": "At once, 30ms a key",
+      "tries": 20,
+      "right": 20,
+      "wrong": []
+    },
+    {
+      "name": "At once, 60 and 90ms a key",
+      "tries": 20,
+      "right": 20,
+      "wrong": []
+    },
+    {
+      "name": "At once, 150 and 200ms a key",
+      "tries": 20,
+      "right": 20,
+      "wrong": []
+    },
+    {
+      "name": "At once, in the same place",
+      "tries": 20,
+      "right": 20,
+      "wrong": []
+    }
+  ]
+}

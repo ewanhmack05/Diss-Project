@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useRealtimeContext } from "../../context/RealtimeContext";
-import { SharedFields, transformIndex, type BoxChar, type FieldChange } from "./sharedFields";
+import { SharedFields, showInBox, type BoxChar, type FieldChange } from "./sharedFields";
 
 type FieldElement = HTMLInputElement | HTMLTextAreaElement;
 
@@ -27,7 +27,6 @@ function useSharedFields<F extends string>(
 	const [values, setValues] = useState(initial);
 	const [editors, setEditors] = useState<string[]>([]);
 	const elementsRef = useRef<Partial<Record<F, FieldElement | null>>>({});
-	const selectionsRef = useRef<Partial<Record<F, [number, number]>>>({});
 	const initialRef = useRef(initial);
 	const onChangeRef = useRef(onChange);
 	const onOpenRef = useRef(onOpen);
@@ -43,14 +42,8 @@ function useSharedFields<F extends string>(
 	useEffect(() => {
 		const next = new SharedFields(fields, initialRef.current);
 		const unsubscribe = next.subscribe((change) => {
-			if (change.remote) {
-				const element = elementsRef.current[change.field];
-				if (element && element === document.activeElement) {
-					const length = next.get(change.field).length;
-					const move = (index: number) => Math.min(change.delta ? transformIndex(index, change.delta) : index, length);
-					selectionsRef.current[change.field] = [move(element.selectionStart ?? 0), move(element.selectionEnd ?? 0)];
-				}
-			}
+			const element = elementsRef.current[change.field];
+			if (element) showInBox(element, next.get(change.field), change.delta, element === document.activeElement);
 			const current = next.values();
 			setValues(current);
 			onChangeRef.current?.(current, change);
@@ -66,17 +59,6 @@ function useSharedFields<F extends string>(
 			next.dispose();
 		};
 	}, [docId, fields, openFields]);
-
-	// Setting value from code puts the caret at the end, so put it back where
-	// the remote change moved it to.
-	useLayoutEffect(() => {
-		const pending = selectionsRef.current;
-		selectionsRef.current = {};
-		for (const field of Object.keys(pending) as F[]) {
-			const [start, end] = pending[field]!;
-			elementsRef.current[field]?.setSelectionRange(start, end);
-		}
-	});
 
 	// (Re)join the shared copy each time we're (re)connected to the hub.
 	useEffect(() => {
@@ -101,7 +83,8 @@ function useSharedFields<F extends string>(
 
 	const fieldProps = useCallback(
 		(field: F): FieldProps => ({
-			value: values[field],
+			// Not values, which can be a render behind what's in the box.
+			value: shared ? shared.get(field) : values[field],
 			onChange: (event) => shared?.set(field, event.target.value, event.target.selectionStart ?? undefined),
 			ref: (element) => {
 				elementsRef.current[field] = element;

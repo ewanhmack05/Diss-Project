@@ -312,12 +312,13 @@ byte arrays and relays new ones. The doc id looks like
   - different id - the hub's copy started from someone else's seed, so the
     viewer throws its local doc away, takes the hub's, and replays only the
     fields you typed in while offline on top
-- **Caret jumping.** When someone else's edit lands while you're typing,
-  `transformIndex` in
+- **Typing as someone else's edit lands.** `showInBox` in
   [sharedFields.ts](../../image-viewer/src/components/realtime/sharedFields.ts)
-  works out where your cursor should move to, and
-  [useSharedFields.ts](../../image-viewer/src/components/realtime/useSharedFields.ts)
-  puts it back after React re-renders the input.
+  puts their edit in the box straight away, and `transformIndex` works out where
+  your cursor moves to. It doesn't wait for React to re-render the box, as it
+  used to - a key pressed in between was compared with text the box didn't have
+  yet, so their letters were taken out as if you'd deleted them, and your cursor
+  jumped. [evaluation.md](../evaluation.md#in-the-viewer) has how often.
 - **Saving.** There's no Save button. The form autosaves to annotation-store
   a second after typing stops, every save in one change set. Each person saves
   only what they typed, so the history says who wrote what, and annotation-store

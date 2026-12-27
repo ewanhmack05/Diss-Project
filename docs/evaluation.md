@@ -24,6 +24,9 @@ deployed site, from the same laptop over home broadband.
    that at 2. So keeping live updates quick reduces conflicts under either policy.
 3. **Merging is what makes text safe.** With Yjs every letter survived and over 99.5% of
    words stayed in one piece, against 8-56% of words kept if each save replaced the box.
+   The merge isn't all of it, though. [In the viewer](#in-the-viewer) two people typing at
+   once got the right text only 28 times in 80, because of how the box was updated round
+   the merge. With that fixed it's 80 in 80.
 4. **Live updates are far quicker than people notice.** A median of 1-3ms to reach
    everyone, up to 50 people, with no ops lost. The hub isn't what limits collaboration
    at this size.
@@ -122,6 +125,35 @@ replaces the last. 120 seconds of typing, 5 seeds each. From
 two minutes is far heavier than real use. This doesn't go through the viewer or the hub, and
 last save wins here is a model, since the app has always merged these fields. It says what the
 merge is worth, not how often people do this.
+
+### In the viewer
+
+The same thing for real: two people signed in on two browsers, in one session, typing a
+sentence each into the same annotation's notes. A try is right when both sentences and what
+was there already are whole, and both screens say the same. 20 tries of each, on 27 December
+2026, from [eval_typing.mjs](../scripts/eval_typing.mjs).
+
+| Typing | Right before | Right now |
+| ------ | ------------ | --------- |
+| One at a time | 20 of 20 | 20 of 20 |
+| At once, 30ms a key | 19 of 20 | 20 of 20 |
+| At once, 60 and 90ms a key | 4 of 20 | 20 of 20 |
+| At once, 150 and 200ms a key | 5 of 20 | 20 of 20 |
+| At once, in the same place | 0 of 20 | 20 of 20 |
+
+- **The merge was right and the text was still wrong.** Someone else's letter went into the
+  shared text as it arrived, but into the box on the next render. A key pressed in between was
+  compared with text the box didn't have yet, so their letters were taken out as if they'd
+  been deleted, and the cursor jumped.
+- **Every wrong try lost letters**, from 1 to 5 of the 62, and some had one sentence in the
+  middle of the other. Both screens always agreed, so nobody could tell from theirs.
+- **Now a letter goes in the box as it arrives**, so there's no in between - `showInBox` in
+  [sharedFields.ts](../image-viewer/src/components/realtime/sharedFields.ts).
+
+**How far to trust this:** both browsers and every service were on one desktop (AMD Ryzen,
+not the laptop above), on the viewer's dev server, so there's no real network. Keys are
+evenly spaced, and it's two people rather than a full session. 80 out of 80 means it's rare
+if it still happens, not that it can't.
 
 ## How long a change takes to reach everyone
 
@@ -613,6 +645,13 @@ python scripts/eval_conflicts.py --store http://localhost:5253 --hub http://loca
 
 ```bash
 node scripts/eval_text_merge.mjs --json text.json
+```
+
+Typing in the viewer needs everything from `python scripts/run_all.py` and `npm ci` in `playback/`. It uses playback's
+two people, and clears what they've got on slide 003:
+
+```bash
+node scripts/eval_typing.mjs --json typing.json
 ```
 
 ```bash
