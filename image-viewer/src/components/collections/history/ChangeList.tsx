@@ -5,7 +5,7 @@ import ChangeLineItem from "./ChangeLines";
 import DeletedRowButton from "./DeletedRowButton";
 import DeletedList, { type DeletedView } from "./DeletedList";
 import { changeLines, deletedLine, showAllDeleted, type ChangeSetChanges } from "./changes";
-import { isItemEntity, type Item } from "./itemVersions";
+import type { Item } from "./itemVersions";
 
 type Loaded = { status: "loading" } | { status: "error" } | { status: "ready"; result: ChangeSetChanges };
 
@@ -16,11 +16,14 @@ type Loaded = { status: "loading" } | { status: "error" } | { status: "ready"; r
 function ChangeList({
 	changeSetId,
 	onOpenItem,
+	onBringBack = null,
 	allDeleted = null,
 	onAllDeleted,
 }: {
 	changeSetId: string;
 	onOpenItem?: (item: Item) => void;
+	// Null for people who can't, and once it's all back.
+	onBringBack?: ((item: Item) => void) | null;
 	// Everything it deleted, opened up - null for just the first few. Kept by
 	// whoever has this open, so opening one and coming back lands here again.
 	allDeleted?: DeletedView | null;
@@ -63,9 +66,7 @@ function ChangeList({
 	// annotation shouldn't name it on every field. Not with a delete, or the
 	// rows it names would read as the ones deleted.
 	const rows = !deleted && lines.length > 0 && lines.every((line) => line.rows === lines[0].rows) ? lines[0].rows : null;
-	// Links in place of the names, when there's one to open.
 	const named = loaded.result.deletedRows ?? [];
-	const openable = named.filter((row) => isItemEntity(row.entity));
 	const all = onOpenItem && onAllDeleted ? showAllDeleted(loaded.result) : null;
 
 	return (
@@ -79,11 +80,11 @@ function ChangeList({
 							<span className="history-change-field">Deleted</span>
 						</div>
 						{onOpenItem && onAllDeleted && allDeleted ? (
-							<DeletedList changeSetId={changeSetId} total={loaded.result.deleted} view={allDeleted} onView={onAllDeleted} onOpenItem={onOpenItem} />
-						) : onOpenItem && (openable.length > 0 || all) ? (
+							<DeletedList changeSetId={changeSetId} total={loaded.result.deleted} view={allDeleted} onView={onAllDeleted} onOpenItem={onOpenItem} onBringBack={onBringBack} />
+						) : onOpenItem && (named.length > 0 || all) ? (
 							<div className="history-deleted-rows">
 								{named.map((row) => (
-									<DeletedRowButton key={row.id} row={row} onOpenItem={onOpenItem} />
+									<DeletedRowButton key={row.id} row={row} onOpenItem={onOpenItem} onBringBack={onBringBack} />
 								))}
 								{all && (
 									<button type="button" className="co-link history-deleted-all" onClick={() => onAllDeleted?.({ page: 0, search: "" })}>

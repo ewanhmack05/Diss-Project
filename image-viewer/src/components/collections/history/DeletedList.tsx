@@ -23,6 +23,7 @@ function DeletedList({
 	view,
 	onView,
 	onOpenItem,
+	onBringBack,
 }: {
 	changeSetId: string;
 	// How many it deleted in all.
@@ -30,6 +31,7 @@ function DeletedList({
 	view: DeletedView;
 	onView: (view: DeletedView | null) => void;
 	onOpenItem: (item: Item) => void;
+	onBringBack: ((item: Item) => void) | null;
 }) {
 	const { authFetch } = useAuthContext();
 	const { baseUrl } = useAnnotationStoreContext();
@@ -88,7 +90,7 @@ function DeletedList({
 					</p>
 					<div className="history-deleted-rows">
 						{loaded.result.rows.map((row) => (
-							<DeletedRowButton key={row.id} row={row} onOpenItem={onOpenItem} />
+							<DeletedRowButton key={row.id} row={row} onOpenItem={onOpenItem} onBringBack={onBringBack} />
 						))}
 					</div>
 					<SavedPager

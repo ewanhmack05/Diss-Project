@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { formatFullDate } from "../../saved/savedDates";
 import {
 	KIND_LABELS,
 	byDay,
 	canRestore,
 	changeKind,
 	changeLabel,
+	changeText,
 	initials,
 	restoreNote,
 	restoreStatus,
@@ -17,6 +19,19 @@ import {
 } from "./history";
 
 const none = { annotations: 0, groups: 0, cellCounts: 0, imageAdjustments: 0, collection: false };
+
+describe("changeText", () => {
+	it("has what its page says, with all of the ID", () => {
+		const created = "2026-12-24T14:05:00Z";
+		const change = { id: "0c9d2f3a-1111-2222-3333-444455556666", collectionId: "c1", userId: "ana", userName: "Ana Ruiz", what: "delete annotations", created, deleted: 12 };
+		expect(changeText(change)).toBe(
+			`Deleted 12 annotations\nWho: Ana Ruiz\nWhen: ${formatFullDate(created)}\nDeleted: 12 annotations still deleted\nChange: ${change.id}`,
+		);
+		expect(changeText({ ...change, userName: "", what: "add group", deleted: 0 })).toBe(
+			`Added a group\nWho: Someone\nWhen: ${formatFullDate(created)}\nChange: ${change.id}`,
+		);
+	});
+});
 
 describe("changeLabel", () => {
 	it("says how many a bulk delete took, with a thousands separator", () => {

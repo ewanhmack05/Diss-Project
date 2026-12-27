@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Collection } from "../../../context/CollectionContext";
+import { useEmitEvent } from "../../../context/EventContext";
 
 interface UserCollectionFormProps {
 	collection: Collection;
@@ -7,15 +8,16 @@ interface UserCollectionFormProps {
 	onDone: () => void;
 }
 
-// Renaming your own collection, in place of its name. Enter or clicking away
+// Renaming your own collection or a session you host, in place of its name. Enter or clicking away
 // saves, Escape doesn't.
 function UserCollectionForm({ collection, onRename, onDone }: UserCollectionFormProps) {
+	const emit = useEmitEvent();
 	const [name, setName] = useState(collection.collectionName);
 
 	const save = () => {
 		onDone();
 		const trimmed = name.trim();
-		if (trimmed && trimmed !== collection.collectionName) onRename(trimmed).catch(() => setName(collection.collectionName));
+		if (trimmed && trimmed !== collection.collectionName) onRename(trimmed).catch(() => emit("collection:error"));
 	};
 
 	return (

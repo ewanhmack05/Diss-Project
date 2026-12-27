@@ -341,7 +341,9 @@ person or group turned off, or a search in the Saved list. **Show all** brings
 everything back. A dot on the Collections button means something's hidden.
 
 In that tab, click a person or group to hide or show them. Double-click to
-see only that one. See [layers](layers.md).
+see only that one. Right-click a person to message them, or a group to open it,
+select it on the map or send it. Right-click the collection at the top to export,
+send or import without leaving the tab. See [layers](layers.md).
 
 ## 10. Measuring
 
@@ -587,12 +589,16 @@ your own.
 **To share yours**, tick **Let others view it**. Anyone signed in can then
 look at it, but not change it.
 
+**To rename one**, pick **Rename** in the menu of your own, or of a session you
+host that hasn't ended.
+
 **To export**, pick **Export** in a collection's menu. You get a GeoJSON file
 of its annotations and counts. You can export any collection you can open.
 
 **To import**, pick **Import** in the menu of one you can edit and choose a
 GeoJSON file. You see what's in it, and anything that can't be read, before
-you press **Import** again. Everything's added as new, saved by you.
+you press **Import** again. Everything's added as new, saved by you. Right-click
+what can't be used to copy the whole list.
 
 **To get rid of a session**, use its menu: **Leave** if someone else hosts it,
 or **Delete** if it's yours and it's ended. Deleting can't be undone, so export
@@ -607,13 +613,15 @@ everyone in the collection, and can itself be undone.
 
 **Something deleted** - open **Collections**, go to **History**, click the
 change and press **Put back**. **Filter** narrows by who, what kind of change
-and when.
+and when. Right-click a change to put it back without opening it, or for **Show
+only** to narrow the list to that person, kind or day. To get back one thing out
+of a big delete, open the change, right-click its name and pick **Bring it back**.
 
 **One annotation or count** - press **History** on it in the Saved list. Each
 version shows what changed. **Go back to this** shows what would happen first.
 
-**The whole collection** - in **History**, click the last change you want to
-keep, open its menu and pick **Put whole collection back to here…**. It lists
+**The whole collection** - in **History**, right-click the last change you want to
+keep and pick **Put whole collection back to here…**. It lists
 what would come back, change or go. **Put it all back** does it. Adjustments,
 the collection's name, people and links stay as they are.
 

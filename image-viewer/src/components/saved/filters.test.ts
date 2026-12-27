@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CUSTOM_COLOUR, NO_FILTERS, PALETTE, activeFilterCount, coloursPicked, filterKey, filterParams, matchesSearch, passes, pickColours, toggled, type SavedFilters } from "./filters";
+import { CUSTOM_COLOUR, NO_FILTERS, PALETTE, activeFilterCount, coloursPicked, dayOf, filterKey, filterParams, matchesSearch, passes, pickColours, toggled, type SavedFilters } from "./filters";
 
 function params(filters: SavedFilters): URLSearchParams {
 	const query = new URLSearchParams();
@@ -9,6 +9,13 @@ function params(filters: SavedFilters): URLSearchParams {
 
 // Local time, like the date inputs.
 const at = (year: number, month: number, day: number, hour = 12) => new Date(year, month - 1, day, hour).toISOString();
+
+describe("dayOf", () => {
+	it("is the local day, as the date inputs give it, either end of midnight", () => {
+		expect(dayOf(new Date(2026, 2, 5, 0, 0).toISOString())).toBe("2026-03-05");
+		expect(dayOf(new Date(2026, 2, 5, 23, 59).toISOString())).toBe("2026-03-05");
+	});
+});
 
 describe("filterParams", () => {
 	it("sends nothing with nothing picked", () => {

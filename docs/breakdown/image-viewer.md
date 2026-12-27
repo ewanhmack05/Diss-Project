@@ -242,7 +242,8 @@ three tabs, kept in the panel itself so Present doesn't follow the host's:
   annotations save there, a bar and "N of M shown" with the biggest reason
   for the rest, and a chip per person and per group (plus **None** for
   ungrouped) to show or hide. Click toggles, double-click or Shift+Enter shows
-  only that one, right-click has the same and "Show all" for the row.
+  only that one, and right-click has the same and more (see
+  [Right-click menus](#right-click-menus)).
   **Show all** also clears the open Saved list's search and filters. With the
   panel closed and something off the map, the Collections button has a dot.
   **Switch** goes to the Collections tab. Off chips are yours alone and last
@@ -251,7 +252,7 @@ three tabs, kept in the panel itself so Present doesn't follow the host's:
 - **Collections** - three lists:
   - **Your own** - rename it, turn sharing on or off, export, import.
   - **Sessions** - the ones you host or joined, moved here from RealTime.
-    Rejoin or view, export, import (if you can edit and it hasn't ended),
+    Rejoin or view, rename one you host (until it ends), export, import (if you can edit and it hasn't ended),
     leave for good, or delete one you host once it's ended. Each row says
     when it started (or ended) and how many are in it. Live ones are listed;
     ended ones fold under **Ended (n)**, latest first, open while you're
@@ -322,8 +323,8 @@ The wording and paths are plain functions in
 
 ### A whole collection back to a change
 
-A change opened in the History tab has **Put whole collection back to here…**
-for editors, from
+A change in the History tab has **Put whole collection back to here…** for
+editors, on its right-click menu or its more button once it's open, from
 [CollectionRollbackPanel.tsx](../../image-viewer/src/components/collections/history/CollectionRollbackPanel.tsx).
 It asks the store what that would do and says so in plain lines ("3 annotations
 go back how they were"), which is the confirm.
@@ -394,7 +395,8 @@ in place of the list, with a way back:
   line to change if restore is narrowed to the author and the host). A line
   above says what happens, and that a group comes back with what was in
   it. This page is
-  the confirm - there's no popup on top. Viewers and guests get the same
+  the confirm - there's no popup on top. **Put back** on a row's right-click
+  menu does the same straight away. Viewers and guests get the same
   page without the buttons.
 
 Put back calls `POST /changesets/{id}/restore` through
@@ -1145,7 +1147,9 @@ same list of `MenuItem`s, so neither can fall behind the other.
 | The invite link, its code or the line under them | Make it view only or Let people edit, Change when it expires, Stop this link |
 | The invite link's settings | Copy invite link, Copy invite code, Make a new link, Stop this link |
 | The line about a count going on | Open Cell Count (editors), Copy the number of cells (a shared count) |
-| A collection, a slide tag in the tag list | What its more button has |
+| A slide tag in the tag list | What its more button has |
+| A collection on the Collections tab | What its more button has: Export, Send, and Import where you can edit. Rename on your own and on a session you host until it ends, View on one you host that nobody's in, End on an older one you host, Leave, Delete once it's ended |
+| The collection you're in, at the top of On the map | Back to mine (when it isn't yours), Export, Send, Import (editors) |
 | Gallery slide, card, filmstrip or the open one's details | Add tag, Take off a tag, Select (floating only), Copy link, Copy name, Source and licence (where there's someone to credit). While selecting, Open and Select all showing instead of Select. Tagging works docked too |
 | One of several picked slides | Add tag and Take a tag off for all of them, Select all showing, Unselect all, Open |
 | The count of picked slides | Select all showing, Unselect all |
@@ -1156,7 +1160,12 @@ same list of `MenuItem`s, so neither can fall behind the other.
 | Ruler measurement, or the distance showing | Zoom to it (in 2D, on the slice it was measured on), Copy distance, Convert to annotation, Remove. View only has no Convert, and it's greyed out once a session's ended or with no collection open |
 | An Adjustments slider | Reset to 0.00 or 1.00, Reset tone sliders or Reset colour sliders, Copy value |
 | An adjustment preset | Share with this session (one of yours, for editors), Save to your presets (one that's shared or on the image), Save to this image, Rename, Update from sliders, Delete preset. The last three are for editors on a shared one, and only for whoever saved it on an image's. A guest has none |
-| A chip on the On the map tab | Only this one, Show all, Open group |
+| A person on the On the map tab | Only them or Show the rest again, Show all people, Message, which isn't on your own or Before sign-in |
+| A group on that tab | Only it or Show the rest again, Show all groups, Open group, Select on map (editors), Send. None, for the ones in no group, has the first two |
+| A change in the History list | Put back (editors, while something's still deleted), Clear filters (with some on), Show only its person, kind or day, Message, Copy details, Put whole collection back to here (editors) |
+| Who, when and the ID of a change that's open | What its more button has: Message, Copy details, Copy change ID, Put whole collection back to here (editors) |
+| Something a change deleted, by name | Bring it back (editors, an annotation or count, until the change is all put back), Copy name |
+| What can't be used, before an import | Copy the whole list, not just the 20 that show |
 | The magnification slider | Go to x5, x10, x20 and x40, up to what the slide was scanned at, or Go to full detail when it doesn't say |
 | The rotation dial or slider | Turn to 90°, 180° or 270° |
 | A screening arrow | Half a screen this way |
@@ -1196,6 +1205,8 @@ stays on the spot that was clicked, however the block's drawn after that.
   `depth/depthMenus.ts` the Depth tab's and the 3D view's,
   `ruler/rulerMenus.ts` a measurement's,
   `adjustments/adjustmentMenus.ts` the sliders' and presets',
+  `collections/collectionMenus.ts` the Collections panel's (a value's are in its
+  `history/changes.ts`),
   `presence/personMenu.ts` a person's, wherever their name is (`usePersonItems`
   works out which apply), `realtime/realtimeMenus.ts` the rest of Collaboration's,
   and `saved/filterMenus.ts` the

@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuthContext } from "../../../context/AuthContext";
 import { useAnnotationStoreContext } from "../../../context/AnnotationStoreContext";
 import { useCellCountStoreContext } from "../../../context/CellCountStoreContext";
 import { useCollectionContext } from "../../../context/CollectionContext";
+import { useToastContext } from "../../../context/ToastContext";
 import Icon from "../../../icons/Icon";
 import chevronLeftSvg from "../../../icons/chevron-left.svg?raw";
 import { useRightClickMenu } from "../../panel/RightClickMenu";
@@ -16,6 +17,7 @@ import { byDay, initials } from "./history";
 import {
 	asLines,
 	canGoBack,
+	deletedVersion,
 	goBackNote,
 	isNow,
 	previewPath,
@@ -162,6 +164,8 @@ interface ItemHistoryProps {
 	// What Back goes back to - "Saved", "Change".
 	backLabel: string;
 	onBack: () => void;
+	// Opens on bringing it back, if it's still deleted.
+	bringBack?: boolean;
 	// Told once it's gone back, so a list behind it can load again.
 	onWentBack?: () => void;
 }
@@ -169,11 +173,13 @@ interface ItemHistoryProps {
 // Everything that's happened to one annotation or cell count, newest first,
 // each change from and to. Editors can go back to any point on it - which
 // undoes everything since, whoever did it. Anyone in the collection can look.
-function ItemHistory({ item, backLabel, onBack, onWentBack }: ItemHistoryProps) {
+function ItemHistory({ item, backLabel, bringBack = false, onBack, onWentBack }: ItemHistoryProps) {
 	const { authFetch } = useAuthContext();
 	const { canEdit, collectionId } = useCollectionContext();
 	const { baseUrl, revision: annotationRevision } = useAnnotationStoreContext();
 	const { revision: cellCountRevision } = useCellCountStoreContext();
+	const { addToast } = useToastContext();
+	const bringBackRef = useRef(bringBack);
 	const [page, setPage] = useState(0);
 	const [wentBack, setWentBack] = useState(0);
 	const [loaded, setLoaded] = useState<Loaded<ItemTimeline>>({ status: "loading" });
@@ -193,7 +199,14 @@ function ItemHistory({ item, backLabel, onBack, onWentBack }: ItemHistoryProps) 
 				return response.json() as Promise<ItemTimeline>;
 			})
 			.then((result) => {
-				if (!cancelled) setLoaded({ status: "ready", result });
+				if (cancelled) return;
+				setLoaded({ status: "ready", result });
+				// Only the first time, or Timeline would come straight back to it.
+				if (!bringBackRef.current) return;
+				bringBackRef.current = false;
+				const deleted = deletedVersion(result);
+				if (deleted) setGoing(deleted);
+				else addToast("It's already back", "info");
 			})
 			.catch(() => {
 				if (!cancelled) setLoaded({ status: "error" });
@@ -201,7 +214,7 @@ function ItemHistory({ item, backLabel, onBack, onWentBack }: ItemHistoryProps) 
 		return () => {
 			cancelled = true;
 		};
-	}, [authFetch, baseUrl, collectionId, entity, id, page, revision]);
+	}, [authFetch, baseUrl, collectionId, entity, id, page, revision, addToast]);
 
 	if (going) {
 		return (

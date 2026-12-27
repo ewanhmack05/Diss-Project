@@ -3,6 +3,7 @@ import type { AnnotationGroup } from "../../../interfaces/AnnotationGroup";
 import type { CellCount } from "../../../interfaces/CellCount";
 import type { CellCountGroup } from "../../../interfaces/CellCountGroup";
 import type { ImageAdjustmentPreset } from "../../../interfaces/ImageAdjustment";
+import { formatFullDate } from "../../saved/savedDates";
 import { presetsOp, type AnnotationOp } from "../../realtime/realtime";
 import type { TextWas } from "../../realtime/putText";
 import { withWhen } from "../../realtime/storedText";
@@ -200,6 +201,20 @@ function restoreStatus(changeSet: Pick<ChangeSet, "what" | "deleted">): string |
 	return `${plural(changeSet.deleted, one, many)} still deleted`;
 }
 
+// One change as text - what its page says about it, with all of its ID.
+function changeText(changeSet: ChangeSet): string {
+	const { id, userName, created, source } = changeSet;
+	const status = restoreStatus(changeSet);
+	return [
+		changeLabel(changeSet),
+		`Who: ${userName || "Someone"}`,
+		`When: ${formatFullDate(created)}`,
+		...(source ? [`Sent by: ${source.fromName}`, `Sent as: ${source.name}`] : []),
+		...(status ? [`Deleted: ${status}`] : []),
+		`Change: ${id}`,
+	].join("\n");
+}
+
 // Said above Put back, so it's clear what happens before it does.
 function restoreNote({ what }: Pick<ChangeSet, "what">): string {
 	const everyone = "Comes back for everyone. Can be undone.";
@@ -303,6 +318,7 @@ function restoredOps(restored: Restored, at?: number): AnnotationOp[] {
 export {
 	KIND_LABELS,
 	changeLabel,
+	changeText,
 	wasPutBack,
 	canRestore,
 	restoredList,

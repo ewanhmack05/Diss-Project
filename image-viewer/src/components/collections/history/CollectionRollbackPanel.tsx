@@ -14,11 +14,22 @@ import { nothingToDo, previewPath, ROLLBACK_NOTE, rollbackLines, rollbackPath, t
 
 type Step = { step: "loading" } | { step: "error" } | { step: "ready"; view: RollbackView } | { step: "going"; view: RollbackView };
 
-// Picked from a change opened in the History tab, for editors: what putting
+// Picked from a change in the History tab, opened or not, for editors: what putting
 // the whole collection back to here would do, and that's the confirm. There
 // can be too many rows to send to everyone, so everyone's told once and loads
 // again.
-function CollectionRollbackPanel({ changeSet, onCancel, onDone }: { changeSet: ChangeSet; onCancel: () => void; onDone: () => void }) {
+function CollectionRollbackPanel({
+	changeSet,
+	backLabel,
+	onCancel,
+	onDone,
+}: {
+	changeSet: ChangeSet;
+	// Where Back goes.
+	backLabel: string;
+	onCancel: () => void;
+	onDone: () => void;
+}) {
 	const { authFetch } = useAuthContext();
 	const annotationStore = useAnnotationStoreContext();
 	const cellCountStore = useCellCountStoreContext();
@@ -79,7 +90,7 @@ function CollectionRollbackPanel({ changeSet, onCancel, onDone }: { changeSet: C
 			<section className="co-body pn-sec">
 				<button type="button" className="co-back" onClick={onCancel}>
 					<Icon svg={chevronLeftSvg} size={12} />
-					Change
+					{backLabel}
 				</button>
 				<h3 className="co-h-heading">Put the whole collection back to here</h3>
 				{step.step === "loading" && <p className="pn-meta">Working out what would change…</p>}

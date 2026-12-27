@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	asLines,
 	canGoBack,
+	deletedVersion,
 	goBackNote,
 	goBackPath,
 	isItemEntity,
@@ -13,6 +14,7 @@ import {
 	versionText,
 	versionTitle,
 	wentBackMessage,
+	type ItemVersion,
 } from "./itemVersions";
 import { formatFullDate } from "../../saved/savedDates";
 import type { Annotation } from "../../../interfaces/Annotation";
@@ -69,6 +71,26 @@ describe("versionText", () => {
 
 	it("is one line when nothing changed, by someone with no name", () => {
 		expect(versionText({ op: "create", what: "add annotation", userName: "", created }, [])).toBe(`Added by someone, ${formatFullDate(created)}`);
+	});
+});
+
+describe("deletedVersion", () => {
+	const version = (id: number, op: ItemVersion["op"]): ItemVersion => ({
+		id,
+		op,
+		changeSetId: "cs",
+		userId: "ana",
+		userName: "Ana Ruiz",
+		what: `${op} annotation`,
+		created: "2026-09-30T10:00:00Z",
+		changes: [],
+	});
+
+	it("is the delete, while that's the last thing that happened to it", () => {
+		const gone = version(8, "delete");
+		expect(deletedVersion({ versions: [gone, version(3, "create")], latest: 8 })).toBe(gone);
+		expect(deletedVersion({ versions: [version(9, "create"), gone], latest: 9 })).toBeNull();
+		expect(deletedVersion({ versions: [], latest: null })).toBeNull();
 	});
 });
 

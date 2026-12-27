@@ -427,7 +427,10 @@ In the Collections panel, for the collection you're in.
   "Access Not in it -> Can edit" under their name.
   **Put back** and **Cancel** are there for editors, with a line saying what
   will happen. This page is the confirm - there's no popup. Once put back it
-  stays open and says so.
+  stays open and says so. **Put back** on a change's right-click menu in the list
+  does it straight away, as it only brings things back and can be undone.
+- **One out of a big delete** - right-click its name for **Bring it back**, which
+  opens what it comes back as, with the button.
 - **After a restore** the rows go back into the annotation, cell count, group
   and adjustment contexts (an annotation already there is replaced, so it
   moves back into its group), the Saved lists refetch, everyone else gets a
@@ -447,8 +450,8 @@ from its name on the change that deleted it. See
 
 ### A whole collection
 
-A change opened in the History tab has **Put whole collection back to here…** for
-editors. It says what would happen in plain lines, and that's the confirm. Every
+A change in the History tab has **Put whole collection back to here…** for
+editors, on its right-click menu or its more button once it's open. It says what would happen in plain lines, and that's the confirm. Every
 viewer then loads the collection again - there can be too many rows to send - and
 everyone else gets a toast saying someone did it. See
 [image-viewer.md](image-viewer.md#a-whole-collection-back-to-a-change).

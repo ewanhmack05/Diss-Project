@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAnnotationGroupContext } from "../../../context/AnnotationGroupContext";
-import { useAnnotationSelectContext } from "../../../context/AnnotationSelectContext";
 import { UNDO_DELETE_MS, useAnnotationStoreContext } from "../../../context/AnnotationStoreContext";
 import { useDialogContext } from "../../../context/DialogContext";
 import { useLayersContext } from "../../../context/LayersContext";
 import { useMessagingContext } from "../../../context/MessagingContext";
-import { useToolbarContext } from "../../../context/ToolbarContext";
 import { useToastContext } from "../../../context/ToastContext";
 import type { AnnotationGroup } from "../../../interfaces/AnnotationGroup";
 import ColourPicker from "../../colour-picker/ColourPicker";
@@ -22,6 +20,7 @@ import { useRightClickMenu } from "../../panel/RightClickMenu";
 import { useCopyText } from "../../panel/useCopyText";
 import { groupPageItems, plural } from "../annotationMenus";
 import { useOnlyOnMap } from "./useOnlyOnMap";
+import { usePickOnMap } from "./usePickOnMap";
 import "./Select.css";
 
 // Group notes save once you pause, like an annotation's.
@@ -43,22 +42,14 @@ interface GroupPageProps {
 function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupPageProps) {
 	const { groups, updateGroup, mergeGroup, deleteGroup } = useAnnotationGroupContext();
 	const { annotations, updateMany, deleteMany } = useAnnotationStoreContext();
-	const { select } = useAnnotationSelectContext();
 	const { hidden } = useLayersContext();
-	const { raiseTool, setPanelTab } = useToolbarContext();
 	const { status: messaging, sendToSomeone } = useMessagingContext();
 	const { showDialog } = useDialogContext();
 	const { addToast } = useToastContext();
 	const members = annotations.filter((a) => a.groupId === group.id).map((a) => a.id);
 	// The ones on the map - hidden ones can't be picked.
 	const shownMembers = shownInGroup(annotations, group.id, hidden);
-	// Picking happens on the Annotations panel's Groups tab, so that's where
-	// this goes, with them picked.
-	const pickOnMap = () => {
-		select(shownMembers, false);
-		raiseTool("annotations");
-		setPanelTab("annotations", "select");
-	};
+	const pickOnMap = usePickOnMap();
 	// The most used colour in it, to start the picker on.
 	const [colour, setColour] = useState(() => {
 		const counts = new Map<string, number>();
@@ -228,7 +219,7 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 							className="pn-btn"
 							disabled={shownMembers.length === 0}
 							title={members.length > 0 && shownMembers.length === 0 ? "They're all hidden on the map" : "Pick them on the Groups tab"}
-							onClick={pickOnMap}
+							onClick={() => pickOnMap(shownMembers)}
 						>
 							Select on map
 						</button>

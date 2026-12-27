@@ -137,7 +137,7 @@ off, with its count.
 | --- | --- |
 | Click (or Enter, Space) | Hide or show it |
 | Double-click (or Shift+Enter) | Only this one in its row - every other chip in the row goes off. Again puts the row back |
-| Right-click (or the context menu key) | A small menu: Only, Show all in this row, and for groups Open group |
+| Right-click (or the context menu key) | A small menu: Only, Show all in this row, Message for a person, and for groups Open group, Select on map and Send |
 
 - **People** - "You" first, then by name, then "Before sign-in" if there are
   any, from today's `peopleIn`.
@@ -292,7 +292,7 @@ Phases 1 to 3, plus rule 4 brought forward. Where it differs from the design abo
 | Design said | Built | Why |
 | --- | --- | --- |
 | Switch opens a list of collections | Switch goes to the Collections tab | Opening one has rules - Rejoin, or View when a live session's empty, Reopen for the host - that live in `SharedCollectionList.tsx`. Going there keeps them in one place |
-| Right-click menu has Only, Show all in this row, Open group | All three, Open group for named groups (not None) | As designed, from phase 3 |
+| Right-click menu has Only, Show all in this row, Open group | All three, Open group for named groups (not None). Message, Select on map and Send came later | As designed, from phase 3 |
 | Rows show two lines of chips, then "+N more" | The first 12, then "+N more" | Simpler and predictable; a session rarely has 12 people drawing |
 | Groups and People move out of Select | Done in phase 3. Add and Select became the "Add to a group…" and "Pick a group…" dropdowns; Send moved to the group page; Delete was already on it | Picking actions stay with picking, the rest with the group |
 | Group pages open from the chip menu | And the Groups row says "Right-click a group to open it", or how to make one when there are none | Right-click alone is hard to find |
