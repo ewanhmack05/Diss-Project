@@ -633,4 +633,39 @@ public class MessagingTests(MessagingApiFactory factory) : IClassFixture<Messagi
         var sent = (await responses[0].Content.ReadFromJsonAsync<MessageView>(Json))!;
         Assert.Equal(1, (await PageAsync(factory.As(alice), sent.ConversationId)).Total);
     }
+
+    [PostgresFact]
+    public async Task FirstReadsAtTheSameMoment_AllWork_AndLeaveOneRow()
+    {
+        var (aliceId, bobId) = (NewUser("alice"), NewUser("bob"));
+        var sent = await SendToAsync(factory.As(aliceId), bobId);
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => factory.As(bobId).PostAsync($"/conversations/{sent.ConversationId}/read", null)));
+
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.NoContent, r.StatusCode));
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MessagingDbContext>();
+        Assert.NotNull(Assert.Single(await db.ConversationReads.Where(r => r.ConversationId == sent.ConversationId).ToListAsync()).LastRead);
+        Assert.Equal(0, Assert.Single(await ListAsync(factory.As(bobId))).Unread);
+    }
+
+    [PostgresFact]
+    public async Task ReadingAndDeletingAtTheSameMoment_BothCount()
+    {
+        var bobId = NewUser("bob");
+        var sent = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => SendToAsync(factory.As(NewUser("alice")), bobId)));
+
+        var responses = await Task.WhenAll(sent.SelectMany(m => new[]
+        {
+            factory.As(bobId).PostAsync($"/conversations/{m.ConversationId}/read", null),
+            factory.As(bobId).DeleteAsync($"/conversations/{m.ConversationId}"),
+        }));
+
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.NoContent, r.StatusCode));
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MessagingDbContext>();
+        var reads = await db.ConversationReads.Where(r => r.UserId == bobId).ToListAsync();
+        Assert.Equal(10, reads.Count);
+        Assert.All(reads, r => Assert.True(r.Hidden && r.LastRead is not null));
+    }
 }

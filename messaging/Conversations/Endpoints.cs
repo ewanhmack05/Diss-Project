@@ -314,13 +314,24 @@ public static partial class Endpoints
         }
     }
 
+    // Saved here rather than by the caller, so two at once end up with the same
+    // row - see FindOrMakeAsync.
     private static async Task<ConversationRead> ReadOfAsync(MessagingDbContext db, Guid conversationId, string userId)
     {
         var read = await db.ConversationReads.FirstOrDefaultAsync(r => r.ConversationId == conversationId && r.UserId == userId);
         if (read is not null) return read;
         read = new ConversationRead { ConversationId = conversationId, UserId = userId };
         db.ConversationReads.Add(read);
-        return read;
+        try
+        {
+            await db.SaveChangesAsync();
+            return read;
+        }
+        catch (DbUpdateException)
+        {
+            db.Entry(read).State = EntityState.Detached;
+            return await db.ConversationReads.FirstAsync(r => r.ConversationId == conversationId && r.UserId == userId);
+        }
     }
 
     private static async Task<ConversationView> ViewAsync(MessagingDbContext db, Conversation conversation, string me)
