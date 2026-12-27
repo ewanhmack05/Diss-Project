@@ -1,31 +1,20 @@
 // One person, one video per part of the viewer.
-import { writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { arc, wobblyLoop } from "../lib/motion.js";
+import { arc } from "../lib/motion.js";
 import { PASSWORD, PEOPLE } from "../lib/people.js";
 import {
-	answerDialog,
 	answerToast,
 	around,
 	closePanel,
-	countDots,
-	countLine,
-	DOTS,
 	dragPanel,
-	drawPolygon,
 	drawTwoClick,
 	expect,
-	fillName,
-	filters,
-	filterSection,
-	geoJsonSquares,
 	MIDDLE,
-	openSaved,
+	more,
+	retype,
+	rightClick,
 	row,
-	saveAnnotation,
-	savedTabButton,
-	shape,
+	slideTo,
+	tab,
 	TISSUE,
 } from "./helpers.js";
 
@@ -127,6 +116,24 @@ export async function mapNavigation({ sam }) {
 	expect(Math.hypot(movedBox.x - startBox.x, movedBox.y - startBox.y)).toBeGreaterThan(3);
 	sam.did("map-overview-jump");
 
+	await sam.caption("The magnification above it has a menu", 300);
+	const zoomLabel = page.locator(".ol-overviewmap-zoom");
+	await rightClick(sam, zoomLabel, "Go to x10");
+	await sam.pause(900);
+	await sam.tiles();
+	await expect(zoomLabel).toHaveText(/^x10(\.0)?$/);
+	sam.did("map-zoom-menu");
+
+	await sam.caption("The eye shades what you've already looked at closely", 500);
+	await sam.click(sam.button("Viewed areas"));
+	await sam.click(sam.button("Whole slide"), 1200);
+	await expect(page.locator(".viewed-areas-tissue")).toHaveText(/\d.*%/);
+	await sam.pause(1800);
+	await sam.click(sam.button("Whole slide"), 700);
+	await sam.click(sam.button("Viewed areas"), 700);
+	await expect(page.locator(".viewed-areas-tissue")).toHaveCount(0);
+	sam.did("map-viewed-areas");
+
 	await sam.caption("And it folds away", 300);
 	const toggle = page.getByLabel("Toggle overview map");
 	await sam.click(toggle, 900);
@@ -152,720 +159,6 @@ export async function mapNavigation({ sam }) {
 	await expect.poll(fullscreen).toBe(false);
 	await sam.pause(700);
 	sam.did("map-fullscreen");
-}
-
-async function pickCustomColour(person, card) {
-	await person.click(card.getByRole("button", { name: /custom/i }).first(), 500);
-	const hex = person.page.locator(".rcp-hex-input-single");
-	const before = await hex.inputValue();
-	const hue = await person.page.locator(".rcp-hue").boundingBox();
-	await person.drag(
-		[
-			{ x: hue.x + hue.width * 0.6, y: hue.y + hue.height / 2 },
-			{ x: hue.x + hue.width * 0.1, y: hue.y + hue.height / 2 },
-		],
-		{ stepsEach: 14 },
-	);
-	const area = await person.page.locator(".rcp-sat").boundingBox();
-	await person.drag(
-		[
-			{ x: area.x + area.width * 0.9, y: area.y + area.height * 0.1 },
-			{ x: area.x + area.width * 0.7, y: area.y + area.height * 0.25 },
-		],
-		{ stepsEach: 14 },
-	);
-	await expect(hex).not.toHaveValue(before);
-	await person.page.keyboard.press("Escape");
-	await person.pause(400);
-}
-
-export async function annotations({ sam }) {
-	const page = sam.page;
-	await sam.caption("Annotations: six shapes, each named and saved");
-	await sam.zoomAt(TISSUE, 1);
-	await sam.tool("Annotations");
-	const panel = sam.panel("Annotations");
-	const colourCard = panel.locator(".free-form-tool-picker-colour-card");
-	const selects = panel.locator(".free-form-tool-picker-row select");
-
-	await sam.caption("Line - click each end. Redraw throws it away", 500);
-	await drawTwoClick(sam, around(MIDDLE, -240, -300), around(MIDDLE, -60, -210));
-	await sam.press("Redraw", panel.locator(".annotation-form"));
-	await expect(panel.locator(".free-form-tool-picker")).toBeVisible();
-	sam.did("draw-redraw");
-	await drawTwoClick(sam, around(MIDDLE, -240, -250), around(MIDDLE, -60, -160));
-	await saveAnnotation(sam, "A line");
-	sam.did("draw-line");
-
-	await sam.caption("Freehand - just drag", 500);
-	await sam.click(shape(panel, "Freehand"));
-	await sam.drag(wobblyLoop(around(MIDDLE, -40, 190), 75), { stepsEach: 2 });
-	await saveAnnotation(sam, "Traced by hand");
-	sam.did("draw-freehand");
-
-	await sam.caption("Polygon - and it can be dragged before saving", 500);
-	await sam.click(shape(panel, "Polygon"));
-	const polygon = [around(MIDDLE, -120, -100), around(MIDDLE, 20, -140), around(MIDDLE, 110, -60), around(MIDDLE, 40, 30), around(MIDDLE, -100, 10)];
-	await drawPolygon(sam, polygon);
-	await sam.drag([around(MIDDLE, 0, -60), around(MIDDLE, 40, -40)], { stepsEach: 16 });
-	sam.did("draw-move-pending");
-	await sam.caption("The colour can change on the save form too", 400);
-	await sam.click(panel.locator(".annotation-form-colour-card button").first());
-	sam.did("draw-form-colour");
-	await saveAnnotation(sam, "Example region", "Notes can go with it");
-	sam.did("draw-polygon");
-
-	await sam.caption("Arrow, dashed", 500);
-	await sam.click(shape(panel, "Arrow"));
-	await sam.choose(selects.nth(1), "dashed");
-	sam.did("draw-dashed");
-	await drawTwoClick(sam, around(MIDDLE, 170, 220), around(MIDDLE, 60, 150));
-	await saveAnnotation(sam, "Look here");
-	sam.did("draw-arrow");
-
-	await sam.caption("Rectangle, blue, with a thicker line", 500);
-	await sam.click(shape(panel, "Rectangle"));
-	await sam.choose(selects.nth(1), "solid");
-	await sam.choose(selects.nth(0), "5");
-	sam.did("draw-thickness");
-	await sam.click(colourCard.locator("button").nth(1));
-	sam.did("draw-palette");
-	await drawTwoClick(sam, around(MIDDLE, 200, -170), around(MIDDLE, 380, -40));
-	await saveAnnotation(sam, "Area to review");
-	sam.did("draw-rectangle");
-
-	await sam.caption("Circle, in a custom colour", 500);
-	await sam.click(shape(panel, "Circle"));
-	await pickCustomColour(sam, colourCard);
-	sam.did("draw-custom-colour");
-	await drawTwoClick(sam, around(MIDDLE, 280, 130), around(MIDDLE, 350, 130));
-	await saveAnnotation(sam, "Round area");
-	sam.did("draw-circle");
-
-	await sam.caption("Quick draw: every shape saves straight away", 500);
-	await sam.click(panel.locator(".free-form-tool-picker-toggle"));
-	await sam.type(panel.getByPlaceholder("Used for every shape"), "Quick mark");
-	await sam.click(shape(panel, "Rectangle"));
-	await drawTwoClick(sam, around(MIDDLE, -300, 80), around(MIDDLE, -240, 140));
-	await drawTwoClick(sam, around(MIDDLE, -210, 80), around(MIDDLE, -150, 140));
-	await expect(savedTabButton(panel, 8)).toBeVisible({ timeout: 10_000 });
-	sam.did("draw-quick");
-	await sam.click(panel.locator(".free-form-tool-picker-toggle"));
-
-	await sam.caption("Everything saved is listed", 500);
-	await openSaved(sam, panel, 8);
-	await expect(panel.locator(".saved-row-summary")).toHaveCount(8);
-	sam.did("saved-list");
-
-	await sam.caption("Search", 400);
-	const search = panel.getByPlaceholder("Search saved annotations");
-	await sam.type(search, "quick");
-	await expect(panel.locator(".saved-row-summary")).toHaveCount(2, { timeout: 8000 });
-	sam.did("saved-search");
-	await search.fill("");
-	await expect(panel.locator(".saved-row-summary")).toHaveCount(8, { timeout: 8000 });
-
-	await sam.caption("Filter by shape, colour, person, notes or date", 500);
-	await sam.click(panel.locator(".saved-filter-toggle"));
-	await sam.click(filterSection(sam, "Shape").getByRole("button", { name: "Circle", exact: true }));
-	await expect(panel.locator(".saved-row-summary")).toHaveCount(1, { timeout: 8000 });
-	sam.did("saved-filter-shape");
-	await sam.press("Clear all", filters(sam));
-	sam.did("saved-filter-clear");
-
-	await sam.click(filterSection(sam, "Colour").getByRole("button", { name: /^#0913FB/ }));
-	await expect(panel.locator(".saved-row-summary")).toHaveCount(1, { timeout: 8000 });
-	sam.did("saved-filter-colour");
-	await sam.press("Clear all", filters(sam));
-
-	await sam.click(filterSection(sam, "Saved by").getByRole("button", { name: /^You/ }));
-	await expect(panel.locator(".saved-row-summary")).toHaveCount(8, { timeout: 8000 });
-	sam.did("saved-filter-person");
-	await sam.press("Clear all", filters(sam));
-
-	await sam.press("With", filterSection(sam, "Notes"));
-	await expect(panel.locator(".saved-row-summary")).toHaveCount(1, { timeout: 8000 });
-	sam.did("saved-filter-notes");
-	await sam.press("Clear all", filters(sam));
-
-	const dates = filterSection(sam, "Saved").locator("input[type=date]");
-	const today = new Date().toISOString().slice(0, 10);
-	await sam.moveTo(await sam.center(dates.first()));
-	await dates.first().fill("2020-01-01");
-	await dates.nth(1).fill("2020-01-02");
-	await expect(panel.locator(".saved-row-summary")).toHaveCount(0, { timeout: 8000 });
-	await sam.pause(700);
-	await dates.nth(1).fill(today);
-	await expect(panel.locator(".saved-row-summary")).toHaveCount(8, { timeout: 8000 });
-	sam.did("saved-filter-date");
-	await sam.press("Clear all", filters(sam));
-	await sam.press("Done", filters(sam));
-
-	await sam.caption("View on map takes you straight to it", 500);
-	await sam.click(row(panel, "Example region"));
-	await sam.press("View on map", panel);
-	await sam.pause(1100);
-	await sam.tiles();
-	const stop = panel.getByRole("button", { name: "Stop viewing" });
-	await expect(stop).toBeVisible();
-	await sam.click(stop, 700);
-	sam.did("saved-view");
-
-	await sam.caption("Edit: label, notes and colour save as you go", 500);
-	await sam.press("Edit", panel);
-	const label = panel.locator(".annotation-form-field-card input[type=text]").first();
-	await sam.click(label, 150);
-	await page.keyboard.press("End");
-	await page.keyboard.type(" (checked)", { delay: 45 });
-	await sam.click(panel.locator(".annotation-form-colour-card button").nth(4));
-	await sam.type(panel.locator("textarea").first(), " - and changed", 30);
-	await sam.pause(900);
-	await sam.press("Done", panel);
-	await expect(row(panel, "Example region (checked)")).toBeVisible({ timeout: 8000 });
-	sam.did("saved-edit");
-
-	await sam.caption("And delete from there", 500);
-	await sam.click(row(panel, "A line"));
-	await sam.press("Edit", panel);
-	await sam.click(panel.locator('[data-cy="delete-button"]'));
-	await expect(panel.locator(".saved-row-summary")).toHaveCount(7, { timeout: 8000 });
-	sam.did("saved-delete");
-	await sam.pause(900);
-}
-
-export async function annotationGroups({ sam }) {
-	const page = sam.page;
-	await sam.caption("Selecting many at once, and groups");
-	await sam.zoomAt(TISSUE, 1);
-	await sam.tool("Annotations");
-	const panel = sam.panel("Annotations");
-
-	await sam.click(panel.locator(".free-form-tool-picker-toggle"));
-	await sam.type(panel.getByPlaceholder("Used for every shape"), "Mark", 30);
-	await sam.click(shape(panel, "Rectangle"));
-	const columns = [880, 1040, 1200];
-	const rows = [290, 470];
-	for (const y of rows) {
-		for (const x of columns) await drawTwoClick(sam, { x, y }, { x: x + 100, y: y + 100 });
-	}
-	await expect(savedTabButton(panel, 6)).toBeVisible({ timeout: 10_000 });
-	await sam.click(panel.locator(".free-form-tool-picker-toggle"));
-
-	await sam.click(panel.getByRole("button", { name: "Select", exact: true }));
-	const count = panel.locator(".select-count").first();
-	await expect(count).toHaveText("Nothing picked");
-
-	await sam.caption("Box: drag round them", 500);
-	await sam.drag(
-		[
-			{ x: 850, y: 260 },
-			{ x: 1330, y: 420 },
-		],
-		{ stepsEach: 24 },
-	);
-	await expect(count).toHaveText("3 annotations picked");
-	sam.did("select-box");
-
-	await sam.caption("Shift adds to what's picked", 500);
-	await page.keyboard.down("Shift");
-	await sam.drag(
-		[
-			{ x: 850, y: 450 },
-			{ x: 1000, y: 600 },
-		],
-		{ stepsEach: 20 },
-	);
-	await page.keyboard.up("Shift");
-	await expect(count).toHaveText("4 annotations picked");
-	sam.did("select-shift");
-
-	await sam.caption("Clicking a shape puts it in or takes it out", 500);
-	await sam.clickAt({ x: 1090, y: 520 });
-	await sam.pause(400);
-	await expect(count).toHaveText("5 annotations picked");
-	await sam.clickAt({ x: 1090, y: 520 });
-	await sam.pause(400);
-	await expect(count).toHaveText("4 annotations picked");
-	sam.did("select-click");
-
-	await sam.caption("Esc clears it", 500);
-	await page.keyboard.press("Escape");
-	await expect(count).toHaveText("Nothing picked");
-	sam.did("select-escape");
-
-	await sam.caption("Hold Space and drag to move the map without picking", 500);
-	// The overview recentres on the view, so its box can't show a small move. The map itself can.
-	const clip = { x: 700, y: 100, width: 400, height: 300 };
-	const beforeSpace = await sam.pixels(clip);
-	await page.keyboard.down("Space");
-	await sam.drag(
-		[
-			{ x: 1100, y: 700 },
-			{ x: 1040, y: 660 },
-		],
-		{ stepsEach: 14 },
-	);
-	await page.keyboard.up("Space");
-	await sam.pause(500);
-	const afterSpace = await sam.pixels(clip);
-	expect(beforeSpace.equals(afterSpace)).toBe(false);
-	await expect(count).toHaveText("Nothing picked");
-	await page.keyboard.down("Space");
-	await sam.drag(
-		[
-			{ x: 1040, y: 660 },
-			{ x: 1100, y: 700 },
-		],
-		{ stepsEach: 14 },
-	);
-	await page.keyboard.up("Space");
-	await sam.pause(500);
-	sam.did("select-move-map");
-
-	await sam.caption("Lasso: draw round them", 500);
-	await sam.press("Lasso", panel);
-	await sam.drag(
-		arc({ x: 1170, y: 340 }, 190, 0, 360, 36).map((p) => ({ x: p.x, y: 340 + (p.y - 340) * 0.7 })),
-		{ stepsEach: 2 },
-	);
-	await expect(count).toHaveText("2 annotations picked");
-	sam.did("select-lasso");
-
-	await sam.caption("All, and Clear", 500);
-	await sam.press("All", panel);
-	await expect(count).toHaveText("6 annotations picked");
-	await sam.press("Clear", panel);
-	await expect(count).toHaveText("Nothing picked");
-	sam.did("select-all-clear");
-	await sam.press("Box", panel);
-
-	await sam.caption("Recolour everything picked", 500);
-	await sam.drag(
-		[
-			{ x: 850, y: 260 },
-			{ x: 1330, y: 420 },
-		],
-		{ stepsEach: 20 },
-	);
-	await sam.click(panel.locator(".select-section").filter({ hasText: "Colour" }).locator("button").nth(4));
-	await sam.press("Recolour 3 annotations", panel);
-	await sam.pause(700);
-	sam.did("select-recolour");
-
-	await sam.caption("Make a group from them", 500);
-	await sam.type(panel.getByLabel("New group name"), "Top row");
-	await sam.press("Group 3", panel);
-	const pickGroup = panel.getByLabel("Pick a group");
-	await expect(pickGroup.locator("option", { hasText: "Top row" })).toHaveText("Top row (3)", { timeout: 8000 });
-	sam.did("group-new");
-
-	await sam.press("Clear", panel);
-	await sam.drag(
-		[
-			{ x: 850, y: 450 },
-			{ x: 1170, y: 600 },
-		],
-		{ stepsEach: 20 },
-	);
-	await sam.type(panel.getByLabel("New group name"), "Bottom row");
-	await sam.press("Group 2", panel);
-	await expect(pickGroup.locator("option", { hasText: "Bottom row" })).toHaveText("Bottom row (2)", { timeout: 8000 });
-	await sam.press("Clear", panel);
-
-	await sam.caption("Add more to a group", 500);
-	await sam.drag(
-		[
-			{ x: 1180, y: 450 },
-			{ x: 1330, y: 600 },
-		],
-		{ stepsEach: 20 },
-	);
-	await sam.choose(panel.getByLabel("Add to a group"), { label: "Bottom row" });
-	await sam.press("Add 1", panel);
-	await expect(pickGroup.locator("option", { hasText: "Bottom row" })).toHaveText("Bottom row (3)", { timeout: 8000 });
-	sam.did("group-add");
-
-	await sam.caption("Or take them back out", 500);
-	await sam.click(panel.getByRole("button", { name: /out of their groups/ }));
-	await expect(pickGroup.locator("option", { hasText: "Bottom row" })).toHaveText("Bottom row (2)", { timeout: 8000 });
-	sam.did("group-take-out");
-	await sam.press("Clear", panel);
-
-	await sam.caption("Pick everything in one", 500);
-	await sam.choose(pickGroup, { label: "Top row (3)" });
-	await expect(count).toHaveText("3 annotations picked");
-	sam.did("group-select");
-	await sam.press("Clear", panel);
-
-	// Showing, hiding and each group's page are on the Collections panel.
-	await sam.caption("Groups are shown and hidden on the Collections panel", 500);
-	await sam.tool("Collections");
-	const collections = sam.panel("Collections");
-	await dragPanel(sam, "Collections", { x: 1400, y: 170 });
-	const chip = (name) => collections.getByRole("button", { name: new RegExp(`^${name}, `) });
-	await sam.click(chip("Top row"));
-	await sam.pause(1100);
-	await sam.click(chip("Top row"));
-	await sam.pause(700);
-	sam.did("group-hide");
-
-	// Right-click a group's chip for its page.
-	const openGroup = async (name) => {
-		const at = await sam.center(chip(name));
-		await sam.moveTo(at);
-		await page.mouse.click(at.x, at.y, { button: "right" });
-		await sam.pause(500);
-		await sam.click(page.getByRole("menuitem", { name: "Open group" }));
-	};
-
-	await sam.caption("Each group has its own page", 500);
-	await openGroup("Top row");
-	const nameBox = collections.getByLabel("Group name");
-	await sam.click(nameBox, 150);
-	await page.keyboard.press("End");
-	await page.keyboard.type(" of marks", { delay: 45 });
-	await page.keyboard.press("Enter");
-	await sam.pause(500);
-	sam.did("group-rename");
-	await sam.type(collections.getByLabel("Group notes"), "What this group is for", 30);
-	await sam.pause(900);
-	sam.did("group-notes");
-	await sam.click(collections.locator(".select-section").filter({ hasText: "Colour" }).locator("button").nth(2));
-	await sam.press("Recolour 3 annotations", collections);
-	await sam.pause(800);
-	sam.did("group-recolour");
-
-	await sam.caption("Merge it into another", 500);
-	await sam.choose(collections.getByLabel("Merge into"), { label: "Bottom row" });
-	await sam.press("Merge", collections.locator(".select-section").filter({ hasText: "Merge" }));
-	await answerDialog(sam, "Merge");
-	await expect(chip("Bottom row")).toHaveAccessibleName("Bottom row, 5 annotations", { timeout: 8000 });
-	sam.did("group-merge");
-
-	await sam.caption("Saved can filter by group", 500);
-	await sam.click(panel.getByRole("button", { name: /^Saved/ }));
-	await sam.click(panel.locator(".saved-filter-toggle"));
-	await sam.click(filterSection(sam, "Group").getByRole("button", { name: /^Bottom row/ }));
-	await expect(panel.locator(".saved-row-summary")).toHaveCount(5, { timeout: 8000 });
-	sam.did("saved-filter-group");
-	await sam.press("Clear all", filters(sam));
-	await sam.press("Done", filters(sam));
-	await sam.click(panel.getByRole("button", { name: "Select", exact: true }));
-
-	await sam.caption("Delete everything in a group - with a chance to undo", 500);
-	await openGroup("Bottom row");
-	await sam.click(collections.getByRole("button", { name: /^Delete its 5/ }));
-	await answerDialog(sam, "Delete");
-	await answerToast(sam, "Deleted 5 annotations", "Undo");
-	await expect(collections.locator(".select-count").first()).toHaveText("5 annotations", { timeout: 8000 });
-	sam.did("group-delete-members");
-
-	await sam.caption("Or delete the group and keep what's in it", 500);
-	await sam.press("Delete the group, keep its annotations", collections);
-	await answerDialog(sam, "Delete group");
-	await expect(chip("Bottom row")).toHaveCount(0, { timeout: 8000 });
-	sam.did("group-delete");
-	await closePanel(sam, "Collections");
-
-	await sam.caption("Deleting what's picked can be undone too", 500);
-	await sam.press("All", panel);
-	await sam.click(panel.getByRole("button", { name: /^Delete 6 annotations/ }));
-	await answerDialog(sam, "Delete");
-	await answerToast(sam, "Deleted 6 annotations", "Undo");
-	await sam.press("All", panel);
-	await expect(count).toHaveText("6 annotations picked", { timeout: 8000 });
-	sam.did("select-delete-undo");
-	await sam.pause(800);
-}
-
-export async function cellCounter({ sam }) {
-	const page = sam.page;
-	await sam.caption("Cell counter: click each cell, and it keeps the tally");
-	await sam.zoomAt(TISSUE, 2);
-	await sam.tool("Cell Count");
-	const panel = sam.panel("Cell Count");
-
-	await sam.caption("Pick a dot size and start", 500);
-	await sam.choose(panel.locator(".cell-counter-tool-picker-field-card select"), "10");
-	sam.did("count-dot-size");
-	await sam.press("Start counting", panel);
-	await countDots(sam, MIDDLE, DOTS.slice(0, 5));
-	await expect(countLine(panel)).toContainText("Count 5");
-	sam.did("count-dots");
-
-	await sam.caption("Colours can change part way through", 500);
-	await sam.click(panel.locator(".cell-counter-tool-picker-colour-card button").first());
-	await countDots(sam, MIDDLE, DOTS.slice(5));
-	await expect(countLine(panel)).toContainText("Count 10");
-	sam.did("count-colour");
-	await expect(panel.locator(".cell-counter-tool-picker-history-row")).toHaveCount(10);
-	sam.did("count-history");
-
-	await sam.caption("Undo and redo, with the buttons", 500);
-	await sam.press("Undo", panel);
-	await sam.press("Undo", panel);
-	await expect(countLine(panel)).toContainText("Count 8");
-	await sam.press("Redo", panel);
-	await expect(countLine(panel)).toContainText("Count 9");
-	sam.did("count-undo-redo");
-
-	await sam.caption("or the Z and Y keys", 500);
-	await page.keyboard.press("z");
-	await expect(countLine(panel)).toContainText("Count 8");
-	await sam.pause(500);
-	await page.keyboard.press("y");
-	await expect(countLine(panel)).toContainText("Count 9");
-	await sam.pause(500);
-	sam.did("count-keys");
-
-	await sam.caption("Recount throws it away and starts again", 500);
-	await sam.press("Stop counting", panel);
-	await sam.press("Recount", panel.locator(".cell-count-form"));
-	await expect(panel.getByRole("button", { name: "Start counting" })).toBeVisible();
-	sam.did("count-recount");
-
-	await sam.press("Start counting", panel);
-	await countDots(sam, MIDDLE, DOTS);
-	await sam.press("Stop counting", panel);
-	await fillName(sam, "Name this count", "Example count", "Notes can go with it");
-	await sam.press("Save", panel.locator(".cell-count-form"));
-	await sam.pause(700);
-
-	await sam.caption("Without annotation it's just a tally", 500);
-	await sam.click(panel.getByLabel("With annotation"));
-	await sam.press("Start counting", panel);
-	await countDots(sam, around(MIDDLE, 100, 60), DOTS.slice(0, 4));
-	await expect(panel.locator(".cell-counter-tool-picker-tally-big")).toHaveText("4");
-	sam.did("count-no-annotation");
-	await sam.pause(600);
-	await sam.press("Stop counting", panel);
-	await fillName(sam, "Name this count", "Tally only");
-	await sam.press("Save", panel.locator(".cell-count-form"));
-	await sam.pause(700);
-	await sam.click(panel.getByLabel("With annotation"));
-
-	await sam.caption("Or inside a region of interest, in microns", 500);
-	await sam.click(panel.getByLabel("With region of interest"));
-	await sam.choose(panel.getByLabel("Box size"), "250");
-	await sam.press("Start counting", panel);
-	await sam.pause(1200);
-	await sam.tiles();
-	await sam.caption("Cancel backs out of placing it", 500);
-	await sam.press("Cancel", panel);
-	await expect(panel.getByRole("button", { name: "Start counting" })).toBeVisible();
-	sam.did("count-roi-cancel");
-
-	await sam.choose(panel.getByLabel("Box size"), "500");
-	await sam.press("Start counting", panel);
-	await sam.pause(1200);
-	await sam.tiles();
-	await sam.caption("Drag the box into place and confirm", 500);
-	await sam.drag(
-		[
-			{ x: 800, y: 430 },
-			{ x: 900, y: 450 },
-		],
-		{ stepsEach: 20 },
-	);
-	sam.did("count-roi-drag");
-	await sam.press("Confirm placement", panel);
-	await countDots(
-		sam,
-		{ x: 900, y: 450 },
-		DOTS.slice(0, 6).map(([x, y]) => [x / 2, y / 2]),
-	);
-	await expect(countLine(panel)).toContainText("Count 6");
-	sam.did("count-roi");
-	await sam.press("Stop counting", panel);
-	await fillName(sam, "Name this count", "Region count");
-	await sam.press("Save", panel.locator(".cell-count-form"));
-	await sam.pause(700);
-
-	await sam.caption("Saved counts", 500);
-	await openSaved(sam, panel, 3);
-	await expect(panel.locator(".saved-row-summary")).toHaveCount(3);
-	sam.did("count-saved");
-
-	await sam.caption("Search and filter them", 500);
-	const search = panel.getByPlaceholder("Search saved counts");
-	await sam.type(search, "region");
-	await expect(panel.locator(".saved-row-summary")).toHaveCount(1, { timeout: 8000 });
-	sam.did("count-search");
-	await search.fill("");
-	await expect(panel.locator(".saved-row-summary")).toHaveCount(3, { timeout: 8000 });
-	await sam.click(panel.locator(".saved-filter-toggle"));
-	await sam.press("With", filterSection(sam, "Region of interest"));
-	await expect(panel.locator(".saved-row-summary")).toHaveCount(1, { timeout: 8000 });
-	sam.did("count-filter");
-	await sam.press("Clear all", filters(sam));
-	await sam.press("Done", filters(sam));
-
-	await sam.caption("Back on the map, dots and all", 500);
-	await sam.click(row(panel, "Example count"));
-	await sam.press("View on map", panel);
-	await sam.pause(1500);
-	await sam.tiles();
-	const hide = panel.getByRole("button", { name: "Hide from map" });
-	await expect(hide).toBeVisible();
-	await sam.pause(1000);
-	await sam.click(hide, 700);
-	sam.did("count-view");
-
-	await sam.caption("Label and notes can be edited", 500);
-	await sam.press("Edit", panel);
-	const label = panel.locator(".cell-count-form-field-card input[type=text]").first();
-	await sam.click(label, 150);
-	await page.keyboard.press("End");
-	await page.keyboard.type(" (checked)", { delay: 45 });
-	await sam.pause(900);
-	await sam.press("Done", panel);
-	await expect(row(panel, "Example count (checked)")).toBeVisible({ timeout: 8000 });
-	sam.did("count-edit");
-
-	await sam.caption("A count has its own timeline too", 500);
-	await sam.press("History", panel);
-	await expect(panel.getByRole("heading", { name: /History of/ })).toBeVisible({ timeout: 8000 });
-	await sam.pause(1300);
-	await sam.click(panel.locator(".history-back"));
-	await expect(panel.locator(".saved-row-summary")).toHaveCount(3, { timeout: 8000 });
-	sam.did("count-timeline");
-
-	await sam.caption("And deleted", 500);
-	await sam.click(row(panel, "Tally only"));
-	await sam.press("Edit", panel);
-	await sam.click(panel.locator('[data-cy="delete-button"]'));
-	await expect(panel.locator(".saved-row-summary")).toHaveCount(2, { timeout: 8000 });
-	sam.did("count-delete");
-	await sam.pause(800);
-}
-
-export async function rotation({ sam }) {
-	await sam.caption("Rotation: quick buttons, typing a value, or dragging the dial");
-	await sam.tool("Navigation");
-	const panel = sam.panel("Navigation");
-	const degrees = panel.getByLabel("Degrees");
-
-	await sam.press("+15°", panel);
-	await sam.press("+90°", panel);
-	await sam.tiles();
-	await expect(degrees).toHaveValue("105");
-	await sam.press("-15°", panel);
-	await sam.press("-90°", panel);
-	await expect(degrees).toHaveValue("0");
-	sam.did("rotate-buttons");
-	await sam.press("+90°", panel);
-	await sam.pause(700);
-
-	const box = await panel.locator(".rotation-dial").boundingBox();
-	const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-	await sam.caption("Dragging the dial turns the slide live");
-	await sam.drag(arc(center, box.width * 0.38, 0, 200, 40), { stepsEach: 2, stepMs: 20 });
-	await sam.tiles();
-	await expect(degrees).not.toHaveValue("90");
-	sam.did("rotate-dial");
-
-	await sam.caption("Typing an exact angle");
-	// Selected first - the box reads 0 when empty, so clearing it then typing gives 045.
-	await sam.click(degrees, 150);
-	await sam.page.keyboard.press("Control+A");
-	await sam.page.keyboard.type("45", { delay: 120 });
-	await expect(degrees).toHaveValue("45");
-	await sam.tiles();
-	await sam.pause(800);
-	sam.did("rotate-typed");
-
-	await sam.caption("Reset goes back to upright");
-	await sam.press("Reset rotation", panel);
-	await expect(degrees).toHaveValue("0");
-	await sam.pause(900);
-	sam.did("rotate-reset");
-}
-
-export async function ruler({ sam }) {
-	await sam.caption("Ruler: click two points to measure a real distance");
-	await sam.zoomAt(TISSUE, 1);
-	await sam.tool("Measure distance");
-	const panel = sam.panel("Ruler");
-	const readout = panel.locator(".ruler-panel-readout");
-	await expect(readout).toHaveText("-");
-
-	await drawTwoClick(sam, around(MIDDLE, -200, -120), around(MIDDLE, 180, 60));
-	await expect(readout).toHaveText(/\d.*(µm|mm)/);
-	const first = await readout.textContent();
-	await sam.pause(1200);
-	sam.did("ruler-measure");
-
-	await sam.caption("A new measurement replaces the last one");
-	await drawTwoClick(sam, around(MIDDLE, 240, 120), around(MIDDLE, 240, -160));
-	await expect(readout).not.toHaveText(first);
-	await sam.pause(1200);
-	sam.did("ruler-replace");
-
-	await sam.press("Clear", panel);
-	await expect(readout).toHaveText("-");
-	await sam.pause(700);
-	sam.did("ruler-clear");
-}
-
-export async function imageAdjustments({ sam }) {
-	await sam.caption("Image adjustments: change how the slide looks, and keep it as a preset");
-	await sam.zoomAt(TISSUE, 1);
-	await sam.tool("Adjustments");
-	const panel = sam.panel("Adjustments");
-	const slider = (label) => panel.locator(".adjustments-panel-slider").filter({ hasText: label });
-	const value = (label) => slider(label).locator(".adjustments-panel-slider-value");
-	const settings = [
-		["Brightness", 0.25, "0.00"],
-		["Contrast", 0.4, "0.00"],
-		["Gamma", 1.4, "1.00"],
-		["Red", 1.4, "1.00"],
-		["Green", 0.8, "1.00"],
-		["Blue", 0.7, "1.00"],
-	];
-
-	for (const [label, target, start] of settings) {
-		await sam.slide(slider(label).locator("input"), target);
-		await expect(value(label)).not.toHaveText(start);
-	}
-	await sam.pause(900);
-	sam.did("adjust-sliders");
-
-	await sam.caption("Saved as a preset");
-	await sam.type(panel.getByPlaceholder("Preset name"), "High contrast");
-	await sam.press("Save", panel.locator(".adjustments-panel-save-row"));
-	const preset = panel.locator(".adjustments-panel-preset-row").filter({ hasText: "High contrast" });
-	await expect(preset).toBeVisible({ timeout: 10_000 });
-	const saved = await value("Contrast").textContent();
-	sam.did("adjust-preset-save");
-
-	await sam.caption("Reset takes it back to the slide as it is");
-	await sam.press("Reset", panel.locator(".adjustments-panel-sliders-card"));
-	await expect(value("Contrast")).toHaveText("0.00");
-	await sam.pause(1100);
-	sam.did("adjust-reset");
-
-	await sam.caption("Apply brings the preset back in one click");
-	await sam.press("Apply", preset);
-	await expect(value("Contrast")).toHaveText(saved);
-	await sam.pause(1200);
-	sam.did("adjust-preset-apply");
-
-	await sam.caption("Update saves new values over it");
-	await sam.slide(slider("Contrast").locator("input"), 0.1);
-	const changed = await value("Contrast").textContent();
-	await sam.press("Update", preset);
-	await sam.pause(700);
-	await sam.press("Reset", panel.locator(".adjustments-panel-sliders-card"));
-	await sam.press("Apply", preset);
-	await expect(value("Contrast")).toHaveText(changed);
-	await sam.pause(900);
-	sam.did("adjust-preset-update");
-
-	await sam.caption("And Delete removes it");
-	await sam.press("Delete", preset);
-	await expect(preset).toHaveCount(0, { timeout: 8000 });
-	await sam.pause(800);
-	sam.did("adjust-preset-delete");
 }
 
 export async function tabDocking({ sam }) {
@@ -958,6 +251,7 @@ export async function tabDocking({ sam }) {
 	await sam.pause(700);
 
 	// A top dock is wide and short, so each panel has to lay itself out sideways.
+	// Gallery and Depth do it in their own videos.
 	for (const [tool, title] of [
 		["Annotations", "Annotations"],
 		["Cell Count", "Cell Count"],
@@ -966,6 +260,8 @@ export async function tabDocking({ sam }) {
 		["Adjustments", "Adjustments"],
 		["Collaboration", "Collaboration"],
 		["Collections", "Collections"],
+		["Messages", "Messages"],
+		["User", "User"],
 	]) {
 		// Said first, or the last one's caption is still up while this one opens.
 		await sam.caption(`${title}, across the top`, 0);
@@ -988,163 +284,286 @@ export async function tabDocking({ sam }) {
 	await sam.pause(500);
 }
 
-export async function collections({ sam }) {
+export async function navigation({ sam }) {
 	const page = sam.page;
-	await sam.caption("Collections: everything of yours on this slide");
-	await sam.tool("Collections");
-	const panel = sam.panel("Collections");
-	// It opens on On the map; your own is on the Collections tab.
-	await sam.click(panel.getByRole("tab", { name: "Collections" }));
+	const zoomLabel = page.locator(".ol-overviewmap-zoom");
+	await sam.caption("Navigation: zoom, turn and move by exact amounts");
+	await sam.tool("Navigation");
+	const panel = sam.panel("Navigation");
 
-	await sam.caption("Rename it", 500);
-	await sam.click(panel.getByLabel("Rename your collection"));
-	const nameBox = panel.getByLabel("Collection name");
-	await page.keyboard.press("Control+A").catch(() => {});
-	await nameBox.fill("");
-	await sam.type(nameBox, "Slide review");
+	await sam.caption("Magnification, on a slider", 500);
+	const whole = await zoomLabel.textContent();
+	await sam.zoomAt(TISSUE, 1);
+	const magnification = panel.getByRole("slider", { name: "Magnification" });
+	const { min, max } = await magnification.evaluate((input) => ({ min: Number(input.min), max: Number(input.max) }));
+	await slideTo(sam, magnification, min + (max - min) * 0.55);
+	await sam.tiles();
+	await expect(zoomLabel).not.toHaveText(whole);
+	await sam.pause(700);
+	sam.did("nav-zoom-slider");
+
+	await sam.caption("or typed", 500);
+	await retype(sam, panel.getByLabel("Magnification, times"), "10");
 	await page.keyboard.press("Enter");
-	await expect(panel.getByText("Slide review")).toBeVisible({ timeout: 8000 });
-	sam.did("collection-rename");
-
-	await sam.caption("Let others look at it, read only", 500);
-	const share = panel.getByLabel("Let others view it");
-	await sam.click(panel.locator(".collections-toggle"));
-	await expect(share).toBeChecked({ timeout: 8000 });
-	await expect(panel.getByText("Shared - anyone signed in can view it")).toBeVisible();
-	sam.did("collection-share");
-	await sam.click(panel.locator(".collections-toggle"));
-	await expect(share).not.toBeChecked({ timeout: 8000 });
-
-	await sam.caption("Import GeoJSON, with a look at what's in it first", 500);
-	const file = join(tmpdir(), "playback-import.geojson");
-	writeFileSync(file, JSON.stringify(geoJsonSquares(60)));
-	const chooser = page.waitForEvent("filechooser");
-	await sam.press("Import", panel);
-	await (await chooser).setFiles(file);
-	await expect(panel.getByRole("heading", { name: "Import GeoJSON" })).toBeVisible({ timeout: 8000 });
-	await sam.pause(1500);
-	await sam.press("Import", panel.locator(".collections-button-row"));
-	await expect(panel.getByRole("heading", { name: "Import GeoJSON" })).toHaveCount(0, { timeout: 15_000 });
-	sam.did("collection-import");
-
-	await sam.caption("Export it as GeoJSON", 500);
-	const download = page.waitForEvent("download");
-	await sam.press("Export", panel);
-	const saved = await download;
-	expect(saved.suggestedFilename()).toMatch(/\.(geo)?json$/);
-	sam.did("collection-export");
 	await sam.pause(900);
+	await sam.tiles();
+	await expect(zoomLabel).toHaveText(/^x10(\.0)?$/);
+	sam.did("nav-zoom-typed");
 
-	await sam.caption("A long list goes page by page", 500);
+	await sam.caption("Or pick one from a right-click", 500);
+	await rightClick(sam, magnification, "Go to x5");
+	await sam.pause(900);
+	await sam.tiles();
+	await expect(zoomLabel).toHaveText(/^x5(\.0)?$/);
+	sam.did("nav-zoom-menu");
+
+	await sam.caption("Slide screening moves one whole screen at a time, so nothing's missed", 600);
+	for (const way of ["right", "down", "left", "up"]) {
+		await sam.seesChange(() => sam.press(`One screen ${way}`, panel), { x: 600, y: 160, width: 800, height: 600 });
+		await sam.pause(500);
+		await sam.tiles();
+	}
+	await rightClick(sam, sam.button("One screen left", panel), "Half a screen this way");
+	await sam.pause(900);
+	await sam.tiles();
+	sam.did("nav-screens");
+
+	await sam.caption("Straight to the middle of the slide", 500);
+	await sam.press("Middle of the slide", panel);
+	await sam.pause(900);
+	await sam.tiles();
+	sam.did("nav-middle");
+
+	await sam.caption("Back to the whole slide", 500);
+	await sam.press("Reset magnification", panel);
+	await sam.pause(900);
+	await sam.tiles();
+	await expect(zoomLabel).toHaveText(whole);
+	sam.did("nav-zoom-reset");
+
+	await sam.caption("Rotation: quick buttons", 500);
+	const degrees = panel.getByRole("spinbutton", { name: "Degrees" });
+	await sam.press("+15°", panel);
+	await sam.press("+90°", panel);
+	await sam.tiles();
+	await expect(degrees).toHaveValue("105");
+	await sam.press("-15°", panel);
+	await sam.press("-90°", panel);
+	await expect(degrees).toHaveValue("0");
+	sam.did("rotate-buttons");
+	await sam.press("+90°", panel);
+	await sam.pause(700);
+
+	await sam.caption("Drag the dial, and the slide turns with it");
+	const dial = await panel.locator(".rotation-dial").boundingBox();
+	await sam.drag(arc({ x: dial.x + dial.width / 2, y: dial.y + dial.height / 2 }, dial.width * 0.38, 0, 200, 40), { stepsEach: 2, stepMs: 20 });
+	await sam.tiles();
+	await expect(degrees).not.toHaveValue("90");
+	sam.did("rotate-dial");
+
+	await sam.caption("The slider");
+	await slideTo(sam, panel.getByRole("slider", { name: "Rotation" }), 300);
+	await sam.tiles();
+	sam.did("rotate-slider");
+
+	await sam.caption("Or type an exact angle");
+	// Selected first - the box reads 0 when empty, so clearing it then typing gives 045.
+	await retype(sam, degrees, "45");
+	await expect(degrees).toHaveValue("45");
+	await sam.tiles();
+	await sam.pause(800);
+	sam.did("rotate-typed");
+
+	await sam.caption("Reset turns it upright");
+	await sam.press("Reset rotation", panel);
+	await expect(degrees).toHaveValue("0");
+	await sam.pause(900);
+	sam.did("rotate-reset");
+
+	await sam.caption("Reset all does the lot at once");
+	await sam.press("+15°", panel);
 	await sam.zoomAt(TISSUE, 1);
-	await sam.tool("Annotations");
-	const annotationsPanel = sam.panel("Annotations");
-	await openSaved(sam, annotationsPanel, 60);
-	await expect(annotationsPanel.locator(".saved-row-summary")).toHaveCount(50, { timeout: 8000 });
-	await sam.click(annotationsPanel.getByLabel("Next page"));
-	await expect(annotationsPanel.locator(".saved-row-summary")).toHaveCount(10, { timeout: 8000 });
-	await sam.click(annotationsPanel.getByLabel("Previous page"));
-	await expect(annotationsPanel.locator(".saved-row-summary")).toHaveCount(50, { timeout: 8000 });
-	sam.did("saved-pager");
+	await sam.press("Reset all", panel);
 	await sam.pause(900);
+	await expect(degrees).toHaveValue("0");
+	await expect(zoomLabel).toHaveText(whole);
+	sam.did("nav-reset-all");
 }
 
-export async function history({ sam }) {
-	await sam.caption("History: every change is kept");
+export async function ruler({ sam }) {
+	const page = sam.page;
+	await sam.caption("Ruler: click two points to measure a real distance");
 	await sam.zoomAt(TISSUE, 1);
-	await sam.tool("Annotations");
-	const panel = sam.panel("Annotations");
+	await sam.tool("Measure distance");
+	const panel = sam.panel("Ruler");
+	const readout = panel.locator(".ruler-readout");
+	const rows = panel.locator(".ruler-list li");
+	await expect(readout).toHaveCount(0);
 
-	await drawTwoClick(sam, around(MIDDLE, -150, -80), around(MIDDLE, 120, 60));
-	await saveAnnotation(sam, "First one");
-	await drawTwoClick(sam, around(MIDDLE, -150, 100), around(MIDDLE, 120, 240));
-	await saveAnnotation(sam, "Keep this one");
-
-	await sam.caption("Change one, then delete it by accident", 500);
-	await openSaved(sam, panel, 2);
-	await sam.click(row(panel, "First one"));
-	await sam.press("Edit", panel);
-	const label = panel.locator(".annotation-form-field-card input[type=text]").first();
-	await sam.click(label, 150);
-	await sam.page.keyboard.press("End");
-	await sam.page.keyboard.type(" edited", { delay: 45 });
-	await sam.pause(900);
-	await sam.press("Done", panel);
-	await expect(row(panel, "First one edited")).toBeVisible({ timeout: 8000 });
-
-	await sam.click(row(panel, "Keep this one"));
-	await sam.press("Edit", panel);
-	await sam.click(panel.locator('[data-cy="delete-button"]'));
-	await expect(row(panel, "Keep this one")).toHaveCount(0, { timeout: 10_000 });
-	await sam.pause(700);
-
-	await sam.caption("It's all in the collection's history", 500);
-	await sam.tool("Collections");
-	const collections = sam.panel("Collections");
-	// Beside the Annotations panel, not over its list.
-	await dragPanel(sam, "Collections", { x: 560, y: 60 });
-	await sam.click(collections.getByRole("tab", { name: "History" }));
-	const rows = collections.locator(".history-row");
-	await expect(rows.first()).toBeVisible({ timeout: 8000 });
-	sam.did("history-list");
-
-	await sam.caption("Newest or oldest first", 500);
-	await sam.click(collections.getByLabel("Newest first - show oldest first"));
-	await expect(collections.getByLabel("Oldest first - show newest first")).toBeVisible();
-	await sam.pause(700);
-	await sam.click(collections.getByLabel("Oldest first - show newest first"));
-	sam.did("history-order");
-
-	await sam.caption("Filter by kind of change", 500);
-	const all = await rows.count();
-	await sam.click(collections.locator(".saved-filter-toggle").first());
-	await sam.click(filterSection(sam, "Kind").locator(".saved-filter-chip").filter({ hasText: /delet/i }).first());
-	await expect.poll(() => rows.count()).toBeLessThan(all);
-	sam.did("history-filter");
-	await sam.press("Clear all", filters(sam));
-	await sam.press("Done", filters(sam));
-
-	await sam.caption("Open a change to see what it did", 500);
-	await sam.click(rows.filter({ hasText: /delet/i }).first());
-	await expect(collections.getByRole("button", { name: "Put back" })).toBeVisible({ timeout: 8000 });
-	sam.did("history-detail");
-	await sam.pause(1100);
-
-	await sam.caption("Put back brings it straight back", 500);
-	await sam.press("Put back", collections);
-	await expect(row(panel, "Keep this one")).toHaveCount(1, { timeout: 10_000 });
-	sam.did("history-put-back");
-	await sam.pause(900);
-
-	await sam.caption("One annotation has its own timeline", 500);
-	await sam.click(row(panel, "First one edited"));
-	await sam.press("History", panel);
-	await expect(panel.getByRole("heading", { name: /History of/ })).toBeVisible({ timeout: 8000 });
-	await sam.pause(1100);
-	await sam.caption("And it can go back to any point on it", 500);
-	await sam.click(panel.getByRole("button", { name: "Go back to this" }).first());
-	await sam.press("Go back to this", panel.locator(".collections-button-row"));
-	await expect(panel.getByRole("heading", { name: /History of First one$/ })).toBeVisible({ timeout: 10_000 });
-	sam.did("history-item");
-	await sam.pause(900);
-
-	await sam.caption("Or put the whole collection back to a moment", 500);
-	const back = collections.locator(".history-back");
-	if (await back.count()) await sam.click(back.first());
-	const refreshed = collections.locator(".history-row");
-	await expect(refreshed.first()).toBeVisible({ timeout: 8000 });
-	await sam.click(refreshed.filter({ hasText: /add/i }).last());
-	await sam.press("Put whole collection back to here…", collections);
-	const go = collections.getByRole("button", { name: "Put it all back" });
-	await expect(go).toBeVisible({ timeout: 10_000 });
-	await sam.pause(1300);
-	await sam.click(go);
-	await expect(sam.page.locator(".toast").filter({ hasText: "Put the collection back" })).toBeVisible({ timeout: 10_000 });
-	sam.did("history-rollback");
+	await drawTwoClick(sam, around(MIDDLE, -200, -120), around(MIDDLE, 180, 60));
+	await expect(readout).toHaveText(/\d.*(µm|mm)/);
+	const first = await readout.textContent();
 	await sam.pause(1200);
+	sam.did("ruler-measure");
+
+	await sam.caption("The next one takes its place on the slide, and both stay in the list");
+	await drawTwoClick(sam, around(MIDDLE, 240, 120), around(MIDDLE, 240, -160));
+	await expect(readout).not.toHaveText(first);
+	const second = await readout.textContent();
+	await expect(rows).toHaveCount(2);
+	await sam.pause(1000);
+	sam.did("ruler-replace");
+
+	await sam.caption("Click one to see it again");
+	await sam.click(panel.getByLabel(`Show ${first} on the map`));
+	await expect(readout).toHaveText(first);
+	await sam.pause(900);
+	sam.did("ruler-recent");
+
+	await sam.caption("Hide line takes it off the slide");
+	await sam.press("Hide line", panel);
+	await expect(readout).toHaveCount(0);
+	await sam.pause(700);
+	sam.did("ruler-hide");
+
+	await sam.caption("Zoom to it");
+	await sam.zoomAt({ x: 1300, y: 200 }, 1);
+	await more(sam, panel, `More options for ${second}`, "Zoom to it");
+	await sam.pause(1200);
+	await sam.tiles();
+	await expect(readout).toHaveText(second);
+	sam.did("ruler-zoom");
+
+	await sam.caption("Copy the distance");
+	await more(sam, panel, `More options for ${second}`, "Copy distance");
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(second);
+	await sam.pause(900);
+	sam.did("ruler-copy");
+
+	await sam.caption("Remove one");
+	await more(sam, panel, `More options for ${first}`, "Remove");
+	await expect(rows).toHaveCount(1);
+	sam.did("ruler-remove");
+
+	await sam.caption("Or keep one as an annotation");
+	await more(sam, panel, `More options for ${second}`, "Convert to annotation");
+	const annotations = sam.panel("Annotations");
+	await expect(annotations.locator(".gl-group-name", { hasText: "Measurements" }).or(row(annotations, second)).first()).toBeVisible({ timeout: 10_000 });
+	await expect(rows).toHaveCount(0);
+	await sam.pause(1500);
+	await closePanel(sam, "Annotations");
+	sam.did("ruler-convert");
+
+	await sam.caption("Clear all empties the list");
+	await drawTwoClick(sam, around(MIDDLE, -150, -60), around(MIDDLE, 60, 120));
+	await drawTwoClick(sam, around(MIDDLE, -40, -150), around(MIDDLE, 200, -120));
+	await expect(rows).toHaveCount(2);
+	await more(sam, panel, "More ruler options", "Clear all");
+	await expect(rows).toHaveCount(0);
+	await sam.pause(700);
+	sam.did("ruler-clear");
 }
 
-export async function signingIn({ visitor }, { url }) {
+export async function imageAdjustments({ sam }) {
+	const page = sam.page;
+	await sam.caption("Image adjustments: change how the slide looks, and keep it as a preset");
+	await sam.zoomAt(TISSUE, 1);
+	await sam.tool("Adjustments");
+	const panel = sam.panel("Adjustments");
+	const slider = (key) => panel.locator(`#adjustments-${key}`);
+	const value = (key) => panel.locator(`output[for="adjustments-${key}"]`);
+	const settings = [
+		["brightness", 0.25, "0.00"],
+		["contrast", 0.4, "0.00"],
+		["gamma", 1.4, "1.00"],
+		["red", 1.4, "1.00"],
+		["green", 0.8, "1.00"],
+		["blue", 0.7, "1.00"],
+	];
+
+	for (const [key, target, start] of settings) {
+		await slideTo(sam, slider(key), target);
+		await expect(value(key)).not.toHaveText(start);
+	}
+	await sam.pause(900);
+	sam.did("adjust-sliders");
+
+	await sam.caption("Right-click a slider to put just that one back, or copy its value");
+	await rightClick(sam, slider("blue"), "Reset to 1.00");
+	await expect(value("blue")).toHaveText("1.00");
+	await rightClick(sam, slider("red"), "Copy value");
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await value("red").textContent());
+	await sam.pause(700);
+	sam.did("adjust-slider-menu");
+
+	await sam.caption("Saved as a preset");
+	await sam.type(panel.getByLabel("Preset name"), "High contrast");
+	await sam.press("Save", panel);
+	const presets = panel.locator(".adjustments-list li");
+	await expect(presets.filter({ hasText: "High contrast" })).toBeVisible({ timeout: 10_000 });
+	const saved = await value("contrast").textContent();
+	sam.did("adjust-preset-save");
+
+	await sam.caption("Reset takes it back to the slide as it is");
+	await sam.press("Reset all sliders", panel);
+	await expect(value("contrast")).toHaveText("0.00");
+	await sam.pause(1100);
+	sam.did("adjust-reset");
+
+	await sam.caption("Apply brings the preset back in one click");
+	await sam.press("Apply High contrast", panel);
+	await expect(value("contrast")).toHaveText(saved);
+	await sam.pause(1200);
+	sam.did("adjust-preset-apply");
+
+	await sam.caption("Update saves new values over it");
+	await slideTo(sam, slider("contrast"), 0.1);
+	const changed = await value("contrast").textContent();
+	await more(sam, panel, "More options for High contrast", "Update from sliders");
+	await sam.pause(700);
+	await sam.press("Reset all sliders", panel);
+	await sam.press("Apply High contrast", panel);
+	await expect(value("contrast")).toHaveText(changed);
+	await sam.pause(900);
+	sam.did("adjust-preset-update");
+
+	await sam.caption("Rename it");
+	await more(sam, panel, "More options for High contrast", "Rename…");
+	await sam.type(page.getByLabel("New preset name"), "Soft contrast");
+	await sam.press("Rename", page.locator(".pn-menu"));
+	await expect(presets.filter({ hasText: "Soft contrast" })).toBeVisible({ timeout: 8000 });
+	sam.did("adjust-preset-rename");
+
+	await sam.caption("Save it to this image, and everyone who opens the slide has it");
+	await more(sam, panel, "More options for Soft contrast", "Save to this image");
+	await expect(panel.getByText("This image", { exact: true })).toBeVisible({ timeout: 8000 });
+	const both = presets.filter({ hasText: "Soft contrast" });
+	await expect(both).toHaveCount(2);
+	await sam.pause(1300);
+	sam.did("adjust-preset-image");
+
+	await sam.caption("Deleting has an undo, in case it was the wrong one");
+	const deleteFirst = async () => {
+		await sam.click(both.first().getByRole("button", { name: "More options for Soft contrast" }));
+		await sam.pause(400);
+		await sam.click(page.getByRole("menuitem", { name: "Delete preset" }));
+	};
+	await deleteFirst();
+	await expect(both).toHaveCount(1, { timeout: 8000 });
+	await answerToast(sam, "Preset deleted", "Undo");
+	await expect(both).toHaveCount(2, { timeout: 8000 });
+	sam.did("adjust-preset-undo");
+	await deleteFirst();
+	await expect(both).toHaveCount(1, { timeout: 8000 });
+	await deleteFirst();
+	await expect(both).toHaveCount(0, { timeout: 8000 });
+	await sam.pause(800);
+	sam.did("adjust-preset-delete");
+}
+
+// Everything it changes is put back, as this one starts signed out and so isn't
+// reset first.
+export async function user({ visitor }, { url }) {
 	const page = visitor.page;
 	const logIn = async (person) => {
 		await page.locator("#username").waitFor();
@@ -1163,10 +582,126 @@ export async function signingIn({ visitor }, { url }) {
 	await visitor.caption("Who you are is in the User panel, at the right of the bar", 500);
 	await visitor.tool("User");
 	const panel = visitor.panel("User");
-	await expect(panel.locator(".user-panel-name")).toBeVisible();
+	const name = panel.locator(".user-panel-name");
+	await expect(name).toHaveText("Sam Reid");
 	await visitor.pause(1000);
+	visitor.did("user-details");
+
+	await visitor.caption("Edit the name everyone else sees", 500);
+	for (const [first, shown] of [
+		["Samantha", "Samantha Reid"],
+		["Sam", "Sam Reid"],
+	]) {
+		await visitor.press("Edit details", panel);
+		await retype(visitor, panel.getByLabel("First name"), first);
+		await visitor.press("Save", panel);
+		await expect(name).toHaveText(shown, { timeout: 10_000 });
+		await visitor.pause(800);
+	}
+	visitor.did("user-edit");
+
+	const choice = (group, option) => panel.getByRole("group", { name: group }).getByRole("button", { name: option, exact: true });
+	const choose = async (group, option) => {
+		await visitor.click(choice(group, option), 900);
+		await expect(choice(group, option)).toHaveAttribute("aria-pressed", "true");
+	};
+
+	await visitor.caption("Preferences are saved to the account. The theme", 500);
+	const background = () => panel.evaluate((element) => getComputedStyle(element).backgroundColor);
+	const dark = await background();
+	await choose("Theme", "Light");
+	await expect.poll(background).not.toBe(dark);
+	await visitor.pause(1200);
+	await choose("Theme", "System");
+	await choose("Theme", "Dark");
+	await expect.poll(background).toBe(dark);
+	visitor.did("user-theme");
+
+	await visitor.caption("The gallery as cards, or a filmstrip", 500);
+	await choose("Gallery", "Filmstrip");
+	await visitor.tool("Gallery");
+	await expect(page.locator(".gallery-tile").first()).toBeVisible();
+	await visitor.pause(1400);
+	await visitor.tool("Gallery");
+	await choose("Gallery", "Cards");
+	visitor.did("user-gallery");
+
+	await visitor.caption("Messages in one column, or the list and the chat side by side", 500);
+	await choose("Messages", "Expanded");
+	await visitor.tool("Messages");
+	await expect(visitor.panel("Messages")).toBeVisible();
+	await visitor.pause(1400);
+	await closePanel(visitor, "Messages");
+	await choose("Messages", "Compact");
+	visitor.did("user-messages");
+
+	await visitor.caption("And smooth edges, which rounds off the blocky edge of the scan", 500);
+	await choose("Smooth edges", "On");
+	await visitor.tiles();
+	await visitor.pause(1500);
+	await choose("Smooth edges", "Off");
+	await visitor.tiles();
+	visitor.did("user-smooth-edges");
+
+	await visitor.caption("Right-click the slide for the shortcut wheel", 500);
+	const wheel = page.getByRole("menu", { name: "Shortcut wheel" });
+	const at = { x: 1000, y: 430 };
+	const openWheel = async () => {
+		await visitor.moveTo(at);
+		await page.mouse.click(at.x, at.y, { button: "right" });
+		await expect(wheel).toBeVisible();
+		await visitor.pause(1300);
+	};
+	await openWheel();
+	await visitor.clickAt(around(at, 80, 0));
+	await expect(wheel).toHaveCount(0);
+	await expect(visitor.panel("Annotations").or(visitor.panel("Adjustments")).or(visitor.panel("Ruler")).first()).toBeVisible();
+	await visitor.pause(1000);
+	visitor.did("wheel-open");
+	for (const title of ["Annotations", "Adjustments", "Ruler"]) if (await visitor.panel(title).count()) await closePanel(visitor, title);
+
+	await visitor.caption("The Wheel tab says what each slot does", 500);
+	await visitor.click(tab(panel, "Wheel"));
+	const slots = panel.locator(".wheel-settings-slots select");
+	await expect(slots).toHaveCount(8);
+	const before = await slots.first().inputValue();
+	await visitor.choose(slots.first(), "panel:collections");
+	await visitor.pause(900);
+	await openWheel();
+	await visitor.caption("Keys 1 to 8 pick from it too", 400);
+	await page.keyboard.press("1");
+	await expect(visitor.panel("Collections")).toBeVisible();
+	await visitor.pause(1000);
+	await closePanel(visitor, "Collections");
+	visitor.did("wheel-slots");
+
+	await visitor.caption("Back to the defaults", 500);
+	await visitor.press("Back to the defaults", panel);
+	await expect(slots.first()).toHaveValue(before);
+	await visitor.pause(900);
+	visitor.did("wheel-reset");
+	await visitor.click(tab(panel, "Account"));
+
+	await visitor.caption("The documentation opens in its own tab", 500);
+	const docs = page.context().waitForEvent("page");
+	await visitor.click(panel.getByRole("link", { name: "Documentation" }));
+	const opened = await docs;
+	await expect(opened.locator("h1").first()).toBeVisible({ timeout: 15_000 });
+	await visitor.pause(700);
+	await opened.close();
+	visitor.did("user-docs");
+
+	await visitor.caption("Change password goes to Keycloak's own page for it", 500);
+	await visitor.press("Change password", panel);
+	await expect(page.locator("#password-new").or(page.locator("#password"))).toBeVisible({ timeout: 15_000 });
+	await visitor.pause(1800);
+	await page.goto(`${url}/`);
+	await page.locator("[data-testid=toolbar]").waitFor({ timeout: 20_000 });
+	await visitor.tiles();
+	visitor.did("user-password");
 
 	await visitor.caption("Switch user asks for the password again - the icon picks another account", 500);
+	if (!(await panel.isVisible())) await visitor.tool("User");
 	await visitor.press("Switch user", panel);
 	const another = page.locator("#reset-login");
 	await expect(another).toBeVisible({ timeout: 15_000 });
@@ -1174,12 +709,12 @@ export async function signingIn({ visitor }, { url }) {
 	await visitor.click(another);
 	await logIn(PEOPLE.jo);
 	await visitor.tool("User");
-	await expect(visitor.panel("User").locator(".user-panel-name")).toContainText("Jo Bell", { timeout: 8000 });
+	await expect(name).toContainText("Jo Bell", { timeout: 8000 });
 	await visitor.pause(1100);
 	visitor.did("account-switch");
 
 	await visitor.caption("Sign out ends it", 500);
-	await visitor.press("Sign out", visitor.panel("User"));
+	await visitor.press("Sign out", panel);
 	await expect(page.locator("[data-testid=toolbar]")).toHaveCount(0, { timeout: 15_000 });
 	await visitor.pause(1500);
 	visitor.did("account-sign-out");

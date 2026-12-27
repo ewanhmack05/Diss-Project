@@ -126,10 +126,19 @@ export class Actor {
 		return this.center(locator);
 	}
 
+	async onTop(locator, point) {
+		return locator.evaluate((element, { x, y }) => {
+			const hit = document.elementFromPoint(x, y);
+			return element === hit || element.contains(hit) || (hit !== null && hit.contains(element));
+		}, point);
+	}
+
 	// The mouse hits whatever's on top, so check that's the thing meant - two
 	// panels overlapping would otherwise click the wrong one without saying so.
 	async click(locator, afterMs = 450) {
 		let point = await this.center(locator);
+		// A toast can be over it for a few seconds.
+		for (let i = 0; i < 24 && !(await this.onTop(locator, point)); i++) await this.page.waitForTimeout(300);
 		await this.moveTo(point);
 		// Some things move when the pointer gets there, like the overview map growing.
 		const settled = await this.settled(locator, point);
@@ -137,11 +146,7 @@ export class Actor {
 			point = settled;
 			await this.moveTo(point);
 		}
-		const onTop = await locator.evaluate((element, { x, y }) => {
-			const hit = document.elementFromPoint(x, y);
-			return element === hit || element.contains(hit) || (hit !== null && hit.contains(element));
-		}, point);
-		if (!onTop) throw new Error(`Something's covering ${locator}`);
+		if (!(await this.onTop(locator, point))) throw new Error(`Something's covering ${locator}`);
 		await this.clickAt(point);
 		await this.pause(afterMs);
 	}

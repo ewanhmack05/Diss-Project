@@ -42,6 +42,32 @@ export function sideBySideArgs(inputs, output, skipsMs) {
 	];
 }
 
+// One person across the whole frame, until joinedMs into the scene. From then
+// they're in the left half and the second person is in the right.
+export function joinLaterArgs(inputs, output, skipsMs, joinedMs) {
+	const both = `enable='gte(t,${seconds(joinedMs)})'`;
+	return [
+		"-y",
+		"-v",
+		"error",
+		"-ss",
+		seconds(skipsMs[0]),
+		"-i",
+		inputs[0],
+		"-ss",
+		seconds(skipsMs[1]),
+		"-i",
+		inputs[1],
+		"-filter_complex",
+		`[0:v]drawbox=x=iw/2-3:y=0:w=3:h=ih:color=white:t=fill:${both}[left];[left][1:v]overlay=x=W/2:y=0:shortest=1:${both}[v]`,
+		"-map",
+		"[v]",
+		...ENCODE,
+		"-an",
+		output,
+	];
+}
+
 export async function encode(args) {
 	await run("ffmpeg", args, { maxBuffer: 16 * 1024 * 1024 });
 }

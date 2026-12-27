@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readProbe, sideBySideArgs, singleArgs, videoProblems } from "../lib/video.js";
+import { joinLaterArgs, readProbe, sideBySideArgs, singleArgs, videoProblems } from "../lib/video.js";
 
 test("a single video is cut before decoding and saved as a playable h264 mp4", () => {
 	const args = singleArgs("in.webm", "out.mp4", 5470);
@@ -21,6 +21,14 @@ test("side by side gives each recording its own skip, in order", () => {
 	assert.deepEqual(args.slice(3, 9), ["-ss", "9.000", "-i", "a.webm", "-ss", "3.250"]);
 	assert.equal(args[args.indexOf("b.webm") - 1], "-i");
 	assert.ok(args[args.indexOf("-filter_complex") + 1].includes("hstack=inputs=2"));
+});
+
+test("someone joining later is only over the frame from when they join", () => {
+	const args = joinLaterArgs(["a.webm", "b.webm"], "out.mp4", [9000, 3250], 125_500);
+	assert.deepEqual(args.slice(3, 11), ["-ss", "9.000", "-i", "a.webm", "-ss", "3.250", "-i", "b.webm"]);
+	const filter = args[args.indexOf("-filter_complex") + 1];
+	assert.match(filter, /overlay=x=W\/2:y=0:shortest=1:enable='gte\(t,125\.500\)'/);
+	assert.match(filter, /drawbox=.*enable='gte\(t,125\.500\)'\[left\]/);
 });
 
 const GOOD = JSON.stringify({

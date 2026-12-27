@@ -227,7 +227,7 @@ afternoon, medium a few days, large a week or more.
 - **Reopening a quiet session loads it again** - changes made while you were
   looking at it read only (by a script, say) had no room to come through, and
   Reopen kept the same collection id, so they didn't show until a reload. The
-  session-admin playback scene saves one behind the viewer's back and checks
+  collaboration playback scene saves one behind the viewer's back and checks
   it's there after Reopen
 - **Cell count groups in GeoJSON files** - a count's group goes in the file as its
   `group`, with the file's `cellCountGroups` holding their notes, and comes back on
@@ -254,7 +254,8 @@ afternoon, medium a few days, large a week or more.
   minutes after joining can edit live. See
   [Catching up](breakdown/image-viewer.md#catching-up)
 - **Playback videos** - `node record.js` in [playback](../playback/README.md) remakes
-  them all, messaging included, and each scene checks what it shows
+  them all, one for each tab and one of a whole case on the `kliver` sections, and
+  each scene checks what it shows
 
 ## 1. Version control
 
@@ -453,8 +454,6 @@ Built (see Done). Still open:
 
 - **Send buttons not tried by hand** - on annotation groups, the Select tab and
   collections. Same path as the ones that were, but no video or click has been through them
-- **Session chat isn't in the playback video** - see
-  `NOT_SHOWN` in [coverage.js](../playback/lib/coverage.js)
 
 For the write up: a copy between collections keeps where it came from, which makes
 it close to the merge in
@@ -653,7 +652,8 @@ Built (see Done). Still open, with the rest in
   movers show. A guess, and it wants real people
 - **Guests' cameras** go to everyone in the session. Not in
   [ethics.md](ethics.md) yet
-- **Live 3D isn't in a playback video** - the depth scene is one person
+- **Marking in 3D live isn't in a playback video** - the workflow scene has the
+  host presenting the block, but nobody marks on it
 - **Frame rates on integrated graphics** - [zstack.md](zstack.md#9-phases)'s are
   from a desktop graphics card
 - **Bigger data** - a true 3D set (PCa_Bx_3Dpathology) and mixed stains (HyReCo),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SharedFields, textDiff, transformIndex, type DocTransport, type FieldChange } from "./sharedFields";
+import { SharedFields, showInBox, textDiff, transformIndex, type DocTransport, type FieldChange, type TextBox } from "./sharedFields";
 import type { DocState } from "./realtime";
 
 type Field = "label" | "notes";
@@ -375,6 +375,100 @@ function prng(seed: number) {
 		return state / 4294967296;
 	};
 }
+
+// A notes box as a browser has it - new text from code puts the caret at the end.
+class FakeBox implements TextBox {
+	private text = "";
+	selectionStart = 0;
+	selectionEnd = 0;
+	private shared: SharedFields<Field>;
+	constructor(shared: SharedFields<Field>) {
+		this.shared = shared;
+		this.value = shared.get("notes");
+		shared.subscribe(({ field, delta }) => {
+			if (field === "notes") showInBox(this, shared.get("notes"), delta, true);
+		});
+	}
+	get value() {
+		return this.text;
+	}
+	set value(text: string) {
+		this.text = text;
+		this.setSelectionRange(text.length, text.length);
+	}
+	setSelectionRange(start: number, end: number) {
+		this.selectionStart = Math.min(start, this.text.length);
+		this.selectionEnd = Math.min(end, this.text.length);
+	}
+	key(letter: string) {
+		const caret = this.selectionStart + letter.length;
+		this.text = this.text.slice(0, this.selectionStart) + letter + this.text.slice(this.selectionEnd);
+		this.setSelectionRange(caret, caret);
+		this.shared.set("notes", this.text, caret);
+	}
+}
+
+describe("showInBox", () => {
+	async function twoBoxes(notes: string) {
+		const hub = new FakeHub();
+		const [ana, ben] = [new Peer(hub, { ...saved, notes }), new Peer(hub, { ...saved, notes })];
+		await ana.connect();
+		await ben.connect();
+		return { hub, ana: new FakeBox(ana.shared), ben: new FakeBox(ben.shared) };
+	}
+
+	it("keeps a letter that arrives just before your next key", async () => {
+		const { hub, ana, ben } = await twoBoxes("vessel");
+		ana.setSelectionRange(0, 0);
+		ana.key("A");
+		hub.deliverAll();
+		ben.key("!");
+		hub.deliverAll();
+		expect([ana.value, ben.value]).toEqual(["Avessel!", "Avessel!"]);
+	});
+
+	it("keeps both sentences whole however the letters cross", async () => {
+		for (let seed = 1; seed <= 40; seed++) {
+			let state = seed;
+			const random = () => (state = (state * 48271) % 2147483647) / 2147483647;
+			const { hub, ana, ben } = await twoBoxes("Beside a small vessel. ");
+			ana.setSelectionRange(0, 0);
+			const left = { ana: [..."Not a fold. "], ben: [..."Seen on sections 23 to 26. "] };
+			while (left.ana.length || left.ben.length) {
+				const turn = random();
+				if (turn < 0.35 && left.ana.length) ana.key(left.ana.shift()!);
+				else if (turn < 0.7 && left.ben.length) ben.key(left.ben.shift()!);
+				else hub.queue.shift()?.();
+			}
+			hub.deliverAll();
+			expect(ana.value).toBe("Not a fold. Beside a small vessel. Seen on sections 23 to 26. ");
+			expect(ben.value).toBe(ana.value);
+		}
+	});
+
+	it("moves both ends of a selection", () => {
+		const box = new FakeBox(new SharedFields(FIELDS, { ...saved, notes: "small vessel" }));
+		box.setSelectionRange(6, 12);
+		showInBox(box, "a small vessel", [{ insert: "a " }], true);
+		expect([box.value, box.selectionStart, box.selectionEnd]).toEqual(["a small vessel", 8, 14]);
+	});
+
+	it("keeps the caret inside a box swapped for shorter text", () => {
+		const box = new FakeBox(new SharedFields(FIELDS, { ...saved, notes: "small vessel" }));
+		showInBox(box, "vein", null, true);
+		expect([box.value, box.selectionStart]).toEqual(["vein", 4]);
+	});
+
+	it("leaves the caret of your own typing alone, and of a box you're not in", () => {
+		const box = new FakeBox(new SharedFields(FIELDS, { ...saved, notes: "vessel" }));
+		let moved = 0;
+		box.setSelectionRange = () => void moved++;
+		showInBox(box, "vessel", [{ insert: "v" }], true);
+		expect(moved).toBe(0);
+		showInBox({ ...box, value: "vessel", setSelectionRange: () => void moved++ }, "vein", null, false);
+		expect(moved).toBe(0);
+	});
+});
 
 describe("SharedFields convergence", () => {
 	it("ends up identical for every peer after random concurrent edits", async () => {

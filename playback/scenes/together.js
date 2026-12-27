@@ -1,29 +1,37 @@
 // More than one person, side by side.
 import { REMOTE_CLIP } from "../lib/actor.js";
 import {
+	activeTab,
 	answerDialog,
 	answerToast,
 	around,
 	closePanel,
 	countDots,
-	countLine,
 	DOTS,
 	dragPanel,
 	drawPolygon,
 	drawTwoClick,
 	expect,
-	toast,
-	fillName,
+	groupCount,
+	groupMenu,
 	MIDDLE_NARROW as MIDDLE,
+	more,
+	openRow,
 	openSaved,
+	retype,
 	row,
 	saveAnnotation,
 	saveBehind,
+	saveCount,
 	savedTabButton,
 	seesSaved,
 	shape,
+	slideTo,
 	startTogether,
+	tab,
+	tally,
 	TISSUE_NARROW as TISSUE,
+	toast,
 } from "./helpers.js";
 
 // The viewer's default colour, which anything drawn without picking one gets.
@@ -35,7 +43,7 @@ async function both(sam, jo, samText, joText) {
 }
 
 // Everything done live between two people, in the order someone would meet it.
-export async function collaboration({ sam, jo }) {
+async function live({ sam, jo }) {
 	await both(sam, jo, "starts a session", "on the same slide, working alone");
 	await sam.zoomAt(TISSUE, 1);
 	await jo.zoomAt(TISSUE, 1);
@@ -75,11 +83,11 @@ export async function collaboration({ sam, jo }) {
 	await expect(joChip).toHaveAttribute("aria-pressed", "true");
 
 	await sam.caption("Sam: the Active tab lists who's in right now", 300);
-	await sam.click(samPanel.getByRole("tab", { name: "Active (2)" }));
-	await expect(samPanel.locator(".realtime-person-name").filter({ hasText: "Jo Bell" }).first()).toBeVisible();
+	await sam.click(activeTab(samPanel, 2));
+	await expect(samPanel.locator(".rt-name-text").filter({ hasText: "Jo Bell" }).first()).toBeVisible();
 	await sam.pause(1200);
 	sam.did("session-active");
-	await sam.click(samPanel.getByRole("tab", { name: /^Session/ }));
+	await sam.click(tab(samPanel, "Session"));
 
 	// Annotations
 	await both(sam, jo, "draws a shape", "sees it live, before it's saved");
@@ -91,19 +99,19 @@ export async function collaboration({ sam, jo }) {
 	const joAnnotations = jo.panel("Annotations");
 	await sam.click(shape(samAnnotations, "Polygon"));
 	await jo.seesChange(() =>
-		drawPolygon(sam, [around(MIDDLE, -90, -120), around(MIDDLE, 90, -100), around(MIDDLE, 130, 60), around(MIDDLE, -40, 140)]),
+		drawPolygon(sam, [{ x: 520, y: 490 }, { x: 650, y: 480 }, { x: 700, y: 590 }, { x: 550, y: 650 }]),
 	);
 	sam.did("live-draw");
 	await saveAnnotation(sam, "Shared region");
 	await seesSaved(jo, joAnnotations, "Shared region");
 	sam.did("live-saved");
 
-	await both(sam, jo, "opens it to edit", "opens the same one - both can type at once");
+	await both(sam, jo, "opens it to edit", "opens the same one - what either types shows for both");
 	await openSaved(sam, samAnnotations, 1);
-	await sam.click(row(samAnnotations, "Shared region"));
-	await jo.click(row(joAnnotations, "Shared region"));
-	await sam.press("Edit", samAnnotations);
-	await jo.press("Edit", joAnnotations);
+	await openRow(sam, samAnnotations, "Shared region");
+	await openRow(jo, joAnnotations, "Shared region");
+	await sam.press("Edit", samAnnotations.locator(".gl-row.open"));
+	await jo.press("Edit", joAnnotations.locator(".gl-row.open"));
 	const samNotes = samAnnotations.locator("textarea").first();
 	const joNotes = joAnnotations.locator("textarea").first();
 	await sam.type(samNotes, "Sam typing here. ", 40);
@@ -115,7 +123,7 @@ export async function collaboration({ sam, jo }) {
 	sam.did("live-shared-typing");
 
 	await both(sam, jo, "recolours it", "sees the colour change");
-	await jo.seesChange(() => sam.click(samAnnotations.locator(".annotation-form-colour-card button").nth(1), 1000));
+	await jo.seesChange(() => sam.click(samAnnotations.locator(".colour-picker-swatch").nth(1), 1000));
 	sam.did("live-colour");
 	await sam.press("Done", samAnnotations);
 	await jo.press("Done", joAnnotations);
@@ -126,10 +134,10 @@ export async function collaboration({ sam, jo }) {
 	const joBefore = await jo.pixels(REMOTE_CLIP);
 	const turnDown = (route) => (route.request().method() === "POST" ? route.fulfill({ status: 500 }) : route.fallback());
 	await sam.page.route("**/annotations", turnDown);
-	await sam.click(samAnnotations.getByRole("button", { name: "Free Form" }));
+	await sam.click(tab(samAnnotations, "Draw"));
 	await sam.click(shape(samAnnotations, "Polygon"));
 	await jo.seesChange(() =>
-		drawPolygon(sam, [around(MIDDLE, -60, -40), around(MIDDLE, 60, -50), around(MIDDLE, 40, 70)]),
+		drawPolygon(sam, [around(MIDDLE, 40, -40), around(MIDDLE, 130, -50), around(MIDDLE, 110, 70)]),
 	);
 	await saveAnnotation(sam, "Never saved");
 	await expect(toast(sam, "Couldn't save annotation - it's been taken off")).toBeVisible({ timeout: 10_000 });
@@ -147,13 +155,12 @@ export async function collaboration({ sam, jo }) {
 	const samCount = sam.panel("Cell Count");
 	const joCount = jo.panel("Cell Count");
 	await sam.press("Start counting", samCount);
-	await jo.seesNoChange(() => countDots(sam, around(MIDDLE, 40, -160), DOTS.slice(0, 7)));
-	await expect(countLine(samCount)).toContainText("Count 7");
+	await jo.seesNoChange(() => countDots(sam, { x: 825, y: 330 }, DOTS.slice(0, 7)));
+	await expect(tally(samCount)).toHaveText("7");
 	sam.did("live-count-private");
 	await jo.pause(700);
 	await sam.press("Stop counting", samCount);
-	await fillName(sam, "Name this count", "Sam's count");
-	await sam.press("Save", samCount.locator(".cell-count-form"));
+	await saveCount(sam, "Sam's count");
 	await seesSaved(jo, joCount, "Sam's count");
 	await closePanel(sam, "Cell Count");
 	await closePanel(jo, "Cell Count");
@@ -163,14 +170,14 @@ export async function collaboration({ sam, jo }) {
 	await sam.tool("Measure distance");
 	const samRuler = sam.panel("Ruler");
 	await jo.seesChange(() => drawTwoClick(sam, around(MIDDLE, -120, 180), around(MIDDLE, 150, 240)));
-	await expect(samRuler.locator(".ruler-panel-readout")).toHaveText(/\d/);
+	await expect(samRuler.locator(".ruler-readout")).toHaveText(/\d/);
 	await sam.pause(1500);
 	sam.did("live-ruler");
 	await closePanel(sam, "Ruler");
 
 	// Asking
 	await both(sam, jo, "moves, then asks Jo to look", "gets asked, and can say yes or no");
-	await sam.zoomAt(MIDDLE, 1);
+	await sam.zoomAt(around(MIDDLE, -120, 160), 1);
 	await sam.click(sam.page.locator(".presence-look"));
 	const lookingFrom = await jo.zoomLevel();
 	expect(lookingFrom).not.toBe(await sam.zoomLevel());
@@ -181,9 +188,9 @@ export async function collaboration({ sam, jo }) {
 	sam.did("nav-look-here");
 
 	await both(sam, jo, "asks Jo to open a tab", "chooses to open it");
-	await sam.click(samPanel.getByRole("tab", { name: "Active (2)" }));
+	await sam.click(activeTab(samPanel, 2));
 	await sam.caption("Sam: can pick one person, or ask everyone", 300);
-	const who = samPanel.locator(".realtime-field").filter({ hasText: "Who" }).locator("select");
+	const who = samPanel.getByRole("combobox", { name: "Who", exact: true });
 	await sam.choose(who, { label: "Jo Bell" });
 	sam.did("nav-ask-one");
 	await sam.choose(samPanel.getByLabel("Open a tab"), "ruler");
@@ -192,7 +199,7 @@ export async function collaboration({ sam, jo }) {
 	await jo.pause(700);
 	sam.did("nav-open-tab");
 	await closePanel(jo, "Ruler");
-	await sam.click(samPanel.getByRole("tab", { name: /^Session/ }));
+	await sam.click(tab(samPanel, "Session"));
 
 	// Follow
 	await both(sam, jo, "turns on Follow me", "gets taken along");
@@ -256,8 +263,8 @@ export async function collaboration({ sam, jo }) {
 	await expect(jo.panel("Annotations")).toBeVisible({ timeout: 10_000 });
 	await sam.pause(700);
 	await both(sam, jo, "changes tab", "follows to the same tab");
-	await sam.click(samPresent.getByRole("button", { name: /^Saved/ }));
-	await expect(jo.panel("Annotations").locator(".annotations-panel-tab--active")).toContainText("Saved", { timeout: 10_000 });
+	await sam.click(tab(samPresent, "Saved"));
+	await expect(jo.panel("Annotations").locator(".pn-seg button[aria-pressed=true]").first()).toContainText("Saved", { timeout: 10_000 });
 	sam.did("nav-present-panels");
 	await sam.pause(700);
 	await closePanel(sam, "Annotations");
@@ -272,18 +279,18 @@ export async function collaboration({ sam, jo }) {
 	sam.did("live-count");
 	await sam.pause(1200);
 	await sam.press("Stop counting", presentCount);
-	await sam.press("Recount", presentCount.locator(".cell-count-form"));
+	await sam.press("Recount", presentCount);
 	await closePanel(sam, "Cell Count");
 
 	await both(sam, jo, "turns the brightness up", "sees it the way Sam does");
 	await sam.tool("Adjustments");
 	const samAdjust = sam.panel("Adjustments");
 	const joAdjust = jo.panel("Adjustments");
-	const joBrightness = joAdjust.locator(".adjustments-panel-slider").filter({ hasText: "Brightness" }).locator(".adjustments-panel-slider-value");
+	const joBrightness = joAdjust.locator("output[for=adjustments-brightness]");
 	await expect(joAdjust).toBeVisible({ timeout: 10_000 });
-	await sam.slide(samAdjust.locator(".adjustments-panel-slider").filter({ hasText: "Brightness" }).locator("input"), 0.3);
+	await slideTo(sam, samAdjust.locator("#adjustments-brightness"), 0.3);
 	await expect(joBrightness).not.toHaveText("0.00", { timeout: 10_000 });
-	await sam.slide(samAdjust.locator(".adjustments-panel-slider").filter({ hasText: "Contrast" }).locator("input"), 0.3);
+	await slideTo(sam, samAdjust.locator("#adjustments-contrast"), 0.3);
 	await sam.pause(1200);
 
 	await both(sam, jo, "goes back to Free", "gets their own view and colours back");
@@ -295,6 +302,7 @@ export async function collaboration({ sam, jo }) {
 	await expect(joBrightness).toHaveText("0.00", { timeout: 10_000 });
 	await jo.pause(1200);
 	sam.did("live-adjustments");
+	return { samPanel };
 }
 
 async function zoomBoth(sam, jo) {
@@ -312,8 +320,8 @@ export async function countingTogether({ sam, jo }) {
 	await jo.tool("Cell Count");
 	const samPanel = sam.panel("Cell Count");
 	const joPanel = jo.panel("Cell Count");
-	const samLine = countLine(samPanel);
-	const joLine = countLine(joPanel);
+	const samLine = tally(samPanel);
+	const joLine = tally(joPanel);
 	const spot = { x: 720, y: 400 };
 
 	await sam.caption("Sam: everyone counts the same region, then they're compared", 300);
@@ -321,8 +329,8 @@ export async function countingTogether({ sam, jo }) {
 	await sam.press("Comparison", samPanel);
 	const confirm = samPanel.getByRole("button", { name: "Confirm placement" });
 	if (await confirm.isVisible().catch(() => false)) await sam.press("Confirm placement", samPanel);
-	const joInvite = joPanel.locator(".comparison-invite");
-	await expect(joInvite).toContainText("wants everyone to count", { timeout: 10_000 });
+	const joInvite = joPanel.locator(".cc-invite");
+	await expect(joInvite).toContainText("Comparison count", { timeout: 10_000 });
 	await jo.pause(1000);
 	await jo.press("Join", joInvite);
 	sam.did("compare-invite");
@@ -330,30 +338,27 @@ export async function countingTogether({ sam, jo }) {
 	await both(sam, jo, "counts - can't see Jo's dots", "counts - can't see Sam's dots");
 	await countDots(sam, spot, DOTS.slice(0, 6));
 	await countDots(jo, spot, [...DOTS.slice(0, 4), [130, -80], [-130, 100]]);
-	await expect(samLine).toContainText("Count 6");
-	await expect(joLine).toContainText("Count 6");
+	await expect(samLine).toHaveText("6");
+	await expect(joLine).toHaveText("6");
 	sam.did("compare-count");
 
 	await both(sam, jo, "hands in", "still counting");
 	await sam.press("Hand in count", samPanel);
-	await expect(samPanel.locator(".comparison-state--submitted").first()).toBeVisible({ timeout: 10_000 });
+	await expect(samPanel.locator(".cmp-state", { hasText: "Handed in" }).first()).toBeVisible({ timeout: 10_000 });
 	await sam.pause(1400);
 	sam.did("compare-waiting");
 
 	await both(sam, jo, "sees the results once Jo's in", "hands in");
 	await jo.press("Hand in count", joPanel);
-	await expect(samPanel.locator(".comparison-figure").first()).toContainText("agreement", { timeout: 15_000 });
-	await expect(joPanel.locator(".comparison-figure").first()).toContainText("agreement", { timeout: 15_000 });
+	await expect(samPanel.locator(".cc-text", { hasText: "agreement" })).toContainText("agreement", { timeout: 15_000 });
+	await expect(joPanel.locator(".cc-text", { hasText: "agreement" })).toContainText("agreement", { timeout: 15_000 });
 	await sam.pause(2500);
 	sam.did("compare-results");
 
 	await both(sam, jo, "saves their count", "is done with it");
 	await jo.press("Done", joPanel);
 	await sam.press("Save my count", samPanel);
-	const saveForm = samPanel.locator(".cell-count-form");
-	await expect(saveForm).toBeVisible({ timeout: 10_000 });
-	await fillName(sam, "Name this count", "From the comparison");
-	await sam.press("Save", saveForm);
+	await saveCount(sam, "From the comparison");
 	await expect(savedTabButton(samPanel, 1)).toBeVisible({ timeout: 10_000 });
 	sam.did("compare-save");
 	await sam.pause(800);
@@ -375,7 +380,7 @@ export async function countingTogether({ sam, jo }) {
 	await expect(samPanel.getByRole("button", { name: "Shared count" })).toBeEnabled({ timeout: 10_000 });
 	await sam.press("Shared count", samPanel);
 	if (await confirm.isVisible().catch(() => false)) await sam.press("Confirm placement", samPanel);
-	await expect(joInvite).toContainText("started a shared count", { timeout: 10_000 });
+	await expect(joInvite).toContainText("Shared count", { timeout: 10_000 });
 	await jo.pause(800);
 	await jo.press("Join", joInvite);
 	sam.did("shared-invite");
@@ -383,47 +388,63 @@ export async function countingTogether({ sam, jo }) {
 	await both(sam, jo, "adds dots", "adds dots, and sees Sam's");
 	await countDots(sam, spot, DOTS.slice(0, 4));
 	await countDots(jo, spot, DOTS.slice(5, 9));
-	await expect(samPanel.locator(".cell-counter-tool-picker-count-line")).toContainText("Total 8", { timeout: 10_000 });
+	await expect(samLine).toHaveText("8", { timeout: 10_000 });
 	sam.did("shared-tally");
 
 	await both(sam, jo, "sees a ring when two people count one cell", "clicks a cell Sam already did");
 	await countDots(jo, spot, DOTS.slice(0, 1));
-	await expect(samPanel.getByText(/same cell counted twice/)).toBeVisible({ timeout: 10_000 });
+	await expect(samPanel.getByText(/look like double counts/)).toBeVisible({ timeout: 10_000 });
 	await sam.pause(1700);
 	sam.did("shared-double");
 
 	await both(sam, jo, "keeps their dots", "undo only takes back Jo's own");
 	await jo.press("Undo", joPanel);
-	await expect(samPanel.locator(".cell-counter-tool-picker-count-line")).toContainText("Total 8", { timeout: 10_000 });
-	await expect(joPanel.locator(".cell-counter-tool-picker-count-line")).toContainText("yours 4", { timeout: 10_000 });
+	await expect(samLine).toHaveText("8", { timeout: 10_000 });
+	await expect(joPanel.locator(".cc-tally-label")).toContainText("yours 4", { timeout: 10_000 });
 	sam.did("shared-undo");
 	await sam.pause(800);
 
 	await both(sam, jo, "still has Jo's dots", "can leave, and their dots stay");
 	await jo.press("Leave", joPanel);
-	await expect(samPanel.locator(".comparison-counter").filter({ hasText: "Jo Bell" })).toContainText("left", { timeout: 10_000 });
-	await expect(samPanel.locator(".cell-counter-tool-picker-count-line")).toContainText("Total 8");
+	await expect(samPanel.locator(".cc-list-row").filter({ hasText: "Jo Bell" })).toContainText("left", { timeout: 10_000 });
+	await expect(samLine).toHaveText("8");
 	await sam.pause(1100);
 	sam.did("shared-leave");
 
 	await both(sam, jo, "finishes and saves it", "sees it saved, with who counted what");
 	await sam.press("Finish and save", samPanel);
-	const form = samPanel.locator(".cell-count-form");
-	await expect(form).toBeVisible({ timeout: 10_000 });
-	await fillName(sam, "Name this count", "Counted together");
-	await sam.press("Save", form);
+	await saveCount(sam, "Counted together");
 	await seesSaved(jo, joPanel, "Counted together");
-	await jo.click(row(joPanel, "Counted together"));
+	await openRow(jo, joPanel, "Counted together");
 	await sam.pause(1800);
 	sam.did("shared-save");
 }
 
-export async function sessionAdmin({ sam, jo }) {
+// The Collaboration tab: what happens in a session, then running one.
+export async function collaboration({ sam, jo }) {
+	const { samPanel } = await live({ sam, jo });
+	await both(sam, jo, "ends that session, and it's back to working alone", "is told it's over");
+	await sam.press("Reset all sliders", sam.panel("Adjustments"));
+	await closePanel(sam, "Adjustments");
+	await closePanel(jo, "Adjustments");
+	await sam.press("End session", samPanel);
+	await sam.press("End session", samPanel.locator(".rt-confirm"));
+	await sam.press("Back to working on my own", samPanel);
+	await closePanel(sam, "Collaboration");
+	await jo.pause(900);
+	await answerDialog(jo, "Back to my own work");
+	await sam.tool("Navigation");
+	await sam.press("Reset all", sam.panel("Navigation"));
+	await closePanel(sam, "Navigation");
+	await running({ sam, jo });
+}
+
+async function running({ sam, jo }) {
 	await both(sam, jo, "shares their own collection", "can look at it, read only");
 	await sam.tool("Collections");
 	const samCollections = sam.panel("Collections");
-	await sam.click(samCollections.getByRole("tab", { name: "Collections" }));
-	await sam.click(samCollections.locator(".collections-toggle"));
+	await sam.click(tab(samCollections, "Collections"));
+	await sam.click(samCollections.getByLabel("Let others view it"));
 	await expect(samCollections.getByLabel("Let others view it")).toBeChecked({ timeout: 8000 });
 	await jo.tool("Collections");
 	const joCollections = jo.panel("Collections");
@@ -435,12 +456,12 @@ export async function sessionAdmin({ sam, jo }) {
 	await jo.zoomAt(TISSUE, 1);
 	await sam.zoomAt(TISSUE, 1);
 	await jo.tool("Collections");
-	await jo.click(joCollections.getByRole("tab", { name: "Collections" }));
-	const samsRow = joCollections.locator(".collections-list li").filter({ hasText: "Sam Reid" });
-	await jo.press("View", samsRow);
+	await jo.click(tab(joCollections, "Collections"));
+	const samsRow = joCollections.getByRole("region", { name: "Shared with you" }).locator("li").filter({ hasText: "Sam Reid" });
+	await jo.click(samsRow.locator(".pn-row-main"));
 	await expect(joCollections.getByText("read-only", { exact: false }).first()).toBeVisible({ timeout: 8000 });
 	await jo.pause(1000);
-	await jo.press("Back to mine", joCollections);
+	await jo.click(joCollections.getByRole("region", { name: "Your own" }).locator(".pn-row-main"));
 	sam.did("collection-view-other");
 	await closePanel(sam, "Collections");
 	await closePanel(jo, "Collections");
@@ -448,11 +469,9 @@ export async function sessionAdmin({ sam, jo }) {
 	await sam.caption("Sam: a cap of 1 editor, and first change wins", 300);
 	await sam.tool("Collaboration");
 	const samPanel = sam.panel("Collaboration");
-	const cap = samPanel.locator("input[type=number]");
-	await sam.click(cap, 150);
-	await sam.page.keyboard.press("Control+A");
-	await sam.page.keyboard.type("1", { delay: 100 });
+	await retype(sam, samPanel.getByLabel("Editors through the link", { exact: true }), "1");
 	await sam.press("First change wins", samPanel);
+	await sam.click(samPanel.getByRole("group", { name: "Show me what people viewed" }).getByRole("button", { name: "On" }));
 	await sam.press("Start a session", samPanel);
 	sam.did("session-start");
 
@@ -473,29 +492,29 @@ export async function sessionAdmin({ sam, jo }) {
 	expect(await sam.page.evaluate(() => navigator.clipboard.readText())).toContain(code);
 	sam.did("session-link");
 
-	await sam.click(samPanel.getByRole("tab", { name: "Settings" }));
+	await sam.click(tab(samPanel, "Settings"));
 	await sam.press("View only", samPanel);
 	await expect(samPanel.getByRole("button", { name: "View only" })).toHaveAttribute("aria-pressed", "true");
 	await sam.press("Edit", samPanel);
-	await sam.choose(samPanel.locator("select").first(), "1");
-	await sam.press("Stop this link", samPanel);
+	await sam.choose(samPanel.getByLabel("Link expires"), "1");
+	await more(sam, samPanel, "More", "Stop this link");
+	await sam.click(tab(samPanel, "Session"));
 	await expect(samPanel.getByText("No working link")).toBeVisible({ timeout: 8000 });
 	sam.did("session-settings");
-	await sam.click(samPanel.getByRole("tab", { name: /^Session/ }));
 	await sam.press("Make a link", samPanel);
 	await expect(samPanel.getByLabel("Invite link")).toHaveValue(/invite=/, { timeout: 8000 });
 
 	await both(sam, jo, "invites Jo from the Users tab", "gets it as a message, and has a look");
-	await sam.click(samPanel.getByRole("tab", { name: /^Users/ }));
+	await sam.click(tab(samPanel, "Users"));
 	await sam.click(samPanel.getByLabel("Invite Jo Bell to your session"));
-	const samInvite = sam.panel("Messages").locator(".messages-card").filter({ hasText: "Review" }).last();
+	const samInvite = sam.panel("Messages").locator(".ms-card").filter({ hasText: "Review" }).last();
 	await expect(samInvite).toBeVisible({ timeout: 10_000 });
 	// Fails if it's covered - the click that opened it brings the Collaboration panel forward.
 	await samInvite.click({ trial: true, timeout: 5000 });
 	await sam.pause(1200);
 	await dragPanel(sam, "Messages", { x: 700, y: 70 });
 	// Asking again with the conversation open shows up in it straight away.
-	const samInvites = sam.panel("Messages").locator(".messages-card").filter({ hasText: "Review" });
+	const samInvites = sam.panel("Messages").locator(".ms-card").filter({ hasText: "Review" });
 	const sentSoFar = await samInvites.count();
 	await sam.click(samPanel.getByLabel("Invite Jo Bell to your session"));
 	await expect(samInvites).toHaveCount(sentSoFar + 1, { timeout: 10_000 });
@@ -504,7 +523,7 @@ export async function sessionAdmin({ sam, jo }) {
 	await expect(jo.page.getByText("invited you to their session")).toHaveCount(0);
 	await jo.click(jo.page.locator('[title^="Messages"]'), 700);
 	const joInbox = jo.panel("Messages");
-	await jo.click(joInbox.locator(".messages-side .messages-row").filter({ hasText: "Sam Reid" }));
+	await jo.click(joInbox.locator(".ms-list .ms-row").filter({ hasText: "Sam Reid" }));
 	await jo.click(joInbox.getByRole("button", { name: "Have a look" }).last());
 	sam.did("session-invite-user");
 
@@ -519,40 +538,47 @@ export async function sessionAdmin({ sam, jo }) {
 	await jo.tool("Annotations");
 	const joAnnotations = jo.panel("Annotations");
 	// View only: no drawing or picking, just the Saved list.
-	await expect(joAnnotations.getByRole("button", { name: "Free Form" })).toHaveCount(0, { timeout: 10_000 });
-	await expect(joAnnotations.getByRole("button", { name: "Select", exact: true })).toHaveCount(0);
-	await expect(joAnnotations.getByRole("button", { name: /^Saved/ })).toBeVisible();
+	await expect(joAnnotations.getByRole("button", { name: "Draw", exact: true })).toHaveCount(0, { timeout: 10_000 });
+	await expect(joAnnotations.getByRole("button", { name: "Groups", exact: true })).toHaveCount(0);
+	await expect(joAnnotations.getByText("Nothing saved yet.")).toBeVisible();
 	await jo.pause(1200);
 	sam.did("session-view-only");
 	await closePanel(jo, "Annotations");
 
 	await both(sam, jo, "lets Jo edit", "can edit now");
-	await sam.click(samPanel.getByRole("tab", { name: "Active (2)" }));
-	await sam.choose(samPanel.getByLabel("What Jo Bell can do"), "editor");
+	await sam.click(activeTab(samPanel, 2));
+	await sam.caption("Sam: and how much of the tissue each of them has looked at", 1200);
+	await expect(samPanel.locator(".rt-person").filter({ hasText: "Everyone" })).toBeVisible();
+	await sam.press("Show what everyone's viewed between them", samPanel);
+	await expect(sam.page.locator(".viewed-areas-review")).toBeVisible({ timeout: 10_000 });
+	await sam.pause(1500);
+	await sam.press("Stop showing", sam.page.locator(".viewed-areas-review"));
+	sam.did("session-viewed");
+	await more(sam, samPanel, "More for Jo Bell", "Let them edit");
 	await jo.tool("Annotations");
-	await expect(joAnnotations.getByRole("button", { name: "Free Form" })).toBeVisible({ timeout: 10_000 });
+	await expect(joAnnotations.getByRole("button", { name: "Draw", exact: true })).toBeVisible({ timeout: 10_000 });
 	sam.did("session-roles");
 
 	await both(sam, jo, "draws one to change", "waits for it");
 	await sam.tool("Annotations");
 	const samAnnotations = sam.panel("Annotations");
 	await sam.click(shape(samAnnotations, "Rectangle"));
-	await drawTwoClick(sam, { x: 620, y: 300 }, { x: 860, y: 420 });
+	await drawTwoClick(sam, { x: 510, y: 490 }, { x: 690, y: 630 });
 	await saveAnnotation(sam, "Both changing this");
 	await seesSaved(jo, joAnnotations, "Both changing this");
 	await openSaved(sam, samAnnotations, 1);
-	await sam.click(row(samAnnotations, "Both changing this"));
-	await jo.click(row(joAnnotations, "Both changing this"));
-	await sam.press("Edit", samAnnotations);
-	await jo.press("Edit", joAnnotations);
+	await openRow(sam, samAnnotations, "Both changing this");
+	await openRow(jo, joAnnotations, "Both changing this");
+	await sam.press("Edit", samAnnotations.locator(".gl-row.open"));
+	await jo.press("Edit", joAnnotations.locator(".gl-row.open"));
 
 	await both(sam, jo, "recolours at the same moment as Jo", "recolours - someone will get there first");
 	const useMine = (person) => person.page.locator(".toast").getByRole("button", { name: "Use mine" });
 	const collided = async () => (await useMine(sam).count()) + (await useMine(jo).count()) > 0;
 	// Two clicks can land either side of the other's update arriving, so a few goes.
 	for (let round = 0; round < 4 && !(await collided()); round++) {
-		const samSwatch = samAnnotations.locator(".annotation-form-colour-card button").nth(1 + round);
-		const joSwatch = joAnnotations.locator(".annotation-form-colour-card button").nth(4 + round);
+		const samSwatch = samAnnotations.locator(".colour-picker-swatch").nth(1 + round);
+		const joSwatch = joAnnotations.locator(".colour-picker-swatch").nth(4 + round);
 		await sam.moveTo(await sam.center(samSwatch));
 		await jo.moveTo(await jo.center(joSwatch));
 		await Promise.all([samSwatch.click(), joSwatch.click()]);
@@ -569,71 +595,71 @@ export async function sessionAdmin({ sam, jo }) {
 	await closePanel(jo, "Annotations");
 
 	await both(sam, jo, "takes Jo out", "is told, and goes back to their own work");
-	await sam.click(samPanel.getByLabel("Take Jo Bell out of the session"));
+	await more(sam, samPanel, "More for Jo Bell", "Take out of the session", "Take out Jo Bell");
 	await answerDialog(jo, "OK");
-	await expect(samPanel.getByRole("tab", { name: "Active (1)" })).toBeVisible({ timeout: 10_000 });
+	await expect(activeTab(samPanel, 1)).toBeVisible({ timeout: 10_000 });
 	sam.did("session-remove");
 
 	await sam.caption("Sam: leaves - nobody's in it, so it goes quiet", 300);
+	// Out of the way - a panel opened again can come back underneath it.
+	await dragPanel(sam, "Collaboration", { x: 830, y: 330 });
 	await sam.tool("Collections");
 	const collections = sam.panel("Collections");
-	// Beside the Collaboration panel, not over it.
-	await dragPanel(sam, "Collections", { x: 620, y: 60 });
-	// Back to mine is on the Collections tab - On the map has Switch instead.
-	await sam.click(collections.getByRole("tab", { name: "Collections" }));
-	await sam.press("Back to mine", collections);
+	await sam.click(tab(collections, "Collections"));
+	await sam.click(collections.getByRole("region", { name: "Your own" }).locator(".pn-row-main"));
 	await sam.pause(1200);
 	await sam.caption("Sam: looks in on it without opening it up", 300);
-	const session = collections.locator(".collections-list li").filter({ hasText: "Review" });
-	await sam.press("View", session);
+	const session = collections.locator(".co-list li").filter({ hasText: "Review" });
+	await more(sam, session, "More for Review", "View");
 	await expect(collections.getByText("Showing").first()).toBeVisible({ timeout: 10_000 });
 	// Nobody's in it, so there's no room for this to come through live.
 	await saveBehind(sam, "Review", "Added while it was quiet");
 	await sam.caption("Sam: something's added while it's quiet - only the host can reopen it", 300);
-	await sam.press("Reopen", session);
+	await sam.press("Reopen session", samPanel);
 	await sam.tool("Annotations");
 	await seesSaved(sam, sam.panel("Annotations"), "Added while it was quiet");
 	await closePanel(sam, "Annotations");
 	sam.did("session-reopen");
 
 	await both(sam, jo, "lets Jo back in with a new link", "joins, then leaves for good");
-	await sam.click(samPanel.getByRole("tab", { name: /^Session/ }));
+	await sam.click(tab(samPanel, "Session"));
 	const link = samPanel.getByLabel("Invite link");
 	await expect(link).toHaveValue(/invite=/, { timeout: 10_000 });
 	const invite = await link.inputValue();
 	await jo.tool("Collaboration");
 	const joPanel = jo.panel("Collaboration");
-	await jo.click(joPanel.getByRole("tab", { name: /^Session/ }));
+	await jo.click(tab(joPanel, "Session"));
 	await jo.type(joPanel.getByLabel("Invite code"), invite, 6);
 	await jo.press("Join", joPanel);
 	await jo.click(jo.page.getByRole("button", { name: /^(Join session|Open session)$/ }));
-	await expect(samPanel.getByRole("tab", { name: "Active (2)" })).toBeVisible({ timeout: 15_000 });
+	await expect(activeTab(samPanel, 2)).toBeVisible({ timeout: 15_000 });
 	await jo.pause(800);
 	await closePanel(jo, "Collaboration");
 	await jo.tool("Collections");
 	const joList = jo.panel("Collections");
-	await jo.click(joList.getByRole("tab", { name: "Collections" }));
-	await jo.press("Leave", joList.locator(".collections-list li").filter({ hasText: "Review" }));
+	await jo.click(tab(joList, "Collections"));
+	await more(jo, joList, "More for Review", "Leave");
 	await answerDialog(jo, "Leave");
-	await expect(joList.locator(".collections-list li").filter({ hasText: "Review" })).toHaveCount(0, { timeout: 10_000 });
+	await expect(joList.locator(".co-list li").filter({ hasText: "Review" })).toHaveCount(0, { timeout: 10_000 });
 	sam.did("session-leave");
 
 	await sam.caption("Sam: ends it - it stays to look back at, read only", 300);
 	await sam.press("End session", samPanel);
-	await sam.press("End session", samPanel.locator(".realtime-confirm"));
+	await sam.press("End session", samPanel.locator(".rt-confirm"));
 	await expect(samPanel.getByText(/read-only/).first()).toBeVisible({ timeout: 10_000 });
 	sam.did("session-end");
 	await sam.tool("Annotations");
-	await expect(sam.panel("Annotations").getByRole("button", { name: "Free Form" })).toHaveCount(0, { timeout: 10_000 });
+	await expect(sam.panel("Annotations").getByRole("button", { name: "Draw", exact: true })).toHaveCount(0, { timeout: 10_000 });
 	await sam.pause(1100);
 	sam.did("session-ended");
 	await closePanel(sam, "Annotations");
 
 	await sam.caption("Sam: an ended session can be deleted", 300);
 	await sam.press("Back to working on my own", samPanel);
-	await sam.click(collections.getByRole("tab", { name: "Collections" }));
-	const ended = collections.locator(".collections-list li").filter({ hasText: "Review" });
-	await sam.press("Delete", ended);
+	await sam.click(tab(collections, "Collections"));
+	const ended = collections.locator(".co-list li").filter({ hasText: "Review" });
+	await sam.click(collections.getByRole("button", { name: /^Ended/ }));
+	await more(sam, ended, "More for Review", "Delete");
 	await answerDialog(sam, "Delete");
 	await expect(ended).toHaveCount(0, { timeout: 10_000 });
 	sam.did("session-delete");
@@ -669,22 +695,22 @@ export async function guests({ sam, guest }) {
 	await guest.caption("Guest: can look, but not change anything", 400);
 	await guest.tool("Collaboration");
 	const guestPanel = guest.panel("Collaboration");
-	await expect(guestPanel.getByText("You're a guest - you can view")).toBeVisible({ timeout: 10_000 });
+	await expect(guestPanel.getByText("Guest · view only")).toBeVisible({ timeout: 10_000 });
 	await expect(guest.page.locator('[title="Collections"]')).toHaveCount(0);
 	await guest.pause(1000);
 	await closePanel(guest, "Collaboration");
 	await guest.tool("Annotations");
-	await expect(guest.panel("Annotations").getByRole("button", { name: "Free Form" })).toHaveCount(0);
+	await expect(guest.panel("Annotations").getByRole("button", { name: "Draw", exact: true })).toHaveCount(0);
 	await guest.pause(700);
 	await closePanel(guest, "Annotations");
 	await guest.tool("Adjustments");
-	await expect(guest.panel("Adjustments").getByText("Saving presets needs an account.")).toBeVisible();
+	await expect(guest.panel("Adjustments").getByText("Sign in to save presets")).toBeVisible();
 	await guest.pause(1000);
 	await closePanel(guest, "Adjustments");
 	guest.did("guest-view-only");
 
 	await sam.caption("Sam: sees them listed as a guest", 300);
-	await sam.click(samPanel.getByRole("tab", { name: "Active (2)" }));
+	await sam.click(activeTab(samPanel, 2));
 	const ask = samPanel.getByLabel("Ask Priya Shah to make an account so they can edit");
 	await expect(ask).toBeVisible({ timeout: 10_000 });
 	await sam.pause(1200);
@@ -698,9 +724,9 @@ export async function guests({ sam, guest }) {
 
 	await guest.caption("Guest: leaves, and their name goes with them", 400);
 	await guest.tool("Collaboration");
-	await guest.press("Leave", guest.panel("Collaboration").locator(".realtime-account"));
+	await guest.press("Leave session", guest.panel("Collaboration"));
 	await expect(guest.page.getByText("You've left the session")).toBeVisible({ timeout: 10_000 });
-	await expect(samPanel.getByRole("tab", { name: "Active (1)" })).toBeVisible({ timeout: 15_000 });
+	await expect(activeTab(samPanel, 1)).toBeVisible({ timeout: 15_000 });
 	await sam.pause(1400);
 	guest.did("guest-leave");
 }
@@ -723,19 +749,19 @@ function previewHas(card, [red, green, blue]) {
 // Asks who to, then writes something and sends it.
 async function sendToJo(sam, words) {
 	const panel = sam.panel("Messages");
-	await sam.type(panel.locator(".messages-search"), "Jo Bell");
-	await sam.click(panel.locator(".messages-picker-list .messages-row").filter({ hasText: "Jo Bell" }));
+	await sam.type(panel.getByLabel("Find someone to message"), "Jo Bell");
+	await sam.click(panel.locator(".ms-picker .ms-row").filter({ hasText: "Jo Bell" }));
 	await writeAndSend(sam, words);
 }
 
 async function writeAndSend(sam, words) {
 	const panel = sam.panel("Messages");
-	await expect(panel.locator(".messages-staged")).toBeVisible();
-	await sam.click(panel.locator(".messages-input"));
-	await sam.type(panel.locator(".messages-input"), words);
+	await expect(panel.locator(".ms-staged")).toBeVisible();
+	await sam.click(panel.locator(".ms-input"));
+	await sam.type(panel.locator(".ms-input"), words);
 	await sam.pause(300);
 	await sam.page.keyboard.press("Enter");
-	await expect(panel.locator(".messages-staged")).toHaveCount(0, { timeout: 10_000 });
+	await expect(panel.locator(".ms-staged")).toHaveCount(0, { timeout: 10_000 });
 	await sam.pause(600);
 }
 
@@ -754,10 +780,10 @@ export async function messaging({ sam, jo }) {
 
 	await both(sam, jo, "presses Send on a saved annotation", "has nothing yet");
 	await openSaved(sam, annotations, 1);
-	await sam.click(row(annotations, "Tumour edge"));
-	await sam.press("Send", annotations.locator(".saved-row--open"));
+	await openRow(sam, annotations, "Tumour edge");
+	await sam.press("Send", row(annotations, "Tumour edge"));
 	const samMessages = sam.panel("Messages");
-	await expect(samMessages.locator(".messages-chat-title")).toContainText("to");
+	await expect(samMessages.locator(".ms-chat-title")).toContainText("to");
 	sam.did("message-send-saved");
 
 	await sam.caption("Sam: it asks who to - anyone with an account, online or not", 300, { keepOthers: true });
@@ -774,11 +800,11 @@ export async function messaging({ sam, jo }) {
 	await jo.click(jo.page.locator('[title^="Messages"]'), 700);
 	const joMessages = jo.panel("Messages");
 	await dragPanel(jo, "Messages", { x: 560, y: 70 });
-	await jo.click(joMessages.locator(".messages-side .messages-row").filter({ hasText: "Sam Reid" }));
+	await jo.click(joMessages.locator(".ms-list .ms-row").filter({ hasText: "Sam Reid" }));
 	await expect(jo.page.locator(".toolbar-badge")).toHaveCount(0, { timeout: 10_000 });
 	jo.did("message-inbox");
 
-	const edge = joMessages.locator(".messages-card").filter({ hasText: "Tumour edge" });
+	const edge = joMessages.locator(".ms-card").filter({ hasText: "Tumour edge" });
 	await expect(edge.locator("canvas")).toBeVisible({ timeout: 10_000 });
 	await both(sam, jo, "waits", "sees a preview of that part of the slide, in its own colours");
 	await expect.poll(() => previewHas(edge, SAVED_YELLOW), { timeout: 10_000 }).toBeGreaterThan(50);
@@ -787,7 +813,7 @@ export async function messaging({ sam, jo }) {
 
 	await both(sam, jo, "waits", "presses it - the map goes there, nothing saved");
 	const joZoom = await jo.zoomLevel();
-	await jo.click(edge.locator("button.messages-preview"));
+	await jo.click(edge.locator("button.ms-preview"));
 	await expect.poll(() => jo.zoomLevel()).not.toBe(joZoom);
 	await expect(edge.getByRole("button", { name: "Stop showing" })).toBeVisible();
 	await jo.tiles();
@@ -800,13 +826,16 @@ export async function messaging({ sam, jo }) {
 	jo.did("message-add");
 	await jo.pause(1500);
 
-	await both(sam, jo, "waits", "folds the list away for more of the slide");
-	const wide = (await joMessages.boundingBox()).width;
-	await jo.press("Fold the list away", joMessages);
-	await expect.poll(async () => (await joMessages.boundingBox()).width).toBeLessThan(wide);
+	await both(sam, jo, "waits", "docks it along the bottom, where the list folds away");
+	await dragPanel(jo, "Messages", { x: 480, y: 840 });
+	const list = joMessages.locator(".ms-list");
+	const wide = (await list.boundingBox()).width;
+	await more(jo, joMessages, "More", "Fold the list away");
+	await expect.poll(async () => (await list.boundingBox()).width).toBeLessThan(wide);
 	await jo.pause(900);
-	await jo.press("Show the list", joMessages);
-	await expect.poll(async () => (await joMessages.boundingBox()).width).toBe(wide);
+	await more(jo, joMessages, "More", "Show the list");
+	await expect.poll(async () => (await list.boundingBox()).width).toBe(wide);
+	await dragPanel(jo, "Messages", { x: 560, y: 70 });
 	jo.did("message-fold");
 
 	// A group of cell counts
@@ -822,39 +851,30 @@ export async function messaging({ sam, jo }) {
 		await sam.press("Start counting", counts);
 		await countDots(sam, MIDDLE, DOTS.slice(from, to));
 		await sam.press("Stop counting", counts);
-		await fillName(sam, "Name this count", name);
-		await sam.press("Save", counts.locator(".cell-count-form"));
-		await sam.pause(700);
-		await sam.click(counts.locator(".cell-counter-tool-picker-colour-card button").nth(2));
+		await saveCount(sam, name);
+		await sam.click(counts.locator(".colour-picker-swatch").nth(2));
 	}
 
 	await both(sam, jo, "makes a group and puts them in it", "waits");
 	await openSaved(sam, counts, 2);
-	await sam.click(counts.locator(".saved-count-groups summary"));
-	await sam.type(counts.getByLabel("New group name"), "Mitoses");
-	await sam.press("Add", counts.locator(".saved-count-groups form"));
-	const group = counts.locator(".saved-count-groups .select-group").filter({ hasText: "Mitoses" });
-	await expect(group).toBeVisible();
-	sam.did("count-group-make");
-	for (const name of ["Field 1", "Field 2"]) {
-		await sam.click(row(counts, name));
-		await sam.choose(counts.locator(".saved-row--open .saved-row-group"), { label: "Mitoses" });
-		await expect(counts.locator(".saved-row--open .saved-row-summary")).toContainText("Mitoses");
-		await sam.pause(500);
-	}
-	await expect(group.locator(".select-group-count")).toHaveText("2", { timeout: 10_000 });
-	sam.did("count-group-move");
+	await sam.click(counts.getByLabel("Pick Field 1"));
+	await sam.click(counts.getByLabel("Pick Field 2"));
+	await sam.press("Group", counts.locator(".cc-picked"));
+	await sam.type(counts.locator(".cc-picked-sec").getByLabel("New group name"), "Mitoses");
+	await sam.press("Group 2", counts.locator(".cc-picked-sec"));
+	await expect(groupCount(counts, "Mitoses")).toHaveText("2", { timeout: 10_000 });
 
 	await both(sam, jo, "sends the whole group", "waits");
-	await sam.press("Send", group);
+	await sam.click(tab(counts, "Groups"));
+	await groupMenu(sam, counts, "Mitoses", "Send");
 	await sendToJo(sam, "And these two counts");
 	sam.did("message-send-count-group");
 
 	await both(sam, jo, "has sent it", "it turns up in the open conversation, each dot in its colour");
-	const mitoses = joMessages.locator(".messages-card").filter({ hasText: "Mitoses" });
+	const mitoses = joMessages.locator(".ms-card").filter({ hasText: "Mitoses" });
 	await expect(mitoses.locator("canvas")).toBeVisible({ timeout: 15_000 });
 	await jo.pause(2000);
-	await jo.click(mitoses.locator("button.messages-preview"));
+	await jo.click(mitoses.locator("button.ms-preview"));
 	await expect(mitoses.getByRole("button", { name: "Stop showing" })).toBeVisible();
 	await jo.tiles();
 	await jo.pause(2000);
@@ -865,10 +885,7 @@ export async function messaging({ sam, jo }) {
 	await jo.tool("Cell Count");
 	const joCounts = jo.panel("Cell Count");
 	await openSaved(jo, joCounts, 2);
-	await jo.click(joCounts.locator(".saved-count-groups summary"));
-	await expect(joCounts.locator(".saved-count-groups .select-group").filter({ hasText: "Mitoses" }).locator(".select-group-count")).toHaveText("2", {
-		timeout: 10_000,
-	});
+	await expect(groupCount(joCounts, "Mitoses")).toHaveText("2", { timeout: 10_000 });
 	jo.did("message-add-group");
 	await jo.pause(2000);
 	await closePanel(jo, "Cell Count");
@@ -880,15 +897,15 @@ export async function messaging({ sam, jo }) {
 	// Clear of the panel, which would take the scroll instead of the map.
 	await sam.zoomAt({ x: 200, y: 600 }, 4);
 	await sam.press("Attach an area or an invite", samMessages);
-	await sam.click(samMessages.getByRole("menuitem", { name: "The area you're looking at" }));
+	await sam.click(sam.page.getByRole("menuitem", { name: /^The area you/ }));
 	await writeAndSend(sam, "This bit here");
 	sam.did("message-send-area");
 
 	await both(sam, jo, "is looking here", "presses it, and lands on the same spot");
-	const area = joMessages.locator(".messages-card").filter({ hasText: "Area of slide" });
+	const area = joMessages.locator(".ms-card").filter({ hasText: "Area of slide" });
 	await expect(area.locator("canvas")).toBeVisible({ timeout: 15_000 });
 	await jo.pause(2000);
-	await jo.click(area.locator("button.messages-preview"));
+	await jo.click(area.locator("button.ms-preview"));
 	await expect.poll(() => jo.zoomLevel(), { timeout: 8000 }).toBe(await sam.zoomLevel());
 	await jo.tiles();
 	jo.did("message-view-area");
@@ -899,4 +916,39 @@ export async function messaging({ sam, jo }) {
 	await expect(area.getByRole("button", { name: "View", exact: true })).toBeVisible();
 	jo.did("message-stop-showing");
 	await jo.pause(1200);
+
+	await both(sam, jo, "starts a session, and sends the invite in the chat", "can join from the message");
+	await sam.tool("Collaboration");
+	const samSession = sam.panel("Collaboration");
+	await sam.press("Start a session", samSession);
+	await closePanel(sam, "Collaboration");
+	await sam.press("Attach an area or an invite", samMessages);
+	await sam.click(sam.page.getByRole("menuitem", { name: "An invite to your session" }));
+	await writeAndSend(sam, "Join me and we'll look at it together");
+	await jo.click(joMessages.getByRole("button", { name: "Have a look" }).last());
+	await jo.click(jo.page.getByRole("button", { name: "Join session" }));
+	jo.did("message-invite");
+
+	await both(sam, jo, "writes to everyone in the session", "sees it in the session's own chat");
+	const inSession = (panel) => panel.locator(".ms-session .ms-row");
+	for (const [person, panel] of [
+		[sam, samMessages],
+		[jo, joMessages],
+	]) {
+		const conversations = panel.getByRole("button", { name: /^Conversations/ });
+		if (await conversations.isVisible()) await person.click(conversations);
+		await person.click(inSession(panel));
+	}
+	for (const [person, words] of [
+		[sam, "Everyone here can see this"],
+		[jo, "And it stays with the session"],
+	]) {
+		await person.type(person.panel("Messages").locator(".ms-input"), words);
+		await person.page.keyboard.press("Enter");
+		await person.pause(900);
+	}
+	await expect(joMessages.locator(".ms-bubble", { hasText: "Everyone here can see this" })).toBeVisible({ timeout: 10_000 });
+	await expect(samMessages.locator(".ms-bubble", { hasText: "And it stays with the session" })).toBeVisible({ timeout: 10_000 });
+	jo.did("message-session-chat");
+	await jo.pause(1500);
 }

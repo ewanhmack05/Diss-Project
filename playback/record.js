@@ -11,9 +11,9 @@ import { Actor } from "./lib/actor.js";
 import { enoughMemory, mergeManifest, parseArgs, pickScenes } from "./lib/options.js";
 import { installOverlay } from "./lib/overlay.js";
 import { collectionsToDelete, ensurePeople, PASSWORD, PEOPLE, removePeople } from "./lib/people.js";
-import { encode, probe, requireTools, sideBySideArgs, singleArgs, videoProblems } from "./lib/video.js";
+import { encode, joinLaterArgs, probe, requireTools, sideBySideArgs, singleArgs, videoProblems } from "./lib/video.js";
 import { coverageGaps, FEATURES, NOT_SHOWN } from "./lib/coverage.js";
-import { SCENES, SLIDE } from "./scenes/index.js";
+import { DEMO_TAGS, SCENES, SLIDE } from "./scenes/index.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HELP = `Records the viewer being used and saves each walkthrough as an MP4.
@@ -51,6 +51,9 @@ function portOpen(port, host = "127.0.0.1") {
 		});
 	});
 }
+
+// The keys the viewer saves a person's preferences under.
+const PREFERENCES = ["theme", "galleryView", "messagesView", "smoothEdges", "shortcut-wheel"];
 
 async function checkServices(options) {
 	const viewerPort = Number(new URL(options.url).port || 443);
@@ -113,6 +116,30 @@ async function resetPerson(browser, options, person) {
 				if (!gone.ok) throw new Error(`deleting conversation ${conversation.id}: ${gone.status}`);
 			}
 		}, owned.token);
+		// And what's kept on the account: presets and preferences.
+		await page.evaluate(
+			async ({ token, preferences, tags }) => {
+				const headers = { Authorization: `Bearer ${token}` };
+				// Only there if the gallery scene stopped part way.
+				const left = (await (await fetch("/store/slidetags", { headers })).json()).filter(({ tag }) => tags.includes(tag));
+				for (const { tag } of left) {
+					await fetch("/store/slidetags/delete", { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ tag }) });
+				}
+				const paths = preferences.map((key) => `/store/preferences/${key}`);
+				const slides = await (await fetch("/tiler/slides")).json();
+				for (const path of ["/store/userpresets", ...slides.map((slide) => `/store/slidepresets?slideId=${encodeURIComponent(slide.id)}`)]) {
+					const response = await fetch(path, { headers });
+					if (!response.ok) throw new Error(`listing ${path}: ${response.status}`);
+					// Someone else's comes with no userId.
+					paths.push(...(await response.json()).filter((preset) => preset.userId).map((preset) => `/store/userpresets/${preset.imageAdjustmentId}`));
+				}
+				for (const path of paths) {
+					const gone = await fetch(path, { method: "DELETE", headers });
+					if (!gone.ok && gone.status !== 404) throw new Error(`deleting ${path}: ${gone.status}`);
+				}
+			},
+			{ token: owned.token, preferences: PREFERENCES, tags: DEMO_TAGS },
+		);
 	} finally {
 		await context.close();
 	}
@@ -122,6 +149,7 @@ async function recordScene(browser, scene, options, outDir) {
 	const names = scene.cast;
 	const together = names.length > 1;
 	const size = together ? { width: 960, height: 900 } : { width: 1600, height: 900 };
+	const sizeOf = (name) => (scene.joinsLater && name === names[0] ? { width: size.width * 2, height: size.height } : size);
 	for (const name of names) {
 		if (PEOPLE[name]) await resetPerson(browser, options, PEOPLE[name]);
 	}
@@ -134,14 +162,14 @@ async function recordScene(browser, scene, options, outDir) {
 	for (const name of names) {
 		const context = await browser.newContext({
 			ignoreHTTPSErrors: true,
-			viewport: size,
-			recordVideo: { dir: rawDir, size },
+			viewport: sizeOf(name),
+			recordVideo: { dir: rawDir, size: sizeOf(name) },
 			permissions: ["clipboard-read", "clipboard-write"],
 		});
 		await context.addInitScript(installOverlay);
 		const openedAt = Date.now();
 		const page = await context.newPage();
-		page.on("pageerror", (error) => errors.push(`${name}: ${error.message}`));
+		page.on("pageerror", (error) => errors.push(`${name}, ${Math.round((Date.now() - openedAt) / 1000)}s in: ${error.stack || error.message}`));
 		// A control that's gone should fail fast, not sit there on video.
 		page.setDefaultTimeout(15_000);
 		const actor = new Actor(page, name, shown);
@@ -156,8 +184,15 @@ async function recordScene(browser, scene, options, outDir) {
 
 	const startedAt = Date.now();
 	let failure = null;
+	let joinedAt = null;
+	// Makes room for the second person, for a scene that starts with one.
+	const makeRoom = async () => {
+		await cast[0].page.setViewportSize(size);
+		joinedAt = Date.now();
+	};
 	try {
-		await scene.run(Object.fromEntries(names.map((name, i) => [name, cast[i].actor])), options);
+		await scene.run(Object.fromEntries(names.map((name, i) => [name, cast[i].actor])), { ...options, makeRoom });
+		if (scene.joinsLater && joinedAt === null) throw new Error("Nobody joined");
 		await cast[0].actor.pause(1200);
 		if (errors.length) throw new Error(`The page threw: ${errors.join("; ")}`);
 	} catch (error) {
@@ -171,7 +206,8 @@ async function recordScene(browser, scene, options, outDir) {
 	const inputs = await Promise.all(cast.map(({ page }) => page.video().path()));
 	const skips = cast.map(({ openedAt }) => startedAt - openedAt);
 	const output = join(outDir, `${scene.name}.mp4`);
-	await encode(together ? sideBySideArgs(inputs, output, skips) : singleArgs(inputs[0], output, skips[0]));
+	if (scene.joinsLater) await encode(joinLaterArgs(inputs, output, skips, joinedAt - startedAt));
+	else await encode(together ? sideBySideArgs(inputs, output, skips) : singleArgs(inputs[0], output, skips[0]));
 	rmSync(rawDir, { recursive: true, force: true });
 
 	const info = await probe(output);
