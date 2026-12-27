@@ -14,6 +14,10 @@ function hoursOf(invite: Invite): number {
 	return HOURS.reduce((best, option) => (Math.abs(option.hours - made) < Math.abs(best - made) ? option.hours : best), HOURS[0].hours);
 }
 
+function linkFor(code: string): string {
+	return `${window.location.origin}${window.location.pathname}?invite=${encodeURIComponent(code)}`;
+}
+
 // The session's one working link, who it lets in as and how long it lasts.
 // One per panel, shared by the link, Settings and the header menu. Only
 // loaded for the host.
@@ -107,5 +111,5 @@ function useCopy() {
 	};
 }
 
-export { HOURS, useSessionInvite, useCopy };
+export { HOURS, linkFor, useSessionInvite, useCopy };
 export type { SessionInviteState };

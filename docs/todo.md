@@ -28,7 +28,8 @@ afternoon, medium a few days, large a week or more.
   Depth tab and the 3D view, adjustment sliders and presets, the invite link,
   people in a session and their names over the slide, groups,
   the Collections panel (put a change back from the History list, show only
-  changes like it, copy what an import couldn't use), gallery slides (tags, Select, Copy link) and ruler measurements,
+  changes like it, copy what an import couldn't use), conversations, messages and things sent in them,
+  gallery slides (tags, Select, Copy link) and ruler measurements,
   which can be zoomed to, copied or converted to an annotation named with their
   length. See
   [image-viewer.md](breakdown/image-viewer.md#right-click-menus)

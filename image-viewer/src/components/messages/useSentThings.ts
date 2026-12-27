@@ -7,8 +7,17 @@ import { useImageViewerContext } from "../../context/ImageViewerContext";
 import { useMessagingContext } from "../../context/MessagingContext";
 import type { FullCollection } from "../collections/collectionGeoJson";
 import { useCollectionFiles } from "../collections/useCollectionFiles";
-import type { Viewport } from "../realtime/realtime";
-import { addRequest, buildPayload, type Attachment, type Message, type NewAttachment, type SendPick } from "./messages";
+import {
+	addRequest,
+	areaAttachment,
+	buildPayload,
+	readSentSlideTag,
+	type Attachment,
+	type Message,
+	type NewAttachment,
+	type SendPick,
+	type StagedArea,
+} from "./messages";
 import { readRows, shownFromArea, shownFromRows, type ShownArea } from "./sentArea";
 
 // What's sent never changes, so it's only worked out once for each message -
@@ -60,13 +69,7 @@ function useSentThings() {
 	}, [session, loadInvites, createInvite]);
 
 	const areaFor = useCallback(
-		(viewport: Viewport): NewAttachment => ({
-			kind: "area",
-			name: `Area of slide ${source.slideId}`,
-			slideId: source.slideId,
-			sourceCollectionId: activeId ?? undefined,
-			payload: viewport,
-		}),
+		(area: StagedArea): NewAttachment => areaAttachment(area, { slideId: source.slideId, collectionId: activeId }),
 		[activeId, source.slideId],
 	);
 
@@ -79,6 +82,16 @@ function useSentThings() {
 			const shown = message.attachment?.kind === "area" ? shownFromArea(message.id, payload) : shownFromRows(message.id, payload);
 			shownByMessage.set(message.id, shown);
 			return shown;
+		},
+		[loadAttachment],
+	);
+
+	// The slides go with it, so it can still be shown or sent on if the tag's gone.
+	const tagFor = useCallback(
+		async (message: Message) => {
+			const sent = readSentSlideTag((await loadAttachment(message.id)).payload);
+			if (!sent) throw new Error("That tag couldn't be read");
+			return sent;
 		},
 		[loadAttachment],
 	);
@@ -126,7 +139,7 @@ function useSentThings() {
 		[loadAttachment, collectionFor, importInto, emit, markAdded],
 	);
 
-	return { rowsFor, inviteFor, areaFor, shownFor, viewOnMap, addToMine };
+	return { rowsFor, inviteFor, areaFor, shownFor, tagFor, viewOnMap, addToMine };
 }
 
 export { useSentThings };

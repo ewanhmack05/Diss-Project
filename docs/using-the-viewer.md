@@ -571,6 +571,20 @@ adding it to anything. **Add to my collection** gives you your own copy, so
 later changes to theirs don't change yours. **Have a look** opens an invite,
 and **Open in gallery** shows the slides with a tag.
 
+**Right-click** for the rest:
+
+- Someone in the list to mark it as read, go to their slide, invite them to a
+  session you're hosting or delete the conversation. The chat's more button has
+  the last three.
+- The session chat to copy its invite link, if you're the host. That makes a link
+  (edit, 24 hours) if there isn't one.
+- A message to copy it. In the session chat, **Message** writes to that person on
+  their own.
+- Something sent to copy its name or a link to its slide, or to send on an area or a tag.
+
+What you've half written stays in its chat while you look at another, until you
+close Messages.
+
 More in [messaging](messaging.md).
 
 ## 16. Collections

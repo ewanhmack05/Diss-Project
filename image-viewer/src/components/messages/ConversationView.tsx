@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAuthContext } from "../../context/AuthContext";
-import { useDialogContext } from "../../context/DialogContext";
 import { useMessagingContext } from "../../context/MessagingContext";
 import { useToastContext } from "../../context/ToastContext";
 import Icon from "../../icons/Icon";
@@ -11,11 +10,14 @@ import sendSvg from "../../icons/send.svg?raw";
 import { newId } from "../../newId";
 import { censorText } from "../../textFilter";
 import { initials } from "../collections/history/history";
+import type { MenuItem } from "../panel/menuItems";
 import MoreMenu from "../panel/MoreMenu";
+import { RightClickRow, useRightClickMenu } from "../panel/RightClickMenu";
 import { dayHeading, formatTime } from "../saved/savedDates";
 import AttachmentCard from "./AttachmentCard";
 import SendMenu from "./SendMenu";
 import { messageBoxHeight } from "./messageBox";
+import { attachmentMenuLabel } from "./messageMenus";
 import {
 	BODY_COUNT_FROM,
 	MAX_BODY,
@@ -25,9 +27,11 @@ import {
 	type Attachment,
 	type ChatTarget,
 	type Conversation,
+	type Draft,
 	type Message,
 	type Staged,
 } from "./messages";
+import { useMessageMenus } from "./useMessageMenus";
 import { useSentThings } from "./useSentThings";
 
 const PAGE = 50;
@@ -39,31 +43,32 @@ interface ConversationViewProps {
 	title: string;
 	// Why you can't write, when you can't - an ended session.
 	readOnlyNote?: string;
-	canDelete: boolean;
-	deleteLabel: string;
-	onDeleted?: () => void;
+	// For its more button and a right-click on its top.
+	options: MenuItem[];
+	drafts: Map<string, Draft>;
 }
 
 // One conversation: its messages, oldest at the top, and the box to write in.
-function ConversationView({ target, conversation, title, readOnlyNote, canDelete, deleteLabel, onDeleted }: ConversationViewProps) {
+function ConversationView({ target, conversation, title, readOnlyNote, options, drafts }: ConversationViewProps) {
 	const { user } = useAuthContext();
-	const { loadMessages, send, markRead, deleteConversation, lastWaiting, pendingSend, takePendingSend } = useMessagingContext();
+	const { loadMessages, send, markRead, lastWaiting, pendingSend, takePendingSend } = useMessagingContext();
 	const { rowsFor, inviteFor, areaFor } = useSentThings();
 	const { addToast } = useToastContext();
-	const { showDialog } = useDialogContext();
+	const { messageMenu, attachmentMenu } = useMessageMenus(target.kind === "session");
+	const top = useRightClickMenu("Conversation options", options);
+	const draftKey = target.kind === "session" ? target.sessionId : target.userId;
+	const [draft] = useState(() => drafts.get(draftKey));
 	const [messages, setMessages] = useState<Message[]>([]);
 	const [total, setTotal] = useState(0);
 	const [problem, setProblem] = useState<string | null>(null);
 	const [loaded, setLoaded] = useState(false);
-	const [body, setBody] = useState("");
-	const [staged, setStaged] = useState<Staged | null>(null);
+	const [body, setBody] = useState(draft?.body ?? "");
+	const [staged, setStaged] = useState<Staged | null>(draft?.staged ?? null);
 	const [sending, setSending] = useState(false);
 	const [menuOpen, setMenuOpen] = useState(false);
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const boxRef = useRef<HTMLTextAreaElement>(null);
-	// Kept until it's gone through, so sending again after a dropped connection
-	// is the same message.
-	const draftId = useRef(newId());
+	const draftId = useRef(draft?.id ?? newId());
 	// Reading further back shouldn't jump to the bottom, and nor should something
 	// arriving when you've scrolled up.
 	const stickToBottom = useRef(true);
@@ -75,6 +80,13 @@ function ConversationView({ target, conversation, title, readOnlyNote, canDelete
 	useEffect(() => {
 		if (pendingSend) setStaged(takePendingSend());
 	}, [pendingSend, takePendingSend]);
+
+	const keepDraft = useCallback(() => {
+		if (body || staged) drafts.set(draftKey, { id: draftId.current, body, staged });
+		else drafts.delete(draftKey);
+	}, [drafts, draftKey, body, staged]);
+
+	useEffect(keepDraft, [keepDraft]);
 
 	const loadNewest = useCallback(() => {
 		if (!conversationId) return;
@@ -142,17 +154,21 @@ function ConversationView({ target, conversation, title, readOnlyNote, canDelete
 	const submit = async () => {
 		if (!canSend) return;
 		setSending(true);
+		// On its way, so coming back to this chat before it's gone doesn't show it again.
+		drafts.delete(draftKey);
 		try {
 			const attachment = !staged
 				? undefined
 				: "invite" in staged
 					? await inviteFor()
 					: "area" in staged
-						? areaFor(staged.area)
+						? areaFor(staged)
 						: "slideTag" in staged
 							? slideTagAttachment(staged.slideTag)
 							: await rowsFor(staged.pick);
 			const saved = await send(target, { id: draftId.current, body: body.trim(), attachment });
+			// Its id's used now, and messaging would take anything else sent with it for this again.
+			if (drafts.get(draftKey)?.id === draftId.current) drafts.delete(draftKey);
 			stickToBottom.current = true;
 			setMessages((current) => mergeMessages(current, [saved]));
 			setTotal((n) => n + 1);
@@ -160,32 +176,11 @@ function ConversationView({ target, conversation, title, readOnlyNote, canDelete
 			setStaged(null);
 			draftId.current = newId();
 		} catch (error) {
+			keepDraft();
 			addToast(error instanceof Error ? error.message : "Couldn't send that", "error");
 		} finally {
 			setSending(false);
 		}
-	};
-
-	const confirmDelete = () => {
-		if (!conversationId) return;
-		showDialog({
-			title: deleteLabel,
-			message:
-				target.kind === "direct"
-					? "It goes from your list. They keep their copy, and it comes back if either of you writes."
-					: "Gone for everyone in the session. Can't be undone.",
-			actions: [
-				{
-					label: "Delete",
-					onClick: () => {
-						deleteConversation(conversationId)
-							.then(() => onDeleted?.())
-							.catch((error: Error) => addToast(error.message, "error"));
-					},
-				},
-				{ label: "Cancel" },
-			],
-		});
 	};
 
 	const updateAttachment = (messageId: string, attachment: Attachment) =>
@@ -193,16 +188,15 @@ function ConversationView({ target, conversation, title, readOnlyNote, canDelete
 
 	return (
 		<div className="ms-chat">
-			<header className="ms-chat-top">
+			<header className="ms-chat-top" onContextMenu={top.onContextMenu}>
 				<span className={`ms-avatar${target.kind === "session" ? " ms-avatar-session" : ""}`}>
 					{target.kind === "session" ? <Icon svg={peopleSvg} size={14} /> : initials(title)}
 				</span>
 				<h3 className="ms-chat-title" title={title}>
 					{title}
 				</h3>
-				{canDelete && conversationId && (
-					<MoreMenu label="Conversation options" items={[{ label: deleteLabel, onSelect: confirmDelete, danger: true }]} />
-				)}
+				{options.length > 0 && <MoreMenu label="Conversation options" items={options} />}
+				{top.popup}
 			</header>
 
 			<div
@@ -225,21 +219,33 @@ function ConversationView({ target, conversation, title, readOnlyNote, canDelete
 					const before = messages[index - 1];
 					const newDay = !before || dayHeading(before.sent) !== dayHeading(message.sent);
 					const starts = newDay || startsRun(before, message);
+					const attachment = message.attachment;
+					const name = censorText(message.fromName);
+					const text = censorText(message.body);
+					const attachmentOptions = attachment ? attachmentMenu(message, name, attachment) : [];
+					// On its own, what's sent has its menu on the name and time too.
+					const messageOptions = message.body ? messageMenu(message, name, text) : attachmentOptions;
+					const messageLabel = attachment && !message.body ? attachmentMenuLabel(attachment) : "Options for this message";
 					return (
 						<div key={message.id} className="ms-message-wrap">
 							{newDay && <p className="pn-meta ms-day">{dayHeading(message.sent)}</p>}
 							<div className={`ms-message${mine ? " ms-message-mine" : ""}${starts ? " ms-message-starts" : ""}`}>
 								{starts && (
-									<span className="pn-meta ms-from">
-										<b>{mine ? "You" : censorText(message.fromName)}</b> <time dateTime={message.sent}>{formatTime(message.sent)}</time>
-									</span>
+									<RightClickRow label={messageLabel} items={messageOptions} className="pn-meta ms-from">
+										<b>{mine ? "You" : name}</b> <time dateTime={message.sent}>{formatTime(message.sent)}</time>
+									</RightClickRow>
 								)}
-								{message.body && <p className="ms-bubble">{censorText(message.body)}</p>}
-								{message.attachment && (
+								{message.body && (
+									<RightClickRow label={messageLabel} items={messageOptions} className="ms-bubble">
+										{text}
+									</RightClickRow>
+								)}
+								{attachment && (
 									<AttachmentCard
 										message={message}
-										attachment={message.attachment}
+										attachment={attachment}
 										mine={mine}
+										items={attachmentOptions}
 										onChanged={(a) => updateAttachment(message.id, a)}
 										onGrew={keepToBottom}
 									/>

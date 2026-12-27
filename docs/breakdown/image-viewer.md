@@ -1166,6 +1166,13 @@ same list of `MenuItem`s, so neither can fall behind the other.
 | Who, when and the ID of a change that's open | What its more button has: Message, Copy details, Copy change ID, Put whole collection back to here (editors) |
 | Something a change deleted, by name | Bring it back (editors, an annotation or count, until the change is all put back), Copy name |
 | What can't be used, before an import | Copy the whole list, not just the 20 that show |
+| Someone in the Messages list | Mark as read (with some unread) and Mark all as read (when another chat has some too), then what the chat's more button has |
+| The top of a chat with someone | What its more button has: Go to their slide (when it's a different one), Invite to your session (host, greyed out if they're in it), Delete your conversation. A deactivated person only has Delete |
+| Someone in New message | Go to their slide, Invite to your session. None while picking who to send something to |
+| The session chat in that list, and the top of it | Copy invite link (host, until it ends), Delete this session's chat (host). In the list, Mark as read and Mark all as read as well |
+| A message, or its name and time | Copy message, as it's shown with the word filter on. In the session chat, Message for whoever wrote it, which isn't on yours or a deactivated person's |
+| Something sent in a chat | Send (a tag, or an area of the slide that's open), Copy name (not an area), Copy link to the slide it's from (when it's a different one), Message in the session chat. With nothing written, its name and time have this too |
+| An invite you sent | Copy invite link, which is that invite's own and stops when it does, and Copy name |
 | The magnification slider | Go to x5, x10, x20 and x40, up to what the slide was scanned at, or Go to full detail when it doesn't say |
 | The rotation dial or slider | Turn to 90°, 180° or 270° |
 | A screening arrow | Half a screen this way |
@@ -1207,6 +1214,8 @@ stays on the spot that was clicked, however the block's drawn after that.
   `adjustments/adjustmentMenus.ts` the sliders' and presets',
   `collections/collectionMenus.ts` the Collections panel's (a value's are in its
   `history/changes.ts`),
+  `messages/messageMenus.ts` the Messages tab's (`useChatMenus` and
+  `useMessageMenus` do what they say),
   `presence/personMenu.ts` a person's, wherever their name is (`usePersonItems`
   works out which apply), `realtime/realtimeMenus.ts` the rest of Collaboration's,
   and `saved/filterMenus.ts` the
@@ -1219,6 +1228,11 @@ Text boxes, highlighted text, the toolbar and title bars have menus too, and
 where there's nothing to open the browser's own is held back - see
 [Right-clicks](../right-clicks.md). Shift+right-click still gets it. On the map,
 right-click is the [shortcut wheel](../shortcut-wheel.md).
+
+**Copy invite link** in Messages gets the session's working link
+(`inviteFor` in `useSentThings.ts`), and only makes one (edit, 24 hours) if
+there isn't one, once it's picked. Making one goes in the history. **Invite to
+your session** is the Users tab's Invite (`useInvitePerson.ts`).
 
 **Converting a measurement** saves a line between its two points, named with
 its length ("7.3 mm"), in the colour and line the Draw tab is set to and on the

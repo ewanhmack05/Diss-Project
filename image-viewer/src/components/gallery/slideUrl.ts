@@ -33,4 +33,9 @@ function searchWithSlide(search: string, slideId: string, startSlideId: string):
 	return query ? `?${query}` : "";
 }
 
-export { isSlideId, slideFromSearch, slideToOpen, searchWithSlide };
+// Just the slide - not an invite or anything else in the address now.
+function linkToSlide(slideId: string, startSlideId: string): string {
+	return window.location.origin + window.location.pathname + searchWithSlide("", slideId, startSlideId);
+}
+
+export { isSlideId, linkToSlide, slideFromSearch, slideToOpen, searchWithSlide };

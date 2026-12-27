@@ -53,7 +53,7 @@ import { useRightClickMenu } from "../panel/RightClickMenu";
 import type { MenuItem } from "../panel/menuItems";
 import { useCopyText } from "../panel/useCopyText";
 import { pickedSlidesMenuItems, selectAllItem, slideMenuItems, tagMenuItems } from "./slideMenu";
-import { searchWithSlide } from "./slideUrl";
+import { linkToSlide } from "./slideUrl";
 import { useToastContext } from "../../context/ToastContext";
 import { useGalleryViewContext } from "../../context/ChoicePreference";
 import "./GalleryPanel.css";
@@ -358,8 +358,7 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 			selectAll: selecting ? selectAll : null,
 			onTag: (tag) => addTag([slide.id], tag, name),
 			onUntag: (tag) => void slideTags.remove([slide.id], tag),
-			// Just the slide - not an invite or anything else in the address now.
-			onCopyLink: () => copyText(window.location.origin + window.location.pathname + searchWithSlide("", slide.id, startSlideId), `the link to ${name}`),
+			onCopyLink: () => copyText(linkToSlide(slide.id, startSlideId), `the link to ${name}`),
 			onCopyName: () => copyText(name, name),
 			onSource: credit && (() => window.open(credit.url, "_blank", "noopener")),
 		});

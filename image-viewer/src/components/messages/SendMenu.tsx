@@ -5,6 +5,7 @@ import { useAuthContext } from "../../context/AuthContext";
 import { useCellCountGroupContext } from "../../context/CellCountGroupContext";
 import { useCellCountStoreContext } from "../../context/CellCountStoreContext";
 import { useCollectionContext } from "../../context/CollectionContext";
+import { useImageViewerContext } from "../../context/ImageViewerContext";
 import { useRealtimeContext } from "../../context/RealtimeContext";
 import type { Annotation } from "../../interfaces/Annotation";
 import type { CellCount } from "../../interfaces/CellCount";
@@ -40,6 +41,7 @@ interface Row {
 // goes, not when it's picked.
 function SendMenu({ offerInvite, onPick, onClose }: SendMenuProps) {
 	const { session, collectionId, active } = useCollectionContext();
+	const { source } = useImageViewerContext();
 	const { currentViewport } = useRealtimeContext();
 	const { groups: annotationGroups } = useAnnotationGroupContext();
 	const { groups: cellCountGroups } = useCellCountGroupContext();
@@ -72,7 +74,7 @@ function SendMenu({ offerInvite, onPick, onClose }: SendMenuProps) {
 						if (item.id === "area") {
 							// Where you are now, not when it goes - you may move to write the message.
 							const area = currentViewport();
-							if (area) chosen({ label: "The area you're looking at", area });
+							if (area) chosen({ label: "The area you're looking at", area, slideId: source.slideId });
 						} else if (item.id === "invite" && session) {
 							chosen({ label: `Invite to ${session.collectionName}`, invite: true });
 						} else if (item.id === "collection") {

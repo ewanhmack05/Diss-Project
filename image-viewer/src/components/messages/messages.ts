@@ -79,9 +79,22 @@ interface SentSlideTag {
 	slideIds: string[];
 }
 
+// With the slide it's of, as you may have moved to another by the time it goes.
+interface StagedArea {
+	area: Viewport;
+	slideId: string;
+}
+
 // What's going with a message, before it's sent.
-type Staged =
-	{ label: string; pick: SendPick } | { label: string; invite: true } | { label: string; area: Viewport } | { label: string; slideTag: SentSlideTag };
+type Staged = { label: string } & ({ pick: SendPick } | { invite: true } | StagedArea | { slideTag: SentSlideTag });
+
+// A message that's not been sent yet. The id is kept until it's gone through, so
+// sending again after a dropped connection is the same message.
+interface Draft {
+	id: string;
+	body: string;
+	staged: Staged | null;
+}
 
 // Who a conversation's with, before there's necessarily a conversation.
 type ChatTarget = { kind: "direct"; userId: string } | { kind: "session"; sessionId: string };
@@ -264,6 +277,16 @@ function addRequest(
 	return { annotations, cellCounts, groups, cellCountGroups, skipped: [], source };
 }
 
+function areaAttachment({ area, slideId }: StagedArea, here: { slideId: string; collectionId: string | null }): NewAttachment {
+	return {
+		kind: "area",
+		name: `Area of slide ${slideId}`,
+		slideId,
+		sourceCollectionId: (slideId === here.slideId && here.collectionId) || undefined,
+		payload: area,
+	};
+}
+
 function slideTagAttachment(sent: SentSlideTag): NewAttachment {
 	return { kind: "slideTag", name: sent.tag.slice(0, MAX_NAME), payload: { tag: sent.tag, slideIds: sent.slideIds } };
 }
@@ -309,6 +332,7 @@ export {
 	BODY_COUNT_FROM,
 	MAX_BODY,
 	addRequest,
+	areaAttachment,
 	attachmentNoun,
 	buildPayload,
 	conversationName,
@@ -327,6 +351,7 @@ export type {
 	AttachmentKind,
 	ChatTarget,
 	Conversation,
+	Draft,
 	ImportSource,
 	Message,
 	NewAttachment,
@@ -335,4 +360,5 @@ export type {
 	SentRows,
 	SentSlideTag,
 	Staged,
+	StagedArea,
 };

@@ -4,7 +4,7 @@ import { useRightClickMenu } from "../panel/RightClickMenu";
 import type { MenuItem } from "../panel/menuItems";
 import { useCopyText } from "../panel/useCopyText";
 import { inviteItems, inviteSettingsItems } from "./realtimeMenus";
-import { HOURS, useCopy, type SessionInviteState } from "./useSessionInvite";
+import { HOURS, linkFor, useCopy, type SessionInviteState } from "./useSessionInvite";
 import { formatLongDate } from "../saved/savedDates";
 import { sessionSize } from "./sessionSize";
 
@@ -13,10 +13,6 @@ const CAN_TEXT: Record<CollectionRole, string> = {
 	viewer: "View only",
 	owner: "",
 };
-
-function linkFor(code: string): string {
-	return `${window.location.origin}${window.location.pathname}?invite=${encodeURIComponent(code)}`;
-}
 
 // The link's menu, but not on what's beside it to press or pick from.
 function useLinkMenu(items: MenuItem[]) {

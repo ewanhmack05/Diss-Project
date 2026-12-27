@@ -5,8 +5,11 @@ import { useToastContext } from "../../context/ToastContext";
 import { formatShortDate } from "../saved/savedDates";
 import AreaPreview from "./AreaPreview";
 import type { ShownArea } from "./sentArea";
+import type { MenuItem } from "../panel/menuItems";
+import { useRightClickMenu } from "../panel/RightClickMenu";
 import { useInviteGate } from "../realtime/InviteGate";
-import { attachmentNoun, formatBytes, readSentSlideTag, type Attachment, type Message } from "./messages";
+import { attachmentMenuLabel } from "./messageMenus";
+import { attachmentNoun, formatBytes, type Attachment, type Message } from "./messages";
 import { useSentThings } from "./useSentThings";
 
 // Over this it takes asking, rather than downloading megabytes for a thumbnail
@@ -18,6 +21,7 @@ interface AttachmentCardProps {
 	attachment: Attachment;
 	// You sent it, so it's yours already - adding it would only be a duplicate.
 	mine: boolean;
+	items: MenuItem[];
 	onChanged: (attachment: Attachment) => void;
 	// Its preview's arrived, so it's taller than it was.
 	onGrew: () => void;
@@ -27,9 +31,9 @@ interface AttachmentCardProps {
 // as a copy. An invite opens the same preview as a link, which already says if
 // it's stopped, run out or for another slide. A tag opens in the gallery,
 // narrowed to it.
-function AttachmentCard({ message, attachment, mine, onChanged, onGrew }: AttachmentCardProps) {
-	const { addToMine, shownFor, viewOnMap } = useSentThings();
-	const { shownArea, showArea, loadAttachment, openSlideTag } = useMessagingContext();
+function AttachmentCard({ message, attachment, mine, items, onChanged, onGrew }: AttachmentCardProps) {
+	const { addToMine, shownFor, tagFor, viewOnMap } = useSentThings();
+	const { shownArea, showArea, openSlideTag } = useMessagingContext();
 	const { openInvite } = useInviteGate();
 	const { source, moveToSlide } = useImageViewerContext();
 	const { addToast } = useToastContext();
@@ -37,6 +41,7 @@ function AttachmentCard({ message, attachment, mine, onChanged, onGrew }: Attach
 	const [viewing, setViewing] = useState(false);
 	const [preview, setPreview] = useState<ShownArea | null>(null);
 	const [previewAsked, setPreviewAsked] = useState(false);
+	const { onContextMenu, popup } = useRightClickMenu(attachmentMenuLabel(attachment), items);
 	const cardRef = useRef<HTMLDivElement>(null);
 
 	const [opening, setOpening] = useState(false);
@@ -93,15 +98,10 @@ function AttachmentCard({ message, attachment, mine, onChanged, onGrew }: Attach
 			.finally(() => setViewing(false));
 	};
 
-	// The slides go with it, so the gallery can show them if the tag's gone.
 	const openInGallery = () => {
 		setOpening(true);
-		loadAttachment(message.id)
-			.then((full) => {
-				const sent = readSentSlideTag(full.payload);
-				if (!sent) throw new Error("That tag couldn't be read");
-				openSlideTag(sent);
-			})
+		tagFor(message)
+			.then(openSlideTag)
 			.catch((error: Error) => addToast(error.message || "Couldn't open that", "error"))
 			.finally(() => setOpening(false));
 	};
@@ -116,7 +116,8 @@ function AttachmentCard({ message, attachment, mine, onChanged, onGrew }: Attach
 				].filter(Boolean);
 
 	return (
-		<div ref={cardRef} className="ms-card">
+		<div ref={cardRef} className="ms-card" onContextMenu={onContextMenu}>
+			{popup}
 			{preview && (
 				<AreaPreview
 					area={preview}
