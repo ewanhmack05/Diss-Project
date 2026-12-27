@@ -658,7 +658,10 @@ If you're signed in, you can also use **Edit details**, **Change password** and
 **Switch user**. **Deactivate account** is in the menu. It signs you out for
 good and only an admin can undo it. What you've made stays, under your name.
 
-**Documentation** opens these pages.
+Right-click your name to copy it, your username or your email. As a guest it has
+**Make an account**, and you come back to the session after.
+
+**Documentation** opens these pages. Right-click it to copy the link.
 
 ### The shortcut wheel
 
@@ -668,7 +671,9 @@ press and hold.
 
 It starts with **Freehand**, **Polygon**, **Rectangle**, **Ruler**,
 **Annotations**, **Gallery**, **Navigation** and **Adjustments**. Change them in
-the **Wheel** tab, where each slot can be a shape, a panel or **Empty**. See
+the **Wheel** tab, where each slot can be a shape, a panel or **Empty**. Right-click a slot there to swap
+it with another or put just that one back to its default. In the picture you can
+change or empty it that way too. See
 [shortcut wheel](shortcut-wheel.md).
 
 ### Right-clicking

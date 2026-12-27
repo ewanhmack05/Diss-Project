@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { useAuthContext } from "../../context/AuthContext";
+import { useRightClickMenu } from "../panel/RightClickMenu";
+import { useCopyText } from "../panel/useCopyText";
 import { saveName } from "./account";
+import { problemItems } from "./accountMenus";
 
 // Your name, saved to your Keycloak account. Keycloak builds the name everyone
 // sees from first and last name, and wants both. Shapes and messages you've
@@ -11,6 +14,7 @@ function EditDetails({ onDone }: { onDone: () => void }) {
 	const [lastName, setLastName] = useState(user.lastName ?? "");
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const errorMenu = useRightClickMenu("Options for this message", problemItems(error, useCopyText()));
 
 	const unchanged = firstName.trim() === (user.firstName ?? "") && lastName.trim() === (user.lastName ?? "");
 
@@ -61,10 +65,11 @@ function EditDetails({ onDone }: { onDone: () => void }) {
 						/>
 					</label>
 					{error && (
-						<p className="pn-note user-panel-error" role="alert">
+						<p className="pn-note user-panel-error" role="alert" onContextMenu={errorMenu.onContextMenu}>
 							{error}
 						</p>
 					)}
+					{errorMenu.popup}
 				</section>
 			</div>
 			<div className="pn-foot">

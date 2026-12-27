@@ -60,6 +60,7 @@ function WheelFace({ slots, active, blocked, buttons, className }: WheelFaceProp
 				{slots.map((slot, i) => (
 					<path
 						key={i}
+						data-slot={i}
 						d={wedgePath(i, HUB_RADIUS + 3, WHEEL_RADIUS)}
 						className={`wheel-face-wedge${active === i ? " wheel-face-wedge--active" : ""}${slot ? "" : " wheel-face-wedge--empty"}${
 							blocked?.[i] ? " wheel-face-wedge--blocked" : ""

@@ -1173,6 +1173,11 @@ same list of `MenuItem`s, so neither can fall behind the other.
 | A message, or its name and time | Copy message, as it's shown with the word filter on. In the session chat, Message for whoever wrote it, which isn't on yours or a deactivated person's |
 | Something sent in a chat | Send (a tag, or an area of the slide that's open), Copy name (not an area), Copy link to the slide it's from (when it's a different one), Message in the session chat. With nothing written, its name and time have this too |
 | An invite you sent | Copy invite link, which is that invite's own and stops when it does, and Copy name |
+| Your picture, name, username and email on the User tab | Copy name, Copy username, Copy email (with one). A guest has Make an account, which comes back to the invite link |
+| The Documentation link there | Copy link |
+| A slot in the picture of the shortcut wheel | Change to (Draw or Open), Swap with another slot, Back to default, Empty this slot. The middle has none |
+| A slot in the list under it | Swap with another slot, Back to default - the dropdown does the rest |
+| What went wrong saving your name or deactivating your account | Copy message |
 | The magnification slider | Go to x5, x10, x20 and x40, up to what the slide was scanned at, or Go to full detail when it doesn't say |
 | The rotation dial or slider | Turn to 90°, 180° or 270° |
 | A screening arrow | Half a screen this way |
@@ -1218,6 +1223,8 @@ stays on the spot that was clicked, however the block's drawn after that.
   `useMessageMenus` do what they say),
   `presence/personMenu.ts` a person's, wherever their name is (`usePersonItems`
   works out which apply), `realtime/realtimeMenus.ts` the rest of Collaboration's,
+  `user-panel/accountMenus.ts` your details' on the User tab,
+  `shortcut-wheel/wheelMenus.ts` a wheel slot's,
   and `saved/filterMenus.ts` the
   filter chip's and Filter button's, which any `FilterSheet` can use.
 - `panel/RightClickMenu.tsx` - `RightClickRow` for a row, or

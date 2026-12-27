@@ -1,18 +1,29 @@
 import { useState } from "react";
 import Icon from "../../icons/Icon";
 import resetSvg from "../../icons/reset.svg?raw";
+import { RightClickRow, useRightClickMenu } from "../panel/RightClickMenu";
 import { useShortcutWheelContext } from "./ShortcutWheelContext";
-import { ALL_SHORTCUTS, SLOT_POSITIONS, shortcutFromId, shortcutId, shortcutLabel } from "./wheelConfig";
+import { SHORTCUT_GROUPS, SLOT_POSITIONS, shortcutFromId, shortcutId, shortcutLabel } from "./wheelConfig";
 import WheelFace from "./WheelFace";
+import { rowItems, wedgeItems } from "./wheelMenus";
 
-const SHAPES = ALL_SHORTCUTS.filter((shortcut) => shortcut.kind === "shape");
-const PANELS = ALL_SHORTCUTS.filter((shortcut) => shortcut.kind === "panel");
+// The slot a wedge of the picture is for. The middle and the gaps have none.
+const slotOf = (target: Element) => {
+	const slot = target.closest("[data-slot]")?.getAttribute("data-slot");
+	return slot ? Number(slot) : null;
+};
 
 // Picks what each of the wheel's 8 slots does. Stands alone, so it can sit in
 // any tab.
 function WheelSettings() {
-	const { slots, setSlot, resetSlots } = useShortcutWheelContext();
+	const { slots, setSlot, swapWith, resetSlots } = useShortcutWheelContext();
 	const [pointed, setPointed] = useState<number | null>(null);
+	const [clicked, setClicked] = useState(0);
+	const menuFor = (slot: number) => ({ slots, slot, onSet: setSlot, onSwap: swapWith });
+	const wedgeMenu = useRightClickMenu(`Options for slot ${clicked + 1}`, (target) => {
+		const slot = slotOf(target);
+		return slot === null ? [] : wedgeItems(menuFor(slot));
+	});
 
 	return (
 		<div className="wheel-settings">
@@ -20,7 +31,15 @@ function WheelSettings() {
 				<h3 id="wheel-settings-heading" className="pn-sec-h">
 					Shortcut wheel
 				</h3>
-				<WheelFace slots={slots} active={pointed} className="wheel-settings-preview" />
+				<div
+					onContextMenu={(event) => {
+						setClicked(slotOf(event.target as Element) ?? clicked);
+						wedgeMenu.onContextMenu(event);
+					}}
+				>
+					<WheelFace slots={slots} active={wedgeMenu.isOpen ? clicked : pointed} className="wheel-settings-preview" />
+				</div>
+				{wedgeMenu.popup}
 				<p className="wheel-settings-note">
 					Right-click the slide to open it, or press the menu key or Shift+F10. Shift+right-click gives the browser's own menu.
 				</p>
@@ -34,34 +53,31 @@ function WheelSettings() {
 				</h3>
 				<div className="wheel-settings-slots">
 					{slots.map((slot, i) => (
-						<label key={i} className="wheel-settings-slot" onMouseEnter={() => setPointed(i)} onMouseLeave={() => setPointed(null)}>
-							<span className="wheel-settings-slot-name">
-								{i + 1} <span className="wheel-settings-slot-where">{SLOT_POSITIONS[i]}</span>
-							</span>
-							<select
-								className="pn-field"
-								value={slot ? shortcutId(slot) : ""}
-								onFocus={() => setPointed(i)}
-								onBlur={() => setPointed(null)}
-								onChange={(event) => setSlot(i, shortcutFromId(event.target.value))}
-							>
-								<option value="">Empty</option>
-								<optgroup label="Draw">
-									{SHAPES.map((shortcut) => (
-										<option key={shortcutId(shortcut)} value={shortcutId(shortcut)}>
-											{shortcutLabel(shortcut)}
-										</option>
+						<RightClickRow key={i} label={`Options for slot ${i + 1}`} items={rowItems(menuFor(i))} className="wheel-settings-slot-row">
+							<label className="wheel-settings-slot" onMouseEnter={() => setPointed(i)} onMouseLeave={() => setPointed(null)}>
+								<span className="wheel-settings-slot-name">
+									{i + 1} <span className="wheel-settings-slot-where">{SLOT_POSITIONS[i]}</span>
+								</span>
+								<select
+									className="pn-field"
+									value={slot ? shortcutId(slot) : ""}
+									onFocus={() => setPointed(i)}
+									onBlur={() => setPointed(null)}
+									onChange={(event) => setSlot(i, shortcutFromId(event.target.value))}
+								>
+									<option value="">Empty</option>
+									{SHORTCUT_GROUPS.map((group) => (
+										<optgroup key={group.label} label={group.label}>
+											{group.shortcuts.map((shortcut) => (
+												<option key={shortcutId(shortcut)} value={shortcutId(shortcut)}>
+													{shortcutLabel(shortcut)}
+												</option>
+											))}
+										</optgroup>
 									))}
-								</optgroup>
-								<optgroup label="Open">
-									{PANELS.map((shortcut) => (
-										<option key={shortcutId(shortcut)} value={shortcutId(shortcut)}>
-											{shortcutLabel(shortcut)}
-										</option>
-									))}
-								</optgroup>
-							</select>
-						</label>
+								</select>
+							</label>
+						</RightClickRow>
 					))}
 				</div>
 			</section>

@@ -29,13 +29,14 @@ afternoon, medium a few days, large a week or more.
   people in a session and their names over the slide, groups,
   the Collections panel (put a change back from the History list, show only
   changes like it, copy what an import couldn't use), conversations, messages and things sent in them,
+  your details and the wheel's slots on the User tab,
   gallery slides (tags, Select, Copy link) and ruler measurements,
   which can be zoomed to, copied or converted to an annotation named with their
   length. See
   [image-viewer.md](breakdown/image-viewer.md#right-click-menus)
 - **Right-clicks everywhere** - the browser's menu no longer opens. Toolbar
   buttons, title bars, text boxes, highlighted text and the documentation page
-  have menus, with the tabs being filled in one at a time. See [right-clicks.md](right-clicks.md)
+  have menus, and so does every tab. See [right-clicks.md](right-clicks.md)
 - **User panel** - its own button at the right end of the toolbar, always
   there. An Account tab with who you are, Switch user and Sign out (out of
   Collaboration), and a Wheel tab with the shortcut wheel's settings (out
@@ -513,8 +514,8 @@ written up in [background.md](background.md#read-and-noted).
 - **Annotation presets on each mouse button** (xOpat) - a preset is a shape
   plus a label and colour, and left and right click can each hold one, so two
   kinds of thing can be marked without going back to the panel. Right click
-  isn't used on the map now (only `singleclick`, in `useMapSelection.ts`), so
-  it's free, though the browser's own menu would need stopping
+  opens the [shortcut wheel](shortcut-wheel.md) now, so it would need another
+  button or a key held
 - **Automatic outline** (xOpat) - double click and it outlines the joined-up
   area of a chosen layer from where you clicked, like a flood fill; Alt for
   placing points by hand; Shift to paint an area with a brush that becomes a

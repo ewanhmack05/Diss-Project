@@ -11,7 +11,10 @@ import switchUserSvg from "../../icons/switch-user.svg?raw";
 import { initials } from "../collections/history/history";
 import MoreMenu from "../panel/MoreMenu";
 import { PanelActions, usePanelLayout } from "../panel/PanelContext";
+import { useRightClickMenu } from "../panel/RightClickMenu";
+import { useCopyText } from "../panel/useCopyText";
 import WheelSettings from "../shortcut-wheel/WheelSettings";
+import { detailsItems, problemItems } from "./accountMenus";
 import EditDetails from "./EditDetails";
 import "./UserPanel.css";
 
@@ -30,6 +33,16 @@ function UserPanel({ docsUrl }: { docsUrl?: string }) {
 	const [editing, setEditing] = useState(false);
 	const [deactivating, setDeactivating] = useState(false);
 	const [problem, setProblem] = useState<string | null>(null);
+	const copy = useCopyText();
+	const detailsMenu = useRightClickMenu(
+		"Options for your details",
+		detailsItems(user, () => signIn(true), copy),
+	);
+	const problemMenu = useRightClickMenu("Options for this message", problemItems(problem, copy));
+	const docsMenu = useRightClickMenu(
+		"Options for Documentation",
+		docsUrl ? [{ label: "Copy link", onSelect: () => copy(new URL(docsUrl, document.baseURI).href, "the link") }] : undefined,
+	);
 	// A guest has no account to edit.
 	if (editing && !user.guest) return <EditDetails onDone={() => setEditing(false)} />;
 
@@ -106,33 +119,37 @@ function UserPanel({ docsUrl }: { docsUrl?: string }) {
 								<h3 id="user-panel-you" className="pn-sec-h">
 									You
 								</h3>
-								<div className="user-panel-me">
-									<span className="user-panel-avatar" aria-hidden="true">
-										{initials(user.name)}
-									</span>
-									<span className="user-panel-name">{user.name}</span>
-									{!user.guest && !inMenu && (
-										<button type="button" className="pn-ib" title="Edit details" aria-label="Edit details" onClick={() => setEditing(true)}>
-											<Icon svg={pencilSvg} size={16} />
-										</button>
-									)}
+								<div onContextMenu={detailsMenu.onContextMenu}>
+									<div className="user-panel-me">
+										<span className="user-panel-avatar" aria-hidden="true">
+											{initials(user.name)}
+										</span>
+										<span className="user-panel-name">{user.name}</span>
+										{!user.guest && !inMenu && (
+											<button type="button" className="pn-ib" title="Edit details" aria-label="Edit details" onClick={() => setEditing(true)}>
+												<Icon svg={pencilSvg} size={16} />
+											</button>
+										)}
+									</div>
+									<dl className="user-panel-details">
+										<dt>{user.guest ? "Account" : "Username"}</dt>
+										<dd>{user.guest ? "Guest" : user.username}</dd>
+										{user.email && (
+											<>
+												<dt>Email</dt>
+												<dd title={user.email}>{user.email}</dd>
+											</>
+										)}
+									</dl>
 								</div>
-								<dl className="user-panel-details">
-									<dt>{user.guest ? "Account" : "Username"}</dt>
-									<dd>{user.guest ? "Guest" : user.username}</dd>
-									{user.email && (
-										<>
-											<dt>Email</dt>
-											<dd title={user.email}>{user.email}</dd>
-										</>
-									)}
-								</dl>
+								{detailsMenu.popup}
 								{deactivating && <p className="pn-note user-panel-after">Deactivating your account…</p>}
 								{problem && (
-									<p className="pn-note user-panel-after user-panel-error" role="alert">
+									<p className="pn-note user-panel-after user-panel-error" role="alert" onContextMenu={problemMenu.onContextMenu}>
 										{problem}
 									</p>
 								)}
+								{problemMenu.popup}
 							</section>
 							{!user.guest && !inMenu && (
 								<section className="pn-sec" aria-labelledby="user-panel-sign-in">
@@ -160,10 +177,18 @@ function UserPanel({ docsUrl }: { docsUrl?: string }) {
 									<h3 id="user-panel-help" className="pn-sec-h">
 										Help
 									</h3>
-									<a className="user-panel-action" href={docsUrl} target="_blank" rel="noreferrer" title="Opens in a new tab">
+									<a
+										className="user-panel-action"
+										href={docsUrl}
+										target="_blank"
+										rel="noreferrer"
+										title="Opens in a new tab"
+										onContextMenu={docsMenu.onContextMenu}
+									>
 										<Icon svg={bookSvg} size={16} />
 										Documentation
 									</a>
+									{docsMenu.popup}
 								</section>
 							)}
 						</div>

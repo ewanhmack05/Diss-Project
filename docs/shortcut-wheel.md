@@ -52,6 +52,13 @@ dropdown. Pointing at a row lights its wedge. **Back to the
 defaults** puts the defaults back. A slot can also open the User panel
 itself.
 
+Right-clicking a slot has **Swap with** another slot and **Back to default** for
+just that one. In the picture it also has **Change to** and **Empty this slot**,
+which the list has in its dropdowns. The same shortcut can be in more than one
+slot, so changing one never touches another. The menu key works on the
+dropdowns. The picture can't be reached by keyboard, but the dropdowns do
+everything its menu does.
+
 `WheelSettings` and everything it uses stand alone (their own context,
 styles and classes), so it can sit in any panel.
 
@@ -71,7 +78,7 @@ before the store answers, and what's used if the store can't be reached.
   answer
 - **Changing a slot** - into the copy straight away, then to the store
   half a second after the last change, so picking through several
-  dropdowns is one request (`createSaver` in `src/preferences.ts`).
+  dropdowns is one request. A swap is one change to both slots (`createSaver` in `src/preferences.ts`).
   Closing the tab sends anything still waiting (`keepalive`)
 - **Back to the defaults** - deletes the store's and the copy, so someone
   who's never changed it follows the defaults if they change
@@ -124,6 +131,7 @@ open their own menus and are left alone. See
 - `ShortcutWheel.tsx` - the open wheel and its listeners
 - `WheelFace.tsx` - the drawing, shared by the wheel and the settings picture
 - `WheelSettings.tsx` - the settings
+- `wheelMenus.ts` - the slots' right-click menus, tested in `wheelMenus.test.ts`
 - `wheel.test.ts` - geometry, config load/save and defaults, what to do
   with what the store has, running shortcuts
 - `src/preferences.test.ts` - the endpoints' client and the saver
