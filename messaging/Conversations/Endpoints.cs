@@ -274,7 +274,14 @@ public static partial class Endpoints
         var add = await db.AttachmentAdds.FirstOrDefaultAsync(a => a.MessageId == id && a.UserId == me, cancellationToken);
         if (add is null) db.AttachmentAdds.Add(new AttachmentAdd { MessageId = id, UserId = me, LastAdded = now });
         else add.LastAdded = now;
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException failed) when (failed.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Added twice at the same moment - the first one's time stands.
+        }
         Added.Add(1, new KeyValuePair<string, object?>("attachment", message.Attachment.Kind.ToString()));
         return Results.Ok(View(message, now).Attachment);
     }
@@ -314,13 +321,24 @@ public static partial class Endpoints
         }
     }
 
+    // Saved here rather than by the caller, so two at once end up with the same
+    // row - see FindOrMakeAsync.
     private static async Task<ConversationRead> ReadOfAsync(MessagingDbContext db, Guid conversationId, string userId)
     {
         var read = await db.ConversationReads.FirstOrDefaultAsync(r => r.ConversationId == conversationId && r.UserId == userId);
         if (read is not null) return read;
         read = new ConversationRead { ConversationId = conversationId, UserId = userId };
         db.ConversationReads.Add(read);
-        return read;
+        try
+        {
+            await db.SaveChangesAsync();
+            return read;
+        }
+        catch (DbUpdateException)
+        {
+            db.Entry(read).State = EntityState.Detached;
+            return await db.ConversationReads.FirstAsync(r => r.ConversationId == conversationId && r.UserId == userId);
+        }
     }
 
     private static async Task<ConversationView> ViewAsync(MessagingDbContext db, Conversation conversation, string me)

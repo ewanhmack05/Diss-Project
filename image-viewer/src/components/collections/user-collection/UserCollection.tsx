@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useCollectionContext, type Collection } from "../../../context/CollectionContext";
 import { useEmitEvent } from "../../../context/EventContext";
-import { useMessagingContext } from "../../../context/MessagingContext";
-import type { MenuItem } from "../../panel/MoreMenu";
 import userSvg from "../../../icons/user.svg?raw";
 import CollectionRow from "../CollectionRow";
+import { collectionItems } from "../collectionMenus";
+import { useSendCollection } from "../useSendCollection";
 import UserCollectionForm from "./UserCollectionForm";
 
 interface UserCollectionProps {
@@ -19,7 +19,7 @@ interface UserCollectionProps {
 function UserCollection({ collection, here, onExport, onImport }: UserCollectionProps) {
 	const { leaveSession: showMine, setShared, renameCollection } = useCollectionContext();
 	const emit = useEmitEvent();
-	const { status: messaging, sendToSomeone } = useMessagingContext();
+	const sendCollection = useSendCollection();
 	const [sharing, setSharing] = useState(false);
 	const [renaming, setRenaming] = useState(false);
 
@@ -30,23 +30,12 @@ function UserCollection({ collection, here, onExport, onImport }: UserCollection
 			.finally(() => setSharing(false));
 	};
 
-	const menu: MenuItem[] = [
-		{ label: "Rename", onSelect: () => setRenaming(true) },
-		{ label: "Export", onSelect: onExport },
-		...(messaging !== "off"
-			? [
-					{
-						label: "Send",
-						onSelect: () =>
-							sendToSomeone({
-								label: `the whole of ${collection.collectionName}`,
-								pick: { kind: "collection" as const, collectionId: collection.collectionId },
-							}),
-					},
-				]
-			: []),
-		{ label: "Import", onSelect: onImport },
-	];
+	const menu = collectionItems(collection, {
+		onRename: () => setRenaming(true),
+		onExport,
+		onSend: sendCollection && (() => sendCollection(collection)),
+		onImport,
+	});
 
 	return (
 		<ul className="co-list">

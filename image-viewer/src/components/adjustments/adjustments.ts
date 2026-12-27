@@ -1,3 +1,5 @@
+import { newId } from "../../newId";
+
 interface ImageAdjustmentValues {
 	brightness: number;
 	contrast: number;
@@ -66,6 +68,12 @@ function withUpdatedAdjustments<T extends { adjustments: string }>(preset: T, va
 	return { ...preset, adjustments: serializeAdjustments(values) };
 }
 
+// A new one of your own, or a copy of any other. Nothing of where that was comes
+// with it.
+function newPreset({ adjustmentName, adjustments }: { adjustmentName: string; adjustments: string }) {
+	return { imageAdjustmentId: newId(), adjustmentName, adjustments, created: new Date().toISOString() };
+}
+
 // Already in the session under the same name with the same sliders, so there's
 // nothing to share.
 function alreadyShared(preset: { adjustmentName: string; adjustments: string }, shared: readonly { adjustmentName: string; adjustments: string }[]): boolean {
@@ -78,5 +86,5 @@ function isDefaultAdjustments(values: ImageAdjustmentValues): boolean {
 	return (Object.keys(DEFAULT_ADJUSTMENTS) as (keyof ImageAdjustmentValues)[]).every((key) => values[key] === DEFAULT_ADJUSTMENTS[key]);
 }
 
-export { DEFAULT_ADJUSTMENTS, alreadyShared, isDefaultAdjustments, clampAdjustmentValues, parseAdjustments, serializeAdjustments, withUpdatedAdjustments };
+export { DEFAULT_ADJUSTMENTS, alreadyShared, isDefaultAdjustments, clampAdjustmentValues, newPreset, parseAdjustments, serializeAdjustments, withUpdatedAdjustments };
 export type { ImageAdjustmentValues };

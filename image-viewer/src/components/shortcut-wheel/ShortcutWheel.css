@@ -183,6 +183,11 @@
 	gap: 0.35em 1.2em;
 }
 
+.wheel-settings-slot-row.menu-open {
+	background: var(--panel-hover);
+	border-radius: 0.5em;
+}
+
 .wheel-settings-slot {
 	display: grid;
 	grid-template-columns: 7em minmax(0, 1fr);

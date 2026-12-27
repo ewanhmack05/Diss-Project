@@ -2,7 +2,7 @@ import Map from "ol/Map";
 import View from "ol/View";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { viewportFrom, viewportRing } from "../realtime/realtime";
-import { panScreens, screenStep } from "./navigation";
+import { lookAtPoint, panScreens, screenStep, showWholeSlide, zoomToExtent, zoomToResolution } from "./navigation";
 
 const SIZE: [number, number] = [1500, 850];
 
@@ -61,6 +61,52 @@ describe("panScreens", () => {
 		panScreens(map, [0, -1], SIZE);
 		vi.advanceTimersByTime(1000);
 		expect(view.getCenter()).toEqual([6000, -1700]);
+	});
+
+	it("leaves half of the last screen showing on a half step", () => {
+		const { map, view } = mapAt([0, 0]);
+		panScreens(map, [-0.5, 0], SIZE);
+		vi.advanceTimersByTime(1000);
+		expect(view.getCenter()).toEqual([-1500, 0]);
+	});
+
+	it("zooms to a resolution in the middle of a move, and no further than the slide goes", () => {
+		const { map, view } = mapAt([0, 0]);
+		panScreens(map, [1, 0], SIZE);
+		zoomToResolution(map, 8);
+		expect([view.getResolution(), view.getAnimating()]).toEqual([8, false]);
+		zoomToResolution(map, 1000);
+		expect(view.getResolution()).toBe(64);
+	});
+
+	it("goes back to the whole slide", () => {
+		const { map, view } = mapAt([0, 0]);
+		view.setViewportSize([1000, 1000]);
+		showWholeSlide({ map, extent: [0, -32000, 32000, 0] });
+		vi.advanceTimersByTime(1000);
+		expect([view.getCenter(), view.getResolution()]).toEqual([[16000, -16000], 32]);
+	});
+
+	it("goes to a point, zooming in only from further out", () => {
+		const { map, view } = mapAt([0, 0]);
+		lookAtPoint(map, [300, -400]);
+		vi.advanceTimersByTime(1000);
+		expect([view.getCenter(), view.getResolution()]).toEqual([[300, -400], 2]);
+		view.setResolution(32);
+		lookAtPoint(map, [500, -600]);
+		vi.advanceTimersByTime(1000);
+		expect([view.getCenter(), view.getResolution()]).toEqual([[500, -600], 4]);
+	});
+
+	it("fits a line with room round it, and goes to full detail for one with no length", () => {
+		const { map, view } = mapAt([0, 0]);
+		const sized = { ...map, getSize: () => SIZE } as unknown as Map;
+		zoomToExtent(sized, [1000, -3000, 9000, -2000]);
+		vi.advanceTimersByTime(1000);
+		expect([view.getCenter(), view.getResolution()]).toEqual([[5000, -2500], 8000 / (SIZE[0] - 160)]);
+		zoomToExtent(sized, [300, -400, 300, -400]);
+		vi.advanceTimersByTime(1000);
+		expect([view.getCenter(), view.getResolution()]).toEqual([[300, -400], 1]);
 	});
 
 	it("starts from where you are after anything else moves the map", () => {

@@ -3,6 +3,7 @@ import {
 	DEFAULT_ADJUSTMENTS,
 	alreadyShared,
 	clampAdjustmentValues,
+	newPreset,
 	parseAdjustments,
 	serializeAdjustments,
 	withUpdatedAdjustments,
@@ -111,6 +112,26 @@ describe("withUpdatedAdjustments", () => {
 		expect(updated.slideId).toBe("slide-1");
 		expect(updated.created).toBe("2026-01-01T00:00:00.000Z");
 		expect(parseAdjustments(updated.adjustments)).toEqual(values);
+	});
+});
+
+describe("newPreset", () => {
+	it("copies the name and sliders, and nothing about where it was", () => {
+		const shared = {
+			imageAdjustmentId: "abc",
+			collectionId: "session-1",
+			slideId: "slide-1",
+			userId: "someone",
+			adjustmentName: "Darker",
+			adjustments: '{"brightness":-0.2}',
+			created: "2026-01-01T00:00:00.000Z",
+		};
+
+		const copy = newPreset(shared);
+
+		expect(copy).toEqual({ imageAdjustmentId: expect.any(String), adjustmentName: "Darker", adjustments: shared.adjustments, created: expect.any(String) });
+		expect(copy.imageAdjustmentId).not.toBe("abc");
+		expect(copy.created).not.toBe(shared.created);
 	});
 });
 

@@ -29,6 +29,7 @@ import {
 import {
 	GALLERY_PAGE_SIZE,
 	NO_GALLERY_FILTERS,
+	activeGalleryFilterCount,
 	filterSlides,
 	galleryFacets,
 	isGalleryFiltered,
@@ -40,7 +41,7 @@ import {
 } from "./galleryFilters";
 import GalleryFilterMenu from "./GalleryFilterMenu";
 import { useSlideTags } from "./useSlideTags";
-import { filterTagsAfter, showingAsSent, slidesIn, toggledId } from "./slideTags";
+import { filterTagsAfter, showingAsSent, slidesIn, slidesText, tagsOnSlides, toggledId } from "./slideTags";
 import { PickedBar, SentTagNote, TagHistory, TagList } from "./SlideTagControls";
 import { useMessagingContext } from "../../context/MessagingContext";
 import type { OpenedSlideTag } from "../../context/MessagingContext";
@@ -50,8 +51,9 @@ import { PanelActions, PanelLead, usePanelLayout } from "../panel/PanelContext";
 import MoreMenu from "../panel/MoreMenu";
 import { useRightClickMenu } from "../panel/RightClickMenu";
 import type { MenuItem } from "../panel/menuItems";
-import { slideMenuItems } from "./slideMenu";
-import { searchWithSlide } from "./slideUrl";
+import { useCopyText } from "../panel/useCopyText";
+import { pickedSlidesMenuItems, selectAllItem, slideMenuItems, tagMenuItems } from "./slideMenu";
+import { linkToSlide } from "./slideUrl";
 import { useToastContext } from "../../context/ToastContext";
 import { useGalleryViewContext } from "../../context/ChoicePreference";
 import "./GalleryPanel.css";
@@ -101,12 +103,33 @@ interface ItemProps {
 	// In select mode a click picks it rather than opening it - null otherwise.
 	picked: boolean | null;
 	tags: string[];
-	// Its right-click menu.
-	menu: MenuItem[];
+	// Its right-click menu, worked out when it's opened - a filmstrip has every
+	// slide in it.
+	menuLabel: string;
+	menu: () => MenuItem[];
+	tagMenu: (tag: string) => MenuItem[];
+}
+
+function CardTag({ tag, menu }: { tag: string; menu: () => MenuItem[] }) {
+	const { onContextMenu, popup } = useRightClickMenu(`Options for ${tag}`, menu);
+	return (
+		<span className="gallery-card-tag" onContextMenu={onContextMenu}>
+			{tag}
+			{popup}
+		</span>
+	);
+}
+
+interface SlideAboutProps {
+	slide: GallerySlide;
+	gallery: Gallery;
+	tags: string[];
+	tagMenu: (tag: string) => MenuItem[];
+	current: boolean;
 }
 
 // Everything about a slide - on its card, and beside the filmstrip for the open one.
-function SlideAbout({ slide, gallery, tags, current }: { slide: GallerySlide; gallery: Gallery; tags: string[]; current: boolean }) {
+function SlideAbout({ slide, gallery, tags, tagMenu, current }: SlideAboutProps) {
 	const summary = gallery.summaries.get(slide.id);
 	const lines = [pixelsText(slide), zoomText(slide), physicalText(slide), kindText(slide), fileText(slide)].filter(Boolean);
 	const credit = slideCredit(slide.id);
@@ -130,9 +153,7 @@ function SlideAbout({ slide, gallery, tags, current }: { slide: GallerySlide; ga
 			{tags.length > 0 && (
 				<span className="gallery-card-tags" aria-label={`Tags: ${tags.join(", ")}`}>
 					{tags.map((tag) => (
-						<span key={tag} className="gallery-card-tag">
-							{tag}
-						</span>
+						<CardTag key={tag} tag={tag} menu={() => tagMenu(tag)} />
 					))}
 				</span>
 			)}
@@ -141,9 +162,9 @@ function SlideAbout({ slide, gallery, tags, current }: { slide: GallerySlide; ga
 	);
 }
 
-function Card({ slide, current, gallery, onOpen, picked, tags, menu }: ItemProps) {
+function Card({ slide, current, gallery, onOpen, picked, tags, menuLabel, menu, tagMenu }: ItemProps) {
 	const { source } = useImageViewerContext();
-	const { onContextMenu, popup } = useRightClickMenu(`Options for ${slideName(slide)}`, menu);
+	const { onContextMenu, popup } = useRightClickMenu(menuLabel, menu);
 	return (
 		<li onContextMenu={onContextMenu}>
 			<button
@@ -155,16 +176,16 @@ function Card({ slide, current, gallery, onOpen, picked, tags, menu }: ItemProps
 				onClick={() => onOpen(slide)}
 			>
 				<Thumbnail tilerUrl={source.tilerUrl} slide={slide} />
-				<SlideAbout slide={slide} gallery={gallery} tags={tags} current={current} />
+				<SlideAbout slide={slide} gallery={gallery} tags={tags} tagMenu={tagMenu} current={current} />
 			</button>
 			{popup}
 		</li>
 	);
 }
 
-function Tile({ slide, current, gallery, onOpen, picked, tags, menu }: ItemProps) {
+function Tile({ slide, current, gallery, onOpen, picked, tags, menuLabel, menu }: Omit<ItemProps, "tagMenu">) {
 	const { source } = useImageViewerContext();
-	const { onContextMenu, popup } = useRightClickMenu(`Options for ${slideName(slide)}`, menu);
+	const { onContextMenu, popup } = useRightClickMenu(menuLabel, menu);
 	const live = (gallery.summaries.get(slide.id)?.liveSessions ?? 0) > 0 || (gallery.people.get(slide.id) ?? 0) > 0;
 	const name = slideName(slide);
 	return (
@@ -199,6 +220,7 @@ type GalleryPage = "slides" | "tags" | "history";
 function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 	const { source, startSlideId, moveToSlide } = useImageViewerContext();
 	const { addToast } = useToastContext();
+	const copyText = useCopyText();
 	const { view: galleryView } = useGalleryViewContext();
 	const wide = usePanelLayout().startsWith("wide");
 	const gallery = useGallery(storeUrl);
@@ -209,7 +231,7 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 	const [search, setSearch] = useState("");
 	const [filters, setFilters] = useState<GalleryFilters>(NO_GALLERY_FILTERS);
 	const [page, setPage] = useState(0);
-	const { openedSlideTag, clearOpenedSlideTag } = useMessagingContext();
+	const { status: messaging, sendToSomeone, openedSlideTag, clearOpenedSlideTag } = useMessagingContext();
 	const [sent, setSent] = useState<OpenedSlideTag | null>(null);
 
 	// Opened from a message: just that tag, from a clean slate. Done while
@@ -231,6 +253,8 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 	const listRef = useRef<HTMLUListElement>(null);
 	const current = source.slideId;
 	const canTag = !dockedSide && slideTags.status === "ready";
+	// Without the bar to tag them from, a click opens a slide as usual.
+	const selecting = picking && canTag;
 	const shownPage = canTag ? pageView : "slides";
 	// A sent tag no slide has now: its slides as sent, narrowed by the rest.
 	const asSent = showingAsSent(sent, filters.tags, slideTags.tags);
@@ -276,40 +300,66 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 	}, [current, layout, gallery.slides, page, shownPage]);
 
 	const open = (slide: GallerySlide) => {
-		if (picking) setPicked((now) => toggledId(now, slide.id));
+		if (selecting) setPicked((now) => toggledId(now, slide.id));
 		else if (slide.id !== current) void moveToSlide(slide.id);
 	};
-	const pickedOf = (slide: GallerySlide) => (picking ? picked.includes(slide.id) : null);
+	const pickedOf = (slide: GallerySlide) => (selecting ? picked.includes(slide.id) : null);
 	const stopPicking = () => {
 		setPicking(false);
 		setPicked([]);
 	};
-	const copyLink = (slide: GallerySlide) => {
-		// Just the slide - not an invite or anything else in the address now.
-		const link = window.location.origin + window.location.pathname + searchWithSlide("", slide.id, startSlideId);
-		// No clipboard without https or localhost.
-		Promise.resolve(navigator.clipboard?.writeText(link).then(() => true))
-			.catch(() => false)
-			.then((copied) => addToast(copied ? `Copied the link to ${slideName(slide)}` : "Couldn't copy the link", copied ? "success" : "error"));
+	const startPicking = (slideIds: string[]) => {
+		setPicking(true);
+		setPicked(slideIds);
+		setPageView("slides");
 	};
+	const unselectAll = () => setPicked([]);
+	const selectAll = selectAllItem(
+		shown.map((slide) => slide.id),
+		setPicked,
+	);
+	const allTags = slideTags.tags.map(({ tag }) => tag);
+	const addTag = (slideIds: string[], tag: string, what: string) =>
+		void slideTags.add(slideIds, tag).then((added) => added && addToast(`Tagged ${what} ${tag}`, "success"));
+	// Only the picked ones that have it, so the toast counts them right.
+	const takeOffPicked = (tag: string) => {
+		const having = picked.filter((id) => slideTags.bySlide.get(id)?.includes(tag));
+		if (having.length > 0) void slideTags.remove(having, tag);
+	};
+	const sendTag =
+		messaging === "off"
+			? null
+			: (tag: string) => sendToSomeone({ label: `Tag: ${tag}`, slideTag: { tag, slideIds: slideTags.tags.find((view) => view.tag === tag)?.slideIds ?? [] } });
+	// Right-clicking one of several picked ones is for all of them.
+	const isOneOfPicked = (slide: GallerySlide) => selecting && picked.length > 1 && picked.includes(slide.id);
+	const menuLabelFor = (slide: GallerySlide) => `Options for ${isOneOfPicked(slide) ? `${picked.length.toLocaleString("en-GB")} picked slides` : slideName(slide)}`;
 	const menuFor = (slide: GallerySlide) => {
+		const onOpen = selecting && slide.id !== current ? () => void moveToSlide(slide.id) : null;
+		if (isOneOfPicked(slide)) {
+			return pickedSlidesMenuItems({
+				count: picked.length,
+				on: tagsOnSlides(slideTags.tags, picked),
+				allTags,
+				onOpen,
+				selectAll,
+				onUnselectAll: unselectAll,
+				onTag: (tag) => addTag(picked, tag, slidesText(picked.length)),
+				onUntag: takeOffPicked,
+			});
+		}
+		const name = slideName(slide);
 		const credit = slideCredit(slide.id);
 		return slideMenuItems({
-			isOpen: slide.id === current,
-			picked: pickedOf(slide),
 			tags: slideTags.bySlide.get(slide.id) ?? [],
 			// Tagging one slide needs no more room than its menu, so docked works too.
-			allTags: slideTags.status === "ready" ? slideTags.tags.map(({ tag }) => tag) : null,
-			onOpen: () => void moveToSlide(slide.id),
-			onPick: canTag
-				? () => {
-						setPicking(true);
-						setPicked((now) => toggledId(now, slide.id));
-					}
-				: null,
-			onTag: (tag) => void slideTags.add([slide.id], tag).then((added) => added && addToast(`Tagged ${slideName(slide)} ${tag}`, "success")),
+			allTags: slideTags.status === "ready" ? allTags : null,
+			onOpen,
+			onSelect: canTag && !selecting ? () => startPicking([slide.id]) : null,
+			selectAll: selecting ? selectAll : null,
+			onTag: (tag) => addTag([slide.id], tag, name),
 			onUntag: (tag) => void slideTags.remove([slide.id], tag),
-			onCopyLink: () => copyLink(slide),
+			onCopyLink: () => copyText(linkToSlide(slide.id, startSlideId), `the link to ${name}`),
+			onCopyName: () => copyText(name, name),
 			onSource: credit && (() => window.open(credit.url, "_blank", "noopener")),
 		});
 	};
@@ -319,6 +369,20 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 		setPage(0);
 		listRef.current?.scrollTo({ top: 0, left: 0 });
 	};
+	const showTag = (tag: string) => {
+		setPageView("slides");
+		narrow({ filters: { ...NO_GALLERY_FILTERS, tags: [tag] } });
+	};
+	const clearAll = () => narrow({ search: "", filters: NO_GALLERY_FILTERS });
+	const tagMenuFor = (slide: GallerySlide, tag: string) =>
+		tagMenuItems({
+			tag,
+			isOnlyFilter: activeGalleryFilterCount(filters) === 1 && filters.tags.length === 1 && filters.tags[0] === tag,
+			onShow: () => showTag(tag),
+			onUntag: slideTags.status === "ready" ? () => void slideTags.remove([slide.id], tag) : null,
+			onSend: sendTag && (() => sendTag(tag)),
+			onManage: canTag ? () => setPageView("tags") : null,
+		});
 	const turnPage = (next: number) => {
 		setPage(next);
 		listRef.current?.scrollTo({ top: 0 });
@@ -329,6 +393,7 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 	// Along the top or bottom, and floating, the arrows go up in the header.
 	const ribbonUp = layout === "strip-horizontal" && shownPage === "slides";
 	const openSlide = gallery.slides.find((slide) => slide.id === current);
+	const details = useRightClickMenu(openSlide ? menuLabelFor(openSlide) : "", () => (openSlide ? menuFor(openSlide) : []));
 	const ribbon = (
 		<div className="gallery-ribbon">
 			<button
@@ -367,7 +432,7 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 			return (
 				<div className="pn-empty gallery-none">
 					No slides match.
-					<button type="button" className="pn-btn" onClick={() => narrow({ search: "", filters: NO_GALLERY_FILTERS })}>
+					<button type="button" className="pn-btn" onClick={clearAll}>
 						Clear search and filters
 					</button>
 				</div>
@@ -385,7 +450,9 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 							onOpen={open}
 							picked={pickedOf(slide)}
 							tags={slideTags.bySlide.get(slide.id) ?? []}
-							menu={menuFor(slide)}
+							menuLabel={menuLabelFor(slide)}
+							menu={() => menuFor(slide)}
+							tagMenu={(tag) => tagMenuFor(slide, tag)}
 						/>
 					))}
 				</ul>
@@ -403,7 +470,8 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 							onOpen={open}
 							picked={pickedOf(slide)}
 							tags={slideTags.bySlide.get(slide.id) ?? []}
-							menu={menuFor(slide)}
+							menuLabel={menuLabelFor(slide)}
+							menu={() => menuFor(slide)}
 						/>
 					))}
 				</ul>
@@ -442,10 +510,9 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 					slides={gallery.slides}
 					onBack={() => setPageView("slides")}
 					onHistory={() => setPageView("history")}
-					onShow={(tag) => {
-						setPageView("slides");
-						narrow({ filters: { ...NO_GALLERY_FILTERS, tags: [tag] } });
-					}}
+					onShow={showTag}
+					onSelect={startPicking}
+					onSend={sendTag}
 					onRenamed={(from, to) => setFilters((now) => ({ ...now, tags: filterTagsAfter(now.tags, from, to) }))}
 				/>
 			</div>
@@ -455,7 +522,7 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 		return (
 			<div className="gallery">
 				{menu}
-				<TagHistory slideTags={slideTags} onBack={() => setPageView("tags")} />
+				<TagHistory slideTags={slideTags} onShow={showTag} onBack={() => setPageView("tags")} />
 			</div>
 		);
 	}
@@ -480,6 +547,8 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 							<GalleryFilterMenu
 								filters={filters}
 								onChange={(next) => narrow({ filters: next })}
+								searching={search.trim() !== ""}
+								onClearAll={clearAll}
 								facets={facets}
 								collectionsUnknown={gallery.summaryFailed}
 								tagsNote={tagsNote}
@@ -498,9 +567,16 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 				)}
 				{list()}
 				{ready && wide && layout === "strip-horizontal" && (
-					<section className="gallery-details themed-scroll" aria-label="Open slide">
+					<section className="gallery-details themed-scroll" aria-label="Open slide" onContextMenu={details.onContextMenu}>
+						{details.popup}
 						{openSlide ? (
-							<SlideAbout slide={openSlide} gallery={gallery} tags={slideTags.bySlide.get(openSlide.id) ?? []} current={false} />
+							<SlideAbout
+								slide={openSlide}
+								gallery={gallery}
+								tags={slideTags.bySlide.get(openSlide.id) ?? []}
+								tagMenu={(tag) => tagMenuFor(openSlide, tag)}
+								current={false}
+							/>
 						) : (
 							<p className="pn-empty">The open slide isn't on this tile server.</p>
 						)}
@@ -518,7 +594,9 @@ function GalleryPanel({ storeUrl, dockedSide }: GalleryPanelProps) {
 					/>
 				</div>
 			)}
-			{ready && canTag && picking && <PickedBar slideTags={slideTags} picked={picked} onDone={stopPicking} />}
+			{ready && selecting && (
+				<PickedBar slideTags={slideTags} picked={picked} onTakeOff={takeOffPicked} selectAll={selectAll} onUnselectAll={unselectAll} onDone={stopPicking} />
+			)}
 		</div>
 	);
 }

@@ -4,6 +4,8 @@ import { usePresenceContext } from "../../context/PresenceContext";
 import Icon from "../../icons/Icon";
 import peopleSvg from "../../icons/people.svg?raw";
 import { initials } from "../collections/history/history";
+import type { MenuItem } from "../panel/menuItems";
+import { RightClickRow } from "../panel/RightClickMenu";
 
 interface PeoplePickerProps {
 	// What's being sent, when that's why you're here.
@@ -12,12 +14,14 @@ interface PeoplePickerProps {
 	sessionName?: string | null;
 	onSession?: () => void;
 	onPicked?: () => void;
+	// Left out while sending something, as a click there is the answer.
+	itemsFor?: (userId: string) => MenuItem[];
 	onCancel: () => void;
 }
 
 // Starting a conversation with anyone with an account - offline or not, since
 // it's saved until they're back.
-function PeoplePicker({ sending, sessionName, onSession, onPicked, onCancel }: PeoplePickerProps) {
+function PeoplePicker({ sending, sessionName, onSession, onPicked, itemsFor, onCancel }: PeoplePickerProps) {
 	const { messageUser } = useMessagingContext();
 	const { users } = usePresenceContext();
 	const [search, setSearch] = useState("");
@@ -59,22 +63,23 @@ function PeoplePicker({ sending, sessionName, onSession, onPicked, onCancel }: P
 				{people.map((person) => {
 					const name = person.displayName || person.userId;
 					return (
-						<button
-							key={person.userId}
-							type="button"
-							className="pn-row ms-row"
-							onClick={() => {
-								onPicked?.();
-								messageUser(person.userId);
-							}}
-						>
-							<span className="ms-avatar">
-								{initials(name)}
-								<span className={`ms-dot${person.online ? " ms-dot-on" : ""}`} />
-							</span>
-							<span className="ms-row-name">{name}</span>
-							<span className="pn-meta">{person.online ? "Online" : "Offline"}</span>
-						</button>
+						<RightClickRow key={person.userId} label={`Options for ${name}`} items={itemsFor?.(person.userId)} className="ms-row-menu">
+							<button
+								type="button"
+								className="pn-row ms-row"
+								onClick={() => {
+									onPicked?.();
+									messageUser(person.userId);
+								}}
+							>
+								<span className="ms-avatar">
+									{initials(name)}
+									<span className={`ms-dot${person.online ? " ms-dot-on" : ""}`} />
+								</span>
+								<span className="ms-row-name">{name}</span>
+								<span className="pn-meta">{person.online ? "Online" : "Offline"}</span>
+							</button>
+						</RightClickRow>
 					);
 				})}
 			</div>

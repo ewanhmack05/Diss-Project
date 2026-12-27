@@ -91,6 +91,8 @@ Open **User**, the last button on the toolbar. It has **Sign out**, or
 The **overview** shows the area around you, with a box for what's on screen.
 Drag the box or click somewhere to go there. The bar above it says how far
 you're zoomed in, such as "x20", and its arrow folds the overview away.
+Right-click the magnification to jump to another or copy it, or the overview for
+**Show the whole slide**.
 
 The **eye** beside the arrow shows which parts of the slide you've viewed. The
 overview is dimmed except where you've been, zoomed in close enough and for long
@@ -99,7 +101,8 @@ slide, to see what's left, and back to following you. On a brightfield slide it
 also says how much of the tissue you've viewed. It's found by colour, so it's a
 guide, not proof. It's only
 yours, and it's saved, so it carries on next time. A guest's is kept until they
-reload the page. It isn't there on a z-stack.
+reload the page. It isn't there on a z-stack. Right-click how much you've viewed
+to copy it.
 
 The scale bar at the bottom right is in µm or mm. It's in px on a slide that
 doesn't say how big its pixels are.
@@ -115,14 +118,18 @@ Guests stay on their session's slide, so they don't get the gallery.
   and, when the slides have them, objective and channel.
 - **Cards** come 24 to a page. A **Filmstrip** scrolls instead, with arrows
   for the previous and next slide.
-- **Right-click a slide** for **Add tag**, **Copy link** and, on some,
-  **Source and licence**.
+- **Right-click a slide** for **Add tag**, **Copy link**, **Copy name** and, on
+  some, **Source and licence**. Right-click a tag on it to see the other slides
+  with that tag.
+- **Right-click a filter** for **Only this one** or **Everything but this
+  one**, or the **Filter** button to clear them.
 
 If you'd lose something by going, such as a shape you haven't saved, it asks
 first: **Go to it** or **Stay here**.
 
 To tag several slides at once, float the gallery (drag it off the edge), open
-its menu and pick **Select slides**. **Manage tags** and **Tag history** are
+its menu and pick **Select slides**. Pick them, or right-click for **Select all
+showing**, then right-click one of them to tag them all. **Manage tags** and **Tag history** are
 in the same menu. Tags are shared: anyone signed in can see and change them.
 See [slide tags](slide-tags.md) and the [gallery](gallery.md).
 
@@ -134,7 +141,7 @@ isn't on the toolbar.
 **To change slice**, use Page Up and Page Down, or hold Shift and scroll. The
 Depth panel has a slider and arrows too, and a button back to the slice the
 slide opened on. It warns you when there are missing cuts beside the one
-you're on.
+you're on. Right-click the slider to type a slice number, or go to either end.
 
 **To see it as a block**, press **3D** in the Depth panel.
 
@@ -147,6 +154,13 @@ you're on.
   **True depth** makes it as thick as the sections are.
 - **Outline and grid** turns the guide lines on or off, and **Reset view**
   turns the block back to where it started.
+- Right-click a slider to put it back, **Slices drawn** to start or end at the
+  slice you're on, or the **Block** heading to put everything back.
+- Right-click the tissue to go to that slice without leaving 3D, start a box
+  there, or set the slices drawn from it. The host can point everyone at it.
+  Right-click the space round the block to go back to 2D or reset it.
+- Right-click someone's name to go to the slice they're on. The host can ask
+  them to look too.
 
 **To mark a box across slices** (if you can edit):
 
@@ -156,7 +170,8 @@ you're on.
 4. Click a slice to set how deep it goes.
 5. Give it a label, check the slices and press **Save**.
 
-Escape or **Cancel** stops part way. It's saved as a rectangle, so it's in
+Escape or **Cancel** stops part way, and right-clicking the block can start
+again. It's saved as a rectangle, so it's in
 the Saved list and on the map for each slice it covers. More in
 [z-stacks](zstack.md) and [working together in 3D](volume-live.md).
 
@@ -229,6 +244,10 @@ Click an annotation on the slide to find it in the Saved list, then press
 can still come back from the
 [history](#17-history-and-putting-things-back).
 
+Right-click one in the list for **Recolour**, or **Draw another like this** to
+start a new shape with the same tool, colour and line. On a slide with depth,
+right-click **Slices** while editing to start or end it at the slice you're on.
+
 ### Changing several at once
 
 On the **Groups** tab, pick what you want:
@@ -247,12 +266,16 @@ Make a group by typing a name on the Groups tab. If something's picked, it
 goes straight in. A group's menu has:
 
 - **Pick these** and **Send**.
+- **Only (its name) on the map**, then **Show the rest again**.
 - **Rename**.
 - **Notes and more**, for its notes, recolouring all of it, or merging it into
   another group.
 - **Delete group**, which leaves its annotations where they are.
 
 The eye beside a group hides it on your map. Nobody else's changes.
+
+Open a group and right-click an annotation in it to see it on the map, find it in
+Saved, edit it or move it to another group.
 
 ## 8. Counting cells
 
@@ -276,13 +299,19 @@ You can change dot size and colour part way through, for different kinds of
 cell.
 
 **Recount** throws the count away and starts again, so there's no going back
-to a stopped count to add more.
+to a stopped count to add more. To give up on one part way, right-click the
+number and pick **Discard this count**.
+
+Right-click a click under **History** and pick **Go to this dot** to see which
+cell it was. Right-click the dot or box colour to match it to the other one.
 
 On a slide with depth, a count belongs to the slice you started on. If you
 move to another, the panel says which slice it's on, with **Go back to it**.
 
 Counts can have groups too, on the **Groups** tab. Tick counts in **Saved** to
-pick them.
+pick them. Right-click a group there for **Only this on the map** or **Merge
+into**, or in **Saved** for **Show on the map**, which works if you're view only
+too.
 
 ## 9. Finding what's saved
 
@@ -299,6 +328,8 @@ Everyone gets it, guests included.
   shows what's changed and **Edit** changes it.
 - Right-click a row for the same things, plus moving it to a group, sending
   it and deleting it.
+- Right-click **Filter** for **Only mine**, one of the filters for **Only this
+  one**, or an open row's details to copy them.
 
 **Point at an annotation** on the slide for its label, size and who made it.
 This works while the Annotations panel is open and you aren't drawing,
@@ -310,7 +341,9 @@ person or group turned off, or a search in the Saved list. **Show all** brings
 everything back. A dot on the Collections button means something's hidden.
 
 In that tab, click a person or group to hide or show them. Double-click to
-see only that one. See [layers](layers.md).
+see only that one. Right-click a person to message them, or a group to open it,
+select it on the map or send it. Right-click the collection at the top to export,
+send or import without leaving the tab. See [layers](layers.md).
 
 ## 10. Measuring
 
@@ -321,8 +354,10 @@ The distance is in µm or mm, or in px if the slide doesn't say how big its
 pixels are. The last 10 are under **Recent**. Click one to show it again, and
 use **Hide line** to take it off the slide.
 
-Right-click a measurement for **Convert to annotation**, if you can edit, or
-**Remove**. **Clear all** is in the panel's menu.
+Right-click a measurement, or the distance showing, for **Zoom to it**, **Copy
+distance**, **Convert to annotation**, if you can edit, or **Remove**. On a
+z-stack, **Zoom to it** goes to the slice you measured on too. **Clear all** is
+in the panel's menu.
 
 Measuring pauses while a drawing tool or a count is on.
 
@@ -331,12 +366,15 @@ Measuring pauses while a drawing tool or a count is on.
 Open **Navigation** to zoom, turn and move about the slide.
 
 - **Magnification** - use the slider, or type a number and press Enter. Its reset
-  goes back to the whole slide
+  goes back to the whole slide. Right-click the slider for x5, x10, x20 or x40, up
+  to what the slide was scanned at
 - **Rotation** - turn the dial, use the slider, type a number of degrees, or use the
-  quick turns. Alt+Shift+drag on the slide turns it too
+  quick turns. Alt+Shift+drag on the slide turns it too. Right-click the dial or the
+  slider to turn to exactly 90°, 180° or 270°
 - **Slide screening** - each arrow moves exactly one screen, whatever the
   magnification, so what was at one edge is now at the other. The button in the middle goes to the
-  middle of the slide
+  middle of the slide. Right-click an arrow to move half a screen, which leaves an
+  overlap
 - **Reset all** - back to the whole slide, the right way up
 
 One screen is the part of the slide you can see, so the toolbar and any docked
@@ -347,21 +385,25 @@ and the scale bar can still cover some of it.
 
 Open **Adjustments** for **Brightness**, **Contrast**, **Gamma**, **Red**,
 **Green** and **Blue**. This only changes how the slide looks to you, not the
-slide itself. **Reset** puts every slider back.
+slide itself. **Reset** puts every slider back. Right-click a slider to put back
+just that one, or the tone or colour ones together, or to copy its number.
 
 If you're signed in you can keep a set of sliders. Type a **Preset name** and
 press **Save**, then **Apply** it on any slide. Only you can see it there. Its menu
-has **Update from sliders** and **Delete preset**, which you can **Undo** while
-the message is up.
+has **Rename**, **Update from sliders** and **Delete preset**, which you can
+**Undo** while the message is up. Right-clicking a preset opens the same menu.
 
 In a session, **Share with this session** in the menu puts a copy under **This
 session**, for anyone in it to apply. Applying one only changes your own view.
 Changing or deleting your own later doesn't change the copy. Anyone who can edit
-can update or delete a shared one.
+can rename, update or delete a shared one.
 
 **Save to this image** in the menu puts a copy under **This image**, for
-everyone who opens that slide, in a session or not. Only you can update or
-delete it.
+everyone who opens that slide, in a session or not. Only you can rename, update
+or delete it.
+
+**Save to your presets** in the menu of one under **This session** or **This
+image** keeps a copy of your own, to use on any slide.
 
 ## 13. Working with others
 
@@ -390,7 +432,8 @@ The host has a link and a code under **Invite**, each with **Copy**. Press
 **Make a link** if there isn't one. In **Settings** you choose whether people
 who join can **Edit** or **View only**, and whether the link lasts 1 hour, 24
 hours or 7 days. **Make a new link** stops the old one working, and **Stop
-this link** in the panel's menu stops it without making another.
+this link** in the panel's menu stops it without making another. Right-click the
+link to change who it lets in or when it expires without going to **Settings**.
 
 To ask someone directly, find them under **Users** and press **Invite**. It
 goes to them as a message.
@@ -410,8 +453,9 @@ view, even from an edit link. Nobody already editing is moved down.
 **People**, under **Active**, has everyone in the session, whoever's here first.
 The host can change what someone can do from the menu by their name: **Let them
 edit**, past the limit if they like, **Change to view only**, or **Take out of
-the session**. Guests can't be made editors. **Ask to edit** asks them to make an
-account.
+the session**, which asks again first. Right-clicking someone opens the same menu,
+and their name over the slide has it too, so it works with the panel shut. Guests
+can't be made editors. **Ask to edit** asks them to make an account.
 
 ### Seeing what people have viewed
 
@@ -422,7 +466,9 @@ from before they joined, and leaves out guests.
 - Press the **eye** by a name to dim everything they haven't viewed, on the slide
   and the overview
 - The eye by **Everyone** dims what nobody has viewed
-- **Stop showing** at the top of the slide takes it off
+- **Stop showing** at the top of the slide takes it off. Right-click the note beside
+  it to go to someone else's
+- Right-click the overview to pick someone without opening the panel
 
 It shows what was on their screen, not what they noticed.
 
@@ -434,10 +480,13 @@ they're on another slice.
 
 - Click a name to turn their box off or on.
 - Point at a name to pick their box out.
+- Right-click a name for **Only show theirs**, **Go to where they're looking**, in
+  3D too, and **Message**.
 
 Once a session has more people than its editor limit, boxes start off, and
 only the people who can edit have their names showing. The rest are under
-"+N more", which has a search, **Show all** and **Hide all**.
+"+N more", which has a search, **Show all** and **Hide all**. Right-click it for
+those two without opening it.
 
 ### Leading the view
 
@@ -449,11 +498,13 @@ The host picks one under **Navigation**:
 - **Present** - people see the host's view and can't move. Panels the host
   opens open for them too, and the host's adjustments are used until it ends.
 
-Viewport boxes are hidden while following or presenting.
+Viewport boxes are hidden while following or presenting. Right-click **Everyone is
+following you** or **You're presenting** to switch or stop without the panel.
 
 The host can also ask rather than take over. **Look here** asks people to look
 where the host is, and **Open a tab…** asks them to open a panel. Each person
-gets **Go** or **Open**, and **Not now**. In 3D, the host can Shift-click the
+gets **Go** or **Open**, and **Not now**. To ask one person, right-click them and pick
+**Ask them to…**. In 3D, the host can Shift-click the
 block to point everyone at a spot.
 
 ### Leaving and ending
@@ -492,6 +543,11 @@ you agree.
    they **Missed** and how many **Only them** found. Cells that not everyone
    found are ringed.
 5. **Save my count** keeps yours. **Done** closes it without saving.
+   To keep the results, right-click the table first and pick **Copy table**,
+   then paste it into a spreadsheet.
+
+In either one, right-click someone's name to message them, go to where they're
+looking, or hide or show their box.
 
 ## 15. Messages and sending
 
@@ -515,6 +571,20 @@ adding it to anything. **Add to my collection** gives you your own copy, so
 later changes to theirs don't change yours. **Have a look** opens an invite,
 and **Open in gallery** shows the slides with a tag.
 
+**Right-click** for the rest:
+
+- Someone in the list to mark it as read, go to their slide, invite them to a
+  session you're hosting or delete the conversation. The chat's more button has
+  the last three.
+- The session chat to copy its invite link, if you're the host. That makes a link
+  (edit, 24 hours) if there isn't one.
+- A message to copy it. In the session chat, **Message** writes to that person on
+  their own.
+- Something sent to copy its name or a link to its slide, or to send on an area or a tag.
+
+What you've half written stays in its chat while you look at another, until you
+close Messages.
+
 More in [messaging](messaging.md).
 
 ## 16. Collections
@@ -533,12 +603,16 @@ your own.
 **To share yours**, tick **Let others view it**. Anyone signed in can then
 look at it, but not change it.
 
+**To rename one**, pick **Rename** in the menu of your own, or of a session you
+host that hasn't ended.
+
 **To export**, pick **Export** in a collection's menu. You get a GeoJSON file
 of its annotations and counts. You can export any collection you can open.
 
 **To import**, pick **Import** in the menu of one you can edit and choose a
 GeoJSON file. You see what's in it, and anything that can't be read, before
-you press **Import** again. Everything's added as new, saved by you.
+you press **Import** again. Everything's added as new, saved by you. Right-click
+what can't be used to copy the whole list.
 
 **To get rid of a session**, use its menu: **Leave** if someone else hosts it,
 or **Delete** if it's yours and it's ended. Deleting can't be undone, so export
@@ -553,13 +627,15 @@ everyone in the collection, and can itself be undone.
 
 **Something deleted** - open **Collections**, go to **History**, click the
 change and press **Put back**. **Filter** narrows by who, what kind of change
-and when.
+and when. Right-click a change to put it back without opening it, or for **Show
+only** to narrow the list to that person, kind or day. To get back one thing out
+of a big delete, open the change, right-click its name and pick **Bring it back**.
 
 **One annotation or count** - press **History** on it in the Saved list. Each
 version shows what changed. **Go back to this** shows what would happen first.
 
-**The whole collection** - in **History**, click the last change you want to
-keep, open its menu and pick **Put whole collection back to here…**. It lists
+**The whole collection** - in **History**, right-click the last change you want to
+keep and pick **Put whole collection back to here…**. It lists
 what would come back, change or go. **Put it all back** does it. Adjustments,
 the collection's name, people and links stay as they are.
 
@@ -582,7 +658,10 @@ If you're signed in, you can also use **Edit details**, **Change password** and
 **Switch user**. **Deactivate account** is in the menu. It signs you out for
 good and only an admin can undo it. What you've made stays, under your name.
 
-**Documentation** opens these pages.
+Right-click your name to copy it, your username or your email. As a guest it has
+**Make an account**, and you come back to the session after.
+
+**Documentation** opens these pages. Right-click it to copy the link.
 
 ### The shortcut wheel
 
@@ -592,8 +671,17 @@ press and hold.
 
 It starts with **Freehand**, **Polygon**, **Rectangle**, **Ruler**,
 **Annotations**, **Gallery**, **Navigation** and **Adjustments**. Change them in
-the **Wheel** tab, where each slot can be a shape, a panel or **Empty**. See
+the **Wheel** tab, where each slot can be a shape, a panel or **Empty**. Right-click a slot there to swap
+it with another or put just that one back to its default. In the picture you can
+change or empty it that way too. See
 [shortcut wheel](shortcut-wheel.md).
+
+### Right-clicking
+
+Most things have a menu of their own when you right-click them. Right-click a
+toolbar button to open it docked or put it on the wheel, or a panel's title bar
+to dock it without dragging. Where there's nothing to do, nothing opens. See
+[right-clicks](right-clicks.md).
 
 ## 19. Every shortcut
 
@@ -616,7 +704,7 @@ Single-key shortcuts don't work while you're typing in a box.
 | Shift+scroll | Move through the slices |
 | Click an annotation | Find it in the Saved list, with Annotations open |
 | Right-click, or press and hold | Open the shortcut wheel |
-| Shift+right-click | Open the browser's own menu |
+| Shift+right-click | Open the browser's own menu, here or anywhere else |
 
 ### Drawing, picking and counting
 
@@ -637,6 +725,7 @@ Single-key shortcuts don't work while you're typing in a box.
 | Drag | Turn the block |
 | Scroll | Zoom |
 | Right-drag | Move the block |
+| Right-click | Open a menu for the tissue, or for the space round it |
 | Click | Open that spot in 2D |
 | Shift+click | Point everyone at it, if you're hosting and others are there |
 | Escape | Stop marking a box |

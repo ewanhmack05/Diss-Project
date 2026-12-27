@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useToolbarContext } from "../../context/ToolbarContext";
+import { useEffect, useState, type ReactNode } from "react";
+import { TOOL_NAMES, useToolbarContext, type ToolId } from "../../context/ToolbarContext";
 import { useAuthContext } from "../../context/AuthContext";
 import adjustmentsIconSvg from "../../icons/adjustments.svg?raw";
 import annotationsIconSvg from "../../icons/annotations.svg?raw";
@@ -19,8 +19,11 @@ import { isTypingTarget } from "../../typing";
 import { useSliceContext } from "../../context/SliceContext";
 import { useMapTally } from "../collections/map/useMapTally";
 import { offTheMap } from "../collections/map/layers";
+import type { MenuItem } from "../panel/menuItems";
+import { useRightClickMenu } from "../panel/RightClickMenu";
+import { useShortcutWheelContext } from "../shortcut-wheel/ShortcutWheelContext";
+import { toolMenuItems, type PanelDocking } from "./panelMenu";
 import "./Toolbar.css";
-
 
 function Icon({ svg }: { svg: string }) {
 	return <span className="toolbar-icon" dangerouslySetInnerHTML={{ __html: svg }} />;
@@ -53,12 +56,46 @@ const DEFAULT_TOOLS: ToolName[] = [
 	"messages",
 ];
 
-interface ToolbarProps {
-	tools?: ToolName[];
+interface ToolButtonProps {
+	tool: ToolId;
+	open: boolean;
+	onToggle: () => void;
+	menu: MenuItem[];
+	title: string;
+	description?: string;
+	svg: string;
+	className?: string;
+	children?: ReactNode;
 }
 
-function Toolbar({ tools: wanted = DEFAULT_TOOLS }: ToolbarProps) {
-	const { activeTools, toggleTool, closeTool } = useToolbarContext();
+function ToolButton({ tool, open, onToggle, menu, title, description, svg, className, children }: ToolButtonProps) {
+	const { onContextMenu, popup } = useRightClickMenu(`Options for ${TOOL_NAMES[tool]}`, menu);
+	return (
+		<>
+			<button
+				type="button"
+				className={["toolbar-button", className, open && "toolbar-button--active"].filter(Boolean).join(" ")}
+				title={title}
+				aria-description={description}
+				onClick={onToggle}
+				onContextMenu={onContextMenu}
+			>
+				<Icon svg={svg} />
+				{children}
+			</button>
+			{popup}
+		</>
+	);
+}
+
+interface ToolbarProps {
+	tools?: ToolName[];
+	docking: PanelDocking;
+}
+
+function Toolbar({ tools: wanted = DEFAULT_TOOLS, docking }: ToolbarProps) {
+	const { activeTools, toggleTool, closeTool, raiseTool } = useToolbarContext();
+	const { slots, setSlot } = useShortcutWheelContext();
 	const { volume } = useSliceContext();
 	const { user } = useAuthContext();
 	const { unread } = useMessagingContext();
@@ -99,6 +136,16 @@ function Toolbar({ tools: wanted = DEFAULT_TOOLS }: ToolbarProps) {
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [tools]);
 
+	const toolProps = (tool: ToolId) => {
+		const open = activeTools.includes(tool);
+		return {
+			tool,
+			open,
+			onToggle: () => toggleTool(tool),
+			menu: toolMenuItems({ tool, open, docking, slots, onRaise: () => raiseTool(tool), onSetSlot: setSlot }),
+		};
+	};
+
 	return (
 		<div className="toolbar" data-testid="toolbar">
 			{tools.includes("fullscreen") && (
@@ -106,122 +153,41 @@ function Toolbar({ tools: wanted = DEFAULT_TOOLS }: ToolbarProps) {
 					<Icon svg={isFullscreen ? fullscreenExitIconSvg : fullscreenEnterIconSvg} />
 				</button>
 			)}
-			{tools.includes("gallery") && (
-				<button
-					type="button"
-					className={`toolbar-button${activeTools.includes("gallery") ? " toolbar-button--active" : ""}`}
-					title="Gallery"
-					onClick={() => toggleTool("gallery")}
-				>
-					<Icon svg={galleryIconSvg} />
-				</button>
-			)}
-			{tools.includes("annotations") && (
-				<button
-					type="button"
-					className={`toolbar-button${activeTools.includes("annotations") ? " toolbar-button--active" : ""}`}
-					title="Annotations"
-					onClick={() => toggleTool("annotations")}
-				>
-					<Icon svg={annotationsIconSvg} />
-				</button>
-			)}
-			{tools.includes("cellcount") && (
-				<button
-					type="button"
-					className={`toolbar-button${activeTools.includes("cellcount") ? " toolbar-button--active" : ""}`}
-					title="Cell Count"
-					onClick={() => toggleTool("cellcount")}
-				>
-					<Icon svg={cellcountIconSvg} />
-				</button>
-			)}
-			{tools.includes("rotate") && (
-				<button
-					type="button"
-					className={`toolbar-button${activeTools.includes("rotate") ? " toolbar-button--active" : ""}`}
-					title="Navigation"
-					onClick={() => toggleTool("rotate")}
-				>
-					<Icon svg={navigationIconSvg} />
-				</button>
-			)}
-			{tools.includes("depth") && volume && (
-				<button
-					type="button"
-					className={`toolbar-button${depthOpen ? " toolbar-button--active" : ""}`}
-					title="Depth - move through the slices"
-					onClick={() => toggleTool("depth")}
-				>
-					<Icon svg={depthIconSvg} />
-				</button>
-			)}
-			{tools.includes("ruler") && (
-				<button
-					type="button"
-					className={`toolbar-button${activeTools.includes("ruler") ? " toolbar-button--active" : ""}`}
-					title="Measure distance"
-					onClick={() => toggleTool("ruler")}
-				>
-					<Icon svg={rulerIconSvg} />
-				</button>
-			)}
-			{tools.includes("adjustments") && (
-				<button
-					type="button"
-					className={`toolbar-button${activeTools.includes("adjustments") ? " toolbar-button--active" : ""}`}
-					title="Adjustments"
-					onClick={() => toggleTool("adjustments")}
-				>
-					<Icon svg={adjustmentsIconSvg} />
-				</button>
-			)}
-			{tools.includes("realtime") && (
-				<button
-					type="button"
-					className={`toolbar-button${activeTools.includes("realtime") ? " toolbar-button--active" : ""}`}
-					title="Collaboration"
-					onClick={() => toggleTool("realtime")}
-				>
-					<Icon svg={realtimeIconSvg} />
-				</button>
-			)}
+			{tools.includes("gallery") && <ToolButton {...toolProps("gallery")} title="Gallery" svg={galleryIconSvg} />}
+			{tools.includes("annotations") && <ToolButton {...toolProps("annotations")} title="Annotations" svg={annotationsIconSvg} />}
+			{tools.includes("cellcount") && <ToolButton {...toolProps("cellcount")} title="Cell Count" svg={cellcountIconSvg} />}
+			{tools.includes("rotate") && <ToolButton {...toolProps("rotate")} title="Navigation" svg={navigationIconSvg} />}
+			{tools.includes("depth") && volume && <ToolButton {...toolProps("depth")} title="Depth - move through the slices" svg={depthIconSvg} />}
+			{tools.includes("ruler") && <ToolButton {...toolProps("ruler")} title="Measure distance" svg={rulerIconSvg} />}
+			{tools.includes("adjustments") && <ToolButton {...toolProps("adjustments")} title="Adjustments" svg={adjustmentsIconSvg} />}
+			{tools.includes("realtime") && <ToolButton {...toolProps("realtime")} title="Collaboration" svg={realtimeIconSvg} />}
 			{tools.includes("collections") && (
-				<button
-					type="button"
-					className={`toolbar-button toolbar-button--badged${activeTools.includes("collections") ? " toolbar-button--active" : ""}`}
+				<ToolButton
+					{...toolProps("collections")}
 					// The title stays "Collections" - it's how the button's found. How many
 					// are off the map goes on the dot, and to screen readers as a description.
 					title="Collections"
-					aria-description={offNote && !activeTools.includes("collections") ? offNote : undefined}
-					onClick={() => toggleTool("collections")}
+					description={offNote && !activeTools.includes("collections") ? offNote : undefined}
+					svg={collectionsIconSvg}
+					className="toolbar-button--badged"
 				>
-					<Icon svg={collectionsIconSvg} />
 					{/* Something's off the map and the tab that says why is closed. */}
 					{offNote && !activeTools.includes("collections") && <span className="toolbar-dot" title={offNote} aria-hidden="true" />}
-				</button>
+				</ToolButton>
 			)}
 			{tools.includes("messages") && (
-				<button
-					type="button"
-					className={`toolbar-button toolbar-button--badged${activeTools.includes("messages") ? " toolbar-button--active" : ""}`}
+				<ToolButton
+					{...toolProps("messages")}
 					title={unread > 0 ? `Messages (${unread} unread)` : "Messages"}
-					onClick={() => toggleTool("messages")}
+					svg={messagesIconSvg}
+					className="toolbar-button--badged"
 				>
-					<Icon svg={messagesIconSvg} />
 					{unread > 0 && <span className="toolbar-badge">{unread > 99 ? "99+" : unread}</span>}
-				</button>
+				</ToolButton>
 			)}
 			{/* Your own things, apart from the tools - kept at the far right. Always
 			    there, whatever tools the viewer was given, since signing out is in it. */}
-			<button
-				type="button"
-				className={`toolbar-button toolbar-button--end${activeTools.includes("user") ? " toolbar-button--active" : ""}`}
-				title="User"
-				onClick={() => toggleTool("user")}
-			>
-				<Icon svg={userIconSvg} />
-			</button>
+			<ToolButton {...toolProps("user")} title="User" svg={userIconSvg} className="toolbar-button--end" />
 		</div>
 	);
 }

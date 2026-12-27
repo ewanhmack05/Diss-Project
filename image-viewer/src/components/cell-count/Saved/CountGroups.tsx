@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { useCellCountGroupContext } from "../../../context/CellCountGroupContext";
 import { useCollectionContext } from "../../../context/CollectionContext";
-import { useDialogContext } from "../../../context/DialogContext";
 import { useBox } from "../../realtime/useBox";
-import MoreMenu from "../../panel/MoreMenu";
+import { useRightClickMenu } from "../../panel/RightClickMenu";
+import { useCopyText } from "../../panel/useCopyText";
 import CountSection from "../CountSection";
+import { countGroupPageItems, countGroupTextItems } from "../countMenus";
 import BackBar from "./BackBar";
 import type { CellCountGroup } from "../../../interfaces/CellCountGroup";
-import { plural, useDeleteGroup, useSendGroup } from "./useCountGroups";
+import { plural, useDeleteGroup, useGroupMapItem, useMergeGroup, useSendGroup } from "./useCountGroups";
 import "./SavedCountList.css";
 
 interface CountGroupPageProps {
@@ -18,11 +19,13 @@ interface CountGroupPageProps {
 
 // One group's own page - its name, notes, and what can be done with all of it.
 function CountGroupPage({ group, onBack, onShow }: CountGroupPageProps) {
-	const { groups, updateGroup, mergeGroup } = useCellCountGroupContext();
+	const { groups, updateGroup } = useCellCountGroupContext();
 	const { canEdit } = useCollectionContext();
-	const { showDialog } = useDialogContext();
 	const confirmDelete = useDeleteGroup();
+	const confirmMerge = useMergeGroup();
 	const send = useSendGroup();
+	const groupMapItem = useGroupMapItem();
+	const copyText = useCopyText();
 	const [mergeInto, setMergeInto] = useState("");
 	const others = groups.filter((g) => g.id !== group.id);
 	const target = others.find((g) => g.id === mergeInto);
@@ -41,30 +44,13 @@ function CountGroupPage({ group, onBack, onShow }: CountGroupPageProps) {
 		else updateGroup(group.id, { notes }).catch(() => {}).finally(resetNotes);
 	};
 
-	const confirmMerge = () => {
-		if (!target) return;
-		showDialog({
-			title: `Merge ${group.name} into ${target.name}?`,
-			message: `${group.count > 0 ? `Its ${plural(group.count)} move into ${target.name}, and ${group.name} goes.` : `${group.name} goes.`} Any notes are kept. You can put it back from History.`,
-			actions: [
-				{
-					label: "Merge",
-					variant: "accent",
-					onClick: () =>
-						mergeGroup(group.id, target.id)
-							.then(onBack)
-							.catch(() => {}),
-				},
-				{ label: "Cancel" },
-			],
-		});
-	};
+	const menu = countGroupPageItems(groupMapItem(group.id, group.name, group.count === 0), canEdit ? () => confirmDelete(group, onBack) : null);
+	const textMenu = useRightClickMenu(`Copy from ${group.name}`, countGroupTextItems(group, copyText));
 
 	return (
 		<>
-			<BackBar onBack={onBack}>
-				{canEdit && <MoreMenu label={`More for ${group.name}`} items={[{ label: "Delete group", danger: true, onSelect: () => confirmDelete(group, onBack) }]} />}
-			</BackBar>
+			<BackBar onBack={onBack} name={group.name} menu={menu} />
+			{textMenu.popup}
 			<div className="pn-cols cc-cols themed-scroll">
 				<CountSection className="cc-form">
 					{canEdit ? (
@@ -82,7 +68,7 @@ function CountGroupPage({ group, onBack, onShow }: CountGroupPageProps) {
 							/>
 						</label>
 					) : (
-						<h2 className="cc-title">{group.name}</h2>
+						<h2 className="cc-title" onContextMenu={textMenu.onContextMenu}>{group.name}</h2>
 					)}
 					<div className="cc-row">
 						<span className="pn-meta">{plural(group.count)}</span>
@@ -103,7 +89,9 @@ function CountGroupPage({ group, onBack, onShow }: CountGroupPageProps) {
 							onBlur={saveNotes}
 						/>
 					) : (
-						<p className="cc-text">{group.notes || "No notes"}</p>
+						<p className="cc-text" onContextMenu={textMenu.onContextMenu}>
+							{group.notes || "No notes"}
+						</p>
 					)}
 				</CountSection>
 				{canEdit && others.length > 0 && (
@@ -117,7 +105,7 @@ function CountGroupPage({ group, onBack, onShow }: CountGroupPageProps) {
 									</option>
 								))}
 							</select>
-							<button type="button" className="pn-btn" disabled={!target} onClick={confirmMerge}>
+							<button type="button" className="pn-btn" disabled={!target} onClick={() => target && confirmMerge(group, target, onBack)}>
 								Merge
 							</button>
 						</div>

@@ -54,7 +54,8 @@ const REMOVAL_KEEP_MS = 10000;
 interface AnnotationStoreContextValue {
 	annotations: Annotation[];
 	status: Status;
-	// Goes up each time a create or delete settles - yours once annotation-store
+	// Goes up each time a create or delete settles, and an edit form's last save
+	// as it closes, for a timeline opened from it - yours once annotation-store
 	// has answered, someone else's when it arrives. Lists that
 	// fetch refetch on it.
 	revision: number;
@@ -605,6 +606,7 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 				if (recolours) putBack({ kind: "update", entity: "annotation", id, data: { colour } }, storedRef.current.get(id), !afterSave);
 				emit("annotation:updated:error", { id, patch });
 			});
+		if (options.closing) bumpRevision();
 		return { turnedDown };
 	};
 

@@ -99,6 +99,10 @@ function tagsOnSlides(tags: TagView[], slideIds: string[]): { tag: string; count
 	return tags.map(({ tag, slideIds: on }) => ({ tag, count: on.filter((id) => picked.has(id)).length })).filter(({ count }) => count > 0);
 }
 
+// The most slides the store takes in one change (MaxSlidesAtOnce in its
+// SlideTagEndpoints).
+const MAX_SLIDES_AT_ONCE = 1_000;
+
 // What's typed into the tag box, tidied the way the store will - empty if
 // there's nothing there. The store makes it match an existing tag's case.
 function tidyTag(typed: string): string {
@@ -168,6 +172,7 @@ function toggledId(ids: string[], id: string): string[] {
 }
 
 export {
+	MAX_SLIDES_AT_ONCE,
 	SlideTagError,
 	changeLine,
 	existingTag,

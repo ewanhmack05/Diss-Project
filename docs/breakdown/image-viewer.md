@@ -218,7 +218,8 @@ decides where everything is read from and saved to.
   viewer doesn't connect to it.
 - **Your presets are yours.** They're kept against you, not a collection, so
   they're there on every slide. Sharing one puts a copy in the session, and
-  saving one to the image puts a copy there for everyone who opens it.
+  saving one to the image puts a copy there for everyone who opens it. Either
+  can be copied back to your own.
 - **Role.** `canEdit` is false for viewers and in ended sessions. The stores
   check it before saving, so a viewer gets a "read only" toast rather than a 403.
 - **Being taken out or the session ending** - someone in the room tells
@@ -241,7 +242,8 @@ three tabs, kept in the panel itself so Present doesn't follow the host's:
   annotations save there, a bar and "N of M shown" with the biggest reason
   for the rest, and a chip per person and per group (plus **None** for
   ungrouped) to show or hide. Click toggles, double-click or Shift+Enter shows
-  only that one, right-click has the same and "Show all" for the row.
+  only that one, and right-click has the same and more (see
+  [Right-click menus](#right-click-menus)).
   **Show all** also clears the open Saved list's search and filters. With the
   panel closed and something off the map, the Collections button has a dot.
   **Switch** goes to the Collections tab. Off chips are yours alone and last
@@ -250,7 +252,7 @@ three tabs, kept in the panel itself so Present doesn't follow the host's:
 - **Collections** - three lists:
   - **Your own** - rename it, turn sharing on or off, export, import.
   - **Sessions** - the ones you host or joined, moved here from RealTime.
-    Rejoin or view, export, import (if you can edit and it hasn't ended),
+    Rejoin or view, rename one you host (until it ends), export, import (if you can edit and it hasn't ended),
     leave for good, or delete one you host once it's ended. Each row says
     when it started (or ended) and how many are in it. Live ones are listed;
     ended ones fold under **Ended (n)**, latest first, open while you're
@@ -321,8 +323,8 @@ The wording and paths are plain functions in
 
 ### A whole collection back to a change
 
-A change opened in the History tab has **Put whole collection back to here…**
-for editors, from
+A change in the History tab has **Put whole collection back to here…** for
+editors, on its right-click menu or its more button once it's open, from
 [CollectionRollbackPanel.tsx](../../image-viewer/src/components/collections/history/CollectionRollbackPanel.tsx).
 It asks the store what that would do and says so in plain lines ("3 annotations
 go back how they were"), which is the confirm.
@@ -393,7 +395,8 @@ in place of the list, with a way back:
   line to change if restore is narrowed to the author and the host). A line
   above says what happens, and that a group comes back with what was in
   it. This page is
-  the confirm - there's no popup on top. Viewers and guests get the same
+  the confirm - there's no popup on top. **Put back** on a row's right-click
+  menu does the same straight away. Viewers and guests get the same
   page without the buttons.
 
 Put back calls `POST /changesets/{id}/restore` through
@@ -689,6 +692,7 @@ stateDiagram-v2
   PlacingROI --> Setup: Cancel
   Counting --> Saving: Stop
   Saving --> Setup: Save or discard
+  Counting --> Setup: Discard
 ```
 
 - **Before starting** you pick whether clicks drop a visible dot ("with
@@ -731,8 +735,8 @@ happen in the viewer.
 | Tool                  | How it works                                                                                                                                                                                                                |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Navigation**        | Zoom, rotation, and arrows that pan exactly one screen (`screenStep`), less the toolbar and docked panels (`visibleSize`). Quick presses count from where the last was going. It gets the map from `SlideMapContext`. Rotation is a dial and buttons, plus OpenLayers' own Alt+Shift+drag and pinch. Map and panel stay in sync both ways, compared with a small tolerance so they don't fight over rounding.                                    |
-| **Ruler**             | A two-point line `Draw`. Distance in µm using the slide's microns per pixel, or pixels without. One line on the map at a time; the panel keeps the last 10 on this slide under Recent, and any of them can be put back on the map. Right-click one to convert it to an annotation. Closing the panel takes the line off; moving slide clears the list. |
-| **Image adjustments** | Brightness, contrast, gamma and red/green/blue gain. Sliders update WebGL style variables on the tile layer - no shader rebuild, so dragging is smooth. Settings can be saved as named presets, yours on every slide, and an editor can share a copy with the session (`AdjustmentsContext`). Everyone else hears through a `collection` op and loads the list again. |
+| **Ruler**             | A two-point line `Draw`. Distance in µm using the slide's microns per pixel, or pixels without. One line on the map at a time; the panel keeps the last 10 on this slide under Recent, and any of them can be put back on the map. Right-click one to zoom to it, copy it or convert it to an annotation. Closing the panel takes the line off; moving slide clears the list. |
+| **Image adjustments** | Brightness, contrast, gamma and red/green/blue gain. Sliders update WebGL style variables on the tile layer - no shader rebuild, so dragging is smooth. Settings can be saved as named presets, yours on every slide, and an editor can share a copy with the session (`AdjustmentsContext`). Right-click a slider to put back just that one or its group, or a preset to copy, rename, update or delete it. Everyone else hears through a `collection` op and loads the list again. |
 | **Fullscreen**        | The browser's Fullscreen API.                                                                                                                                                                                               |
 | **RealTime**          | Session and Users tabs - see [section 12](#12-working-together).                                                                                                                                                            |
 | **Collections**       | Yours, your sessions and other people's shared ones, GeoJSON export and import - see [section 5](#the-collections-panel).                                                                                                   |
@@ -872,7 +876,8 @@ A folded group fetches nothing.
   and it goes again once you stop.
 - **Right-click a row** for the same menu as its more button, at the pointer:
   Edit, Add to group (or Move to another group and Take out), History, Send
-  and Delete. See [Right-click menus](#right-click-menus).
+  and Delete, and for annotations Recolour and Draw another like this. See
+  [Right-click menus](#right-click-menus).
 - **Cell count search and filters run on the server**, across every row, not
   just the page. Typing waits 250ms after the last key before asking.
 - **Filters** - who saved it, shape, colour (palette colours or Custom),
@@ -912,8 +917,9 @@ viewing one you've never paged to).
 Both **Groups** tabs are built the same way, on
 [GroupManager.tsx](../../image-viewer/src/components/panel/GroupManager.tsx):
 what's picked at the top, then every group (Ungrouped last) with its swatch,
-how many are in it, an eye and a menu - Add picked, Pick these, Send, Rename
-(in place), Notes and more (the group's own page) and Delete. Opening a group
+how many are in it, an eye and a menu - Add picked, only this one on the
+map, Send, Rename (in place), Notes and more (the group's own page) and Delete,
+with Pick these for annotations and Merge into for cell counts. Opening a group
 lists what's in it, each with a button to take it out, and a lookup to find
 more to add. A new group is made from what's picked, or empty.
 
@@ -926,7 +932,8 @@ more to add. A new group is made from what's picked, or empty.
   time, as the list leaves dots out. The map keeps each count's dots and only
   redraws one whose dots change
   ([shownCounts.ts](../../image-viewer/src/components/cell-count-map/shownCounts.ts)).
-  Yours alone, and cleared when you move collection.
+  Yours alone, and cleared when you move collection. A group's right-click menu
+  in Saved draws it too, which view only people can use.
 
 ## 12. Working together
 
@@ -974,7 +981,8 @@ The other tabs:
 - **Active** (in a session) - for the host, Ask people to…; everyone
   in the session once, whoever's here first (`sessionPeople` in
   [activeUsers.ts](../../image-viewer/src/components/realtime/activeUsers.ts)),
-  with the host's role changes and remove in each one's menu; and any guests.
+  with a menu for going to where they're looking, messaging them and the
+  host's role changes and remove; and any guests.
 - **Settings** (the host, while the session's live) - who the link lets in
   as, when it runs out, stopping it, and what was fixed when the session
   started (editors through the link, and when two people change the same
@@ -1007,6 +1015,10 @@ the 3D view. Break away from Follow and they come back.
 The host can also **ask** everyone, or one person, to look where they are or
 open a panel. It comes up as a toast with Go / Not now.
 
+**Going to someone** from their menu is `goTo`, the same as Go on that toast:
+their view and slice in 2D, or into 3D to their camera if they're in it. Someone
+in two tabs has a name over the slide for each, and each goes to its own.
+
 On a **volume** the viewport carries the slice (`z`), so all of this works in
 depth too:
 
@@ -1019,7 +1031,8 @@ depth too:
   box as before.
 - The Active list says which slice each person's on. Not your own row, and
   not the Users tab, which only has app-wide presence.
-- Go on a "look here" takes you to the host's slice too.
+- Go on a "look here" takes you to the host's slice too, and back to 2D if
+  they asked from there.
 - Everyone's screen says whether they're in 2D or 3D and how their block's
   drawn (`Screen.depth`). Someone in 3D has a **3D** tag on their chip and
   "in 3D" in the Active list.
@@ -1100,25 +1113,133 @@ same list of `MenuItem`s, so neither can fall behind the other.
 
 | Right-click | Menu |
 | --- | --- |
-| Saved annotation or cell count | Edit, Add to group, Take out of the group, History, Send, Delete. An annotation is deleted straight away with an Undo on the toast; a count asks first, and can be put back from History |
-| A group, a collection, a slide tag | What its more button has |
-| Gallery slide, card or filmstrip | Open, Add tag, Take off a tag, Select (floating only), Copy link, Source and licence (where there's someone to credit). Tagging works docked too |
-| Ruler measurement, or the distance showing | Convert to annotation, Remove |
-| A chip on the On the map tab | Only this one, Show all, Open group |
+| Saved annotation | Edit, Recolour, Draw another like this (its shape, colour and line, on the Draw tab), Add to group or Move to another group, Take out of the group, History, Send, Delete, which is straight away with an Undo on the toast. View only has History and Send. The foot of its edit form has the same without Edit and Recolour |
+| An open annotation's details | Copy this line or Copy notes, Copy all details |
+| A group's heading in the Saved annotations | Open group, Pick these, Only this group on the map or Show the rest again, Fold or Open every group, Send |
+| A group on the annotations Groups tab | Add what's picked, Pick these, Only this group on the map, Send, Rename, Notes and more, Delete group |
+| An annotation in an open group on that tab | View on map, Show in Saved, Edit, Add to or Move to another group, Delete. One found to add has the first two |
+| The bar for the picked annotations, or the count on the Groups tab | Send, Take out of their groups, Clear picks (Saved only), Delete |
+| The name and count on a group's page | Only this group on the map, and for editors its two deletes. View only can copy its notes |
+| The Filter button in Saved annotations or cell counts | Only mine or Everyone's, Clear filters |
+| A person, shape, colour or group in that Filter sheet | Only this one, Everything but this one, Clear this section |
+| Colour, in an annotation's edit form | Draw in this colour, Copy colour code |
+| Slices, in the same form | Start at, End at or Only the slice showing |
+| A version in an item's history, or a value before or after a change | Copy details, or Copy text or Copy colour code. The same in Collections |
+| Saved cell count | Edit, Add to group or Move to another group, Take out of the group, History, Send, Delete, which asks first, and can be put back from History. View only has History and Send. The top of its edit form has the same, with View on map in place of Edit |
+| A cell count's details, saved or not | Copy count, Copy notes, Copy all details |
+| A group's heading in the Saved cell counts | Pick these (while it's open), Open group, Show on or Hide from the map, Show in the list, Send, Delete group |
+| The top of a cell count group's page | Show on or Hide from the map, Delete group. View only can copy its name and notes |
+| A group on the cell count Groups tab | Add what's picked, Only this on the map, Send, Rename, Merge into, Notes and more, Delete group |
+| A cell count in an open group on that tab | View on map, Edit, Add to or Move to another group. One found to add has the first two |
+| The bar for the picked cell counts | Take out of their groups, Clear picks (Saved only) |
+| The last count saved, on the New tab | View on map, Edit, Send, Copy count |
+| The dot or box colour | Copy colour code, Match the box colour or Match the dot colour |
+| The running count | Copy count, and Discard this count when you're counting on your own, which asks first if anything's been counted |
+| A click in a count's History | Go to this dot, Copy position |
+| A comparison's agreement or table | Copy table, tab separated for a spreadsheet, Copy agreement |
+| Someone else's name in Cell Count, or beside an edit form you both have open | Hide or Show where they're looking, Only show theirs or Show everyone's, Go to where they're looking, Message. Only Message once they've gone |
+| Someone else on the Active tab | The same, and for the host Ask them to… (Look here, or open a tab), Let them edit or Change to view only, and Take out of the session, which asks again in the menu. A guest has no Message or role |
+| Someone else's name over the slide, or in the list +N more opens | The same without Hide or Show, which a click does. For a guest the host also has Ask to edit |
+| +N more | Show all, Hide all |
+| Everyone is following you, or You're presenting | Let everyone move freely, Switch to Present or Switch to Follow me |
+| Someone on the Users tab who's in the session you host | Let them edit or Change to view only, Take out of the session |
+| Someone in an ended session, or one nobody's in | Message |
+| The invite link, its code or the line under them | Make it view only or Let people edit, Change when it expires, Stop this link |
+| The invite link's settings | Copy invite link, Copy invite code, Make a new link, Stop this link |
+| The line about a count going on | Open Cell Count (editors), Copy the number of cells (a shared count) |
+| A slide tag in the tag list | What its more button has |
+| A collection on the Collections tab | What its more button has: Export, Send, and Import where you can edit. Rename on your own and on a session you host until it ends, View on one you host that nobody's in, End on an older one you host, Leave, Delete once it's ended |
+| The collection you're in, at the top of On the map | Back to mine (when it isn't yours), Export, Send, Import (editors) |
+| Gallery slide, card, filmstrip or the open one's details | Add tag, Take off a tag, Select (floating only), Copy link, Copy name, Source and licence (where there's someone to credit). While selecting, Open and Select all showing instead of Select. Tagging works docked too |
+| One of several picked slides | Add tag and Take a tag off for all of them, Select all showing, Unselect all, Open |
+| The count of picked slides | Select all showing, Unselect all |
+| A tag on a gallery slide | Show slides with it, Take off this slide, Send, Manage tags (floating only) |
+| A change in the tag history | Show slides with its tag, Copy text |
+| The gallery's Filter button, with filters on | Clear filters, Clear search and filters |
+| A chip in the gallery's Filter sheet | Only this one, Everything but this one, Clear this section |
+| Ruler measurement, or the distance showing | Zoom to it (in 2D, on the slice it was measured on), Copy distance, Convert to annotation, Remove. View only has no Convert, and it's greyed out once a session's ended or with no collection open |
+| An Adjustments slider | Reset to 0.00 or 1.00, Reset tone sliders or Reset colour sliders, Copy value |
+| An adjustment preset | Share with this session (one of yours, for editors), Save to your presets (one that's shared or on the image), Save to this image, Rename, Update from sliders, Delete preset. The last three are for editors on a shared one, and only for whoever saved it on an image's. A guest has none |
+| A person on the On the map tab | Only them or Show the rest again, Show all people, Message, which isn't on your own or Before sign-in |
+| A group on that tab | Only it or Show the rest again, Show all groups, Open group, Select on map (editors), Send. None, for the ones in no group, has the first two |
+| A change in the History list | Put back (editors, while something's still deleted), Clear filters (with some on), Show only its person, kind or day, Message, Copy details, Put whole collection back to here (editors) |
+| Who, when and the ID of a change that's open | What its more button has: Message, Copy details, Copy change ID, Put whole collection back to here (editors) |
+| Something a change deleted, by name | Bring it back (editors, an annotation or count, until the change is all put back), Copy name |
+| What can't be used, before an import | Copy the whole list, not just the 20 that show |
+| Someone in the Messages list | Mark as read (with some unread) and Mark all as read (when another chat has some too), then what the chat's more button has |
+| The top of a chat with someone | What its more button has: Go to their slide (when it's a different one), Invite to your session (host, greyed out if they're in it), Delete your conversation. A deactivated person only has Delete |
+| Someone in New message | Go to their slide, Invite to your session. None while picking who to send something to |
+| The session chat in that list, and the top of it | Copy invite link (host, until it ends), Delete this session's chat (host). In the list, Mark as read and Mark all as read as well |
+| A message, or its name and time | Copy message, as it's shown with the word filter on. In the session chat, Message for whoever wrote it, which isn't on yours or a deactivated person's |
+| Something sent in a chat | Send (a tag, or an area of the slide that's open), Copy name (not an area), Copy link to the slide it's from (when it's a different one), Message in the session chat. With nothing written, its name and time have this too |
+| An invite you sent | Copy invite link, which is that invite's own and stops when it does, and Copy name |
+| Your picture, name, username and email on the User tab | Copy name, Copy username, Copy email (with one). A guest has Make an account, which comes back to the invite link |
+| The Documentation link there | Copy link |
+| A slot in the picture of the shortcut wheel | Change to (Draw or Open), Swap with another slot, Back to default, Empty this slot. The middle has none |
+| A slot in the list under it | Swap with another slot, Back to default - the dropdown does the rest |
+| What went wrong saving your name or deactivating your account | Copy message |
+| The magnification slider | Go to x5, x10, x20 and x40, up to what the slide was scanned at, or Go to full detail when it doesn't say |
+| The rotation dial or slider | Turn to 90°, 180° or 270° |
+| A screening arrow | Half a screen this way |
+| The magnification above the overview | Zoom out to the whole slide, the slider's jumps, Copy magnification |
+| The overview | Show the whole slide or Follow where I am, while viewed areas are off. For a host who can see what people viewed, Show what someone viewed or Show someone else's |
+| How much tissue has been viewed | Copy |
+| The note saying whose viewed areas are showing | Show someone else's |
+| The slice number, slider or marks | Go to a typed slice, First slice, Last slice, Copy slice number |
+| The Block heading | Reset block settings |
+| Slices drawn | Draw all, Start at, End at or Only the slice showing |
+| Where, Opacity, Depth or Gap between slices | Reset to 50%, 100%, x1 or none |
+| The tissue in 3D | Go to the slice pointed at, Mark a box from here (editors), Point everyone here (a host with others there), Slices drawn from that slice, Reset view |
+| The space round the block | Back to 2D, Reset view, Hide or Show outline and grid, Draw all, Reset block settings |
+| Anywhere in 3D while placing a box | Start the box again, Cancel the box |
+| Someone's name in 3D | Go to the slice they're on, Ask them to look here (host) |
+
+The ones that move the slide are greyed out while a host presents to you. The
+Depth tab and the 3D view have no menus then. Boxes and going to someone are
+greyed out in Follow and Present, for the host too.
+
+A right-drag moves the block in 3D, so its menu opens when the button's let go,
+and only if the pointer moved 5 px or less (`pressDoes` in `depthMenus.ts`). It
+stays on the spot that was clicked, however the block's drawn after that.
 
 - `panel/menuItems.ts` - the item type and the group items. An item can do
   something (`onSelect`), open more choices in the menu's place (`items`) or
-  ask for some text first (`ask`), like a new group's name.
+  ask for some text first (`ask`), like a new name for a group or preset, or a
+  slice number.
 - `panel/Menu.tsx` - the open menu, for both. Arrow keys, Home and End move
   through it, right and left go in and back, and Escape gives the focus back.
   Its keys are caught before the map's, so Escape doesn't also clear what's
   picked. It's kept on screen with `computePopupPosition`.
+- `gallery/slideMenu.ts` has the gallery's items, `annotation/annotationMenus.ts`
+  the annotations', `cell-count/countMenus.ts` the cell counts',
+  `navigation/navigationMenus.ts` the Navigation panel's and the magnification's,
+  `viewed-areas/viewedAreasMenus.ts` the overview's and its note's,
+  `depth/depthMenus.ts` the Depth tab's and the 3D view's,
+  `ruler/rulerMenus.ts` a measurement's,
+  `adjustments/adjustmentMenus.ts` the sliders' and presets',
+  `collections/collectionMenus.ts` the Collections panel's (a value's are in its
+  `history/changes.ts`),
+  `messages/messageMenus.ts` the Messages tab's (`useChatMenus` and
+  `useMessageMenus` do what they say),
+  `presence/personMenu.ts` a person's, wherever their name is (`usePersonItems`
+  works out which apply), `realtime/realtimeMenus.ts` the rest of Collaboration's,
+  `user-panel/accountMenus.ts` your details' on the User tab,
+  `shortcut-wheel/wheelMenus.ts` a wheel slot's,
+  and `saved/filterMenus.ts` the
+  filter chip's and Filter button's, which any `FilterSheet` can use.
 - `panel/RightClickMenu.tsx` - `RightClickRow` for a row, or
-  `useRightClickMenu` for anything else.
+  `useRightClickMenu` for anything else. `useRightClickMenuOn` is for what
+  React didn't make, like the overview.
 
-Shift+right-click still gets the browser's own menu, and so does a
-right-click in a box you type in. On the map, right-click is the
-[shortcut wheel](../shortcut-wheel.md).
+Text boxes, highlighted text, the toolbar and title bars have menus too, and
+where there's nothing to open the browser's own is held back - see
+[Right-clicks](../right-clicks.md). Shift+right-click still gets it. On the map,
+right-click is the [shortcut wheel](../shortcut-wheel.md).
+
+**Copy invite link** in Messages gets the session's working link
+(`inviteFor` in `useSentThings.ts`), and only makes one (edit, 24 hours) if
+there isn't one, once it's picked. Making one goes in the history. **Invite to
+your session** is the Users tab's Invite (`useInvitePerson.ts`).
 
 **Converting a measurement** saves a line between its two points, named with
 its length ("7.3 mm"), in the colour and line the Draw tab is set to and on the

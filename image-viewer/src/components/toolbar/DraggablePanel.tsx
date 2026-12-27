@@ -5,6 +5,8 @@ import type { DockSide } from "./dock";
 import { PanelContext } from "../panel/PanelContext";
 import Icon from "../../icons/Icon";
 import closeSvg from "../../icons/close.svg?raw";
+import type { MenuItem } from "../panel/menuItems";
+import { useRightClickMenu } from "../panel/RightClickMenu";
 import { panelLayout } from "../panel/panelLayout";
 import "../panel/panel.css";
 import "./DraggablePanel.css";
@@ -37,6 +39,8 @@ interface DraggablePanelProps {
 	// for the one frame a newly opened panel is measured before it's placed.
 	hidden?: boolean;
 	onClose: () => void;
+	// For a right-click on its title bar.
+	menu: MenuItem[];
 	children: ReactNode;
 }
 
@@ -52,6 +56,7 @@ function DraggablePanel({
 	onActivate,
 	hidden = false,
 	onClose,
+	menu,
 	children,
 }: DraggablePanelProps) {
 	const { attributes, listeners, setNodeRef, transform } = useDraggable({ id });
@@ -70,6 +75,7 @@ function DraggablePanel({
 			),
 		[listeners],
 	);
+	const { onContextMenu, popup } = useRightClickMenu(`Options for ${title}`, menu);
 	const layout = panelLayout(dockedSide, panelsOnEdge);
 
 	const setRefs = (node: HTMLDivElement | null) => {
@@ -94,7 +100,7 @@ function DraggablePanel({
 	return (
 		<div ref={setRefs} className={`draggable-panel${dockedClasses}`} style={style} onPointerDown={onActivate} data-layout={layout}>
 			<div className="draggable-panel-header">
-				<div className="draggable-panel-handle" {...handleListeners} {...attributes}>
+				<div className="draggable-panel-handle" {...handleListeners} {...attributes} onContextMenu={onContextMenu}>
 					<span className="draggable-panel-title">{title}</span>
 					<div ref={setLead} className="draggable-panel-lead" />
 				</div>
@@ -103,6 +109,7 @@ function DraggablePanel({
 					<Icon svg={closeSvg} size={16} />
 				</button>
 			</div>
+			{popup}
 			<div className="draggable-panel-body themed-scroll">
 				<PanelContext.Provider value={{ layout, docked: dockedSide !== null, actions, lead }}>{children}</PanelContext.Provider>
 			</div>

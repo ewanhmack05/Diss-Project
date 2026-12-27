@@ -12,7 +12,9 @@ import { useComparisonContext } from "../../../context/ComparisonContext";
 import { useSharedCountContext } from "../../../context/SharedCountContext";
 import { useCollectionContext } from "../../../context/CollectionContext";
 import { useSliceContext } from "../../../context/SliceContext";
-import ColourPicker from "../../colour-picker/ColourPicker";
+import { useRightClickMenu } from "../../panel/RightClickMenu";
+import { useCountMenu } from "../useCountMenu";
+import CountColour from "./CountColour";
 import "./CellCounter.css";
 
 const NO_ONE_TO_COUNT_WITH = "Needs someone else on the slide, and nothing already running";
@@ -24,6 +26,7 @@ function CellCounterToolPicker() {
 		withAnnotation,
 		withRoi,
 		boxSizeMicrons,
+		colour,
 		roiColour,
 		setCounting,
 		setWithAnnotation,
@@ -42,6 +45,8 @@ function CellCounterToolPicker() {
 	const { cellCounts } = useCellCountStoreContext();
 	const { roomId } = useCollectionContext();
 	const recentCellCount = mostRecentCellCount(cellCounts);
+	const { recentMenu } = useCountMenu();
+	const { onContextMenu, popup } = useRightClickMenu(`Options for ${recentCellCount?.label}`, recentCellCount ? recentMenu(recentCellCount) : undefined);
 	const comparison = useComparisonContext();
 	const shared = useSharedCountContext();
 
@@ -80,14 +85,14 @@ function CellCounterToolPicker() {
 							</label>
 							<div className="cc-field" role="group" aria-label="Box colour">
 								Box colour
-								<ColourPicker value={roiColour} onChange={setRoiColour} />
+								<CountColour of="box" value={roiColour} onChange={setRoiColour} match={colour} />
 							</div>
 						</>
 					)}
 				</CountSection>
 				<CountSection title="Recent" fold>
 					{recentCellCount ? (
-						<p className="cc-recent">
+						<p className="cc-recent" onContextMenu={onContextMenu}>
 							<CellCountColourSwatch breakdown={countSummary(recentCellCount).colours} className="cc-swatch" />
 							<span className="cc-recent-label">{recentCellCount.label}</span>
 							<span className="pn-num">{recentCellCount.count}</span>
@@ -95,6 +100,7 @@ function CellCounterToolPicker() {
 					) : (
 						<p className="pn-meta">No counts saved yet</p>
 					)}
+					{popup}
 				</CountSection>
 				{/* Both need the hub, so they're not offered at all without one. */}
 				{roomId && (

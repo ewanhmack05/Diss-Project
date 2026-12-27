@@ -94,7 +94,7 @@ function onTheMap<T extends Drawn>(annotation: T, hidden: Hidden, passesSaved?: 
 // A group's annotations that are on the map, by id - what picking a group
 // picks, since hidden ones can't be picked.
 function shownInGroup<T extends Drawn & { id: string }>(annotations: T[], groupId: string, hidden: Hidden): string[] {
-	return annotations.filter((a) => a.groupId === groupId && isShown(a, hidden)).map((a) => a.id);
+	return annotations.filter((a) => groupKey(a) === groupId && isShown(a, hidden)).map((a) => a.id);
 }
 
 // Every other chip in the row off, so only this one's on the map.
@@ -105,6 +105,11 @@ function onlyShowing(row: Chip[], key: string): Set<string> {
 // Whether this chip is the only one on in its row already.
 function isOnlyShown(row: Chip[], hidden: ReadonlySet<string>, key: string): boolean {
 	return row.length > 1 && !hidden.has(key) && row.every((chip) => chip.key === key || hidden.has(chip.key));
+}
+
+// Only this chip on in its row, or the rest back on if it's the only one already.
+function toggledOnly(row: Chip[], hidden: ReadonlySet<string>, key: string): Set<string> {
+	return isOnlyShown(row, hidden, key) ? new Set() : onlyShowing(row, key);
 }
 
 // These chips all off if any are on, otherwise all on. The rest stay as they are.
@@ -163,5 +168,5 @@ function offTheMap(counts: Tally): string | null {
 	return `${off} ${off === 1 ? "annotation" : "annotations"} off the map`;
 }
 
-export { NOBODY, UNGROUPED, NONE_HIDDEN, personKey, groupKey, peopleIn, groupsIn, isShown, onTheMap, shownInGroup, onlyShowing, isOnlyShown, toggledAll, tally, reasons, offTheMap };
+export { NOBODY, UNGROUPED, NONE_HIDDEN, personKey, groupKey, peopleIn, groupsIn, isShown, onTheMap, shownInGroup, onlyShowing, isOnlyShown, toggledOnly, toggledAll, tally, reasons, offTheMap };
 export type { Drawn, Chip, Person, Hidden, Tally };

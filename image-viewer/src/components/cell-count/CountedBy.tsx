@@ -1,4 +1,5 @@
 import type { PlacedByCount } from "../../interfaces/CellCount";
+import Person from "../presence/Person";
 import "./CellCountPanel.css";
 
 // Who placed how many of the dots - only shared counts record it.
@@ -6,9 +7,9 @@ function CountedBy({ people }: { people: PlacedByCount[] }) {
 	return (
 		<span className="cc-chips">
 			{people.map(({ userId, name, count }) => (
-				<span key={userId} className="cc-chip" title={userId}>
+				<Person key={userId} as="span" userId={userId} name={name} className="cc-chip" title={userId}>
 					{name} <span className="pn-num">{count}</span>
-				</span>
+				</Person>
 			))}
 		</span>
 	);

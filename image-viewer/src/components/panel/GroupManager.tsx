@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import MoreMenu, { type MenuItem } from "./MoreMenu";
-import { RightClickRow } from "./RightClickMenu";
+import { RightClickRow, useRightClickMenu } from "./RightClickMenu";
+import { managedGroupItems } from "./menuItems";
 import type { Eye } from "./GroupedList";
 import Icon from "../../icons/Icon";
 import chevronDownSvg from "../../icons/chevron-down.svg?raw";
@@ -25,6 +26,8 @@ interface ManagedGroup {
 	onDelete?: () => void;
 	// Anything else for its menu, before Rename.
 	menu?: MenuItem[];
+	// See mergeMenuItems.
+	merge?: MenuItem[];
 	// What's in it and the lookup to add more, shown while it's open.
 	body: ReactNode;
 }
@@ -89,23 +92,14 @@ function GroupManager({ groups, picked, onCreate, noun }: GroupManagerProps) {
 					{groups.map((group) => {
 						const key = keyOf(group);
 						const isOpen = open === key;
-						const menu: MenuItem[] = [
-							...(group.onAddPicked && picked > 0 ? [{ label: `Add ${picked.toLocaleString()} picked`, onSelect: group.onAddPicked }] : []),
-							...(group.menu ?? []),
-							...(group.onRename
-								? [
-										{
-											label: "Rename",
-											onSelect: () => {
-												setName("");
-												setRenaming(key);
-											},
-										},
-									]
-								: []),
-							...(group.onOpen ? [{ label: "Notes and more", onSelect: group.onOpen }] : []),
-							...(group.onDelete ? [{ label: "Delete group", danger: true, onSelect: group.onDelete }] : []),
-						];
+						const menu = managedGroupItems({
+							...group,
+							picked,
+							onRename: group.onRename && (() => {
+								setName("");
+								setRenaming(key);
+							}),
+						});
 						return (
 							<li key={key} className="gl-group">
 								<RightClickRow label={`Options for ${group.name}`} items={menu} className="pn-row gl-group-h">
@@ -188,18 +182,39 @@ interface Member {
 	meta?: string;
 }
 
+// A member's right-click menu, by its id.
+type MemberMenu = (id: string) => MenuItem[];
+
+function MemberRow({ member, noun, menu, children }: { member: Member; noun: string; menu?: MemberMenu; children?: ReactNode }) {
+	const { onContextMenu, popup, isOpen } = useRightClickMenu(`Options for ${member.name || `this ${noun}`}`, menu && (() => menu(member.id)));
+	return (
+		<li className={`gm-member${isOpen ? " menu-open" : ""}`} onContextMenu={onContextMenu}>
+			<span className="gl-glyph">{member.glyph}</span>
+			<span className="gl-text">
+				<span className="gl-name">{member.name || `Unnamed ${noun}`}</span>
+				{member.meta && <span className="pn-meta gl-meta">{member.meta}</span>}
+			</span>
+			{children}
+			{popup}
+		</li>
+	);
+}
+
+interface GroupMembersProps {
+	members: Member[];
+	more: number;
+	onRemove?: (id: string) => void;
+	menu?: MemberMenu;
+	noun: string;
+}
+
 // What's in a group, each with a button to take it out.
-function GroupMembers({ members, more, onRemove, noun }: { members: Member[]; more: number; onRemove?: (id: string) => void; noun: string }) {
+function GroupMembers({ members, more, onRemove, menu, noun }: GroupMembersProps) {
 	if (members.length === 0) return <p className="pn-meta gm-note">Nothing in it yet</p>;
 	return (
 		<ul className="gm-members">
 			{members.map((m) => (
-				<li key={m.id} className="gm-member">
-					<span className="gl-glyph">{m.glyph}</span>
-					<span className="gl-text">
-						<span className="gl-name">{m.name || `Unnamed ${noun}`}</span>
-						{m.meta && <span className="pn-meta gl-meta">{m.meta}</span>}
-					</span>
+				<MemberRow key={m.id} member={m} noun={noun} menu={menu}>
 					{onRemove && (
 						<button
 							type="button"
@@ -211,7 +226,7 @@ function GroupMembers({ members, more, onRemove, noun }: { members: Member[]; mo
 							<Icon svg={closeSvg} size={14} />
 						</button>
 					)}
-				</li>
+				</MemberRow>
 			))}
 			{more > 0 && <li className="pn-meta gm-note">+{more.toLocaleString()} more</li>}
 		</ul>
@@ -224,6 +239,7 @@ function GroupLookup({
 	onSearch,
 	results,
 	onAdd,
+	menu,
 	status,
 	noun,
 }: {
@@ -231,6 +247,7 @@ function GroupLookup({
 	onSearch: (search: string) => void;
 	results: Member[];
 	onAdd: (id: string) => void;
+	menu?: MemberMenu;
 	status?: "loading" | "ready" | "error";
 	noun: string;
 }) {
@@ -252,16 +269,11 @@ function GroupLookup({
 				) : (
 					<ul className="gm-members">
 						{results.map((m) => (
-							<li key={m.id} className="gm-member">
-								<span className="gl-glyph">{m.glyph}</span>
-								<span className="gl-text">
-									<span className="gl-name">{m.name || `Unnamed ${noun}`}</span>
-									{m.meta && <span className="pn-meta gl-meta">{m.meta}</span>}
-								</span>
+							<MemberRow key={m.id} member={m} noun={noun} menu={menu}>
 								<button type="button" className="pn-btn gm-add" onClick={() => onAdd(m.id)}>
 									Add
 								</button>
-							</li>
+							</MemberRow>
 						))}
 					</ul>
 				))}

@@ -1,9 +1,12 @@
 import { useState } from "react";
 import type { Collection } from "../../context/CollectionContext";
 import { useEmitEvent } from "../../context/EventContext";
+import { useRightClickMenu } from "../panel/RightClickMenu";
+import { useCopyText } from "../panel/useCopyText";
 import { ShapeTools, type ShapeTool } from "../annotation/Tools";
 import { parseCellCountDots } from "../cell-count/CellCountDots";
 import type { ParsedImport } from "./collectionGeoJson";
+import { skippedItems, skippedLine } from "./collectionMenus";
 import { useCollectionFiles } from "./useCollectionFiles";
 
 interface ImportPreviewProps {
@@ -19,6 +22,8 @@ function ImportPreview({ target, fileName, parsed, onDone }: ImportPreviewProps)
 	const { importInto } = useCollectionFiles();
 	const emit = useEmitEvent();
 	const [saving, setSaving] = useState(false);
+	const copyText = useCopyText();
+	const { onContextMenu, popup } = useRightClickMenu("Options for what can't be used", skippedItems(parsed.skipped, copyText));
 
 	const shapes = new Map<ShapeTool, number>();
 	for (const a of parsed.annotations) shapes.set(a.shape, (shapes.get(a.shape) ?? 0) + 1);
@@ -85,18 +90,17 @@ function ImportPreview({ target, fileName, parsed, onDone }: ImportPreviewProps)
 				</section>
 
 				{parsed.skipped.length > 0 && (
-					<section className="pn-sec">
+					<section className="pn-sec" onContextMenu={onContextMenu}>
 						<h3 className="pn-sec-h">
 							Can't be used <span className="pn-count">{parsed.skipped.length}</span>
 						</h3>
 						<ul className="co-skipped">
 							{parsed.skipped.slice(0, 20).map((s) => (
-								<li key={s.index}>
-									Feature {s.index + 1}: {s.reason}
-								</li>
+								<li key={s.index}>{skippedLine(s)}</li>
 							))}
 							{parsed.skipped.length > 20 && <li>…and {parsed.skipped.length - 20} more</li>}
 						</ul>
+						{popup}
 					</section>
 				)}
 			</div>

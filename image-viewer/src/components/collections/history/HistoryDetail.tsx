@@ -1,32 +1,38 @@
-import { useState } from "react";
 import { useCollectionContext } from "../../../context/CollectionContext";
 import MoreMenu from "../../panel/MoreMenu";
+import { useRightClickMenu } from "../../panel/RightClickMenu";
+import { useCopyText } from "../../panel/useCopyText";
 import { formatFullDate, timeAgo } from "../../saved/savedDates";
 import ChangeIcon from "./ChangeIcon";
 import ChangeList from "./ChangeList";
 import type { DeletedView } from "./DeletedList";
-import CollectionRollbackPanel from "./CollectionRollbackPanel";
+import { changeItems } from "../collectionMenus";
 import { canRestore, changeKind, changeLabel, initials, restoreNote, restoreStatus, shortId, wasPutBack, type ChangeSet } from "./history";
 import type { Item } from "./itemVersions";
-import { canRollBack } from "./rollback";
 import Icon from "../../../icons/Icon";
 import chevronLeftSvg from "../../../icons/chevron-left.svg?raw";
 
 interface HistoryDetailProps {
 	changeSet: ChangeSet;
+	me: string;
 	canEdit: boolean;
 	restoring: boolean;
-	// Put back since it was opened - the title keeps what it said then.
-	putBack: boolean;
+	// How much of it is still deleted now - the title keeps what it said when
+	// it was opened.
+	deletedNow: number;
 	onRestore: () => void;
 	onBack: () => void;
 	// One of the rows it deleted, opened on its own timeline.
 	onOpenItem: (item: Item) => void;
+	// The same, opened on bringing it back.
+	onBringBack: (item: Item) => void;
 	// Everything it deleted, opened up.
 	allDeleted: DeletedView | null;
 	onAllDeleted: (view: DeletedView | null) => void;
-	// The whole collection's been put back to this change.
-	onRolledBack: () => void;
+	// Null with messages off.
+	onMessage: ((userId: string) => void) | null;
+	// Putting the whole collection back to here.
+	onRollBack: () => void;
 }
 
 // One change opened up - who, exactly when, what it changed from and to,
@@ -34,30 +40,32 @@ interface HistoryDetailProps {
 // straight away.
 function HistoryDetail({
 	changeSet,
+	me,
 	canEdit,
 	restoring,
-	putBack,
+	deletedNow,
 	onRestore,
 	onBack,
 	onOpenItem,
+	onBringBack,
 	allDeleted,
 	onAllDeleted,
-	onRolledBack,
+	onMessage,
+	onRollBack,
 }: HistoryDetailProps) {
-	const current = putBack ? { ...changeSet, deleted: 0 } : changeSet;
+	const current = { ...changeSet, deleted: deletedNow };
 	const kind = changeKind(changeSet.what);
 	const status = restoreStatus(current);
 	const restorable = canRestore(current, canEdit);
 	const stillDeleted = kind === "delete" && !wasPutBack(current);
 	const { collections, open } = useCollectionContext();
-	// Putting the whole collection back to here, in place of the change.
-	const [rollingBack, setRollingBack] = useState(false);
+	const copyText = useCopyText();
+	const menu = changeItems(current, { me, canEdit, onMessage, onRollBack, copy: copyText });
+	const { onContextMenu, popup } = useRightClickMenu("Options for this change", menu);
 	const source = changeSet.source;
 	// You can only go and look if you've access to where it came from - the
 	// copy doesn't give you any.
 	const original = source?.collectionId ? collections.find((c) => c.collectionId === source.collectionId) : null;
-
-	if (rollingBack) return <CollectionRollbackPanel changeSet={changeSet} onCancel={() => setRollingBack(false)} onDone={onRolledBack} />;
 
 	return (
 		<div className="co-view">
@@ -68,20 +76,15 @@ function HistoryDetail({
 							<Icon svg={chevronLeftSvg} size={12} />
 							History
 						</button>
-						{canRollBack(changeSet, canEdit) && (
-							<MoreMenu
-								label="More for this change"
-								items={[{ label: "Put whole collection back to here…", danger: true, onSelect: () => setRollingBack(true) }]}
-							/>
-						)}
+						<MoreMenu label="More for this change" items={menu} />
 					</div>
 
-					<h3 className="co-h-heading">
+					<h3 className="co-h-heading" onContextMenu={onContextMenu}>
 						<ChangeIcon kind={kind} className={`co-h-icon${stillDeleted ? " deleted" : ""}`} />
 						{changeLabel(changeSet)}
 					</h3>
 
-					<dl className="co-facts">
+					<dl className="co-facts" onContextMenu={onContextMenu}>
 						<dt>Who</dt>
 						<dd className="co-who">
 							<span className="co-avatar">{initials(changeSet.userName)}</span>
@@ -121,10 +124,17 @@ function HistoryDetail({
 							{shortId(changeSet.id)}
 						</dd>
 					</dl>
+					{popup}
 				</section>
 
 				<section className="pn-col pn-sec co-h-changes">
-					<ChangeList changeSetId={changeSet.id} onOpenItem={onOpenItem} allDeleted={allDeleted} onAllDeleted={onAllDeleted} />
+					<ChangeList
+						changeSetId={changeSet.id}
+						onOpenItem={onOpenItem}
+						onBringBack={restorable ? onBringBack : null}
+						allDeleted={allDeleted}
+						onAllDeleted={onAllDeleted}
+					/>
 					{restorable ? (
 						<p className="pn-meta co-h-note">{restoreNote(changeSet)}</p>
 					) : (

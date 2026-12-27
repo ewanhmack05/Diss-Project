@@ -11,7 +11,8 @@ import { useMessagesViewContext } from "../../context/ChoicePreference";
 import ConversationList from "./ConversationList";
 import ConversationView from "./ConversationView";
 import PeoplePicker from "./PeoplePicker";
-import { conversationName } from "./messages";
+import { conversationName, type Draft } from "./messages";
+import { useChatMenus } from "./useChatMenus";
 import "./MessagesPanel.css";
 
 // An inbox: your conversations, with the session you're in at the bottom of
@@ -29,7 +30,6 @@ function MessagesPanel() {
 		unread,
 		openUserId,
 		openRequests,
-		closeConversation,
 		refresh,
 		showArea,
 		sideCollapsed,
@@ -53,6 +53,10 @@ function MessagesPanel() {
 	const [placed, setPlaced] = useState<typeof pendingSend>(null);
 	const askingWho = !!pendingSend && placed !== pendingSend;
 	const showingSession = wantsSession && !!session;
+	const { personMenu, directMenu, sessionMenu, readMenu } = useChatMenus();
+	// What's half written in each chat, by who or which session it's with, for
+	// coming back to after sending something on or messaging someone else.
+	const [drafts] = useState(() => new Map<string, Draft>());
 
 	// Message on the Users tab lands on them, whatever was open.
 	useEffect(() => {
@@ -107,7 +111,7 @@ function MessagesPanel() {
 			/>
 		);
 	} else if (picking) {
-		thread = <PeoplePicker onCancel={() => setPicking(false)} />;
+		thread = <PeoplePicker itemsFor={personMenu} onCancel={() => setPicking(false)} />;
 	} else if (showingSession) {
 		thread = sessionChat ? (
 			<ConversationView
@@ -116,8 +120,8 @@ function MessagesPanel() {
 				conversation={sessionChat}
 				title={censorText(session.collectionName)}
 				readOnlyNote={session.ended ? "Session ended - read only." : undefined}
-				canDelete={session.myRole === "owner"}
-				deleteLabel="Delete this session's chat"
+				options={sessionMenu()}
+				drafts={drafts}
 			/>
 		) : (
 			<p className="pn-empty ms-alone">{sessionChatProblem ?? "Loading…"}</p>
@@ -132,9 +136,8 @@ function MessagesPanel() {
 				// shortcut: only the viewer stops it - messaging would still take one sent
 				// some other way. Check in messaging too if accounts get turned off for real.
 				readOnlyNote={openDeactivated ? "Account deactivated - they can't reply." : undefined}
-				canDelete
-				deleteLabel={`Delete your conversation with ${openName}`}
-				onDeleted={closeConversation}
+				options={directMenu(openUserId, openName, openConversation)}
+				drafts={drafts}
 			/>
 		);
 	} else {
@@ -208,6 +211,11 @@ function MessagesPanel() {
 							setPicking(false);
 							setView("chat");
 						}}
+						itemsFor={(conversation, name) => [
+							...readMenu(conversation),
+							...(conversation.withUserId ? directMenu(conversation.withUserId, name, conversation) : []),
+						]}
+						sessionItems={[...readMenu(sessionChat), ...sessionMenu()]}
 					/>
 				)}
 				{showThread && <div className="ms-thread">{thread}</div>}

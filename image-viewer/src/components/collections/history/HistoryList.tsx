@@ -3,6 +3,9 @@ import type { Collection } from "../../../context/CollectionContext";
 import { useCollectionContext } from "../../../context/CollectionContext";
 import { useAnnotationStoreContext } from "../../../context/AnnotationStoreContext";
 import { useCellCountStoreContext } from "../../../context/CellCountStoreContext";
+import { useMessagingContext } from "../../../context/MessagingContext";
+import { RightClickRow } from "../../panel/RightClickMenu";
+import { useCopyText } from "../../panel/useCopyText";
 import useSavedPage from "../../saved/useSavedPage";
 import SavedFilterMenu from "../../saved/SavedFilterMenu";
 import { useSavedFacets } from "../../saved/useSavedFacets";
@@ -11,7 +14,9 @@ import { useAuthContext } from "../../../context/AuthContext";
 import SavedPager from "../../saved/SavedPager";
 import { SAVED_PAGE_SIZE, clampPage } from "../../saved/paging";
 import { dayHeading, formatFullDate, formatTime } from "../../saved/savedDates";
+import { changeRowItems } from "../collectionMenus";
 import ChangeIcon from "./ChangeIcon";
+import CollectionRollbackPanel from "./CollectionRollbackPanel";
 import type { DeletedView } from "./DeletedList";
 import HistoryDetail from "./HistoryDetail";
 import ItemHistory from "./ItemHistory";
@@ -21,8 +26,8 @@ import useRestoreChangeSet from "./useRestoreChangeSet";
 import "./HistoryList.css";
 
 // Every change made in the collection you're in, newest first, one line
-// each under day headings. Clicking one opens it - who, when, what - and
-// that's where anything it deleted can be put back. Editors only;
+// each under day headings. Clicking one opens it - who, when, what. Anything
+// it deleted can be put back from there, or from its menu here. Editors only;
 // everyone else just looks. Can be narrowed to who made it, what kind of
 // change and when, with the Saved lists' filter popout, and turned round to
 // go oldest first.
@@ -32,6 +37,8 @@ function HistoryList({ collection }: { collection: Collection }) {
 	const { revision: cellCountRevision } = useCellCountStoreContext();
 	const restore = useRestoreChangeSet();
 	const { user } = useAuthContext();
+	const { status: messaging, messageUser } = useMessagingContext();
+	const copyText = useCopyText();
 	const [page, setPage] = useState(0);
 	// Kept through opening a change and coming back.
 	const [filters, setFilters] = useState<SavedFilters>(NO_FILTERS);
@@ -39,12 +46,15 @@ function HistoryList({ collection }: { collection: Collection }) {
 	// A copy of the one opened, so it stays put while the list refetches.
 	const [opened, setOpened] = useState<ChangeSet | null>(null);
 	// One row the opened change deleted, on its own timeline. Back lands on the change.
-	const [openedItem, setOpenedItem] = useState<Item | null>(null);
+	const [openedItem, setOpenedItem] = useState<{ item: Item; bringBack: boolean } | null>(null);
 	// Where you are in everything the opened change deleted.
 	const [allDeleted, setAllDeleted] = useState<DeletedView | null>(null);
 	const [restoring, setRestoring] = useState(false);
-	// Whether the one opened has been put back since.
-	const [putBack, setPutBack] = useState(false);
+	// The last one put back, so the one opened can say so. By ID, as another can
+	// be opened while it's on its way.
+	const [putBackId, setPutBackId] = useState<string | null>(null);
+	// Putting the whole collection back to one, in place of the list or the change.
+	const [rollingBack, setRollingBack] = useState<ChangeSet | null>(null);
 	// A restore is a change of its own, so the list loads again after one.
 	const [restores, setRestores] = useState(0);
 	// A new name, someone joining or a session ending is a change to list too,
@@ -79,39 +89,71 @@ function HistoryList({ collection }: { collection: Collection }) {
 		count: k.count,
 	}));
 	const filtered = activeFilterCount(filters) > 0;
+	const changeFilters = (next: SavedFilters) => {
+		setFilters(next);
+		setPage(0);
+	};
+	const onMessage = messaging === "off" ? null : messageUser;
 
-	if (openedItem) {
-		return <ItemHistory item={openedItem} backLabel="Change" onBack={() => setOpenedItem(null)} onWentBack={() => setRestores((n) => n + 1)} />;
-	}
+	const putBack = (changeSet: ChangeSet) => {
+		setRestoring(true);
+		restore(changeSet)
+			// Stays open, now saying it's back.
+			.then(() => setPutBackId(changeSet.id))
+			.catch(() => {})
+			.finally(() => {
+				setRestoring(false);
+				setRestores((n) => n + 1);
+			});
+	};
 
-	if (opened) {
-		const putBackOpened = () => {
-			setRestoring(true);
-			restore(opened)
-				// Stays open, now saying it's back.
-				.then(() => setPutBack(true))
-				.catch(() => {})
-				.finally(() => {
-					setRestoring(false);
-					setRestores((n) => n + 1);
-				});
-		};
+	if (rollingBack) {
 		return (
-			<HistoryDetail
-				changeSet={opened}
-				canEdit={canEdit}
-				restoring={restoring}
-				putBack={putBack}
-				onRestore={putBackOpened}
-				onBack={() => setOpened(null)}
-				onOpenItem={setOpenedItem}
-				allDeleted={allDeleted}
-				onAllDeleted={setAllDeleted}
-				onRolledBack={() => {
+			<CollectionRollbackPanel
+				changeSet={rollingBack}
+				backLabel={opened ? "Change" : "History"}
+				onCancel={() => setRollingBack(null)}
+				onDone={() => {
+					setRollingBack(null);
 					setOpened(null);
 					setPage(0);
 					setRestores((n) => n + 1);
 				}}
+			/>
+		);
+	}
+
+	if (openedItem) {
+		return (
+			<ItemHistory
+				item={openedItem.item}
+				bringBack={openedItem.bringBack}
+				backLabel="Change"
+				onBack={() => setOpenedItem(null)}
+				onWentBack={() => setRestores((n) => n + 1)}
+			/>
+		);
+	}
+
+	if (opened) {
+		// Some of it can come back on its own. The list has the new count, unless
+		// it's moved off this page.
+		const listed = savedPage.fetched.find((c) => c.id === opened.id) ?? opened;
+		return (
+			<HistoryDetail
+				changeSet={opened}
+				me={user.id}
+				canEdit={canEdit}
+				restoring={restoring}
+				deletedNow={putBackId === opened.id ? 0 : listed.deleted}
+				onRestore={() => putBack(opened)}
+				onBack={() => setOpened(null)}
+				onOpenItem={(item) => setOpenedItem({ item, bringBack: false })}
+				onBringBack={(item) => setOpenedItem({ item, bringBack: true })}
+				allDeleted={allDeleted}
+				onAllDeleted={setAllDeleted}
+				onMessage={onMessage}
+				onRollBack={() => setRollingBack(opened)}
 			/>
 		);
 	}
@@ -132,10 +174,7 @@ function HistoryList({ collection }: { collection: Collection }) {
 				</h3>
 				<SavedFilterMenu
 					filters={filters}
-					onChange={(next) => {
-						setFilters(next);
-						setPage(0);
-					}}
+					onChange={changeFilters}
 					facets={facets}
 					myId={user.id}
 					kinds={kinds}
@@ -166,24 +205,45 @@ function HistoryList({ collection }: { collection: Collection }) {
 								const kind = changeKind(changeSet.what);
 								const stillDeleted = kind === "delete" && !wasPutBack(changeSet);
 								return (
-									<li key={changeSet.id} className="pn-row">
-										<button
-											type="button"
-											className="pn-row-main"
-											title={`${changeSet.userName || "Someone"}, ${formatFullDate(changeSet.created)}`}
-											onClick={() => {
-												setOpened(changeSet);
-												setPutBack(false);
-												setAllDeleted(null);
-											}}
+									<li key={changeSet.id}>
+										<RightClickRow
+											label={`Options for ${changeLabel(changeSet)}`}
+											className="pn-row"
+											items={changeRowItems(
+												changeSet,
+												{
+													me: user.id,
+													canEdit,
+													restoring,
+													onPutBack: () => putBack(changeSet),
+													filters,
+													onFilters: changeFilters,
+													onClearFilters: filtered ? () => changeFilters(NO_FILTERS) : null,
+													onMessage,
+													onRollBack: () => setRollingBack(changeSet),
+													copy: copyText,
+												},
+												now,
+											)}
 										>
-											<ChangeIcon kind={kind} className={`co-h-icon${stillDeleted ? " deleted" : ""}`} />
-											<span className="co-h-label">{changeLabel(changeSet)}</span>
-											<span className="co-avatar" aria-label={changeSet.userName || "Someone"}>
-												{initials(changeSet.userName)}
-											</span>
-											<span className="pn-meta pn-num">{formatTime(changeSet.created)}</span>
-										</button>
+											<button
+												type="button"
+												className="pn-row-main"
+												title={`${changeSet.userName || "Someone"}, ${formatFullDate(changeSet.created)}`}
+												onClick={() => {
+													setOpened(changeSet);
+													setPutBackId(null);
+													setAllDeleted(null);
+												}}
+											>
+												<ChangeIcon kind={kind} className={`co-h-icon${stillDeleted ? " deleted" : ""}`} />
+												<span className="co-h-label">{changeLabel(changeSet)}</span>
+												<span className="co-avatar" aria-label={changeSet.userName || "Someone"}>
+													{initials(changeSet.userName)}
+												</span>
+												<span className="pn-meta pn-num">{formatTime(changeSet.created)}</span>
+											</button>
+										</RightClickRow>
 									</li>
 								);
 							})}

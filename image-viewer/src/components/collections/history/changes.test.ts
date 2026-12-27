@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { changeLines, deletedCount, deletedLine, deletedPath, deletedRowText, showAllDeleted, type ChangeSetChanges, type FieldChange } from "./changes";
+import { describe, expect, it, vi } from "vitest";
+import { changeLines, deletedCount, deletedLine, deletedPath, deletedRowText, showAllDeleted, valueMenuItems, type ChangeSetChanges, type FieldChange, type Shown } from "./changes";
 
 const none: ChangeSetChanges = { changes: [], created: 0, deleted: 0, deletedNames: [], groups: {} };
 
@@ -235,5 +235,23 @@ describe("deleted rows on a volume", () => {
 		expect(deletedLine({ ...none, deleted: 3, deletedNames: ["Duct", "Region 7"], deletedRows: rows })).toBe(
 			"Duct (slices 4 to 9), Region 7 and 1 more",
 		);
+	});
+});
+
+describe("valueMenuItems", () => {
+	const copied = (shown: Shown) => {
+		const copy = vi.fn();
+		const items = valueMenuItems(shown, copy);
+		items[0].onSelect!();
+		return [items.map(({ label }) => label), copy.mock.calls[0]];
+	};
+
+	it("copies a value's text, or a colour's code", () => {
+		expect(copied({ text: "Region 4", empty: false })).toEqual([["Copy text"], ["Region 4", "the text"]]);
+		expect(copied({ text: "#3FA796", empty: false, colour: "#3fa796" })).toEqual([["Copy colour code"], ["#3FA796", "the colour code"]]);
+	});
+
+	it("has nothing for an empty one", () => {
+		expect(valueMenuItems({ text: "(empty)", empty: true }, vi.fn())).toEqual([]);
 	});
 });

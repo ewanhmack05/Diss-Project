@@ -11,13 +11,17 @@ import { useMessagingContext } from "../../../context/MessagingContext";
 import type { Annotation } from "../../../interfaces/Annotation";
 import { GroupLookup, GroupManager, GroupMembers, type ManagedGroup, type Member } from "../../panel/GroupManager";
 import { lookupMatches, mostUsedColour } from "../../panel/grouping";
+import { useRightClickMenu } from "../../panel/RightClickMenu";
+import { groupHeadingItems, plural } from "../annotationMenus";
 import { ShapeGlyph } from "../ShapeGlyph";
+import { useAnnotationMenu } from "../useAnnotationMenu";
 import GroupPage from "./GroupPage";
 import Icon from "../../../icons/Icon";
 import selectBoxSvg from "../../../icons/select-box.svg?raw";
 import lassoSvg from "../../../icons/lasso.svg?raw";
 import PickedActions from "./PickedActions";
-import { plural } from "./useDeleteAnnotations";
+import { useOnlyOnMap } from "./useOnlyOnMap";
+import { usePickedMenu } from "./usePickedMenu";
 import "./Select.css";
 
 // How many of a group's annotations it lists, and how many a lookup offers.
@@ -28,9 +32,23 @@ const asMember = (a: Annotation): Member => ({ id: a.id, glyph: <ShapeGlyph shap
 
 function AnnotationLookup({ groupId }: { groupId: string }) {
 	const { annotations, updateMany } = useAnnotationStoreContext();
+	const { foundMenu } = useAnnotationMenu();
 	const [search, setSearch] = useState("");
 	const results = lookupMatches(annotations, search, (a) => a.groupId === groupId, LOOKUP_SHOWN).map(asMember);
-	return <GroupLookup search={search} onSearch={setSearch} results={results} onAdd={(id) => updateMany([id], { groupId })} noun="annotation" />;
+	return <GroupLookup search={search} onSearch={setSearch} results={results} onAdd={(id) => updateMany([id], { groupId })} menu={foundMenu} noun="annotation" />;
+}
+
+// How many are picked, with the same menu as the bar at the foot.
+function PickedCount({ count }: { count: number }) {
+	const { onContextMenu, popup } = useRightClickMenu(`Options for ${count.toLocaleString()} picked`, usePickedMenu(false));
+	return (
+		<>
+			<span className="sel-count pn-num" onContextMenu={onContextMenu}>
+				{count.toLocaleString()} picked
+			</span>
+			{popup}
+		</>
+	);
 }
 
 const MODES: { mode: SelectMode; label: string; hint: string; icon: string }[] = [
@@ -50,6 +68,8 @@ function SelectTab() {
 	const { showDialog } = useDialogContext();
 	const { status: messaging, sendToSomeone } = useMessagingContext();
 	const { updateMany } = useAnnotationStoreContext();
+	const { memberMenu } = useAnnotationMenu();
+	const onlyOnMap = useOnlyOnMap();
 	// A group's own page, in place of the tab.
 	const [pageOf, setPageOf] = useState<string | null>(null);
 	const { canEdit } = useCollectionContext();
@@ -107,18 +127,14 @@ function SelectTab() {
 				count: members.length,
 				eye: { on: shown, onToggle: () => toggleLayer("groups", layerKey), label: shown ? `Hide ${name} on the map` : `Show ${name} on the map` },
 				onAddPicked: id ? () => updateMany(picked, { groupId: id }) : undefined,
-				menu: [
-					{ label: "Pick these", disabled: shownHere.length === 0, onSelect: () => select(shownHere, false) },
-					...(id && messaging !== "off"
-						? [
-								{
-									label: "Send",
-									disabled: members.length === 0,
-									onSelect: () => sendToSomeone({ label: `Group: ${name}`, pick: { kind: "group" as const, id } }),
-								},
-							]
-						: []),
-				],
+				menu: groupHeadingItems({
+					onOpen: null,
+					onPick: () => select(shownHere, false),
+					shown: shownHere.length,
+					only: onlyOnMap(id, name),
+					onSend: id && messaging !== "off" ? () => sendToSomeone({ label: `Group: ${name}`, pick: { kind: "group", id } }) : null,
+					nothingToSend: members.length === 0,
+				}),
 				onRename: id ? (next: string) => updateGroup(id, { name: next }) : undefined,
 				onOpen: id ? () => setPageOf(id) : undefined,
 				onDelete: id ? () => confirmDelete(id, name, members.length) : undefined,
@@ -128,6 +144,10 @@ function SelectTab() {
 							members={members.slice(0, MEMBERS_SHOWN).map(asMember)}
 							more={Math.max(members.length - MEMBERS_SHOWN, 0)}
 							onRemove={id ? (memberId) => updateMany([memberId], { groupId: null }) : undefined}
+							menu={(memberId) => {
+								const member = members.find((a) => a.id === memberId);
+								return member ? memberMenu(member) : [];
+							}}
 							noun="annotation"
 						/>
 						{id && <AnnotationLookup groupId={id} />}
@@ -163,7 +183,7 @@ function SelectTab() {
 
 					<section className="pn-col pn-sec">
 						<div className="sel-line">
-							<span className="sel-count pn-num">{count > 0 ? `${count.toLocaleString()} picked` : "Nothing picked"}</span>
+							{count > 0 ? <PickedCount count={count} /> : <span className="sel-count pn-num">Nothing picked</span>}
 							<button
 								type="button"
 								className="pn-btn"

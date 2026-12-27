@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Participant } from "../realtime/realtime";
-import { matchesName, peopleByName, splitChips } from "./chips";
+import { matchesName, onlyShown, peopleByName, splitChips } from "./chips";
 
 const person = (userId: string, extra: Partial<Participant> = {}): Participant => ({
 	connectionId: `c-${userId}`,
@@ -53,6 +53,22 @@ describe("peopleByName", () => {
 			person("a", { connectionId: "second-tab", displayName: "Roy 2" }),
 		];
 		expect(peopleByName(others).map((p) => p.displayName)).toEqual(["Roy 2", "Roy 10"]);
+	});
+});
+
+describe("onlyShown", () => {
+	const everyone = ["a", "b", "c"];
+
+	it("is when everyone else's box is off", () => {
+		expect(onlyShown("a", everyone, {}, false)).toBe(false);
+		expect(onlyShown("a", everyone, { b: false }, false)).toBe(false);
+		expect(onlyShown("a", everyone, { b: false, c: false }, false)).toBe(true);
+		expect(onlyShown("a", everyone, { a: false, b: false, c: false }, false)).toBe(false);
+	});
+
+	it("goes by boxes starting off in a large session", () => {
+		expect(onlyShown("a", everyone, {}, true)).toBe(false);
+		expect(onlyShown("a", everyone, { a: true }, true)).toBe(true);
 	});
 });
 

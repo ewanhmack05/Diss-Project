@@ -1,4 +1,5 @@
 import { changeLines, type ChangeLine, type FieldChange } from "./changes";
+import { formatFullDate } from "../../saved/savedDates";
 import { changeKind, type ChangeKind, type Restored } from "./history";
 
 // One annotation's or cell count's timeline, as annotation-store's
@@ -88,6 +89,21 @@ function asLines(changes: FieldChange[], groups: Record<string, string>): Change
 	return changeLines({ changes, created: 0, deleted: 0, deletedNames: [], groups });
 }
 
+// One version as text - who, when and what changed.
+function versionText(version: Pick<ItemVersion, "op" | "what" | "userName" | "created">, lines: ChangeLine[]): string {
+	return [
+		`${versionTitle(version)} by ${version.userName || "someone"}, ${formatFullDate(version.created)}`,
+		...lines.map(({ field, from, to }) => `${field}: ${from.map(({ text }) => text).join(", ")} → ${to.text}`),
+	].join("\n");
+}
+
+// The version to go back to for something that's still deleted, or null once
+// it's back. A timeline comes newest first.
+function deletedVersion({ versions, latest }: Pick<ItemTimeline, "versions" | "latest">): ItemVersion | null {
+	const newest = versions[0];
+	return newest?.id === latest && newest.op === "delete" ? newest : null;
+}
+
 // The newest entry is how it is now, so there's nothing to go back to - unless
 // that entry deleted it. Who can is the same as for putting a change back.
 function canGoBack(version: Pick<ItemVersion, "id" | "op">, latest: number | null, canEdit: boolean): boolean {
@@ -130,8 +146,10 @@ export {
 	goBackPath,
 	versionTitle,
 	versionKind,
+	versionText,
 	asLines,
 	canGoBack,
+	deletedVersion,
 	isNow,
 	goBackNote,
 	nameAfter,

@@ -5,6 +5,8 @@ import type { Annotation, SliceRange } from "../../../interfaces/Annotation";
 import { debounce } from "../../realtime/realtime";
 import { TEXT_SAVE_MS } from "../../realtime/autosave";
 import { rangeFromInputs } from "../../depth/markers";
+import { useRightClickMenu } from "../../panel/RightClickMenu";
+import { sliceMenuItems } from "../annotationMenus";
 
 interface SliceRangeCardProps {
 	annotation: Annotation;
@@ -50,7 +52,6 @@ function SliceRangeCard({ annotation, changeSet }: SliceRangeCardProps) {
 		if (now.sliceTo !== null) setTo(String(now.sliceTo + 1));
 	}, [sliceFrom, sliceTo]);
 
-	if (!volume) return null;
 	const everySlice = stored.sliceFrom === null;
 	const range = rangeFromInputs(from, to, count);
 
@@ -61,22 +62,29 @@ function SliceRangeCard({ annotation, changeSet }: SliceRangeCardProps) {
 		if (next) send(next);
 	};
 
-	const setEverySlice = (on: boolean) => {
+	// Straight away, in place of anything typed that's still waiting.
+	const moveNow = (next: SliceRange) => {
 		send.cancel();
-		const next: SliceRange = on ? { sliceFrom: null, sliceTo: null } : { sliceFrom: current, sliceTo: current };
-		if (!on) {
-			setFrom(String(current + 1));
-			setTo(String(current + 1));
-		}
+		if (next.sliceFrom !== null) setFrom(String(next.sliceFrom + 1));
+		if (next.sliceTo !== null) setTo(String(next.sliceTo + 1));
+		if (same(next, sentRef.current)) return;
 		sentRef.current = next;
 		moveToSlices(annotation.id, next, changeSet);
 	};
 
+	const { onContextMenu, popup } = useRightClickMenu(
+		`Slices for ${annotation.label}`,
+		// From what's in the boxes, once it makes sense.
+		() => sliceMenuItems(everySlice ? stored : (range ?? stored), current, moveNow),
+	);
+
+	if (!volume) return null;
+
 	return (
-		<section className="pn-col pn-sec">
+		<section className="pn-col pn-sec" onContextMenu={onContextMenu}>
 			<h3 className="pn-sec-h">Slices</h3>
 			<label className="an-check">
-				<input type="checkbox" checked={everySlice} onChange={(e) => setEverySlice(e.target.checked)} />
+				<input type="checkbox" checked={everySlice} onChange={(e) => moveNow(e.target.checked ? { sliceFrom: null, sliceTo: null } : { sliceFrom: current, sliceTo: current })} />
 				On every slice
 			</label>
 			{!everySlice && (
@@ -92,6 +100,7 @@ function SliceRangeCard({ annotation, changeSet }: SliceRangeCardProps) {
 				</div>
 			)}
 			{!everySlice && !range && <p className="pn-note warn an-hint">Slices 1 to {count} - keeping the last one saved.</p>}
+			{popup}
 		</section>
 	);
 }

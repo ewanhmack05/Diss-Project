@@ -43,6 +43,8 @@ const TOAST_MESSAGES: Record<string, { message: string; variant: "success" | "er
 	"imageadjustment:created:error": { message: "Couldn't save preset - it's been taken off", variant: "error" },
 	"imageadjustment:updated": { message: "Preset updated", variant: "success" },
 	"imageadjustment:updated:error": { message: "Couldn't update preset", variant: "error" },
+	"imageadjustment:renamed": { message: "Preset renamed", variant: "success" },
+	"imageadjustment:renamed:error": { message: "Couldn't rename preset", variant: "error" },
 	"imageadjustment:shared": { message: "Preset shared with this session", variant: "success" },
 	"imageadjustment:on-image": { message: "Preset saved to this image", variant: "success" },
 	"imageadjustment:on-image:error": { message: "Couldn't save preset to this image", variant: "error" },

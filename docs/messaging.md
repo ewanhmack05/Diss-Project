@@ -277,6 +277,11 @@ part in them.
   the tiler's tiles, since the tiler can't render a region. It's fetched once the card's on screen,
   and anything over 1MB waits for **Preview**, so scrolling past doesn't download megabytes. It works
   for another slide's too, which is the one way to see those for now.
+- **Right-click menus** on conversations, messages, cards and people in New message - see
+  [Right-click menus](breakdown/image-viewer.md#right-click-menus). **Send** on an area or a tag
+  passes on what was sent. An area says the slide it was picked on, even if you've moved since.
+- **What's half written** in a chat, and what's attached to it, is still there after looking at
+  another or sending something on. Closing the panel clears it.
 - **A toast** says who it's from if a message arrives with the panel shut.
 - **The name filter** (`censorText`) runs over messages and names as they're shown.
 

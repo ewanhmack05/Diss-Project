@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { useCellCountStoreContext } from "../../../context/CellCountStoreContext";
 import { useCellCountDrawContext } from "../../../context/CellCountDrawContext";
 import { useComparisonContext } from "../../../context/ComparisonContext";
 import CellCounterToolPicker from "./CellCounterToolPicker";
@@ -14,6 +16,12 @@ import ComparisonResults from "../comparison/ComparisonResults";
 function CellCounter() {
 	const { pending, counting } = useCellCountDrawContext();
 	const { stage } = useComparisonContext();
+	const { setViewedCellCountId } = useCellCountStoreContext();
+	// The last count can be put on the map from here. Its dots look the same as
+	// new ones, and nothing here takes it off once counting starts.
+	useEffect(() => {
+		if (counting) setViewedCellCountId(null);
+	}, [counting, setViewedCellCountId]);
 
 	if (stage === "results") return <ComparisonResults />;
 	if (stage === "waiting") return <ComparisonWaiting />;

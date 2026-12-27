@@ -35,7 +35,17 @@ const ShapeTools: Record<ShapeTool, ShapeToolConfig> = {
 const ShapeOrder: ShapeTool[] = ["line", "freehand", "polygon", "arrow", "rectangle", "circle"];
 
 // The colour picker's swatches, and the colours the Saved filters know by name.
-const PreDefinedColours = ["#FB0909", "#0913FB", "#FB09FB", "#000000", "#168304", "#06EAF9", "#F9E006", "#FFFFFF"];
+const NamedColours = [
+	{ name: "Red", colour: "#FB0909" },
+	{ name: "Blue", colour: "#0913FB" },
+	{ name: "Pink", colour: "#FB09FB" },
+	{ name: "Black", colour: "#000000" },
+	{ name: "Green", colour: "#168304" },
+	{ name: "Cyan", colour: "#06EAF9" },
+	{ name: "Yellow", colour: "#F9E006" },
+	{ name: "White", colour: "#FFFFFF" },
+];
+const PreDefinedColours = NamedColours.map(({ colour }) => colour);
 
 // What a new shape or cell-count dot starts in - the palette's yellow, so
 // it shows as a swatch rather than Custom (and filters as yellow).
@@ -43,5 +53,5 @@ const DefaultColour = "#F9E006";
 
 const LineThicknessOptions = [1, 2, 3, 4, 5, 6];
 
-export { straightLine, ShapeTools, ShapeOrder, PreDefinedColours, DefaultColour, LineThicknessOptions };
+export { straightLine, ShapeTools, ShapeOrder, NamedColours, PreDefinedColours, DefaultColour, LineThicknessOptions };
 export type { ShapeTool, LineStyleName, ShapeToolConfig };

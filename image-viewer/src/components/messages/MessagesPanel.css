@@ -101,6 +101,14 @@
 	cursor: pointer;
 }
 
+.ms-row-menu {
+	flex: none;
+}
+
+.ms-row-menu.menu-open .ms-row:not(.sel) {
+	background: var(--panel-hover);
+}
+
 .ms-rail .ms-row {
 	position: relative;
 	justify-content: center;
@@ -360,6 +368,11 @@
 	background: none;
 	border: 0;
 	border-radius: 0.45em;
+}
+
+/* A right-click on a disabled button doesn't reach the card in every browser. */
+.ms-preview:disabled {
+	pointer-events: none;
 }
 
 .ms-preview:enabled {

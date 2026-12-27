@@ -1,5 +1,8 @@
 import { useEffect, useRef, type ChangeEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useNavigationContext } from "../../context/NavigationContext";
 import { useRotationContext } from "../../context/RotationContext";
+import { rotationItems } from "../navigation/navigationMenus";
+import { useRightClickMenu } from "../panel/RightClickMenu";
 import { normalizeDegrees, degreesToRadians, stepRotation, shortestRotationDelta } from "./rotation";
 import Icon from "../../icons/Icon";
 import resetSvg from "../../icons/reset.svg?raw";
@@ -30,6 +33,7 @@ function handlePosition(rotationDegrees: number): { x: number; y: number } {
 // A section of the Navigation panel.
 function RotationPanel() {
 	const { rotationDegrees, setRotationDegrees } = useRotationContext();
+	const { presenting } = useNavigationContext();
 	const svgRef = useRef<SVGSVGElement | null>(null);
 	const draggingRef = useRef(false);
 	const animationFrameRef = useRef<number | null>(null);
@@ -44,7 +48,8 @@ function RotationPanel() {
 	useEffect(() => cancelAnimation, []);
 
 	// Drives rotationDegrees through the shorter arc from its current value to
-	// `target` over ANIMATE_DURATION_MS - used by the quick-adjust buttons.
+	// `target` over ANIMATE_DURATION_MS - used by the quick-adjust buttons
+	// and the right-click menu.
 	// Live dial dragging never goes through this; it sets rotation directly
 	// per pointer move instead, so it isn't fighting an animation loop.
 	const animateTo = (target: number) => {
@@ -61,6 +66,8 @@ function RotationPanel() {
 		animationFrameRef.current = requestAnimationFrame(step);
 	};
 
+	const { onContextMenu, popup } = useRightClickMenu("Options for rotation", () => rotationItems(presenting, animateTo));
+
 	const angleFromEvent = (event: ReactPointerEvent<SVGSVGElement>) => {
 		const rect = svgRef.current!.getBoundingClientRect();
 		const cx = rect.left + rect.width / 2;
@@ -69,6 +76,7 @@ function RotationPanel() {
 	};
 
 	const handlePointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
+		if (event.button !== 0) return;
 		cancelAnimation();
 		draggingRef.current = true;
 		event.currentTarget.setPointerCapture(event.pointerId);
@@ -122,6 +130,7 @@ function RotationPanel() {
 					onPointerMove={handlePointerMove}
 					onPointerUp={stopDragging}
 					onPointerCancel={stopDragging}
+					onContextMenu={onContextMenu}
 				>
 					<circle className="rotation-dial-track" cx={DIAL_CENTER} cy={DIAL_CENTER} r={DIAL_RADIUS} />
 					<line className="rotation-dial-tick" x1={DIAL_CENTER} y1={DIAL_CENTER - DIAL_RADIUS - 4} x2={DIAL_CENTER} y2={DIAL_CENTER - DIAL_RADIUS + 4} />
@@ -137,10 +146,11 @@ function RotationPanel() {
 				</div>
 			</div>
 			<div className="pn-sl rotation-angle">
-				<input type="range" min={0} max={359} step={1} value={degrees} onChange={handleInputChange} aria-label="Rotation" />
+				<input type="range" min={0} max={359} step={1} value={degrees} onChange={handleInputChange} onContextMenu={onContextMenu} aria-label="Rotation" />
 				<input className="pn-field pn-num" type="number" min={0} max={359} step={1} value={degrees} onChange={handleInputChange} aria-label="Degrees" />
 				<span aria-hidden="true">°</span>
 			</div>
+			{popup}
 		</section>
 	);
 }

@@ -14,10 +14,13 @@ import { useEmitEvent } from "../../context/EventContext";
 import { useImageViewerContext } from "../../context/ImageViewerContext";
 import { useReviewContext } from "../../context/ReviewContext";
 import type { Overview } from "../open-layers/OpenLayers";
+import { useRightClickMenu, useRightClickMenuOn } from "../panel/RightClickMenu";
+import { useCopyText } from "../panel/useCopyText";
 import { viewportFrom } from "../realtime/realtime";
 import { EVERYONE, seenBy } from "./review";
 import { savedAreas, SYNC_EVERY_MS, type SavedAreas } from "./savedAreas";
 import { tissueCells, viewedTissuePercent } from "./tissue";
+import { overviewItems, reviewItems } from "./viewedAreasMenus";
 import { emptyMask, LOOK_EVERY_MS, LOOKS, reveal, shade, shadeBlock, viewedResolution, VIEWED_MAGNIFICATION, type Look, type ViewedMask } from "./viewedMask";
 
 interface SlideDetails {
@@ -170,7 +173,7 @@ function ViewedAreas({ storeUrl, mapRef, overviewRef, slideRef, mapVersion, acti
 	const { session } = useCollectionContext();
 	const { source } = useImageViewerContext();
 	// A session's host looking at what someone in it has viewed.
-	const { areas, picked: reviewing, pick, watching, tissue, setTissue } = useReviewContext();
+	const { canReview, areas, picked: reviewing, pick, watching, tissue, setTissue } = useReviewContext();
 	const emit = useEmitEvent();
 	const emitRef = useRef(emit);
 	const userIdRef = useRef(user.id);
@@ -323,12 +326,30 @@ function ViewedAreas({ storeUrl, mapRef, overviewRef, slideRef, mapVersion, acti
 	}, [mapRef, overviewRef, slideRef, mapVersion, active, showing, reviewing, areas, tissue, source.slideId, user.id]);
 
 	const shroudOn = showing || !!reviewing;
-	useEffect(() => overviewRef.current?.showWholeSlide(shroudOn && whole), [overviewRef, mapVersion, shroudOn, whole]);
+	// Its button goes with them, so the overview goes back to following you.
+	const [shroudBefore, setShroudBefore] = useState(shroudOn);
+	if (shroudOn !== shroudBefore) {
+		setShroudBefore(shroudOn);
+		if (!shroudOn) setWhole(false);
+	}
+	useEffect(() => overviewRef.current?.showWholeSlide(whole), [overviewRef, mapVersion, whole]);
 
-	if (!overview?.slot || !overview.element || !active) return null;
 	const member = session?.members.find((m) => m.userId === reviewing);
 	const who = reviewing === EVERYONE ? "Everyone" : reviewing === user.id ? "You" : member?.displayName || reviewing;
 	const missed = reviewing === EVERYONE ? "nobody has viewed it" : reviewing === user.id ? "you haven't viewed it" : `${who} hasn't viewed it`;
+	const tissueText = `${reviewing ? `${who}: ` : ""}${percent} of tissue viewed`;
+
+	const copyText = useCopyText();
+	const review = canReview && session ? reviewItems({ members: session.members, myId: user.id, picked: reviewing, onPick: pick }) : [];
+	const overviewPopup = useRightClickMenuOn(
+		overview?.element?.querySelector<HTMLElement>(".ol-overviewmap-map") ?? null,
+		"Options for the overview",
+		overviewItems({ whole: shroudOn ? null : whole, onWhole: setWhole, review }),
+	);
+	const reviewMenu = useRightClickMenu("Options for viewed areas", (target) => (target.closest("button") ? [] : review));
+	const tissueMenu = useRightClickMenu("Options for tissue viewed", [{ label: "Copy", onSelect: () => copyText(tissueText, "the tissue viewed") }]);
+
+	if (!overview?.slot || !overview.element || !active) return overviewPopup;
 	const label = showing ? "Hide viewed areas" : "Show viewed areas";
 	const buttons = createPortal(
 		<>
@@ -363,8 +384,11 @@ function ViewedAreas({ storeUrl, mapRef, overviewRef, slideRef, mapVersion, acti
 	return (
 		<>
 			{buttons}
+			{overviewPopup}
+			{reviewMenu.popup}
+			{tissueMenu.popup}
 			{reviewing && (
-				<div className="viewed-areas-review">
+				<div className="viewed-areas-review" onContextMenu={reviewMenu.onContextMenu}>
 					<span role="status">{areas ? `Dimmed: ${missed}` : "Loading what's been viewed…"}</span>
 					<button type="button" onClick={() => pick(null)}>
 						Stop showing
@@ -374,9 +398,8 @@ function ViewedAreas({ storeUrl, mapRef, overviewRef, slideRef, mapVersion, acti
 			{shroudOn &&
 				percent &&
 				createPortal(
-					<p className="viewed-areas-tissue" title="Tissue is found by its colour, so very pale tissue can be missed">
-						{reviewing ? `${who}: ` : ""}
-						{percent} of tissue viewed
+					<p className="viewed-areas-tissue" title="Tissue is found by its colour, so very pale tissue can be missed" onContextMenu={tissueMenu.onContextMenu}>
+						{tissueText}
 					</p>,
 					overview.element,
 				)}

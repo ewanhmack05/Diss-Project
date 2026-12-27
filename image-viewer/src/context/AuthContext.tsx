@@ -22,9 +22,9 @@ interface AuthUser {
 	// What Keycloak builds name from - for editing it. Not for a guest.
 	firstName?: string;
 	lastName?: string;
-	// Only for a guest - the one session they can look at, and the link they
-	// came in on. See docs/guests.md.
-	guest?: { sessionId: string; inviteCode: string };
+	// Only for a guest - the one session they can look at, the slide it's on
+	// and the link they came in on. See docs/guests.md.
+	guest?: { sessionId: string; slideId: string; inviteCode: string };
 }
 
 interface AuthContextValue {
@@ -73,7 +73,7 @@ function userFrom(user: User): AuthUser {
 }
 
 function guestUserFrom(pass: GuestPass): AuthUser {
-	return { id: pass.guestId, name: pass.name, username: "", guest: { sessionId: pass.sessionId, inviteCode: pass.inviteCode }, email: "" };
+	return { id: pass.guestId, name: pass.name, username: "", guest: { sessionId: pass.sessionId, slideId: pass.slideId, inviteCode: pass.inviteCode }, email: "" };
 }
 
 type Status =

@@ -2,12 +2,17 @@ import { useState, type KeyboardEvent } from "react";
 import { useAnnotationGroupContext } from "../../../context/AnnotationGroupContext";
 import { useAnnotationStoreContext } from "../../../context/AnnotationStoreContext";
 import { useAuthContext } from "../../../context/AuthContext";
-import { useCollectionContext } from "../../../context/CollectionContext";
+import { useCollectionContext, type Collection } from "../../../context/CollectionContext";
 import { useLayersContext } from "../../../context/LayersContext";
+import { useMessagingContext } from "../../../context/MessagingContext";
 import GroupPage from "../../annotation/Select/GroupPage";
+import { usePickOnMap } from "../../annotation/Select/usePickOnMap";
+import { staged } from "../../messages/attachable";
 import { useRightClickMenu } from "../../panel/RightClickMenu";
 import type { MenuItem } from "../../panel/menuItems";
-import { UNGROUPED, groupsIn, isOnlyShown, onlyShowing, peopleIn, reasons, type Chip, type Hidden } from "./layers";
+import { groupChipItems, hereItems, personChipItems } from "../collectionMenus";
+import { useSendCollection } from "../useSendCollection";
+import { groupsIn, peopleIn, reasons, shownInGroup, toggledOnly, type Chip, type Hidden, type Person } from "./layers";
 import { useMapTally } from "./useMapTally";
 import "./OnTheMap.css";
 
@@ -21,7 +26,9 @@ const plural = (n: number) => `${n} ${n === 1 ? "annotation" : "annotations"}`;
 interface ChipButtonProps {
 	chip: Chip;
 	on: boolean;
-	menu: MenuItem[];
+	// Worked out when it's opened, as finding what can be picked goes through
+	// every annotation.
+	menu: () => MenuItem[];
 	onToggle: () => void;
 	onOnly: () => void;
 }
@@ -58,17 +65,42 @@ function ChipButton({ chip, on, menu, onToggle, onOnly }: ChipButtonProps) {
 
 // What's on the map from the collection you're in, and why the rest isn't:
 // a chip per person and per group, on or off. See docs/layers.md.
-function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
-	const { active, personalCollectionId, canEdit } = useCollectionContext();
+function OnTheMapTab({
+	onSwitch,
+	onExport,
+	onImport,
+}: {
+	onSwitch: () => void;
+	onExport: (collection: Collection) => void;
+	onImport: (collection: Collection) => void;
+}) {
+	const { active, personalCollectionId, canEdit, leaveSession } = useCollectionContext();
 	const { annotations, mapFilter, clearSaved } = useAnnotationStoreContext();
 	const { groups } = useAnnotationGroupContext();
 	const { user } = useAuthContext();
 	const { hidden, toggle, setRow, showAll } = useLayersContext();
+	const { status: messaging, messageUser, sendToSomeone } = useMessagingContext();
+	const sendCollection = useSendCollection();
+	const pickOnMap = usePickOnMap();
 	const [expanded, setExpanded] = useState<Record<Row, boolean>>({ people: false, groups: false });
 	// A group's own page, in place of the tab, while it's open.
 	const [openGroupId, setOpenGroupId] = useState<string | null>(null);
 
 	const counts = useMapTally();
+	const mine = active?.collectionId === personalCollectionId;
+	const title = !active ? "" : mine ? "Your own" : active.kind === "session" ? `Session: ${active.collectionName}` : active.collectionName;
+	const headMenu = useRightClickMenu(
+		`Options for ${title}`,
+		active
+			? hereItems({
+					canEdit,
+					onBack: mine ? null : leaveSession,
+					onExport: () => onExport(active),
+					onSend: sendCollection && (() => sendCollection(active)),
+					onImport: () => onImport(active),
+				})
+			: undefined,
+	);
 
 	if (!active) return null;
 
@@ -82,7 +114,7 @@ function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
 		);
 	}
 
-	const rows: Record<Row, Chip[]> = { people: peopleIn(annotations, user.id), groups: groupsIn(annotations, groups) };
+	const rows: { people: Person[]; groups: Chip[] } = { people: peopleIn(annotations, user.id), groups: groupsIn(annotations, groups) };
 	const why = reasons(counts);
 	// Something's narrowing what's drawn - the chips, or the open Saved list.
 	const anyOff = hidden.people.size > 0 || hidden.groups.size > 0 || mapFilter !== null;
@@ -94,17 +126,28 @@ function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
 	// From the row as it is when it's applied - two clicks then a double-click
 	// arrive faster than renders. What's hidden comes out of what's picked on
 	// the Groups tab, which watches for it.
-	const only = (row: Row, key: string) => setRow(row, (current) => (isOnlyShown(rows[row], current, key) ? new Set() : onlyShowing(rows[row], key)));
+	const only = (row: Row, key: string) => setRow(row, (current) => toggledOnly(rows[row], current, key));
 
-	const title =
-		active.collectionId === personalCollectionId
-			? "Your own"
-			: active.kind === "session"
-				? `Session: ${active.collectionName}`
-				: active.collectionName;
+	const chipMenu = (row: Row, key: string) => ({
+		row: rows[row],
+		hidden: hidden[row],
+		onOnly: () => only(row, key),
+		onShowAll: () => setRow(row, new Set()),
+	});
+	const personMenu = (person: Person) => personChipItems(person, chipMenu("people", person.key), messaging === "off" ? null : messageUser);
+	const groupMenu = (chip: Chip) => {
+		const shown = shownInGroup(annotations, chip.key, hidden);
+		return groupChipItems(chip, {
+			...chipMenu("groups", chip.key),
+			canEdit,
+			shown: shown.length,
+			onOpen: () => setOpenGroupId(chip.key),
+			onPick: () => pickOnMap(shown),
+			onSend: messaging === "off" ? null : () => sendToSomeone(staged.annotationGroup({ id: chip.key, name: chip.name })),
+		});
+	};
 
-	const chipRow = (row: Row, heading: string, empty: string, hint?: string) => {
-		const chips = rows[row];
+	const chipRow = <T extends Chip>(row: Row, chips: T[], menuFor: (chip: T) => MenuItem[], heading: string, empty: string, hint?: string) => {
 		const shown = expanded[row] ? chips : chips.slice(0, ROW_LIMIT);
 		return (
 			<section className="pn-col pn-sec" aria-label={heading}>
@@ -116,26 +159,16 @@ function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
 					<p className="pn-meta co-map-empty">{empty}</p>
 				) : (
 					<div className="co-chips">
-						{shown.map((chip) => {
-							const items: MenuItem[] = [
-								{
-									label: isOnlyShown(chips, hidden[row], chip.key) ? "Show the rest again" : `Only ${chip.name}`,
-									onSelect: () => only(row, chip.key),
-								},
-								{ label: `Show all ${row === "people" ? "people" : "groups"}`, onSelect: () => setRow(row, new Set()) },
-								...(row === "groups" && chip.key !== UNGROUPED ? [{ label: "Open group", onSelect: () => setOpenGroupId(chip.key) }] : []),
-							];
-							return (
-								<ChipButton
-									key={chip.key}
-									chip={chip}
-									on={!hidden[row].has(chip.key)}
-									menu={items}
-									onToggle={() => toggle(row, chip.key)}
-									onOnly={() => only(row, chip.key)}
-								/>
-							);
-						})}
+						{shown.map((chip) => (
+							<ChipButton
+								key={chip.key}
+								chip={chip}
+								on={!hidden[row].has(chip.key)}
+								menu={() => menuFor(chip)}
+								onToggle={() => toggle(row, chip.key)}
+								onOnly={() => only(row, chip.key)}
+							/>
+						))}
 						{chips.length > ROW_LIMIT && (
 							<button type="button" className="pn-chip co-chip-more" onClick={() => setExpanded((current) => ({ ...current, [row]: !current[row] }))}>
 								{expanded[row] ? "Fewer" : `+${chips.length - ROW_LIMIT} more`}
@@ -150,7 +183,8 @@ function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
 	return (
 		<>
 			<div className="pn-cols co-scroll">
-				<section className="pn-col pn-sec co-map-head" aria-label="Where you are">
+				<section className="pn-col pn-sec co-map-head" aria-label="Where you are" onContextMenu={headMenu.onContextMenu}>
+					{headMenu.popup}
 					<div className="co-map-top">
 						<strong className="co-map-title" title={title}>
 							{title}
@@ -180,9 +214,11 @@ function OnTheMapTab({ onSwitch }: { onSwitch: () => void }) {
 					{counts.bySaved > 0 && <p className="pn-note warn">Narrowed by the Saved list's filters.</p>}
 				</section>
 
-				{chipRow("people", "People", "Nobody's drawn here yet.")}
+				{chipRow("people", rows.people, personMenu, "People", "Nobody's drawn here yet.")}
 				{chipRow(
 					"groups",
+					rows.groups,
+					groupMenu,
 					"Groups",
 					canEdit ? "No groups yet - make one on the Annotations panel's Groups tab." : "No groups yet.",
 					groups.length > 0 ? "Right-click to open a group." : canEdit ? "Make groups on the Annotations panel's Groups tab." : undefined,

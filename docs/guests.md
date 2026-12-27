@@ -21,6 +21,9 @@ How that's kept:
 The guest's own browser keeps the token and name in `sessionStorage`, so a
 reload doesn't throw them out. That goes when the tab closes.
 
+The pass also says which slide the session is on. The viewer opens that one
+and puts it in the address, whatever `?slide=` the link had.
+
 ## Flow
 
 ```mermaid
@@ -111,7 +114,8 @@ their name, which is the thing this is avoiding. They're asked to make an
 account instead:
 
 - A guest's Collaboration tab has **Make an account**. The host's has
-  **Ask to edit** next to each guest, which sends them a `SendRequest` of
+  **Ask to edit** next to each guest, and in the right-click menu of their name
+  over the slide, which sends them a `SendRequest` of
   kind `edit` - the same host-only call as "look here". The guest gets a
   dialog with Make an account, Sign in and Not now.
 - Either way they go to Keycloak (`prompt=create` for its sign-up page, see

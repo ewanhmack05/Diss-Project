@@ -288,7 +288,7 @@ function formatMagnification(value: number): string {
 //
 // The view is the slide's (see OpenLayerMap), so what comes back is called
 // with each slide's own - it reads the zoom off that one from then on.
-function attachOverviewStatusBar(overview: OverviewMap, container: HTMLElement): { watchZoom: WatchZoom; slot: HTMLElement } {
+function attachOverviewStatusBar(overview: OverviewMap, container: HTMLElement): { watchZoom: WatchZoom; slot: HTMLElement; zoomLabel: HTMLElement } {
 	const bar = document.createElement("div");
 	bar.className = "ol-overviewmap-statusbar";
 
@@ -327,7 +327,7 @@ function attachOverviewStatusBar(overview: OverviewMap, container: HTMLElement):
 		updateZoomLabel();
 		return view.on("change:resolution", updateZoomLabel);
 	};
-	return { watchZoom, slot };
+	return { watchZoom, slot, zoomLabel };
 }
 
 // Largest "nice" value (a 1-2-5 progression scaled by a power of ten) that
@@ -441,6 +441,7 @@ type ShowSlide = (size: ImageSize, spec: BaseLayerSpec, objectivePower?: number 
 interface Overview {
 	map: Map;
 	slot: HTMLElement | null;
+	zoomLabel: HTMLElement | null;
 	// The box round the bar and the map.
 	element: HTMLElement | null;
 	// Shows the whole slide rather than following the main view, or goes back.
@@ -527,6 +528,8 @@ export function OpenLayerMap(
 	const overviewContainer = target.querySelector<HTMLElement>(".ol-overviewmap");
 	const statusBar = overviewContainer ? attachOverviewStatusBar(overview, overviewContainer) : null;
 	if (overviewContainer) {
+		// OverviewMap moves the slide on a press of any button.
+		overviewContainer.addEventListener("pointerdown", (event) => event.button === 2 && event.stopPropagation(), true);
 		// OverviewMap recomputes the box's width/height from scratch in its own
 		// 'postrender' handler (registered by addControl() above, so it runs
 		// before this one on the same event) - floor it right after, every
@@ -586,7 +589,13 @@ export function OpenLayerMap(
 		overviewLayer.setSource(sources(null));
 	};
 
-	return { map, tiles, overview: { map: overviewMap, slot: statusBar?.slot ?? null, element: overviewContainer, showWholeSlide }, showSlide, setSmoothEdges };
+	return {
+		map,
+		tiles,
+		overview: { map: overviewMap, slot: statusBar?.slot ?? null, zoomLabel: statusBar?.zoomLabel ?? null, element: overviewContainer, showWholeSlide },
+		showSlide,
+		setSmoothEdges,
+	};
 }
 
 export {

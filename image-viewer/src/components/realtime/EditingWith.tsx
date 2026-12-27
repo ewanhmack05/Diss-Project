@@ -1,4 +1,5 @@
 import { useRealtimeContext } from "../../context/RealtimeContext";
+import Person from "../presence/Person";
 import "./EditingWith.css";
 
 interface EditingWithProps {
@@ -16,10 +17,16 @@ function EditingWith({ editors }: EditingWithProps) {
 	return (
 		<ul className="editing-with" aria-label="Also editing">
 			{coEditors.map((participant) => (
-				<li key={participant.connectionId} className="editing-with-person">
+				<Person
+					key={participant.connectionId}
+					userId={participant.userId}
+					connectionId={participant.connectionId}
+					name={participant.displayName}
+					className="editing-with-person"
+				>
 					<span className="editing-with-dot" style={{ backgroundColor: participant.colour }} />
 					{participant.displayName}
-				</li>
+				</Person>
 			))}
 		</ul>
 	);

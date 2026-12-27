@@ -49,7 +49,8 @@ interface MessagingContextValue {
 	openRequests: number;
 	// Opens the tab on them, from anywhere - the Users tab uses it.
 	messageUser: (userId: string) => void;
-	closeConversation: () => void;
+	// Only if it's still them that's open.
+	closeConversation: (userId: string) => void;
 	// The last thing the hub said was waiting, for whatever's on screen to fetch.
 	lastWaiting: MessageWaitingNote | null;
 	// Something sent that's being looked at on the map, not saved anywhere.
@@ -237,7 +238,7 @@ function MessagingContextProvider({ baseUrl, children }: { baseUrl?: string; chi
 		[],
 	);
 
-	const closeConversation = useCallback(() => setOpenUserId(null), []);
+	const closeConversation = useCallback((userId: string) => setOpenUserId((open) => (open === userId ? null : open)), []);
 
 	const loadMessages = useCallback(
 		async (conversationId: string, skip: number, take: number) =>

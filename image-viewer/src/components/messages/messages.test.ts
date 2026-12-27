@@ -3,6 +3,7 @@ import type { Annotation } from "../../interfaces/Annotation";
 import type { CellCount } from "../../interfaces/CellCount";
 import type { FullCollection } from "../collections/collectionGeoJson";
 import {
+	areaAttachment,
 	addRequest,
 	buildPayload,
 	conversationName,
@@ -178,6 +179,17 @@ describe("previewOf", () => {
 		expect(previewOf(message("m", "1", { body: "", attachment: { ...attachment, kind: "slideTag", name: "Patient 12" } }), "me")).toBe(
 			"Tag - Patient 12",
 		);
+	});
+});
+
+describe("areaAttachment", () => {
+	const area = { center: [100, -100] as [number, number], resolution: 2, rotation: 0, extent: [0, -200, 200, 0] as [number, number, number, number] };
+
+	it("is of the slide it was picked on, wherever you are once it goes", () => {
+		const sent = { kind: "area", name: "Area of slide 003", slideId: "003", payload: area };
+		expect(areaAttachment({ area, slideId: "003" }, { slideId: "003", collectionId: "c1" })).toEqual({ ...sent, sourceCollectionId: "c1" });
+		// The collection you're in now is the other slide's.
+		expect(areaAttachment({ area, slideId: "003" }, { slideId: "007", collectionId: "c2" })).toEqual({ ...sent, sourceCollectionId: undefined });
 	});
 });
 

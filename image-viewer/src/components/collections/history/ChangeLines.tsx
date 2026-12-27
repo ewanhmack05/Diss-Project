@@ -1,13 +1,20 @@
 import Icon from "../../../icons/Icon";
 import arrowSvg from "../../../icons/arrow-right.svg?raw";
-import type { ChangeLine, Shown } from "./changes";
+import { useRightClickMenu } from "../../panel/RightClickMenu";
+import { useCopyText } from "../../panel/useCopyText";
+import { valueMenuItems, type ChangeLine, type Shown } from "./changes";
 
 function Value({ shown }: { shown: Shown }) {
+	const copyText = useCopyText();
+	const { onContextMenu, popup } = useRightClickMenu("Options for this value", valueMenuItems(shown, copyText));
 	return (
-		<span className={`history-change-value${shown.empty ? " empty" : ""}`} title={shown.text}>
-			{shown.colour && <span className="history-swatch" style={{ background: shown.colour }} />}
-			{shown.text}
-		</span>
+		<>
+			<span className={`history-change-value${shown.empty ? " empty" : ""}`} title={shown.text} onContextMenu={onContextMenu}>
+				{shown.colour && <span className="history-swatch" style={{ background: shown.colour }} />}
+				{shown.text}
+			</span>
+			{popup}
+		</>
 	);
 }
 

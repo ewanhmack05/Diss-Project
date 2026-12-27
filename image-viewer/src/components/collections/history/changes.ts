@@ -4,6 +4,7 @@
 
 import { sliceRangeText } from "../../depth/markers";
 import { formatFullDate } from "../../saved/savedDates";
+import type { MenuItem } from "../../panel/menuItems";
 
 // One column going from one value to another, on count rows of one kind.
 // names are the first few of those rows, null for one that's gone since.
@@ -195,6 +196,12 @@ function together(changes: FieldChange[]): Together[] {
 	return [...merged.values()];
 }
 
+// A value, before or after. Nothing for an empty one.
+function valueMenuItems({ text, empty, colour }: Shown, copy: (text: string, what: string) => void): MenuItem[] {
+	if (empty) return [];
+	return [colour ? { label: "Copy colour code", onSelect: () => copy(text, "the colour code") } : { label: "Copy text", onSelect: () => copy(text, "the text") }];
+}
+
 // Every line, in the order the store sent them - most rows first.
 function changeLines(result: ChangeSetChanges): ChangeLine[] {
 	return together(result.changes).flatMap(({ change, befores, count }): ChangeLine[] => {
@@ -259,5 +266,5 @@ function deletedCount(all: number, matching: number, search: string): string {
 	return matching === 0 ? `None of the ${number(all)} match` : `${number(matching)} of ${number(all)}`;
 }
 
-export { changeLines, deletedCount, deletedLine, deletedPath, deletedRowText, showAllDeleted };
+export { changeLines, deletedCount, deletedLine, deletedPath, deletedRowText, showAllDeleted, valueMenuItems };
 export type { ChangeSetChanges, ChangeLine, DeletedPage, DeletedRow, FieldChange, Shown };

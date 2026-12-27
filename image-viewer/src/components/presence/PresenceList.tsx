@@ -7,7 +7,10 @@ import { useCollectionContext } from "../../context/CollectionContext";
 import { sessionSize } from "../realtime/sessionSize";
 import { HIDDEN_TITLE, splitChips } from "./chips";
 import MorePeople from "./MorePeople";
-import { inThreeD, sketchFor, viewportShown } from "../realtime/realtime";
+import Person from "./Person";
+import { useRightClickMenu } from "../panel/RightClickMenu";
+import { inThreeD, sketchFor, viewportShown, type NavigationMode } from "../realtime/realtime";
+import { leadingItems } from "../realtime/realtimeMenus";
 import "./PresenceList.css";
 
 const STATUS_TEXT = {
@@ -40,15 +43,29 @@ function LookHereButton() {
 	);
 }
 
+// The host's own, while they lead.
+function LeadingChip({ mode }: { mode: Exclude<NavigationMode, "free"> }) {
+	const { setNavigation } = useRealtimeContext();
+	const emit = useEmitEvent();
+	const { onContextMenu, popup } = useRightClickMenu(
+		"Navigation",
+		leadingItems(mode, (next) => setNavigation(next).catch(() => emit("session:error"))),
+	);
+	return (
+		<span className="presence-chip presence-chip--leading" onContextMenu={onContextMenu}>
+			{mode === "present" ? "You're presenting" : "Everyone is following you"}
+			{popup}
+		</span>
+	);
+}
+
 // Whether you're following the host, or they're following you.
 function NavigationChip() {
 	const { me } = useRealtimeContext();
 	const { mode, leader, following, breakAway, followAgain } = useNavigationContext();
 
 	if (mode === "free") return null;
-	if (me?.host) {
-		return <span className="presence-chip presence-chip--leading">{mode === "present" ? "You're presenting" : "Everyone is following you"}</span>;
-	}
+	if (me?.host) return <LeadingChip mode={mode} />;
 	if (!leader) return null;
 	if (mode === "present") {
 		return (
@@ -100,20 +117,28 @@ function PresenceList() {
 			{visible.map((participant) => {
 				const on = !viewportsHidden && viewportShown(participant.userId, shown, large);
 				return (
-					<button
-						type="button"
+					<Person
+						as="span"
+						place="chip"
 						key={participant.connectionId}
-						className={`presence-chip presence-chip--other${on ? "" : " presence-chip--off"}${pointedAt === participant.userId ? " presence-chip--pointed" : ""}`}
-						title={viewportsHidden ? HIDDEN_TITLE : on ? `Hide where ${participant.displayName} is looking` : `Show where ${participant.displayName} is looking`}
-						aria-pressed={on}
-						aria-disabled={viewportsHidden}
-						onClick={() => !viewportsHidden && setShown(participant.userId, !on)}
-						{...pointerProps(participant.userId, pointAt)}
+						userId={participant.userId}
+						connectionId={participant.connectionId}
+						name={participant.displayName}
 					>
-						<span className="presence-dot presence-dot--toggle" style={{ color: participant.colour }} />
-						{participant.displayName}
-						{inThreeD(participant) && <span className="presence-chip-tag">3D</span>}
-					</button>
+						<button
+							type="button"
+							className={`presence-chip presence-chip--other${on ? "" : " presence-chip--off"}${pointedAt === participant.userId ? " presence-chip--pointed" : ""}`}
+							title={viewportsHidden ? HIDDEN_TITLE : on ? `Hide where ${participant.displayName} is looking` : `Show where ${participant.displayName} is looking`}
+							aria-pressed={on}
+							aria-disabled={viewportsHidden}
+							onClick={() => !viewportsHidden && setShown(participant.userId, !on)}
+							{...pointerProps(participant.userId, pointAt)}
+						>
+							<span className="presence-dot presence-dot--toggle" style={{ color: participant.colour }} />
+							{participant.displayName}
+							{inThreeD(participant) && <span className="presence-chip-tag">3D</span>}
+						</button>
+					</Person>
 				);
 			})}
 			{more.length > 0 && <MorePeople others={others} hiddenCount={more.length} large={large} />}

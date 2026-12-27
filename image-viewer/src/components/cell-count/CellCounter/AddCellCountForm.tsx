@@ -4,7 +4,10 @@ import { useCellCountDrawContext } from "../../../context/CellCountDrawContext";
 import { ListDetails } from "../../panel/GroupedList";
 import CountSection from "../CountSection";
 import CountedBy from "../CountedBy";
-import { placedByBreakdown } from "../CellCountDots";
+import { colourBreakdownFromDots, placedByBreakdown } from "../CellCountDots";
+import { countFacts } from "../countFacts";
+import { countDetailsItems } from "../countMenus";
+import { useCopyText } from "../../panel/useCopyText";
 import "./CellCounter.css";
 import { newId } from "../../../newId";
 
@@ -15,6 +18,7 @@ function AddCellCountForm() {
 	const { pending, setPending, resetCount } = useCellCountDrawContext();
 	const [label, setLabel] = useState("");
 	const [notes, setNotes] = useState("");
+	const copyText = useCopyText();
 
 	if (!pending) return null;
 
@@ -50,6 +54,9 @@ function AddCellCountForm() {
 	if (people.length > 0) facts.push(["Counted by", <CountedBy key="people" people={people} />]);
 	facts.push(["Count", pending.count], ["Dot size", `${pending.dotSize}px`]);
 
+	const name = label.trim() || "New count";
+	const copied = countFacts({ ...pending, dots: null, colourCounts: colourBreakdownFromDots(pending.dots), placedByCounts: people });
+
 	return (
 		<>
 			<div className="pn-cols cc-cols themed-scroll">
@@ -64,7 +71,7 @@ function AddCellCountForm() {
 					</label>
 				</CountSection>
 				<CountSection title="Details" fold>
-					<ListDetails facts={facts} />
+					<ListDetails facts={facts} menu={{ label: `Copy from ${name}`, items: () => countDetailsItems(name, pending.count, copied, copyText) }} />
 				</CountSection>
 			</div>
 			<div className="pn-foot cc-foot">

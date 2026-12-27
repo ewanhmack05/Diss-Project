@@ -1,12 +1,15 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { useDialogContext } from "../../context/DialogContext";
-import { useMessagingContext } from "../../context/MessagingContext";
 import SavedPager from "../saved/SavedPager";
 import { ListRow } from "../panel/GroupedList";
+import type { MenuItem } from "../panel/menuItems";
+import { RightClickRow, useRightClickMenu } from "../panel/RightClickMenu";
+import { useCopyText } from "../panel/useCopyText";
 import Icon from "../../icons/Icon";
 import tagSvg from "../../icons/tag.svg?raw";
 import chevronLeftSvg from "../../icons/chevron-left.svg?raw";
-import { changeLine, existingTag, missingSlides, slidesText, tagsOnSlides, tidyTag, type SlideTagChange } from "./slideTags";
+import { historyMenuItems, pickedCountMenuItems, tagRowMenuItems } from "./slideMenu";
+import { changeLine, existingTag, missingSlides, slidesIn, slidesText, tagsOnSlides, tidyTag, type SlideTagChange } from "./slideTags";
 import type { SlideTags } from "./useSlideTags";
 import type { GallerySlide } from "./slides";
 
@@ -69,25 +72,28 @@ function TagForm({ label, start = "", submit, suggest, onSave, onCancel }: TagFo
 interface PickedBarProps {
 	slideTags: SlideTags;
 	picked: string[];
+	onTakeOff: (tag: string) => void;
+	selectAll: MenuItem;
+	onUnselectAll: () => void;
 	onDone: () => void;
 }
 
 // What to do with the slides picked in select mode: tag them, or take a tag
 // some of them have off.
-function PickedBar({ slideTags, picked, onDone }: PickedBarProps) {
+function PickedBar({ slideTags, picked, onTakeOff, selectAll, onUnselectAll, onDone }: PickedBarProps) {
 	const on = tagsOnSlides(slideTags.tags, picked);
-	const takeOff = (tag: string) => {
-		const having = slideTags.tags.find((view) => view.tag === tag)?.slideIds.filter((id) => picked.includes(id)) ?? [];
-		if (having.length > 0) void slideTags.remove(having, tag);
-	};
+	const { onContextMenu, popup } = useRightClickMenu("Options for picked slides", pickedCountMenuItems(picked.length, selectAll, onUnselectAll));
 	return (
 		<div className="pn-foot gallery-picked" role="toolbar" aria-label="Picked slides">
-			<span className="pn-meta">{picked.length === 0 ? "Pick slides to tag" : `${slidesText(picked.length)} picked`}</span>
+			<span className="pn-meta" onContextMenu={onContextMenu}>
+				{picked.length === 0 ? "Pick slides to tag" : `${slidesText(picked.length)} picked`}
+			</span>
+			{popup}
 			{picked.length > 0 && slideTags.status === "ready" && (
 				<TagForm label="Tag them" submit="Add tag" suggest={slideTags.tags.map(({ tag }) => tag)} onSave={(tag) => slideTags.add(picked, tag)} />
 			)}
 			{on.length > 0 && (
-				<select className="pn-field" aria-label="Take a tag off the picked slides" value="" onChange={(e) => takeOff(e.target.value)}>
+				<select className="pn-field" aria-label="Take a tag off the picked slides" value="" onChange={(e) => onTakeOff(e.target.value)}>
 					<option value="" disabled>
 						Take off…
 					</option>
@@ -119,6 +125,10 @@ interface TagListProps {
 	slides: GallerySlide[];
 	// Narrow the gallery to just this tag.
 	onShow: (tag: string) => void;
+	// Start selecting, with these picked.
+	onSelect: (slideIds: string[]) => void;
+	// Null with messages off.
+	onSend: ((tag: string) => void) | null;
 	// After a rename, merge or delete, so a filter on it follows.
 	onRenamed: (from: string, to: string | null) => void;
 	onBack: () => void;
@@ -126,11 +136,10 @@ interface TagListProps {
 }
 
 // Every tag, with how many slides have it. Click one to show its slides; its
-// menu renames (into another tag merges them), sends or deletes it. Renaming
-// and deleting can be put back, from the toast or the history.
-function TagList({ slideTags, slides, onShow, onRenamed, onBack, onHistory }: TagListProps) {
+// menu selects its slides, renames it (into another tag merges them), sends it or deletes it.
+// Renaming and deleting can be put back, from the toast or the history.
+function TagList({ slideTags, slides, onShow, onSelect, onSend, onRenamed, onBack, onHistory }: TagListProps) {
 	const { showDialog } = useDialogContext();
-	const { status: messaging, sendToSomeone } = useMessagingContext();
 	const [renaming, setRenaming] = useState<string | null>(null);
 	const all = slideTags.tags.map(({ tag }) => tag);
 
@@ -177,6 +186,7 @@ function TagList({ slideTags, slides, onShow, onRenamed, onBack, onHistory }: Ta
 				{slideTags.status === "ready" && slideTags.tags.length === 0 && <p className="pn-empty">No tags yet. Select slides to tag them.</p>}
 				<ul className="gallery-list" aria-label="Tags">
 					{slideTags.tags.map(({ tag, slideIds }) => {
+						const here = slidesIn(slides, slideIds);
 						const missing = missingSlides(slides, slideIds).length;
 						if (renaming === tag) {
 							return (
@@ -200,14 +210,13 @@ function TagList({ slideTags, slides, onShow, onRenamed, onBack, onHistory }: Ta
 								meta={`${slidesText(slideIds.length)}${missing > 0 ? ` · ${missing.toLocaleString("en-GB")} not here` : ""}`}
 								open={false}
 								onOpen={() => onShow(tag)}
-								menu={[
-									{ label: "Show slides", onSelect: () => onShow(tag) },
-									{ label: "Rename", onSelect: () => setRenaming(tag) },
-									...(messaging !== "off"
-										? [{ label: "Send", onSelect: () => sendToSomeone({ label: `Tag: ${tag}`, slideTag: { tag, slideIds } }) }]
-										: []),
-									{ label: "Delete", danger: true, onSelect: () => confirmDelete(tag, slideIds.length) },
-								]}
+								menu={tagRowMenuItems({
+									here: here.length,
+									onSelectSlides: () => onSelect(here.map(({ id }) => id)),
+									onRename: () => setRenaming(tag),
+									onSend: onSend && (() => onSend(tag)),
+									onDelete: () => confirmDelete(tag, slideIds.length),
+								})}
 							/>
 						);
 					})}
@@ -221,8 +230,10 @@ const HISTORY_PAGE = 20;
 
 // Every change to tags by anyone, newest first, each with a Put back if it
 // took anything off or renamed.
-function TagHistory({ slideTags, onBack }: { slideTags: SlideTags; onBack: () => void }) {
+function TagHistory({ slideTags, onShow, onBack }: { slideTags: SlideTags; onShow: (tag: string) => void; onBack: () => void }) {
 	const { api, restore, reload } = slideTags;
+	const copyText = useCopyText();
+	const all = slideTags.tags.map(({ tag }) => tag);
 	const [page, setPage] = useState(0);
 	const [changes, setChanges] = useState<SlideTagChange[] | null>(null);
 	const [total, setTotal] = useState(0);
@@ -270,18 +281,24 @@ function TagHistory({ slideTags, onBack }: { slideTags: SlideTags; onBack: () =>
 				{!failed && changes && changes.length > 0 && (
 					<ul className="gallery-list" aria-label="Tag history">
 						{changes.map((change) => (
-							<li key={change.id} className="pn-row gallery-history-row">
-								<span className="gallery-history-line">
-									{changeLine(change)}
-									<time className="pn-meta" dateTime={change.created}>
-										{new Date(change.created).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
-									</time>
-								</span>
-								{change.canPutBack && (
-									<button type="button" className="pn-btn" onClick={() => void putBack(change.id)}>
-										Put back
-									</button>
-								)}
+							<li key={change.id}>
+								<RightClickRow
+									label="Options for this change"
+									items={historyMenuItems(change, all, onShow, () => copyText(changeLine(change), "the change"))}
+									className="pn-row gallery-history-row"
+								>
+									<span className="gallery-history-line">
+										{changeLine(change)}
+										<time className="pn-meta" dateTime={change.created}>
+											{new Date(change.created).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
+										</time>
+									</span>
+									{change.canPutBack && (
+										<button type="button" className="pn-btn" onClick={() => void putBack(change.id)}>
+											Put back
+										</button>
+									)}
+								</RightClickRow>
 							</li>
 						))}
 					</ul>

@@ -54,6 +54,7 @@ import { degreesToRadians, radiansToDegrees } from "./rotation/rotation";
 import { pixelDistance, physicalDistanceMicrons, measurementLabel } from "./ruler/ruler";
 import { parseCellCountDots, dotFeatures, dotsFromHistory } from "./cell-count/CellCountDots";
 import { computeViewedCellCountExtent } from "./cell-count/CellCountView";
+import { lookAtPoint, zoomToExtent } from "./navigation/navigation";
 import { compareCounts } from "./cell-count/comparison/compare";
 import {
 	followSlice,
@@ -99,6 +100,7 @@ import type { Annotation } from "../interfaces/Annotation";
 import type { SharedDot } from "./realtime/realtime";
 import { useEmitEvent } from "../context/EventContext";
 import { ShapeTools, straightLine } from "./annotation/Tools";
+import ZoomLabelMenu from "./navigation/ZoomLabelMenu";
 import ViewedAreas from "./viewed-areas/ViewedAreas";
 import "./MapNode.css";
 import { newId } from "../newId";
@@ -111,10 +113,6 @@ import { isTypingTarget } from "../typing";
 
 // three.js only loads the first time someone opens a volume in 3D.
 const VolumeView = lazy(() => import("./depth/VolumeView"));
-
-// How far in the 2D map goes when a click in 3D sends it somewhere - 4 slide
-// pixels to a screen pixel, about a millimetre across on a laptop.
-const LOOK_AT_RESOLUTION = 4;
 
 interface SlideMetadata {
 	width: number;
@@ -647,12 +645,12 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 		};
 	}, [source, emit, setSlices]);
 
-	// For the Navigation panel.
+	// For the Navigation panel, and the magnification's menu.
 	useEffect(() => {
 		const map = mapRef.current;
 		const details = slideMetadataRef.current;
 		if (!map || !details) return;
-		setSlideMap({ map, extent: getExtent(details), objectivePower: details.objectivePower });
+		setSlideMap({ map, extent: getExtent(details), objectivePower: details.objectivePower, zoomLabel: overviewRef.current?.zoomLabel ?? null });
 		return () => setSlideMap(null);
 	}, [mapVersion, setSlideMap]);
 
@@ -1171,12 +1169,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 			const map = mapRef.current;
 			const extent = annotationsSource.getFeatureById(id)?.getGeometry()?.getExtent();
 			if (!map || !extent) return;
-			map.getView().fit(extent, {
-				size: map.getSize(),
-				padding: [80, 80, 80, 80],
-				minResolution: 1,
-				duration: 400,
-			});
+			zoomToExtent(map, extent);
 		},
 		[annotationsSource],
 	);
@@ -1274,12 +1267,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 		roiFeatureRef.current = feature;
 		roiSourceRef.current.addFeature(feature);
 
-		map.getView().fit(feature.getGeometry()!.getExtent(), {
-			size: map.getSize(),
-			padding: [80, 80, 80, 80],
-			minResolution: 1,
-			duration: 400,
-		});
+		zoomToExtent(map, feature.getGeometry()!.getExtent());
 	}, [counting, withRoi, boxSizeMicrons, roiColour, fixedRoiGeoJson]);
 
 	// Hosting a comparison - once the box is confirmed, tell the hub, which
@@ -1390,7 +1378,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 
 		const extent = roi.getGeometry()?.getExtent();
 		if (extent) {
-			map.getView().fit(extent, { size: map.getSize(), padding: [80, 80, 80, 80], minResolution: 1, duration: 400 });
+			zoomToExtent(map, extent);
 		}
 	}, [comparisonResults, mapVersion]);
 
@@ -1702,12 +1690,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 		const extent = computeViewedCellCountExtent(dots.length > 0 ? viewedDotsSourceRef.current.getExtent() : null, roiExtent, location);
 		if (!extent) return;
 
-		map.getView().fit(extent, {
-			size: map.getSize(),
-			padding: [80, 80, 80, 80],
-			minResolution: 1,
-			duration: 400,
-		});
+		zoomToExtent(map, extent);
 		// Only what's drawn or fitted to - on cellCounts, anyone's edit to any
 		// count would draw this one again and move the map back to it.
 	}, [
@@ -1878,12 +1861,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 	useEffect(() => {
 		const map = mapRef.current;
 		if (!map || !depthLookAt) return;
-		const view = map.getView();
-		view.animate({
-			center: [depthLookAt.x, -depthLookAt.y],
-			resolution: Math.min(view.getResolution() ?? LOOK_AT_RESOLUTION, LOOK_AT_RESOLUTION),
-			duration: 400,
-		});
+		lookAtPoint(map, [depthLookAt.x, -depthLookAt.y]);
 	}, [depthLookAt]);
 
 	// PageUp/PageDown and Shift+wheel move through a volume's slices. Not in
@@ -1928,6 +1906,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 				mppY={slideSize?.mppY ?? null}
 			/>
 			<ViewedAreas storeUrl={storeUrl} mapRef={mapRef} overviewRef={overviewRef} slideRef={slideMetadataRef} mapVersion={mapVersion} active={!volume && !error} />
+			<ZoomLabelMenu />
 			{volume && depthView === "3d" && slideSize && !error && (
 				<Suspense fallback={<div className="volume-view" />}>
 					<VolumeView

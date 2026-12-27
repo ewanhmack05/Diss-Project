@@ -369,6 +369,8 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 			// Nobody else was told yet, and the form still has it - its next save
 			// tries again.
 			.catch(() => emit("cellcount:updated:error", { id, patch }));
+		// For a timeline opened from the form.
+		if (options.closing) bumpRevision();
 		return { turnedDown };
 	};
 

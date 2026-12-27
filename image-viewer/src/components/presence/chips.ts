@@ -1,4 +1,4 @@
-import type { Participant } from "../realtime/realtime";
+import { viewportShown, type Participant } from "../realtime/realtime";
 
 // Who gets a chip on the bar and who's behind "+N more". A small session
 // shows everyone. A large one shows just the people who can edit, the host
@@ -27,7 +27,12 @@ function matchesName(participant: Participant, search: string): boolean {
 	return term === "" || participant.displayName.toLowerCase().includes(term);
 }
 
+// Whether theirs is the one box on, out of everyone's.
+function onlyShown(userId: string, everyone: string[], shown: Record<string, boolean>, large: boolean): boolean {
+	return everyone.every((id) => viewportShown(id, shown, large) === (id === userId));
+}
+
 // On everyone's name while viewportsHidden - switching a box would do nothing.
 const HIDDEN_TITLE = "Viewports are hidden while following or presenting";
 
-export { HIDDEN_TITLE, splitChips, peopleByName, matchesName };
+export { HIDDEN_TITLE, splitChips, peopleByName, matchesName, onlyShown };

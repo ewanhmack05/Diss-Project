@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { ImageAdjustmentPreset } from "../interfaces/ImageAdjustment";
 import {
 	DEFAULT_ADJUSTMENTS,
+	newPreset,
 	parseAdjustments,
 	serializeAdjustments,
 	withUpdatedAdjustments,
@@ -15,7 +16,6 @@ import { useToastContext } from "./ToastContext";
 import { useEmitEvent } from "./EventContext";
 import { useCollectionContext } from "./CollectionContext";
 import { useAuthContext } from "./AuthContext";
-import { newId } from "../newId";
 
 type Status = "loading" | "ready" | "error";
 
@@ -34,9 +34,13 @@ interface AdjustmentsContextValue {
 	// Loads its values onto your sliders - nobody else's change.
 	applyPreset: (preset: ImageAdjustmentPreset) => void;
 	updatePreset: (preset: ImageAdjustmentPreset) => void;
+	// Keeps its own sliders.
+	renamePreset: (preset: ImageAdjustmentPreset, name: string) => void;
 	deletePreset: (preset: ImageAdjustmentPreset) => void;
 	// Puts a copy in the session, so changing yours later doesn't change theirs.
 	sharePreset: (preset: ImageAdjustmentPreset) => void;
+	// Puts a copy in your own.
+	savePresetToYours: (preset: ImageAdjustmentPreset) => void;
 	// Puts a copy on this image. Only yours to change after.
 	savePresetToImage: (preset: ImageAdjustmentPreset) => void;
 	reload: () => void;
@@ -177,38 +181,36 @@ function AdjustmentsContextProvider({ baseUrl, children }: AdjustmentsContextPro
 	};
 
 	const savePreset = (name: string) =>
-		add(
-			{ imageAdjustmentId: newId(), adjustmentName: name, adjustments: serializeAdjustments(values), created: new Date().toISOString() },
-			"imageadjustment:created",
-		);
+		add(newPreset({ adjustmentName: name, adjustments: serializeAdjustments(values) }), "imageadjustment:created");
+
+	const savePresetToYours = (preset: ImageAdjustmentPreset) => add(newPreset(preset), "imageadjustment:created");
 
 	const sharePreset = (preset: ImageAdjustmentPreset) => {
 		if (sessionId === null) return;
-		add({ ...preset, imageAdjustmentId: newId(), collectionId: sessionId }, "imageadjustment:shared");
+		add({ ...newPreset(preset), collectionId: sessionId }, "imageadjustment:shared");
 	};
 
-	const savePresetToImage = ({ adjustmentName, adjustments }: ImageAdjustmentPreset) =>
-		add(
-			{ imageAdjustmentId: newId(), adjustmentName, adjustments, created: new Date().toISOString(), slideId, userId: user.id },
-			"imageadjustment:on-image",
-		);
+	const savePresetToImage = (preset: ImageAdjustmentPreset) => add({ ...newPreset(preset), slideId, userId: user.id }, "imageadjustment:on-image");
 
 	const applyPreset = (preset: ImageAdjustmentPreset) => setValues(parseAdjustments(preset.adjustments));
 
-	// "Overwrite this preset with what's on the sliders now."
-	const updatePreset = (preset: ImageAdjustmentPreset) => {
-		const updated = withUpdatedAdjustments(preset, values);
+	const change = (preset: ImageAdjustmentPreset, updated: ImageAdjustmentPreset, event: string) => {
 		show(updated);
 		send("PUT", `${pathFor(preset)}/${preset.imageAdjustmentId}`, updated)
 			.then(() => {
-				emit("imageadjustment:updated", updated);
+				emit(event, updated);
 				saved(updated);
 			})
 			.catch(() => {
 				show(preset);
-				emit("imageadjustment:updated:error", updated);
+				emit(`${event}:error`, updated);
 			});
 	};
+
+	// "Overwrite this preset with what's on the sliders now."
+	const updatePreset = (preset: ImageAdjustmentPreset) => change(preset, withUpdatedAdjustments(preset, values), "imageadjustment:updated");
+
+	const renamePreset = (preset: ImageAdjustmentPreset, name: string) => change(preset, { ...preset, adjustmentName: name }, "imageadjustment:renamed");
 
 	const deletePreset = (preset: ImageAdjustmentPreset) => {
 		hide(preset);
@@ -242,8 +244,10 @@ function AdjustmentsContextProvider({ baseUrl, children }: AdjustmentsContextPro
 				savePreset,
 				applyPreset,
 				updatePreset,
+				renamePreset,
 				deletePreset,
 				sharePreset,
+				savePresetToYours,
 				savePresetToImage,
 				reload,
 			}}
@@ -262,3 +266,4 @@ function useAdjustmentsContext(): AdjustmentsContextValue {
 }
 
 export { AdjustmentsContextProvider, useAdjustmentsContext };
+export type { AdjustmentsContextValue };

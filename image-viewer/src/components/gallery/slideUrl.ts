@@ -17,6 +17,12 @@ function slideFromSearch(search: string): string | null {
 	return isSlideId(asked) ? asked : null;
 }
 
+// The slide to open. A guest's pass is for one session on one slide, so that
+// comes before anything the address says.
+function slideToOpen(search: string, startSlideId: string, guestSlideId?: string): string {
+	return guestSlideId ?? slideFromSearch(search) ?? startSlideId;
+}
+
 // The same query with the slide in it, everything else left as it was. The
 // slide the viewer starts on is left off, so that address stays the plain one.
 function searchWithSlide(search: string, slideId: string, startSlideId: string): string {
@@ -27,4 +33,9 @@ function searchWithSlide(search: string, slideId: string, startSlideId: string):
 	return query ? `?${query}` : "";
 }
 
-export { isSlideId, slideFromSearch, searchWithSlide };
+// Just the slide - not an invite or anything else in the address now.
+function linkToSlide(slideId: string, startSlideId: string): string {
+	return window.location.origin + window.location.pathname + searchWithSlide("", slideId, startSlideId);
+}
+
+export { isSlideId, linkToSlide, slideFromSearch, slideToOpen, searchWithSlide };

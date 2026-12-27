@@ -7,6 +7,12 @@ import { useSharedText } from "../../realtime/useSharedText";
 import EditingWith from "../../realtime/EditingWith";
 import { LABEL_MAX, NOTES_MAX } from "../../realtime/autosave";
 import { newChangeSet } from "../bulk";
+import { colourMenuItems } from "../annotationMenus";
+import { useAnnotationMenu } from "../useAnnotationMenu";
+import { useDrawContext } from "../../../context/DrawContext";
+import { useToastContext } from "../../../context/ToastContext";
+import { useRightClickMenu } from "../../panel/RightClickMenu";
+import { useCopyText } from "../../panel/useCopyText";
 import ColourPicker from "../../colour-picker/ColourPicker";
 import MoreMenu from "../../panel/MoreMenu";
 import Icon from "../../../icons/Icon";
@@ -17,6 +23,8 @@ import "./Saved.css";
 interface SavedAnnotationEditProps {
 	annotation: Annotation;
 	onBack: () => void;
+	// Closes the form and shows its timeline.
+	onHistory: () => void;
 }
 
 // Colour goes out while you drag the custom picker so everyone else sees it
@@ -27,8 +35,12 @@ const COLOUR_MS = 200;
 // type in the same box at once. Everything saves as it changes - there's
 // no Save button, because with several people in here "unsaved" would mean
 // something different for each of them.
-function SavedAnnotationEdit({ annotation, onBack }: SavedAnnotationEditProps) {
+function SavedAnnotationEdit({ annotation, onBack, onHistory }: SavedAnnotationEditProps) {
 	const { annotationsSource, storedText, updateAnnotation, deleteAnnotation } = useAnnotationStoreContext();
+	const { setColour: setDrawColour } = useDrawContext();
+	const { menuFor } = useAnnotationMenu();
+	const { addToast } = useToastContext();
+	const copyText = useCopyText();
 	const [colour, setColour] = useState(annotation.colour);
 
 	// Every save while the form's open is one change - one row in History,
@@ -91,6 +103,21 @@ function SavedAnnotationEdit({ annotation, onBack }: SavedAnnotationEditProps) {
 		onBack();
 	};
 
+	// With the colour as it's showing, which may not be saved yet.
+	const menu = menuFor({ ...annotation, colour }, { onHistory, formDelete: handleDelete });
+	const footMenu = useRightClickMenu(`Options for ${annotation.label}`, menu);
+	const colourMenu = useRightClickMenu(
+		`Colour ${colour.toUpperCase()}`,
+		colourMenuItems(
+			colour,
+			() => {
+				setDrawColour(colour);
+				addToast("Your next shape will be this colour", "success");
+			},
+			copyText,
+		),
+	);
+
 	return (
 		<>
 			<div className="an-body">
@@ -111,15 +138,16 @@ function SavedAnnotationEdit({ annotation, onBack }: SavedAnnotationEditProps) {
 						</label>
 					</section>
 
-					<section className="pn-col pn-sec">
+					<section className="pn-col pn-sec" onContextMenu={colourMenu.onContextMenu}>
 						<h3 className="pn-sec-h">Colour</h3>
 						<ColourPicker value={colour} onChange={handleColourChange} />
+						{colourMenu.popup}
 					</section>
 
 					<SliceRangeCard annotation={annotation} changeSet={changeSet} />
 				</div>
 			</div>
-			<div className="pn-foot sv-foot">
+			<div className="pn-foot sv-foot" onContextMenu={footMenu.onContextMenu}>
 				<div className="sv-saving">
 					<span className="pn-meta">Saves as you go</span>
 					<EditingWith editors={editors} />
@@ -127,7 +155,8 @@ function SavedAnnotationEdit({ annotation, onBack }: SavedAnnotationEditProps) {
 				<button type="button" className="pn-btn pn-btn-primary" onClick={onBack}>
 					Done
 				</button>
-				<MoreMenu label="More options for this annotation" items={[{ label: "Delete annotation", danger: true, onSelect: handleDelete }]} />
+				<MoreMenu label="More options for this annotation" items={menu} />
+				{footMenu.popup}
 			</div>
 		</>
 	);

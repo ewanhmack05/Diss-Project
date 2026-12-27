@@ -12,6 +12,7 @@ import {
 	readSaved,
 	saveSlots,
 	slotIds,
+	swapSlots,
 	type WheelShortcut,
 	type WheelSlots,
 } from "./wheelConfig";
@@ -19,6 +20,8 @@ import {
 interface ShortcutWheelContextValue {
 	slots: WheelSlots;
 	setSlot: (slot: number, shortcut: WheelShortcut | null) => void;
+	// Both in one change, so it's one save.
+	swapWith: (slot: number, other: number) => void;
 	resetSlots: () => void;
 }
 
@@ -141,11 +144,15 @@ function ShortcutWheelContextProvider({ baseUrl, children }: { baseUrl: string; 
 		edited.current = true;
 		setWheel((current) => ({ ...current, slots: current.slots.map((existing, i) => (i === slot ? shortcut : existing)), change: { kind: "set" } }));
 	}, []);
+	const swapWith = useCallback((slot: number, other: number) => {
+		edited.current = true;
+		setWheel((current) => ({ ...current, slots: swapSlots(current.slots, slot, other), change: { kind: "set" } }));
+	}, []);
 	const resetSlots = useCallback(() => {
 		edited.current = true;
 		setWheel((current) => ({ ...current, slots: [...DEFAULT_SLOTS], change: { kind: "reset" } }));
 	}, []);
-	return <ShortcutWheelContext.Provider value={{ slots: wheel.slots, setSlot, resetSlots }}>{children}</ShortcutWheelContext.Provider>;
+	return <ShortcutWheelContext.Provider value={{ slots: wheel.slots, setSlot, swapWith, resetSlots }}>{children}</ShortcutWheelContext.Provider>;
 }
 
 function useShortcutWheelContext(): ShortcutWheelContextValue {

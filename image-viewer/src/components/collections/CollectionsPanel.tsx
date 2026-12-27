@@ -120,7 +120,7 @@ function CollectionsPanel() {
 	if (status !== "ready") {
 		body = <p className="pn-empty">{status === "error" ? "Couldn't load collections." : "Loading…"}</p>;
 	} else if (tab === "map") {
-		body = <OnTheMapTab onSwitch={() => setTab("collections")} />;
+		body = <OnTheMapTab onSwitch={() => setTab("collections")} onExport={startExport} onImport={startImport} />;
 	} else if (tab === "history") {
 		// Keyed so moving collection starts back on the first page.
 		body = active ? <HistoryList key={active.collectionId} collection={active} /> : null;

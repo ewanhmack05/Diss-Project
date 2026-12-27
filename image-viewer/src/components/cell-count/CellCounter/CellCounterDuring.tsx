@@ -1,5 +1,12 @@
 import { useCellCountDrawContext } from "../../../context/CellCountDrawContext";
-import { formatDistancePixels } from "../../ruler/ruler";
+import { useDialogContext } from "../../../context/DialogContext";
+import { useSlideMapContext } from "../../../context/SlideMapContext";
+import type { CellCountDot } from "../../../interfaces/CellCount";
+import { lookAtPoint } from "../../navigation/navigation";
+import { useRightClickMenu } from "../../panel/RightClickMenu";
+import { useCopyText } from "../../panel/useCopyText";
+import Person from "../../presence/Person";
+import { dotItems, positionText, tallyItems } from "../countMenus";
 import { useComparisonContext } from "../../../context/ComparisonContext";
 import { useSharedCountContext } from "../../../context/SharedCountContext";
 import { useRealtimeContext } from "../../../context/RealtimeContext";
@@ -8,10 +15,22 @@ import CountSection from "../CountSection";
 import DotSettings from "./DotSettings";
 import "./CellCounter.css";
 
+// One click in the History list. onGo gets the map onto the dot.
+function DotRow({ dot, onGo }: { dot: CellCountDot; onGo: () => void }) {
+	const { onContextMenu, popup } = useRightClickMenu("Options for this dot", dotItems(dot, onGo, useCopyText()));
+	return (
+		<li className="cc-list-row" onContextMenu={onContextMenu}>
+			<span className="cc-dot" style={{ background: dot.colour }} />
+			<span className="cc-list-name pn-num">{positionText(dot)}</span>
+			{popup}
+		</li>
+	);
+}
+
 // The whole time counting is on (see CellCounter) - first placing the ROI
 // box if withRoi is on and not yet confirmed, then the live tally.
 function CellCounterDuring() {
-	const { count, withAnnotation, withRoi, roiConfirmed, boxSizeMicrons, dotHistory, setCounting, setRoiConfirmed, resetCount, requestUndo, requestRedo, slice } =
+	const { count, withAnnotation, withRoi, roiConfirmed, boxSizeMicrons, dotHistory, setCounting, cancelCounting, setRoiConfirmed, resetCount, requestUndo, requestRedo, slice } =
 		useCellCountDrawContext();
 	// The map hides the count's dots on any other slice - this says where it is.
 	const { volume, current, showSlice } = useSliceContext();
@@ -25,6 +44,25 @@ function CellCounterDuring() {
 	const { me } = useRealtimeContext();
 	// Anyone who's been in it, in the order they came.
 	const sharedContributors = shared.sharedCount?.contributors.filter((c) => c.state !== "invited") ?? [];
+
+	const { slideMap } = useSlideMapContext();
+	const { showDialog } = useDialogContext();
+	const tally = sharing ? (shared.sharedCount?.dots.length ?? 0) : count;
+	const discard = () => {
+		if (count === 0) return cancelCounting();
+		showDialog({
+			title: "Discard this count?",
+			message: `The ${count.toLocaleString()} counted so far won't be saved, and can't be put back.`,
+			actions: [{ label: "Discard", variant: "danger", onClick: cancelCounting }, { label: "Cancel" }],
+		});
+	};
+	// The others have Leave at the bottom.
+	const tallyMenu = useRightClickMenu("Options for this count", tallyItems(tally, sharing || comparing ? null : discard, useCopyText()));
+	const goToDot = ({ x, y }: CellCountDot) => {
+		// It isn't drawn on any other slice.
+		if (elsewhere !== null) showSlice(elsewhere);
+		if (slideMap) lookAtPoint(slideMap.map, [x, y]);
+	};
 
 	// Just flips `counting` off - MapNode assembles `pending` off that change.
 	const handleStop = () => setCounting(false);
@@ -58,7 +96,6 @@ function CellCounterDuring() {
 		);
 	}
 
-	const tally = sharing ? (shared.sharedCount?.dots.length ?? 0) : count;
 	const tallyLabel = sharing ? `total · yours ${count}` : comparing ? "counted, hidden from others" : "counted";
 	const hint = sharing
 		? shared.stage === "hosting"
@@ -74,7 +111,7 @@ function CellCounterDuring() {
 		<>
 			<div className="pn-cols cc-cols themed-scroll">
 				<CountSection className="cc-tally-sec">
-					<div className="cc-tally">
+					<div className="cc-tally" onContextMenu={tallyMenu.onContextMenu}>
 						<span className="cc-big pn-num">{tally}</span>
 						<span className="pn-meta cc-tally-label">{tallyLabel}</span>
 						<button type="button" className="pn-btn cc-small" onClick={requestUndo}>
@@ -83,6 +120,7 @@ function CellCounterDuring() {
 						<button type="button" className="pn-btn cc-small" onClick={requestRedo}>
 							Redo
 						</button>
+						{tallyMenu.popup}
 					</div>
 					{elsewhere !== null && (
 						<p className="pn-note warn cc-elsewhere">
@@ -104,7 +142,13 @@ function CellCounterDuring() {
 						) : (
 							<ul className="cc-list">
 								{sharedContributors.map((contributor) => (
-									<li key={contributor.connectionId} className="cc-list-row">
+									<Person
+										key={contributor.connectionId}
+										userId={contributor.userId}
+										connectionId={contributor.connectionId}
+										name={contributor.displayName}
+										className="cc-list-row"
+									>
 										<span className="cc-dot" style={{ background: contributor.colour }} />
 										<span className="cc-list-name">
 											{contributor.displayName}
@@ -115,7 +159,7 @@ function CellCounterDuring() {
 											{contributor.state === "left" && "left · "}
 											{shared.tally.get(contributor.connectionId) ?? 0}
 										</span>
-									</li>
+									</Person>
 								))}
 							</ul>
 						)}
@@ -129,12 +173,7 @@ function CellCounterDuring() {
 								<ul className="cc-list">
 									{dotHistory
 										.map((dot, index) => (
-											<li key={index} className="cc-list-row">
-												<span className="cc-dot" style={{ background: dot.colour }} />
-												<span className="cc-list-name pn-num">
-													{formatDistancePixels(dot.x)}, {formatDistancePixels(dot.y)}
-												</span>
-											</li>
+											<DotRow key={index} dot={dot} onGo={() => goToDot(dot)} />
 										))
 										.reverse()}
 								</ul>

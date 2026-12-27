@@ -4,7 +4,7 @@ import { pointerProps, useViewportsContext } from "../../context/ViewportsContex
 import { useCollectionContext, type Collection, type CollectionRole } from "../../context/CollectionContext";
 import { useAuthContext } from "../../context/AuthContext";
 import { useEmitEvent } from "../../context/EventContext";
-import { TOOL_NAMES, useToolbarContext, type ToolId } from "../../context/ToolbarContext";
+import { TOOL_NAMES, useToolbarContext } from "../../context/ToolbarContext";
 import CountInvites from "../cell-count/CountInvites";
 import { InviteLink, InviteSettings } from "./SessionInvite";
 import { useCopy, useSessionInvite, type SessionInviteState } from "./useSessionInvite";
@@ -18,11 +18,19 @@ import type { NavigationMode } from "./realtime";
 import { LEAST_MAX_EDITORS, MOST_MAX_EDITORS, readMaxEditors, sessionSize } from "./sessionSize";
 import { EDIT_POLICY_CHOICES, type EditPolicy } from "./editPolicy";
 import { useEndSession } from "./useEndSession";
+import { useTellEveryone } from "./useTellEveryone";
+import { countLineItems } from "./realtimeMenus";
 import { defaultSessionName } from "../collections/shared-collection/sessions";
-import { activeUsers, sessionPeople, type ActiveUser, type SessionPerson } from "./activeUsers";
+import { activeUsers, sessionPeople, type ActiveUser } from "./activeUsers";
 import { useSliceContext } from "../../context/SliceContext";
 import InfoNote from "../info/InfoNote";
 import MoreMenu, { type MenuItem } from "../panel/MoreMenu";
+import { useRightClickMenu } from "../panel/RightClickMenu";
+import { useCopyText } from "../panel/useCopyText";
+import Person from "../presence/Person";
+import { ASKABLE_PANELS } from "../presence/personMenu";
+import { usePersonItems } from "../presence/usePersonItems";
+import { useCellCountStoreContext } from "../../context/CellCountStoreContext";
 import { PanelActions, PanelLead, usePanelLayout } from "../panel/PanelContext";
 import "./RealTimePanel.css";
 import Icon from "../../icons/Icon";
@@ -46,16 +54,6 @@ const CONNECTION_TEXT = {
 	reconnecting: "Reconnecting…",
 	offline: "Offline",
 } as const;
-
-// Tells everyone else in the session to fetch it again - after a role
-// change, someone being taken out, or the session ending.
-function useTellEveryone() {
-	const { sendOp } = useRealtimeContext();
-	const { session } = useCollectionContext();
-	return () => {
-		if (session) sendOp({ kind: "update", entity: "collection", id: session.collectionId });
-	};
-}
 
 // A view's scrolling part, then its main action pinned under it.
 function ViewBody({ children, foot }: { children: ReactNode; foot?: ReactNode }) {
@@ -110,25 +108,16 @@ function useReview() {
 // there's no room to be in - ended, or only being looked at.
 function PeopleList({ session, controls, live }: { session: Collection; controls: boolean; live: boolean }) {
 	const { me, others } = useRealtimeContext();
-	const { setMemberRole, removeMember } = useCollectionContext();
 	const { user } = useAuthContext();
 	const { pointedAt, pointAt } = useViewportsContext();
 	const { deactivated } = usePresenceContext();
 	const { volume } = useSliceContext();
-	const emit = useEmitEvent();
-	const tellEveryone = useTellEveryone();
+	const itemsFor = usePersonItems();
 	const size = sessionSize(session.members, session.maxEditors);
 	const review = useReview();
 	const people = sessionPeople(session.members, activeUsers(me, others));
 	const here = people.filter((person) => person.active).length;
 
-	const change = (action: Promise<void>) => action.then(tellEveryone).catch(() => emit("session:error"));
-	const actions = (person: SessionPerson): MenuItem[] => [
-		person.role === "editor"
-			? { label: "Change to view only", onSelect: () => change(setMemberRole(person.userId, "viewer")) }
-			: { label: "Let them edit", onSelect: () => change(setMemberRole(person.userId, "editor")) },
-		{ label: "Take out of the session", danger: true, onSelect: () => change(removeMember(person.userId)) },
-	];
 	// Where the menu would be, so the eyes line up.
 	const noMenu = controls && <span className="rt-no-menu" />;
 
@@ -167,8 +156,11 @@ function PeopleList({ session, controls, live }: { session: Collection; controls
 						review?.viewed(userId),
 					].filter(Boolean);
 					return (
-						<li
+						<Person
 							key={userId}
+							place="panel"
+							userId={userId}
+							name={name}
 							className={`pn-row rt-person${pointedAt === userId && pointable ? " sel" : ""}`}
 							title={pointable ? `Show where ${name} is looking` : undefined}
 							{...(pointable ? pointerProps(userId, pointAt) : {})}
@@ -182,8 +174,8 @@ function PeopleList({ session, controls, live }: { session: Collection; controls
 								<span className="pn-meta">{about.join(" · ")}</span>
 							</span>
 							{review?.button(userId, isMe ? "Show what you've viewed" : `Show what ${name} has viewed`)}
-							{controls && person.member && person.role !== "owner" ? <MoreMenu label={`More for ${name}`} items={actions(person)} /> : noMenu}
-						</li>
+							{controls && person.member && person.role !== "owner" ? <MoreMenu label={`More for ${name}`} items={itemsFor(userId, "panel")} /> : noMenu}
+						</Person>
 					);
 				})}
 			</ul>
@@ -223,8 +215,11 @@ function GuestsList({ controls }: { controls: boolean }) {
 				{guests.map((guest) => {
 					const where = [volume && guest.slice !== null && `Slice ${guest.slice + 1}`, volume && guest.threeD && "In 3D"].filter(Boolean).join(" · ");
 					return (
-						<li
+						<Person
 							key={guest.userId}
+							place="panel"
+							userId={guest.userId}
+							name={guest.name}
 							className={`pn-row rt-person${pointedAt === guest.userId && !guest.me ? " sel" : ""}`}
 							title={guest.me ? undefined : `Show where ${guest.name} is looking`}
 							{...(guest.me ? {} : pointerProps(guest.userId, pointAt))}
@@ -248,11 +243,35 @@ function GuestsList({ controls }: { controls: boolean }) {
 									{asked.has(guest.userId) ? "Asked" : "Ask to edit"}
 								</button>
 							)}
-						</li>
+						</Person>
 					);
 				})}
 			</ul>
 		</section>
+	);
+}
+
+// How a count's going. cells is null for a comparison.
+function CountLine({ cells, children }: { cells: number | null; children: ReactNode }) {
+	const { canEdit } = useCollectionContext();
+	const { raiseTool, setPanelTab } = useToolbarContext();
+	const { setSelectedCellCountId, setViewedCellCountId } = useCellCountStoreContext();
+	const copy = useCopyText();
+	// The same as its New tab does, which is where the count is.
+	const openCount = () => {
+		setSelectedCellCountId(null);
+		setViewedCellCountId(null);
+		setPanelTab("cellcount", "new");
+		raiseTool("cellcount");
+	};
+	const { onContextMenu, popup } = useRightClickMenu("Options for this count", countLineItems(canEdit ? openCount : null, cells, copy));
+	return (
+		<>
+			<p className="pn-note" onContextMenu={onContextMenu}>
+				{children}
+			</p>
+			{popup}
+		</>
 	);
 }
 
@@ -272,11 +291,11 @@ function CountActivity() {
 				<section className="pn-sec">
 					<h3 className="pn-sec-h">Counts</h3>
 					{comparisonLine && (
-						<p className="pn-note">
+						<CountLine cells={null}>
 							{comparison.revealed ? "Comparison finished" : `Comparison: ${handedIn} of ${comparison.counters.length} handed in`}
-						</p>
+						</CountLine>
 					)}
-					{sharedLine && <p className="pn-note">{`Shared: ${sharedCount.dots.length} cells, ${sharedJoined} counting`}</p>}
+					{sharedLine && <CountLine cells={sharedCount.dots.length}>{`Shared: ${sharedCount.dots.length} cells, ${sharedJoined} counting`}</CountLine>}
 				</section>
 			)}
 		</>
@@ -551,9 +570,6 @@ function NavigationControls() {
 		</section>
 	);
 }
-
-// Panels the host can ask people to open - not the RealTime one.
-const ASKABLE_PANELS: ToolId[] = ["annotations", "cellcount", "rotate", "ruler", "adjustments"];
 
 // The host asking everyone, or one person, to look where they are or open a
 // panel. It's only asked - it comes up for them to say yes or no to.

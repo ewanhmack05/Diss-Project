@@ -44,6 +44,8 @@ import { AnnotationSelectContextProvider } from "./context/AnnotationSelectConte
 import { LayersContextProvider } from "./context/LayersContext";
 import { useClearPickedOnLeave } from "./components/annotation/Select/useClearPickedOnLeave";
 import InviteGate from "./components/realtime/InviteGate";
+import RightClicks from "./components/panel/RightClicks";
+import { panelMenuItems, type PanelDocking } from "./components/toolbar/panelMenu";
 import Toolbar, { type ToolName } from "./components/toolbar/Toolbar";
 import DraggablePanel from "./components/toolbar/DraggablePanel";
 import DockZones from "./components/toolbar/DockZone";
@@ -259,7 +261,7 @@ interface ViewerShellProps {
 
 function ViewerShell({ fontSize, tools, storeUrl, docsUrl }: ViewerShellProps) {
 	const galleryStrip = useGalleryViewContext().view === "filmstrip";
-	const { activeTools, toggleTool, raised } = useToolbarContext();
+	const { activeTools, toggleTool, closeTool, raiseTool, raised } = useToolbarContext();
 	useClearPickedOnLeave();
 	const [positions, setPositions] = useState<Record<string, Position>>({});
 	const [dockAssignments, setDockAssignments] = useState<DockAssignments>(emptyDockAssignments);
@@ -539,6 +541,23 @@ function ViewerShell({ fontSize, tools, storeUrl, docsUrl }: ViewerShellProps) {
 		"--dock-right-inset": insetFor("right"),
 	} as CSSProperties;
 
+	const panelIdOf = (tool: ToolId) => panelDefs.find((panel) => panel.tool === tool)!.id;
+	const docking: PanelDocking = {
+		sideOf: (tool) => sideOfPanel(dockAssignments, panelIdOf(tool)),
+		dock: (tool, side) => {
+			setDockAssignments((prev) => dockPanel(prev, panelIdOf(tool), side, false));
+			raiseTool(tool);
+		},
+		float: (tool) => {
+			setDockAssignments((prev) => undockPanel(prev, panelIdOf(tool)));
+			raiseTool(tool);
+		},
+	};
+	const panelMenu = ({ tool }: PanelDef) => {
+		const others = activeTools.filter((open) => open !== tool);
+		return panelMenuItems({ tool, docking, onCloseOthers: others.length > 0 ? () => others.forEach(closeTool) : null });
+	};
+
 	return (
 		<div ref={appRef} className="app" style={shellStyle}>
 			<MapNode storeUrl={storeUrl} />
@@ -569,6 +588,7 @@ function ViewerShell({ fontSize, tools, storeUrl, docsUrl }: ViewerShellProps) {
 						panelRef={panelRefs[panel.id]}
 						onActivate={() => handleActivate(panel.id)}
 						onClose={() => toggleTool(panel.tool)}
+						menu={panelMenu(panel)}
 						hidden={activeDragId === panel.id || !positions[panel.id]}
 					>
 						{panel.content}
@@ -593,6 +613,7 @@ function ViewerShell({ fontSize, tools, storeUrl, docsUrl }: ViewerShellProps) {
 								panelsOnEdge={panels.length}
 								panelRef={panelRefs[panel.id]}
 								onClose={() => toggleTool(panel.tool)}
+								menu={panelMenu(panel)}
 							>
 								{panel.content}
 							</DraggablePanel>
@@ -618,11 +639,12 @@ function ViewerShell({ fontSize, tools, storeUrl, docsUrl }: ViewerShellProps) {
 				</DragOverlay>
 			</DndContext>
 
-			<Toolbar tools={tools} />
+			<Toolbar tools={tools} docking={docking} />
 			<PresenceList />
 			<GuestEditPrompt />
 			<ToastStack />
 			<DialogHost />
+			<RightClicks />
 		</div>
 	);
 }

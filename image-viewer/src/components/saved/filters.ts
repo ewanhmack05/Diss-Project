@@ -68,6 +68,13 @@ function dayStart(day: string): Date {
 	return new Date(year, month - 1, date);
 }
 
+// The local day a time's on, as the date input gives them.
+function dayOf(iso: string): string {
+	const date = new Date(iso);
+	const two = (n: number) => String(n).padStart(2, "0");
+	return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
 // Midnight at the end of a local day - the start of the next one.
 function dayEnd(day: string): Date {
 	const start = dayStart(day);
@@ -140,10 +147,21 @@ function filterKey(filters: SavedFilters): string {
 	return JSON.stringify(filters);
 }
 
+// Custom colours as one more colour, for picking them all the same way.
+const CUSTOM_COLOUR = "custom";
+
+function coloursPicked({ colours, customColour }: Pick<SavedFilters, "colours" | "customColour">): string[] {
+	return customColour ? [...colours, CUSTOM_COLOUR] : colours;
+}
+
+function pickColours(picked: string[]): Pick<SavedFilters, "colours" | "customColour"> {
+	return { colours: picked.filter((colour) => colour !== CUSTOM_COLOUR), customColour: picked.includes(CUSTOM_COLOUR) };
+}
+
 // Adds or takes away one value from a multi-pick filter.
 function toggled<T>(values: T[], value: T): T[] {
 	return values.includes(value) ? values.filter((v) => v !== value) : [...values, value];
 }
 
-export { PALETTE, NO_GROUP, NO_FILTERS, passes, matchesSearch, filterParams, activeFilterCount, filterKey, toggled };
+export { PALETTE, CUSTOM_COLOUR, coloursPicked, pickColours, NO_GROUP, NO_FILTERS, dayOf, passes, matchesSearch, filterParams, activeFilterCount, filterKey, toggled };
 export type { SavedFilters, Either, Filterable };

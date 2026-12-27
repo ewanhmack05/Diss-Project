@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAnnotationGroupContext } from "../../../context/AnnotationGroupContext";
-import { useAnnotationSelectContext } from "../../../context/AnnotationSelectContext";
 import { UNDO_DELETE_MS, useAnnotationStoreContext } from "../../../context/AnnotationStoreContext";
 import { useDialogContext } from "../../../context/DialogContext";
 import { useLayersContext } from "../../../context/LayersContext";
 import { useMessagingContext } from "../../../context/MessagingContext";
-import { useToolbarContext } from "../../../context/ToolbarContext";
 import { useToastContext } from "../../../context/ToastContext";
 import type { AnnotationGroup } from "../../../interfaces/AnnotationGroup";
 import ColourPicker from "../../colour-picker/ColourPicker";
@@ -18,12 +16,15 @@ import Icon from "../../../icons/Icon";
 import chevronLeftSvg from "../../../icons/chevron-left.svg?raw";
 import { shownInGroup } from "../../collections/map/layers";
 import MoreMenu from "../../panel/MoreMenu";
+import { useRightClickMenu } from "../../panel/RightClickMenu";
+import { useCopyText } from "../../panel/useCopyText";
+import { groupPageItems, plural } from "../annotationMenus";
+import { useOnlyOnMap } from "./useOnlyOnMap";
+import { usePickOnMap } from "./usePickOnMap";
 import "./Select.css";
 
 // Group notes save once you pause, like an annotation's.
 const NOTES_MAX = 10_000;
-
-const plural = (n: number) => `${n} ${n === 1 ? "annotation" : "annotations"}`;
 
 interface GroupPageProps {
 	group: AnnotationGroup;
@@ -41,22 +42,14 @@ interface GroupPageProps {
 function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupPageProps) {
 	const { groups, updateGroup, mergeGroup, deleteGroup } = useAnnotationGroupContext();
 	const { annotations, updateMany, deleteMany } = useAnnotationStoreContext();
-	const { select } = useAnnotationSelectContext();
 	const { hidden } = useLayersContext();
-	const { raiseTool, setPanelTab } = useToolbarContext();
 	const { status: messaging, sendToSomeone } = useMessagingContext();
 	const { showDialog } = useDialogContext();
 	const { addToast } = useToastContext();
 	const members = annotations.filter((a) => a.groupId === group.id).map((a) => a.id);
 	// The ones on the map - hidden ones can't be picked.
 	const shownMembers = shownInGroup(annotations, group.id, hidden);
-	// Picking happens on the Annotations panel's Groups tab, so that's where
-	// this goes, with them picked.
-	const pickOnMap = () => {
-		select(shownMembers, false);
-		raiseTool("annotations");
-		setPanelTab("annotations", "select");
-	};
+	const pickOnMap = usePickOnMap();
 	// The most used colour in it, to start the picker on.
 	const [colour, setColour] = useState(() => {
 		const counts = new Map<string, number>();
@@ -172,6 +165,21 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 			],
 		});
 
+	const onlyOnMap = useOnlyOnMap();
+	const copyText = useCopyText();
+	const menu = groupPageItems({
+		editable,
+		only: onlyOnMap(group.id, group.name),
+		count: members.length,
+		onDeleteAnnotations: confirmDeleteAnnotations,
+		onDeleteGroup: confirmDeleteGroup,
+	});
+	const headMenu = useRightClickMenu(`Options for ${group.name}`, menu);
+	const notesMenu = useRightClickMenu(
+		`Notes for ${group.name}`,
+		group.notes ? [{ label: "Copy notes", onSelect: () => copyText(group.notes, "the notes") }] : undefined,
+	);
+
 	return (
 		<div className="sel-page">
 			<button type="button" className="an-back" onClick={onBack}>
@@ -179,7 +187,8 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 				{backLabel}
 			</button>
 
-			<section className="pn-sec">
+			<section className="pn-sec" onContextMenu={headMenu.onContextMenu}>
+				{headMenu.popup}
 				<div className="sel-line">
 					{editable ? (
 						<input
@@ -200,15 +209,7 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 					) : (
 						<h2 className="sel-page-title">{group.name}</h2>
 					)}
-					{editable && (
-						<MoreMenu
-							label={`More options for ${group.name}`}
-							items={[
-								{ label: `Delete its ${plural(members.length)}`, danger: true, disabled: members.length === 0, onSelect: confirmDeleteAnnotations },
-								{ label: "Delete the group, keep its annotations", danger: true, onSelect: confirmDeleteGroup },
-							]}
-						/>
-					)}
+					{menu.length > 0 && <MoreMenu label={`More options for ${group.name}`} items={menu} />}
 				</div>
 				<div className="sel-line sel-page-count">
 					<span className="sel-count pn-num">{plural(members.length)}</span>
@@ -218,7 +219,7 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 							className="pn-btn"
 							disabled={shownMembers.length === 0}
 							title={members.length > 0 && shownMembers.length === 0 ? "They're all hidden on the map" : "Pick them on the Groups tab"}
-							onClick={pickOnMap}
+							onClick={() => pickOnMap(shownMembers)}
 						>
 							Select on map
 						</button>
@@ -261,7 +262,12 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 						}}
 					/>
 				) : (
-					<p className="pn-note">{group.notes || "No notes."}</p>
+					<>
+						<p className="pn-note" onContextMenu={notesMenu.onContextMenu}>
+							{group.notes || "No notes."}
+						</p>
+						{notesMenu.popup}
+					</>
 				)}
 			</section>
 

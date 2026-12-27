@@ -24,9 +24,11 @@ interface OpenWheel {
 }
 
 const MAP_SELECTOR = ".map-node";
+// On the map, but not the slide.
+const CORNER_SELECTOR = ".ol-overviewmap, .ol-scalebar";
 
 function inMap(target: EventTarget | null): boolean {
-	return target instanceof Element && !!target.closest(MAP_SELECTOR);
+	return target instanceof Element && !!target.closest(MAP_SELECTOR) && !target.closest(CORNER_SELECTOR);
 }
 
 // Right-click on the map opens a ring of 8 shortcuts around the pointer. Hold

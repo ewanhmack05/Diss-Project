@@ -1,11 +1,9 @@
 import { useState } from "react";
 import { usePresenceContext } from "../../context/PresenceContext";
-import { useCollectionContext } from "../../context/CollectionContext";
 import { useImageViewerContext } from "../../context/ImageViewerContext";
-import { useEmitEvent } from "../../context/EventContext";
 import { useMessagingContext } from "../../context/MessagingContext";
-import { newId } from "../../newId";
-import { useSentThings } from "../messages/useSentThings";
+import { useInvitePerson } from "../messages/useInvitePerson";
+import Person from "../presence/Person";
 import { describeUser, whyCantInvite, type ListedUser } from "./presence";
 import Icon from "../../icons/Icon";
 import arrowRightSvg from "../../icons/arrow-right.svg?raw";
@@ -24,38 +22,18 @@ const STATUS_TEXT = {
 // messages, so they can be offline, and nothing pops up on them.
 function UsersList() {
 	const { status, users, onlineCount, everyoneLoaded } = usePresenceContext();
-	const { session } = useCollectionContext();
 	const { source, moveToSlide } = useImageViewerContext();
-	const emit = useEmitEvent();
-	const { status: messaging, messageUser, send } = useMessagingContext();
-	const { inviteFor } = useSentThings();
-	const [sending, setSending] = useState<string | null>(null);
+	const { status: messaging, messageUser } = useMessagingContext();
+	const { me, invite: sendInvite, sending } = useInvitePerson();
 	// Who's been asked into which session, so the button says so.
 	const [asked, setAsked] = useState<{ sessionId: string | null; userIds: string[] }>({ sessionId: null, userIds: [] });
 
-	const live = session && !session.ended ? session : null;
-	const me = {
-		slideId: source.slideId,
-		sessionId: live?.collectionId ?? null,
-		hosting: live?.myRole === "owner",
-	};
 	const askedHere = asked.sessionId === me.sessionId ? asked.userIds : [];
 	const online = users.filter((u) => u.online);
 	const offline = users.filter((u) => !u.online);
 
-	// Not through the box you write in, so nothing half written goes with it.
-	const invite = async (person: ListedUser) => {
-		setSending(person.userId);
-		messageUser(person.userId);
-		try {
-			await send({ kind: "direct", userId: person.userId }, { id: newId(), body: "", attachment: await inviteFor() });
-			setAsked({ sessionId: me.sessionId, userIds: [...askedHere, person.userId] });
-			emit("user:invited", { userId: person.userId });
-		} catch {
-			emit("user:invite-error", { userId: person.userId });
-		} finally {
-			setSending(null);
-		}
+	const invite = async ({ userId }: ListedUser) => {
+		if (await sendInvite(userId)) setAsked({ sessionId: me.sessionId, userIds: [...askedHere, userId] });
 	};
 
 	const row = (person: ListedUser) => {
@@ -65,7 +43,14 @@ function UsersList() {
 		const theirSlide = person.online?.slideId;
 		const elsewhere = !!theirSlide && theirSlide !== source.slideId;
 		return (
-			<li key={person.userId} className="pn-row us-person" title={person.userId}>
+			<Person
+				key={person.userId}
+				place="users"
+				userId={joined ? person.userId : undefined}
+				name={person.displayName || person.userId}
+				className="pn-row us-person"
+				title={person.userId}
+			>
 				<span className={`us-dot${person.online ? " here" : ""}`} role="img" aria-label={person.online ? "Online" : "Offline"} />
 				<span className="us-about">
 					<span className={`us-name${person.online ? "" : " away"}`}>{person.displayName || person.userId}</span>
@@ -105,7 +90,7 @@ function UsersList() {
 						{sending === person.userId ? "Sending…" : joined ? "Joined" : wasAsked ? "Ask again" : "Invite"}
 					</button>
 				)}
-			</li>
+			</Person>
 		);
 	};
 

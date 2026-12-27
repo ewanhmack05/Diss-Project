@@ -10,6 +10,9 @@ type WheelSlots = (WheelShortcut | null)[];
 
 const WHEEL_SLOT_COUNT = 8;
 
+// Where each slot sits.
+const SLOT_POSITIONS = ["top", "top right", "right", "bottom right", "bottom", "bottom left", "left", "top left"];
+
 const PANEL_ORDER: ToolId[] = ["annotations", "gallery", "realtime", "collections", "messages", "cellcount", "ruler", "rotate", "adjustments", "depth", "user"];
 
 const DEFAULT_SLOTS: WheelSlots = [
@@ -23,11 +26,12 @@ const DEFAULT_SLOTS: WheelSlots = [
 	{ kind: "panel", tool: "adjustments" },
 ];
 
-// Every shortcut a slot can hold, in the order the settings list them.
-const ALL_SHORTCUTS: WheelShortcut[] = [
-	...ShapeOrder.map((shape): WheelShortcut => ({ kind: "shape", shape })),
-	...PANEL_ORDER.map((tool): WheelShortcut => ({ kind: "panel", tool })),
+// Every shortcut a slot can hold, as the settings list them.
+const SHORTCUT_GROUPS: { label: string; shortcuts: WheelShortcut[] }[] = [
+	{ label: "Draw", shortcuts: ShapeOrder.map((shape) => ({ kind: "shape", shape })) },
+	{ label: "Open", shortcuts: PANEL_ORDER.map((tool) => ({ kind: "panel", tool })) },
 ];
+const ALL_SHORTCUTS = SHORTCUT_GROUPS.flatMap((group) => group.shortcuts);
 
 // As stored and as a <select> value: "shape:line", "panel:gallery".
 function shortcutId(shortcut: WheelShortcut): string {
@@ -40,6 +44,10 @@ function shortcutFromId(id: unknown): WheelShortcut | null {
 
 function shortcutLabel(shortcut: WheelShortcut): string {
 	return shortcut.kind === "shape" ? ShapeTools[shortcut.shape].label : TOOL_NAMES[shortcut.tool];
+}
+
+function swapSlots(slots: WheelSlots, a: number, b: number): WheelSlots {
+	return slots.map((slot, i) => (i === a ? slots[b] : i === b ? slots[a] : slot));
 }
 
 // The preference's name in annotation-store, and the start of the browser copy's key.
@@ -137,11 +145,14 @@ function afterLoad(stored: unknown, localRaw: string | null, unsynced: boolean):
 
 export {
 	WHEEL_SLOT_COUNT,
+	SLOT_POSITIONS,
 	DEFAULT_SLOTS,
+	SHORTCUT_GROUPS,
 	ALL_SHORTCUTS,
 	shortcutId,
 	shortcutFromId,
 	shortcutLabel,
+	swapSlots,
 	WHEEL_PREFERENCE,
 	slotsFromValue,
 	parseSlots,

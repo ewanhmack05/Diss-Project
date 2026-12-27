@@ -1,14 +1,17 @@
+import { useState } from "react";
 import { useCollectionContext, type Collection } from "../../../context/CollectionContext";
 import { useAuthContext } from "../../../context/AuthContext";
 import { useDialogContext } from "../../../context/DialogContext";
 import { useEmitEvent } from "../../../context/EventContext";
-import { useMessagingContext } from "../../../context/MessagingContext";
 import { usePresenceContext } from "../../../context/PresenceContext";
 import CollectionRow, { type Go } from "../CollectionRow";
-import type { MenuItem } from "../../panel/MoreMenu";
+import { collectionItems } from "../collectionMenus";
+import { useSendCollection } from "../useSendCollection";
+import UserCollectionForm from "../user-collection/UserCollectionForm";
 import peopleSvg from "../../../icons/people.svg?raw";
 import eyeSvg from "../../../icons/eye.svg?raw";
 import { useEndSession } from "../../realtime/useEndSession";
+import { useTellEveryone } from "../../realtime/useTellEveryone";
 import { sessionWhen } from "./sessions";
 
 interface SharedCollectionListProps {
@@ -33,12 +36,14 @@ function sessionAbout(session: Collection, me: string, empty: boolean): string {
 // opened the same way, from here. Starting a session, and running one,
 // stays in RealTime.
 function SharedCollectionList({ collections, activeId, onExport, onImport }: SharedCollectionListProps) {
-	const { open, reopen, dormant, leaveForGood, deleteSession, endOther } = useCollectionContext();
+	const { open, reopen, dormant, leaveForGood, deleteSession, endOther, renameCollection } = useCollectionContext();
 	const { busySessions } = usePresenceContext();
 	const { user } = useAuthContext();
 	const { showDialog } = useDialogContext();
 	const emit = useEmitEvent();
-	const { status: messaging, sendToSomeone } = useMessagingContext();
+	const sendCollection = useSendCollection();
+	const tellEveryone = useTellEveryone();
+	const [renamingId, setRenamingId] = useState<string | null>(null);
 	const { wouldDrop, dropIfEmpty } = useEndSession();
 
 	const confirmLeave = (session: Collection) =>
@@ -93,14 +98,13 @@ function SharedCollectionList({ collections, activeId, onExport, onImport }: Sha
 			{collections.map((collection) => {
 				const here = collection.collectionId === activeId;
 				const isSession = collection.kind === "session";
-				const canImport = collection.myRole !== "viewer" && !collection.ended;
 				const isHost = collection.myRole === "owner";
 				// A live session nobody's in is closed - it can be looked at, and
 				// only the host can open it up again. Live while you're in it.
 				// Not known (presence not connected) counts as someone in it.
 				const live = isSession && !collection.ended;
 				const empty = live && !(here && !dormant) && busySessions !== null && !busySessions.has(collection.collectionId);
-				const menu: MenuItem[] = [];
+				let onView: (() => void) | null = null;
 				let go: Go | undefined = here
 					? undefined
 					: live && !empty
@@ -108,28 +112,21 @@ function SharedCollectionList({ collections, activeId, onExport, onImport }: Sha
 						: { label: "View", onClick: () => open(collection.collectionId, { viewOnly: live }) };
 				if (live && empty && isHost && collection.collectionId === current?.collectionId) {
 					// Looking without opening it up stays in the menu.
-					if (go) menu.push({ label: go.label, onSelect: go.onClick });
+					if (go) onView = go.onClick;
 					go = { label: "Reopen", accent: true, onClick: () => (here ? reopen() : open(collection.collectionId)) };
 				}
 				if (here && dormant && !empty) go = { label: "Rejoin", accent: true, onClick: reopen };
-				menu.push({ label: "Export", onSelect: () => onExport(collection) });
-				if (messaging !== "off") {
-					menu.push({
-						label: "Send",
-						onSelect: () =>
-							sendToSomeone({
-								label: `the whole of ${collection.collectionName}`,
-								pick: { kind: "collection", collectionId: collection.collectionId },
-							}),
-					});
-				}
-				if (canImport) menu.push({ label: "Import", onSelect: () => onImport(collection) });
-				if (live && isHost && !here && current && collection.collectionId !== current.collectionId) {
-					menu.push({ label: "End", danger: true, onSelect: () => confirmEnd(collection) });
-				}
-				if (isSession && !isHost) menu.push({ label: "Leave", danger: true, onSelect: () => confirmLeave(collection) });
-				// A live one is ended first, from RealTime, so nobody's left in it.
-				if (isSession && isHost && collection.ended) menu.push({ label: "Delete", danger: true, onSelect: () => confirmDelete(collection) });
+				const older = live && isHost && !here && !!current && collection.collectionId !== current.collectionId;
+				const menu = collectionItems(collection, {
+					onView,
+					onRename: () => setRenamingId(collection.collectionId),
+					onExport: () => onExport(collection),
+					onSend: sendCollection && (() => sendCollection(collection)),
+					onImport: () => onImport(collection),
+					onEnd: older ? () => confirmEnd(collection) : null,
+					onLeave: () => confirmLeave(collection),
+					onDelete: () => confirmDelete(collection),
+				});
 				return (
 					<CollectionRow
 						key={collection.collectionId}
@@ -140,6 +137,19 @@ function SharedCollectionList({ collections, activeId, onExport, onImport }: Sha
 						here={here}
 						go={go}
 						menu={menu}
+						editor={
+							renamingId === collection.collectionId ? (
+								<UserCollectionForm
+									collection={collection}
+									onRename={async (name) => {
+										await renameCollection(collection.collectionId, name);
+										// Only the one you're in has a room to tell.
+										if (here) tellEveryone();
+									}}
+									onDone={() => setRenamingId(null)}
+								/>
+							) : undefined
+						}
 					/>
 				);
 			})}
