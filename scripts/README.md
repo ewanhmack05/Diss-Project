@@ -388,7 +388,7 @@ overwrote someone. When it stops it prints the tally:
 ```text
 Policy: lastWriteWins
 Saves sent: 117
-Collided with someone else's change: 88 (75.2%)
+Changes that collided with someone else's: 88 of 117 (75.2%)
   overwrote it without anyone knowing: 88
 Save time: median 47 ms, 95% under 57 ms
 ```
@@ -499,7 +499,7 @@ Without `--yes` it only lists who it would change. Disabling skips anyone
 already off, and enabling only picks those who are off.
 
 `--delete` removes the accounts instead, which can't be undone. Before
-removing each one it signs in as them and takes them out of every session
+removing each one it signs in as them (turning them back on first if they were off) and takes them out of every session
 they joined, on every slide, so they don't stay behind in People lists. What
 they made still stays, under the last name they used. Signing in as them uses
 `--password` (the test users' `password` by default) - anyone it can't sign

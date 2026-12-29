@@ -3,12 +3,16 @@
 # machine usage. The services send to it over OTLP (see their Program.cs).
 services:
   grafana:
-    image: grafana/otel-lgtm:latest
+    image: grafana/otel-lgtm:0.44.0
     container_name: diss-dashboard
     ports:
-      - "3000:3000" # Grafana - http://localhost:3000
-      - "4317:4317" # OTLP over gRPC - where the services send
-      - "4318:4318" # OTLP over HTTP - for the browser later on
+      # This machine only: there's no sign-in, and the logs have user ids in.
+      - "127.0.0.1:3000:3000" # Grafana - http://localhost:3000
+      - "[::1]:3000:3000"
+      - "127.0.0.1:4317:4317" # OTLP over gRPC - where the services send
+      - "[::1]:4317:4317"
+      - "127.0.0.1:4318:4318" # OTLP over HTTP - for the browser later on
+      - "[::1]:4318:4318"
     environment:
       # Opens straight onto the services dashboard instead of Grafana's
       # welcome page.

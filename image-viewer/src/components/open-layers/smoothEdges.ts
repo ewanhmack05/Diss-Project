@@ -7,11 +7,5 @@ type SmoothEdges = "off" | "on";
 
 const SMOOTH_EDGES: ChoiceSpec<SmoothEdges> = { key: "smoothEdges", choices: ["off", "on"], fallback: "off" };
 
-// Goes on the end of a tile's address. A different address each way, so the
-// browser never shows one setting's kept tiles for the other.
-function edgesQuery(smooth: boolean): string {
-	return smooth ? "?smooth=true" : "";
-}
-
-export { SMOOTH_EDGES, edgesQuery };
+export { SMOOTH_EDGES };
 export type { SmoothEdges };

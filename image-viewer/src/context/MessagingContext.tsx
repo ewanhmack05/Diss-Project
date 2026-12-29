@@ -74,7 +74,8 @@ interface MessagingContextValue {
 	loadMessages: (conversationId: string, skip: number, take: number) => Promise<{ messages: Message[]; total: number }>;
 	// Saved, then tells the hub. Rejects with what to show.
 	send: (target: ChatTarget, message: SendMessage) => Promise<Message>;
-	markRead: (conversationId: string) => Promise<void>;
+	// Up to one message, or all of it.
+	markRead: (conversationId: string, messageId?: string) => Promise<void>;
 	deleteConversation: (conversationId: string) => Promise<void>;
 	loadAttachment: (messageId: string) => Promise<Attachment & { payload: unknown }>;
 	markAdded: (messageId: string) => Promise<Attachment>;
@@ -133,7 +134,7 @@ function MessagingContextProvider({ baseUrl, children }: { baseUrl?: string; chi
 			} catch {
 				throw new Error(problemText(0, ""));
 			}
-			if (!response.ok) throw new Error(problemText(response.status, await detailOf(response)));
+			if (!response.ok) throw new Error(problemText(response.status, await detailOf(response)), { cause: response.status });
 			return response;
 		},
 		[authFetch, baseUrl],
@@ -273,8 +274,8 @@ function MessagingContextProvider({ baseUrl, children }: { baseUrl?: string; chi
 	);
 
 	const markRead = useCallback(
-		async (conversationId: string) => {
-			await call(`/conversations/${conversationId}/read`, { method: "POST" });
+		async (conversationId: string, messageId?: string) => {
+			await call(`/conversations/${conversationId}/read${messageId ? `?messageId=${encodeURIComponent(messageId)}` : ""}`, { method: "POST" });
 			await load();
 		},
 		[call, load],

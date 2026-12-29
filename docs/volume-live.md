@@ -153,8 +153,8 @@ the way the 2D map animates when it's sent somewhere (`view.animate` in
 The box round a feature from DPLab's figure, now shared:
 
 - **While it's drawn,** it goes out as a sketch (tool `marker3d`), so others
-  see it grow, as they do a 2D shape now. The hub needs nothing new:
-  sketches are opaque to it.
+  see it grow, as they do a 2D shape now. The hub checks its colour and box
+  are ones that can be drawn, and that's all.
 - **Once saved,** it's an annotation with a slice range and a box, so it has
   history like anything else. That's annotation-store work from phase 5 of
   [zstack.md](zstack.md#annotation-store) (a new shape and column) and is the
@@ -186,7 +186,7 @@ Two kinds of state, handled differently, the same split as in 2D:
 | `Viewport.Camera` - position, target and field of view, or null in 2D | `Messages.cs`, `realtime.ts` | Typed | Yes - same change |
 | `Screen.depth` - view (2D/3D) and the block's settings | `realtime.ts` | Opaque to the hub | No - viewer only |
 | `HostRequest` kind `look3d` - a point, a camera and a slice | `realtime.ts` | Opaque `Data` | No - viewer only |
-| Sketch tool `marker3d` | `realtime.ts` | Opaque `Data` | No - viewer only |
+| Sketch tool `marker3d` | `realtime.ts` | `Data`, checked in `SketchChecks.cs` | Only if its shape changes |
 | Saved markers | annotation-store | Typed | Yes - store, migration and viewer |
 
 **Why the camera goes on the viewport, not its own message.** A viewport is
@@ -546,7 +546,7 @@ all. Scripts: the marker sketch.
 | --- | --- | --- |
 | Viewports are throttled to 100 ms | `VIEWPORT_THROTTLE_MS = 100` in `RealtimeContext.tsx` | Checked |
 | The slice isn't sent live today | `Viewport` in `realtime-hub/Slides/Messages.cs` has Center, Resolution, Rotation and Extent only; `SliceContext` has no realtime calls | Checked |
-| The hub doesn't look inside Screen or Sketch data | `UpdateScreen` and `UpdateSketch` in `SlideHub.cs` only check the shape and size | Checked |
+| The hub doesn't look inside Screen data | `UpdateScreen` in `SlideHub.cs` only checks the shape and size. Sketches have been checked since (`SketchChecks.cs`) | Checked |
 | Sketch tool names aren't a fixed list in the hub | `ValidateTool` checks it's there and its length only | Checked |
 | The hub hands late joiners the latest viewport and screen | `JoinResult.Others` is a list of `Participant`, which carries `Viewport` and `Screen` (`Messages.cs`) | Checked |
 | The 3D view's camera is a three.js `PerspectiveCamera` with `OrbitControls` | `VolumeView.tsx` | Checked |

@@ -132,6 +132,25 @@ describe("parseImport", () => {
 		expect(parsed.cellCountGroups).toEqual([{ name: "Hotspots", cellCountIds: [count.id], notes: "top three fields" }]);
 	});
 
+	it("reads its own files the right way up, even with everything above the slide", () => {
+		const above = { ...annotation, geoJson: JSON.stringify({ type: "Feature", geometry: { type: "LineString", coordinates: [[0, 40], [10, 60]] }, properties: null }), shape: "line" as const };
+		const file = collectionToGeoJson({ ...collection, annotations: [above], cellCounts: [] });
+		expect(JSON.parse(parseImport(JSON.stringify(file)).annotations[0].geoJson).geometry.coordinates).toEqual([[0, 40], [10, 60]]);
+	});
+
+	it("keeps groups with nothing in them", () => {
+		const file = collectionToGeoJson({
+			...collection,
+			annotations: [],
+			cellCounts: [],
+			groups: [{ id: "g", name: "To check", notes: "margins" }],
+			cellCountGroups: [{ id: "h", name: "Later" }],
+		});
+		const parsed = parseImport(JSON.stringify(file));
+		expect(parsed.groups).toEqual([{ name: "To check", annotationIds: [], notes: "margins" }]);
+		expect(parsed.cellCountGroups).toEqual([{ name: "Later", cellCountIds: [], notes: undefined }]);
+	});
+
 	it("keeps annotation and cell count groups of the same name apart", () => {
 		const file = JSON.stringify({
 			type: "FeatureCollection",
@@ -236,6 +255,13 @@ describe("parseImport", () => {
 		const parsed = parseImport(file);
 		expect(parsed.annotations).toEqual([]);
 		expect(parsed.skipped.map((s) => s.index)).toEqual([0, 1, 2]);
+	});
+
+	it("leaves out one with more notes than can be kept, and says so", () => {
+		const feature = (notes: string) => ({ type: "Feature", geometry: { type: "LineString", coordinates: [[1, 1], [2, 2]] }, properties: { notes } });
+		const parsed = parseImport(JSON.stringify({ type: "FeatureCollection", features: [feature("n".repeat(10_000)), feature("n".repeat(10_001))] }));
+		expect(parsed.annotations).toHaveLength(1);
+		expect(parsed.skipped).toEqual([{ index: 1, reason: "Its notes are over 10,000 characters" }]);
 	});
 
 	it("throws on something that is not GeoJSON", () => {

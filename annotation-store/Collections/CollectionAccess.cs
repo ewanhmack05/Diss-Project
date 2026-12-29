@@ -55,6 +55,14 @@ public static class CollectionAccess
         return null;
     }
 
+    // Null means go ahead. Whoever saves a row picks its id, and one with history
+    // in another collection belongs there - used here, that row couldn't be put
+    // back, as its id would be gone.
+    public static async Task<IResult?> IdsTakenAsync(this AnnotationDbContext db, Guid collectionId, IReadOnlyCollection<Guid> ids) =>
+        await db.HistoryEntries.AnyAsync(e => ids.Contains(e.EntityId) && e.CollectionId != collectionId)
+            ? Results.Conflict("That id's been used in another collection")
+            : null;
+
     public static Task<bool> HasEndedAsync(this AnnotationDbContext db, Guid collectionId) =>
         db.Collections.AnyAsync(c => c.CollectionId == collectionId && c.Ended != null);
 }

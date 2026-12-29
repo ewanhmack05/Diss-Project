@@ -153,6 +153,9 @@ def main():
         note = ""
         if not args.keycloak_only:
             try:
+                # Turned off, they can't sign in to leave anything. They're going in a moment anyway.
+                if not user.get("enabled", True):
+                    set_enabled(keycloak, args.realm, admin, user["id"], True)
                 token = access_token(keycloak, args.realm, user["username"], args.password)
                 left, owned = leave_everything(args.store, args.tiler, token, args.delete_owned)
                 note = f"left {left} session{'s' if left != 1 else ''}"

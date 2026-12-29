@@ -46,7 +46,7 @@ public class HistoryTests : IClassFixture<CellCountApiFactory>
     private static async Task<Annotation> AddAnnotationAsync(HttpClient client, Guid collectionId, string label = "a", Guid? groupId = null)
     {
         var response = await client.PostAsJsonAsync("/annotations",
-            new Annotation { CollectionId = collectionId, Label = label, Colour = "#FF0000", Shape = "Box", GroupId = groupId });
+            new Annotation { CollectionId = collectionId, Label = label, Colour = "#FF0000", Shape = "rectangle", GroupId = groupId });
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<Annotation>(Json))!;
     }
@@ -133,14 +133,14 @@ public class HistoryTests : IClassFixture<CellCountApiFactory>
         var entry = Assert.Single(await EntriesAsync(ChangeSetOf(delete)));
         Assert.Equal((HistoryLog.Annotation, gone.Id, HistoryOp.Delete, id), (entry.Entity, entry.EntityId, entry.Op, entry.CollectionId));
         var before = Columns(entry.Before);
-        Assert.Equal(("gone", "#FF0000", "Box"), (before["Label"], before["Colour"], before["Shape"]));
+        Assert.Equal(("gone", "#FF0000", "rectangle"), (before["Label"], before["Colour"], before["Shape"]));
         Assert.Null(entry.After);
     }
 
     private static async Task<Annotation> AddOnSlicesAsync(HttpClient client, Guid collectionId, string label, int? from, int? to)
     {
         var response = await client.PostAsJsonAsync("/annotations",
-            new Annotation { CollectionId = collectionId, Label = label, Colour = "#FF0000", Shape = "Box", SliceFrom = from, SliceTo = to });
+            new Annotation { CollectionId = collectionId, Label = label, Colour = "#FF0000", Shape = "rectangle", SliceFrom = from, SliceTo = to });
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<Annotation>(Json))!;
     }
@@ -1237,7 +1237,7 @@ public class HistoryTests : IClassFixture<CellCountApiFactory>
             Count = 2,
             WithRoi = true,
             Dots = "[{\"x\":1,\"y\":2,\"colour\":\"#ff0000\"},{\"x\":3,\"y\":4,\"colour\":\"#00ff00\"}]",
-            RegionOfInterest = new RegionOfInterest { GeoJson = "{\"type\":\"Polygon\"}" },
+            RegionOfInterest = new RegionOfInterest { GeoJson = "{\"type\":\"Polygon\",\"coordinates\":[[[0,0]]]}" },
         });
         var count = (await post.Content.ReadFromJsonAsync<CellCount>(Json))!;
 
@@ -1250,7 +1250,7 @@ public class HistoryTests : IClassFixture<CellCountApiFactory>
         Assert.Equal(count.Dots, back.Dots);
         // Postgres keeps microseconds, .NET's answer had ticks.
         Assert.True(Math.Abs((back.Created - count.Created).TotalMilliseconds) < 1);
-        Assert.Equal("{\"type\":\"Polygon\"}", back.RegionOfInterest!.GeoJson);
+        Assert.Equal("{\"type\":\"Polygon\",\"coordinates\":[[[0,0]]]}", back.RegionOfInterest!.GeoJson);
     }
 
     [Fact]
@@ -1722,7 +1722,7 @@ public class HistoryTests : IClassFixture<CellCountApiFactory>
             Label = "Mitoses",
             Dots = "[]",
             Slice = 4,
-            RegionOfInterest = new RegionOfInterest { GeoJson = "{}" },
+            RegionOfInterest = new RegionOfInterest { GeoJson = "{\"type\":\"Polygon\",\"coordinates\":[[[0,0]]]}" },
         });
         var count = (await counted.Content.ReadFromJsonAsync<CellCount>(Json))!;
         var change = Guid.NewGuid();

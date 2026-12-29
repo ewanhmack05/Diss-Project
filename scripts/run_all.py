@@ -153,6 +153,15 @@ def plan(services, *, docker=False, http=False, share=False, network=False, root
     return steps
 
 
+def stop_command(step):
+    """Stops what this step started and nothing else - the compose file can have
+    services in it that were already running."""
+    started = []
+    for service in step.services:
+        started += [service.compose, *COMPOSE_NEEDS.get(service.compose, [])] if service.compose else [service.aliases[0]]
+    return ["docker", "compose", "stop", *started]
+
+
 def with_ports(services, http):
     """The viewer's port depends on --http."""
     out = []
@@ -601,8 +610,9 @@ def main(argv=None):
         runner.stop()
         if args.stop_docker:
             for step in started_docker:
-                output.note(f"{step.name}: docker compose stop")
-                subprocess.run(resolve(["docker", "compose", "stop"]), cwd=step.cwd, check=False)
+                command = stop_command(step)
+                output.note(f"{step.name}: {' '.join(command)}")
+                subprocess.run(resolve(command), cwd=step.cwd, check=False)
 
 
 if __name__ == "__main__":

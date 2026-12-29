@@ -90,11 +90,11 @@ viewer, without being a member.
 | `POST /sessions`                            | anyone                       | Start a session on `{ slideId, collectionName?, maxEditors?, editPolicy?, hostSeesViewed? }`, hosted by you. `hostSeesViewed` (off by default) lets you see [what everyone viewed](#viewed-areas). `editPolicy` is `lastWriteWins` (the default) or `firstComeWins` - see below. One at a time per slide - with one not ended, it's a 409 with that one instead |
 | `PUT /collections/{id}`                     | owner                        | Rename                                                                                                                                                                                                                                                   |
 | `PUT /collections/{id}/sharing`             | owner                        | Personal only - `{ shared }`. Lets anyone signed in view it, read-only                                                                                                                                                                                   |
-| `POST /collections/{id}/import`             | editor, owner                | `{ annotations, cellCounts, groups?, source? }` from a GeoJSON import or something sent in a message, saved together and stamped as you. `source` says where it came from - see [where a change came from](#where-a-change-came-from)                    |
+| `POST /collections/{id}/import`             | editor, owner                | `{ annotations, cellCounts, groups?, source? }` from a GeoJSON import or something sent in a message, saved together or not at all, and stamped as you. `source` says where it came from - see [where a change came from](#where-a-change-came-from). Sent again with the same `Change-Set-Id`, it answers with what the first one did. 400 for a missing list or an id in it twice, 409 for rows that are already there, 413 over 512MB |
 | `DELETE /collections/{id}`                  | owner                        | Delete, with everything in it                                                                                                                                                                                                                            |
 | `POST /collections/{id}/end`                | host                         | End a session                                                                                                                                                                                                                                            |
 | `PUT /collections/{id}/members/{userId}`    | host                         | Change someone's role - `{ displayName, role: "editor" \| "viewer" }`                                                                                                                                                                                    |
-| `DELETE /collections/{id}/members/{userId}` | host, or that member         | Take someone out, or leave                                                                                                                                                                                                                               |
+| `DELETE /collections/{id}/members/{userId}` | host, or that member         | Take someone out, or leave. An invite link they still have lets them back in, so the host can send `?stopLink=true` to stop the session's links with it                                                                                                 |
 | `POST /collections/{id}/invites`            | host                         | New invite link - `{ role, hours }` (up to a week). Any earlier link stops                                                                                                                                                                               |
 | `GET /collections/{id}/invites`             | host                         | The session's working link                                                                                                                                                                                                                               |
 | `DELETE /collections/{id}/invites/{code}`   | host                         | Stop a link                                                                                                                                                                                                                                              |
@@ -135,8 +135,10 @@ On those a guest is a viewer of their own session (ended or not) and gets a
 Guests never get a row in `CollectionMembers` - nothing they can call writes
 anything - so a session's member list is only ever people with accounts.
 
-The key in `appsettings.json` is a dev key. Replace it before deploying
-(`GuestTokens__SigningKey`), with the same value in realtime-hub.
+The key in `appsettings.Development.json` is a dev key. Outside Development it
+won't start without one of your own (`GuestTokens__SigningKey`), with the same
+value in realtime-hub. The root `docker-compose.yml` sets `AllowDevSecrets` to run
+on the dev one. **Never set that on anything other people can reach.**
 
 ## Pointing it at your database
 
@@ -185,7 +187,9 @@ members and links) goes in a **change set** - who did it, what, and when. Send a
 requests count as one change - the viewer sends one id with every batch of a
 bulk change. Leave it out and the write gets a change set of its own. The
 response's `Change-Set-Id` header says which it went in. An id already used
-by someone else, or in another collection, is a 400.
+by someone else, or in another collection, is a 400. A write that can't get
+at the rows in time, or that the database stops because it and another are waiting
+for each other, is a 503 with nothing saved, so send it again.
 
 **Two people changing the same thing.** A session is `lastWriteWins` or
 `firstComeWins` (`editPolicy`, picked by the host - personal collections are
@@ -288,10 +292,10 @@ userName, what, created, op, changes }`, `op` being `create`, `update` or
   Same access as the change set list, guests too
 - `GET /annotations/{id}/history/{entryId}`, and on `/cellcounts` - what going
   back to that entry would do, changing nothing: `{ gone, changes, groups,
-groupGone, latest }`. `gone` means it's deleted now, so `changes` is what
+groupGone, latest, seen }`. `gone` means it's deleted now, so `changes` is what
   it'd come back as. `groupGone` names the group it was in, if that's gone
   since. 409 if the history doesn't say how it was. Same access
-- `POST /annotations/{id}/history/{entryId}/restore?latest=`, and on
+- `POST /annotations/{id}/history/{entryId}/restore?latest=&seen=`, and on
   `/cellcounts` - puts the row how it was just after that entry, undoing every
   change to it since, whoever made them. On a delete entry, that's how it was
   when it was deleted. A row that's deleted comes back, a count with its dots
@@ -299,23 +303,26 @@ groupGone, latest }`. `gone` means it's deleted now, so `changes` is what
   `restore cell count`), so it can be gone back on as well. Answers the same as
   a change set's restore. If it's already so, zeros and no change set.
   `latest` is the newest entry the person saw: if there's a newer one it's a
-  409 and nothing changes, whatever the session's edit policy. Left out, not
-  checked. Editors only (403 for a viewer, 404 for someone not in it or an
+  409 and nothing changes, whatever the session's edit policy. `seen` is a hash
+  of the row as the preview showed it, and a 409 the same way if it's different
+  now - an autosave folded into the newest entry changes the row without making a
+  newer one. Either left out isn't checked. Editors only (403 for a viewer, 404 for someone not in it or an
   entry that isn't this row's, 409 for an ended session)
 - `GET /changesets/{id}/rollback` - what putting the whole collection back to
   just after that change would do, changing nothing: `{ annotations, groups,
-cellCounts, latest, entriesWalked, fromSnapshot }`. The first three are `{
+cellCounts, latest, seen, entriesWalked, fromSnapshot }`. The first three are `{
 back, changed, gone }`, how many of each kind come back, go back how they
   were and are taken out. `latest` is the collection's newest entry.
   `entriesWalked` and `fromSnapshot` say what it took to work out, and
   `snapshots=false` works it out without a snapshot, for timing the two. Same
   access as the change set list, guests too. 409 if the change recorded nothing
-- `POST /changesets/{id}/rollback?latest=` - does it, as its own change set
+- `POST /changesets/{id}/rollback?latest=&seen=` - does it, as its own change set
   (`restore collection`), in one transaction. Answers the same counts, not the
   rows - there can be too many, so the viewer loads them again. Image adjustments
   stay as they are. If it's already so, zeros and no change set. `latest` is the
   newest entry the person saw: if there's a newer one it's a 409 and nothing
-  changes, whatever the session's edit policy. Left out, not checked. Editors
+  changes, whatever the session's edit policy. `seen` is the same check on what's
+  in the collection, as above. Either left out isn't checked. Editors
   only (403 for a viewer, 404 for someone not in it, 409 for an ended session)
 
 - `GET /annotations?collectionId=` (gzipped if the browser takes it, like
@@ -344,7 +351,15 @@ back, changed, gone }`, how many of each kind come back, go back how they
   slices of a volume it's on, inclusive, for a 3D marker: both left out (or
   null) means every slice, otherwise both set with `0 <= sliceFrom <= sliceTo`,
   or it's a 400. `PUT` doesn't touch them - `PUT /annotations/{id}/slices` moves them. The import
-  checks each annotation the same way
+  checks each annotation the same way. So that every viewer can draw what's
+  saved, these are 400s too, here, on a count and in an import (`SaveChecks`):
+  a label over 200 characters, notes over 10,000, a colour that isn't hex, a
+  `shape` the viewer doesn't have, and `geoJson` that isn't a Polygon or a
+  LineString. So are a null or a null character in any of its text. An id with
+  history in another collection is a 409, as going back on that history would change
+  this row. The same id with the same shape, from the same person, is a 200 with
+  the saved one, so a lost answer can be sent again. Any other id that's in use is
+  a 409. `POST /cellcounts` does the same by its dots
 - `PUT /annotations/{id}` - update `label`/`notes`/`colour`, with
   `wasLabel`, `wasNotes` and `wasColour` to check them (see above)
 - `PUT /annotations/{id}/slices` - move it to other slices of a volume:
@@ -436,7 +451,8 @@ Shared with a session, with `collectionId` and `slideId` too, and in its history
 
 - `GET /imageadjustments?collectionId=` - anyone in it, guests too
 - `POST /imageadjustments`, `PUT` and `DELETE /imageadjustments/{id}` - editors.
-  A personal collection is a 400
+  A personal collection is a 400, and so is a name or settings over a preset's
+  limits. Not checked for someone else's change first, so the last one saved stays
 
 ### Viewed areas
 
@@ -452,7 +468,8 @@ session started with `hostSeesViewed` - the invite's preview says so first.
 - `POST /viewedareas` - `{ slideId, rule, columns, rows, runs }`, adding those
   cells to what's there. 204. Nothing's ever taken away, so sending the same
   thing twice is fine and two tabs can't undo each other. A run off the slide,
-  or a grid that isn't the size of the one saved, is a 400
+  or a grid that isn't the size of the one saved, is a 400. So are runs out of
+  order or over each other, and a new row for someone with 5,000 already
 - `GET /collections/{id}/viewedareas?rule=` - `[{ userId, columns, rows, runs,
   started, updated }]`, for the host of a session with `hostSeesViewed`. Everyone
   in it who's viewed any of its slide, from before they joined too. 403 for
@@ -648,6 +665,7 @@ erDiagram
         Created timestamp_with_time_zone "not null"
         Source jsonb "null"
         SourceRows jsonb "null"
+        LastAdded timestamp_with_time_zone "null"
     }
 
     "history.Entries" {
@@ -1063,6 +1081,7 @@ One change someone made, like a commit - a single save, or a 21,000 row delete s
 | `Created` | timestamp with time zone |  | server |  |
 | `Source` | jsonb, null |  | client | Where it came from, when it's something sent in a message: who sent it, the message, the collection and how many of each it added. `What` is then `add from message` |
 | `SourceRows` | jsonb, null |  | client | Which row each new one was copied from. Apart from `Source` since it's two ids a row, and the History list reads `Source` for every line |
+| `LastAdded` | timestamp with time zone, null |  | server | When it was last added to, as a form saves into one change set for as long as it's open. Null if it was all one request |
 
 - Index on `CollectionId, Created`
 - `CollectionId` points at `Collections.CollectionId`. Deleted with it
@@ -1085,6 +1104,7 @@ What one change did to one row, and the only place anything that was there is ke
 | `Before` | jsonb, null |  | server | A delete: the whole row, or just who it was for someone leaving. An update: the columns it changed, as they were |
 
 - Index on `ChangeSetId`
+- Index on `EntityId`
 - Index on `CollectionId, Entity, EntityId`
 - `ChangeSetId` points at `history.ChangeSets.Id`. Deleted with it
 

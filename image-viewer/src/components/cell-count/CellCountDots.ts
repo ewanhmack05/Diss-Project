@@ -1,6 +1,7 @@
 import Feature from "ol/Feature";
 import MultiPoint from "ol/geom/MultiPoint";
 import type Point from "ol/geom/Point";
+import { safeColour } from "../annotation/Tools";
 import type { CellCount, CellCountDot, CellCountColourCount, PlacedByCount } from "../../interfaces/CellCount";
 
 const NO_COLOUR = "var(--chrome-text-secondary)";
@@ -27,7 +28,7 @@ function parseCellCountDots(json: string | null): CellCountDot[] {
 	if (json === null) return [];
 	try {
 		const parsed = JSON.parse(json);
-		return Array.isArray(parsed) ? parsed : [];
+		return Array.isArray(parsed) ? parsed.filter((dot) => typeof dot === "object" && dot !== null) : [];
 	} catch {
 		return [];
 	}
@@ -53,7 +54,7 @@ function dotFeatures(dots: CellCountDot[], dotSize: number, extra: Record<string
 			else byColour.set(colour, [x, y]);
 		}
 		for (const [colour, coordinates] of byColour) {
-			features.push(new Feature({ geometry: new MultiPoint(coordinates, "XY"), colour, dotSize, ...extra }));
+			features.push(new Feature({ geometry: new MultiPoint(coordinates, "XY"), colour: safeColour(colour), dotSize, ...extra }));
 		}
 	}
 	return features;

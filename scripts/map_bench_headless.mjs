@@ -44,7 +44,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -191,7 +191,9 @@ function selfTimes(profile) {
 
 function median(values) {
 	const ordered = values.filter((v) => typeof v === "number").sort((a, b) => a - b);
-	return ordered.length ? ordered[Math.floor((ordered.length - 1) / 2)] : null;
+	if (!ordered.length) return null;
+	const middle = ordered.length >> 1;
+	return ordered.length % 2 ? ordered[middle] : (ordered[middle - 1] + ordered[middle]) / 2;
 }
 
 async function main() {
@@ -302,6 +304,9 @@ ${renderer}, ${count} annotations - main thread by function, saved as ${file}`);
 					"p95 ms": median(of.map((s) => s["p95 ms"])),
 					"max ms": median(of.map((s) => s["max ms"])),
 					"long task ms": median(of.map((s) => s["long task ms"])),
+					// For saying there were none at all, which a median can't.
+					"most long task ms": Math.max(...of.map((s) => s["long task ms"] ?? 0)),
+					runs: of,
 				});
 			}
 			rows.push({ annotations: have, renderer, step: "-", note: `${gpu}, CPU ${opts.cpu}x slower, map ${size}${custom ? `, ${custom.chunks} chunks, ${custom.gpuMegabytes} MB on the GPU` : ""}` });
@@ -349,7 +354,10 @@ ${renderer}, ${count} annotations - main thread by function, saved as ${file}`);
 	save();
 }
 
-main().catch((error) => {
-	console.error(error.message);
-	process.exitCode = 1;
-});
+export { median };
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+	main().catch((error) => {
+		console.error(error.message);
+		process.exitCode = 1;
+	});

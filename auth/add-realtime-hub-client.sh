@@ -19,7 +19,7 @@ kcadm() {
   docker exec "$container" /opt/keycloak/bin/kcadm.sh "$@"
 }
 
-kcadm config credentials --server http://localhost:8080/auth --realm master --user admin --password admin >/dev/null
+kcadm config credentials --server http://localhost:8080/auth --realm master --user admin --password "${KEYCLOAK_ADMIN_PASSWORD:-admin}" >/dev/null
 
 if kcadm get clients -r "$realm" -q clientId="$client" --fields clientId | grep -q "\"$client\""; then
   echo "$client client is already there"

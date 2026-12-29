@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { rememberVersion } from "../open-layers/tileQuery";
 import {
 	BLOCK_WIDTH,
 	blockSize,
@@ -406,6 +407,9 @@ describe("layerZ", () => {
 describe("thumbnailUrl", () => {
 	it("asks the tiler for one slice at the block's width", () => {
 		expect(thumbnailUrl("/tiler", "liver", 3)).toBe("/tiler/slides/liver/thumbnail.jpg?width=1024&slice=3");
+		rememberVersion("liver", "a1b2c3");
+		expect(thumbnailUrl("/tiler", "liver", 3)).toBe("/tiler/slides/liver/thumbnail.jpg?v=a1b2c3&width=1024&slice=3");
+		rememberVersion("liver", undefined);
 	});
 });
 

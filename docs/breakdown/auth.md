@@ -176,7 +176,7 @@ That causes two problems, and the setup solves both:
 ```mermaid
 flowchart LR
   B["Browser at<br/>https://10.8.0.5:5173"]
-  V["Vite proxy<br/>/auth → localhost:8080<br/>keeps Host, adds X-Forwarded-*"]
+  V["Vite proxy<br/>/auth/realms/diss → localhost:8080<br/>keeps Host, adds X-Forwarded-*"]
   K["Keycloak<br/>KC_PROXY_HEADERS=xforwarded<br/>KC_HTTP_RELATIVE_PATH=/auth"]
   B --> V --> K
 ```
@@ -185,7 +185,10 @@ flowchart LR
    not `localhost:8080`, or the redirect after sign-in goes nowhere. The
    proxy passes the browser's `Host` and adds `X-Forwarded-*`, and Keycloak
    is told to trust them. It's served under `/auth` so the proxy can pass
-   paths straight through.
+   paths straight through. It only passes the `diss` realm and the sign-in
+   pages' files ([keycloakPaths.ts](../../image-viewer/keycloakPaths.ts)), so
+   sharing the viewer doesn't share the admin console, and Keycloak's own port
+   only listens on this machine.
 2. **The token's issuer then changes with the address.** A token from
    `https://localhost:5173/auth/realms/diss` and one from
    `https://10.8.0.5:5173/auth/realms/diss` are both real. So the services
@@ -250,8 +253,8 @@ Roles are per session, not global, so they don't belong in Keycloak. See
   users, and the client secret are all in the repo.
 - **Guest tokens don't come from Keycloak.** realtime-hub mints them itself
   (HS256, view only, one session) and annotation-store checks them, so both
-  hold the same signing key. The dev key is in each `appsettings.json` and
-  the root `docker-compose.yml` - replace it before deploying. See
+  hold the same signing key. The dev key is in each `appsettings.Development.json` and
+  the root `docker-compose.yml`, and neither service starts on it anywhere else. See
   [docs/guests.md](../guests.md).
 - **Loose issuer check** - safe given the signature check, but a real
   deployment with one address should pin the issuer exactly.

@@ -4,6 +4,7 @@ import { useEmitEvent } from "./EventContext";
 import { useAuthContext } from "./AuthContext";
 import { useDialogContext } from "./DialogContext";
 import { useToastContext } from "./ToastContext";
+import { LatestAnswer } from "../components/collections/latestAnswer";
 import { defaultMaxEditors } from "../components/realtime/sessionSize";
 import { defaultEditPolicy, type EditPolicy } from "../components/realtime/editPolicy";
 
@@ -136,7 +137,8 @@ interface CollectionContextValue {
 	previewInvite: (code: string) => Promise<InvitePreview | null>;
 	acceptInvite: (code: string) => Promise<void>;
 	setMemberRole: (userId: string, role: CollectionRole) => Promise<void>;
-	removeMember: (userId: string) => Promise<void>;
+	// They can come back with the link unless that's stopped too.
+	removeMember: (userId: string, stopLink?: boolean) => Promise<void>;
 	// Your own collection - letting others look at it, and its name.
 	setShared: (shared: boolean) => Promise<void>;
 	renameCollection: (collectionId: string, name: string) => Promise<void>;
@@ -162,23 +164,24 @@ interface CollectionContextProviderProps {
 
 // Remembered per tab, so a reload stays in the same session - and still
 // just looking, if that's how it was opened.
-const activeKey = (slideId: string) => `active-collection:${slideId}`;
-const viewOnlyKey = (slideId: string) => `active-collection-view-only:${slideId}`;
+// Each person's own, as Switch user stays in the same tab.
+const activeKey = (slideId: string, userId: string) => `active-collection:${userId}:${slideId}`;
+const viewOnlyKey = (slideId: string, userId: string) => `active-collection-view-only:${userId}:${slideId}`;
 
-function readStoredActive(slideId: string): { id: string | null; viewOnly: boolean } {
+function readStoredActive(slideId: string, userId: string): { id: string | null; viewOnly: boolean } {
 	try {
-		return { id: sessionStorage.getItem(activeKey(slideId)), viewOnly: sessionStorage.getItem(viewOnlyKey(slideId)) === "1" };
+		return { id: sessionStorage.getItem(activeKey(slideId, userId)), viewOnly: sessionStorage.getItem(viewOnlyKey(slideId, userId)) === "1" };
 	} catch {
 		return { id: null, viewOnly: false };
 	}
 }
 
-function storeActive(slideId: string, id: string | null, viewOnly: boolean) {
+function storeActive(slideId: string, userId: string, id: string | null, viewOnly: boolean) {
 	try {
-		if (id) sessionStorage.setItem(activeKey(slideId), id);
-		else sessionStorage.removeItem(activeKey(slideId));
-		if (id && viewOnly) sessionStorage.setItem(viewOnlyKey(slideId), "1");
-		else sessionStorage.removeItem(viewOnlyKey(slideId));
+		if (id) sessionStorage.setItem(activeKey(slideId, userId), id);
+		else sessionStorage.removeItem(activeKey(slideId, userId));
+		if (id && viewOnly) sessionStorage.setItem(viewOnlyKey(slideId, userId), "1");
+		else sessionStorage.removeItem(viewOnlyKey(slideId, userId));
 	} catch {
 		// Just not remembered across a reload.
 	}
@@ -207,6 +210,7 @@ function CollectionContextProvider({ baseUrl, maxEditors, editPolicy, children }
 	const [reopened, setReopened] = useState(0);
 	const activeIdRef = useRef(activeId);
 	const collectionsRef = useRef(collections);
+	const [answers] = useState(() => new LatestAnswer());
 	useEffect(() => {
 		activeIdRef.current = activeId;
 		collectionsRef.current = collections;
@@ -239,13 +243,17 @@ function CollectionContextProvider({ baseUrl, maxEditors, editPolicy, children }
 			activeIdRef.current = id;
 			setActiveId(id);
 			setViewOnly(!!id && lookOnly);
-			storeActive(slideId, id, lookOnly);
+			storeActive(slideId, user.id, id, lookOnly);
 		},
-		[slideId],
+		[slideId, user.id],
 	);
 
 	const loadCollections = useCallback(async () => {
+		const asked = answers.ask();
 		const list = await request<Collection[]>(`/collections?slideId=${encodeURIComponent(slideId)}`);
+		// Without the session you've only just joined in it, an old one would read
+		// as being taken out of it.
+		if (!answers.answer(asked)) return list;
 		const before = collectionsRef.current.find((c) => c.collectionId === activeIdRef.current);
 		const after = list.find((c) => c.collectionId === activeIdRef.current);
 		if (before?.kind === "session" && !before.ended && after?.ended && after.myRole !== "owner") {
@@ -297,14 +305,15 @@ function CollectionContextProvider({ baseUrl, maxEditors, editPolicy, children }
 			});
 		}
 		return list;
-	}, [request, slideId, emit, setActive, showDialog, addToast, guestSessionId]);
+	}, [request, slideId, emit, setActive, showDialog, addToast, guestSessionId, answers]);
 
 	useEffect(() => {
 		let cancelled = false;
+		answers.forget();
 		setStatus("loading");
 		setPersonalCollectionId(null);
 		setCollections([]);
-		const stored = readStoredActive(slideId);
+		const stored = readStoredActive(slideId, user.id);
 		activeIdRef.current = guestSessionId ?? stored.id;
 		setActiveId(guestSessionId ?? stored.id);
 		setViewOnly(!guestSessionId && !!stored.id && stored.viewOnly);
@@ -331,7 +340,7 @@ function CollectionContextProvider({ baseUrl, maxEditors, editPolicy, children }
 		return () => {
 			cancelled = true;
 		};
-	}, [slideId, send, loadCollections, emit, guestSessionId]);
+	}, [slideId, user.id, send, loadCollections, emit, guestSessionId, answers]);
 
 	const active = collections.find((c) => c.collectionId === activeId) ?? collections.find((c) => c.collectionId === personalCollectionId) ?? null;
 	const session = active?.kind === "session" ? active : null;
@@ -436,13 +445,13 @@ function CollectionContextProvider({ baseUrl, maxEditors, editPolicy, children }
 			// being taken out of it. It's remembered for that slide instead, and
 			// opens once the viewer moves there.
 			if (joined.slideId !== slideId) {
-				storeActive(joined.slideId, joined.collectionId, false);
+				storeActive(joined.slideId, user.id, joined.collectionId, false);
 				return;
 			}
 			await loadCollections();
 			setActive(joined.collectionId);
 		},
-		[send, slideId, loadCollections, setActive],
+		[send, slideId, user.id, loadCollections, setActive],
 	);
 
 	const setMemberRole = useCallback(
@@ -455,9 +464,10 @@ function CollectionContextProvider({ baseUrl, maxEditors, editPolicy, children }
 	);
 
 	const removeMember = useCallback(
-		async (userId: string) => {
+		async (userId: string, stopLink = false) => {
 			if (!sessionId) return;
-			await send(`/collections/${sessionId}/members/${encodeURIComponent(userId)}`, "DELETE");
+			await send(`/collections/${sessionId}/members/${encodeURIComponent(userId)}${stopLink ? "?stopLink=true" : ""}`, "DELETE");
+			if (stopLink) setInviteChanges((n) => n + 1);
 			await loadCollections();
 		},
 		[send, sessionId, loadCollections],

@@ -55,8 +55,8 @@ public record Camera(double[] Position, double[] Target, double Fov);
 public record ViewportUpdate(string ConnectionId, Viewport Viewport);
 
 // Whatever someone is part way through drawing, so others see it take shape
-// before it's saved. Tool is "annotation", "ruler" etc, Data is opaque. One
-// per tool, so measuring doesn't wipe out a count, say.
+// before it's saved. Tool is "annotation", "ruler" etc, and SketchChecks says
+// what Data can be for each. One per tool, so measuring doesn't wipe out a count, say.
 public record Sketch(string Tool, JsonElement Data);
 
 // Sketch is null once they finish or give up with that tool.

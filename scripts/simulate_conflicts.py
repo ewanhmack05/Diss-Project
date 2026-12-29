@@ -104,7 +104,9 @@ class Tally:
         def share(n):
             return f"{n} ({100 * n / self.saves:.1f}%)" if self.saves else str(n)
 
-        lines = [f"Policy: {policy}", f"Saves sent: {self.saves}", f"Collided with someone else's change: {share(self.collided)}"]
+        tries, collided = first_tries(self.counts(policy))
+        lines = [f"Policy: {policy}", f"Saves sent: {self.saves}",
+                 f"Changes that collided with someone else's: {collided} of {tries} ({100 * collided / tries if tries else 0:.1f}%)"]
         if policy == "firstComeWins":
             lines += [f"  turned down: {self.refused}", f"    then used mine: {self.used_mine}", f"    then kept theirs: {self.kept_theirs}"]
         else:
@@ -114,6 +116,17 @@ class Tally:
             p95 = ordered[min(len(ordered) - 1, int(0.95 * len(ordered)))]
             lines.append(f"Save time: median {statistics.median(ordered):.0f} ms, 95% under {p95:.0f} ms")
         return "\n".join(lines)
+
+
+def first_tries(run):
+    """(changes someone set out to make, how many collided), leaving out putting
+    theirs over it after being turned down. That second save almost never collides,
+    so counting it makes first change wins look like it collides less than last
+    change wins, which has none. Every one turned down is kept theirs, used mine or
+    turned down again, and the last of those is two refusals, so it can be worked
+    out for runs saved before this was counted."""
+    again = (run["refused"] - run["kept_theirs"] - run["used_mine"]) // 2
+    return run["saves"] - run["used_mine"] - again, run["collided"] - again
 
 
 def save(person, target, label, colour, was):

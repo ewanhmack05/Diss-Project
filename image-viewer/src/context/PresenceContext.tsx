@@ -14,6 +14,7 @@ import {
 	type PresenceWhere,
 	type UserOffline,
 } from "../components/users/presence";
+import { keepConnected } from "../components/realtime/keepConnected";
 import type { MessageWaitingNote } from "./MessagingContext";
 import { useAuthContext } from "./AuthContext";
 import { useCollectionContext } from "./CollectionContext";
@@ -45,8 +46,6 @@ interface PresenceContextValue {
 
 const PresenceContext = createContext<PresenceContextValue | null>(null);
 
-const RETRY_MIN_MS = 2000;
-const RETRY_MAX_MS = 30000;
 
 // Who's online, and everyone else with an account, for the Users tab. Its
 // own connection to the hub, open the whole time the viewer is, in a
@@ -88,8 +87,6 @@ function PresenceContextProvider({ hubUrl, children }: { hubUrl?: string; childr
 		connectionRef.current = connection;
 
 		let stopped = false;
-		let retryTimer: ReturnType<typeof setTimeout> | undefined;
-		let retryMs = RETRY_MIN_MS;
 
 		// Versions are only comparable within one connection's life on the hub,
 		// so a new connection starts from nothing. Everyone's fetched again on
@@ -103,7 +100,6 @@ function PresenceContextProvider({ hubUrl, children }: { hubUrl?: string; childr
 			setState((current) => applySnapshot(current, snapshot));
 			connectedRef.current = true;
 			setStatus("connected");
-			retryMs = RETRY_MIN_MS;
 			connection
 				.invoke<DirectoryUser[]>("Users")
 				.then((everyone) => {
@@ -118,20 +114,6 @@ function PresenceContextProvider({ hubUrl, children }: { hubUrl?: string; childr
 				.catch(() => {});
 		};
 
-		const start = async () => {
-			setStatus("connecting");
-			try {
-				await connection.start();
-				await hello();
-			} catch {
-				if (stopped) return;
-				// Quietly - RealtimeContext already toasts when the hub can't be reached.
-				setStatus("offline");
-				retryTimer = setTimeout(start, retryMs);
-				retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
-			}
-		};
-
 		connection.on("UserOnline", (online: OnlineUser) => setState((current) => applyOnline(current, online)));
 		connection.on("UserOffline", (offline: UserOffline) => setState((current) => applyOffline(current, offline)));
 		connection.on("MessageWaiting", (waiting: MessageWaitingNote) => messageHandlersRef.current.forEach((handler) => handler(waiting)));
@@ -140,25 +122,23 @@ function PresenceContextProvider({ hubUrl, children }: { hubUrl?: string; childr
 			connectedRef.current = false;
 			setStatus("connecting");
 		});
-		connection.onreconnected(() => {
-			hello().catch(() => connection.stop());
-		});
-		connection.onclose(() => {
-			connectedRef.current = false;
-			if (stopped) return;
-			setStatus("offline");
-			retryTimer = setTimeout(start, retryMs);
-		});
 
-		start();
+		const disconnect = keepConnected(connection, {
+			connecting: () => setStatus("connecting"),
+			join: hello,
+			// Quietly - RealtimeContext already toasts when the hub can't be reached.
+			down: () => {
+				connectedRef.current = false;
+				setStatus("offline");
+			},
+		});
 
 		return () => {
 			stopped = true;
 			connectedRef.current = false;
-			clearTimeout(retryTimer);
 			connectionRef.current = null;
 			setState({});
-			connection.stop();
+			disconnect();
 		};
 	}, [hubUrl, getAccessToken, user.guest]);
 

@@ -32,11 +32,7 @@ createRoot(document.getElementById("root")!).render(
 				editPolicy: "lastWriteWins",
 				tools: ["fullscreen", "gallery", "annotations", "cellcount", "rotate", "depth", "ruler", "adjustments", "realtime", "collections", "messages"],
 			}}
-			on={(event, payload) => {
-				console.log("on");
-				console.log("event : ", event);
-				console.log("payload : ", payload);
-			}}
+			on={env.DEV ? (event, payload) => console.log(event, payload) : undefined}
 		/>
 	</StrictMode>,
 );

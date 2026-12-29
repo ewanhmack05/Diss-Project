@@ -126,11 +126,17 @@ A chat per session, with everyone in it, as well as one to one.
 **There's no limit of our own.** It was 5MB, about 5,000 annotations, which turned out
 too small for a real session: 27,000 annotations is 25MB, and a count can be 80MB. What's
 left is Postgres' 256MB. Both requests, sending here and adding through annotation-store's
-import, stop at 512MB, since JSON can be up to twice what it's stored as. Two costs:
+import, stop at 512MB, since JSON can be up to twice what it's stored as. Both do one over
+8MB at a time (`BigUploads.cs`), and the rest wait. Azure's containers can't hold that
+much: with the memory they have, a 60MB message and a 60MB import went through and 120MB of
+either didn't. It's a 500, nothing's saved, and everyone else carries on. Six 30MB ones in
+a row were fine, so send it in parts there. Azure's only for testing, so it's left. Two
+costs:
 
 - **Every send is a whole copy**, kept until the conversation's deleted, so sending a big
   session to five people stores it five times.
-- **It's all held in memory** while it's sent, opened or added, several times its size.
+- **It's all held in memory** while it's sent or added, several times its size. Opened, it
+  goes straight from the database to the browser.
 
 ## Where it came from
 
@@ -226,10 +232,10 @@ erDiagram
 | `GET /sessions/{id}/conversation`              | A session's chat, if you're in the session                                                                                                                   |
 | `DELETE /conversations/{id}`                   | Hides a direct one for you, or removes a session's if you're the host                                                                                        |
 | `GET /conversations/{id}/messages?skip=&take=` | A page of messages, newest first, without attachments' payloads                                                                                              |
-| `POST /messages`                               | `{ id, toUserId or sessionId, body, attachment? }`. Finds or makes the conversation. 413 past what Postgres can hold, 403 if you're not in the session, 409 if it's ended |
+| `POST /messages`                               | `{ id, toUserId or sessionId, body, attachment? }`. Finds or makes the conversation. 413 past what Postgres can hold, 403 if you're not in the session, 409 if it's ended                   |
 | `GET /messages/{id}/attachment`                | The copy, only if you're in the conversation                                                                                                                 |
 | `POST /messages/{id}/added`                    | Records that it was added                                                                                                                                    |
-| `POST /conversations/{id}/read`                | Marks it read up to now                                                                                                                                      |
+| `POST /conversations/{id}/read`                | Marks it read up to `?messageId=`, the last one they've been shown, or up to now without it                                                                  |
 
 Hub: `NotifyUser(userId, messageId)` on the presence hub and `NotifySession(messageId)`
 on the slide hub, both sending `MessageWaiting`. Invites are messages, so the hub has no

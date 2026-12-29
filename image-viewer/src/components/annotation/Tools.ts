@@ -51,7 +51,12 @@ const PreDefinedColours = NamedColours.map(({ colour }) => colour);
 // it shows as a swatch rather than Custom (and filters as yellow).
 const DefaultColour = "#F9E006";
 
+// A colour someone else's viewer sent or saved, if it's one the map can draw with.
+function safeColour(colour: unknown): string {
+	return typeof colour === "string" && /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(colour) ? colour : DefaultColour;
+}
+
 const LineThicknessOptions = [1, 2, 3, 4, 5, 6];
 
-export { straightLine, ShapeTools, ShapeOrder, NamedColours, PreDefinedColours, DefaultColour, LineThicknessOptions };
+export { straightLine, ShapeTools, ShapeOrder, NamedColours, PreDefinedColours, DefaultColour, LineThicknessOptions, safeColour };
 export type { ShapeTool, LineStyleName, ShapeToolConfig };

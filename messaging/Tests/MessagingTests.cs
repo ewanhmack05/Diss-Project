@@ -307,7 +307,7 @@ public class MessagingTests(MessagingApiFactory factory) : IClassFixture<Messagi
     // TestServer doesn't enforce Kestrel's body limit, which is 30MB unless the
     // endpoint says otherwise.
     [Fact]
-    public void Sending_TakesWhateverPostgresCanHold()
+    public void Sending_TakesAsMuchAsPostgresCanHold()
     {
         var post = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Single(e => e.RoutePattern.RawText == "/messages" && e.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Contains("POST"));
@@ -681,5 +681,111 @@ public class MessagingTests(MessagingApiFactory factory) : IClassFixture<Messagi
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MessagingDbContext>();
         Assert.Equal(40, await db.AttachmentAdds.CountAsync(a => a.UserId == bobId));
+    }
+
+    // --- Read up to, sent again, and both at once -------------------------
+
+    [Fact]
+    public async Task Reading_IsUpToTheMessageShown_SoOneSinceStaysUnread()
+    {
+        var bobId = NewUser("bob");
+        var (alice, bob) = (factory.As(NewUser("alice")), factory.As(bobId));
+        var shown = await SendToAsync(alice, bobId, "one");
+        var since = await SendToAsync(alice, bobId, "two");
+
+        await bob.PostAsync($"/conversations/{shown.ConversationId}/read?messageId={shown.Id}", null);
+        Assert.Equal(1, Assert.Single(await ListAsync(bob)).Unread);
+
+        await bob.PostAsync($"/conversations/{shown.ConversationId}/read?messageId={since.Id}", null);
+        Assert.Equal(0, Assert.Single(await ListAsync(bob)).Unread);
+
+        // A tab that's behind doesn't make it unread again.
+        await bob.PostAsync($"/conversations/{shown.ConversationId}/read?messageId={shown.Id}", null);
+        Assert.Equal(0, Assert.Single(await ListAsync(bob)).Unread);
+    }
+
+    [Fact]
+    public async Task Reading_UpToAMessageFromElsewhere_IsTurnedDown()
+    {
+        var bobId = NewUser("bob");
+        var (alice, bob) = (factory.As(NewUser("alice")), factory.As(bobId));
+        var here = await SendToAsync(alice, bobId);
+        var elsewhere = await SendToAsync(alice, NewUser("carol"));
+
+        var response = await bob.PostAsync($"/conversations/{here.ConversationId}/read?messageId={elsewhere.Id}", null);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(1, Assert.Single(await ListAsync(bob)).Unread);
+    }
+
+    [Fact]
+    public async Task SendingAgain_ChangedSince_SaysSo_RatherThanLosingTheChange()
+    {
+        var alice = factory.As(NewUser("alice"));
+        var (id, bob) = (Guid.NewGuid(), NewUser("bob"));
+        object Area(double x) => new { kind = "area", name = "An area", slideId = "003", payload = new { center = new[] { x, 2 }, resolution = 1.0 } };
+        await SendAsync(alice, new { id, toUserId = bob, body = "hi", attachment = Area(1) });
+
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(alice, new { id, toUserId = bob, body = "hi", attachment = Area(1) })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(alice, new { id, toUserId = bob, body = "hi there", attachment = Area(1) })).StatusCode);
+        // The same length, so it isn't only the size that's looked at.
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(alice, new { id, toUserId = bob, body = "hi", attachment = Area(3) })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(alice, new { id, toUserId = bob, body = "hi" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task AUserIdNobodyCouldHave_IsTurnedDown()
+    {
+        var alice = factory.As(NewUser("alice"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(alice, new { id = Guid.NewGuid(), toUserId = new string('a', 129), body = "hi" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(alice, new { id = Guid.NewGuid(), toUserId = "bob\0", body = "hi" })).StatusCode);
+        Assert.Empty(await ListAsync(alice));
+    }
+
+    [PostgresFact]
+    public async Task ANullCharacter_IsTurnedDown_AndLeavesNoConversation()
+    {
+        var alice = factory.As(NewUser("alice"));
+
+        foreach (var message in new object[]
+        {
+            new { id = Guid.NewGuid(), toUserId = NewUser("bob"), body = "h\0i" },
+            new { id = Guid.NewGuid(), toUserId = NewUser("bob"), body = "", attachment = Sent(payload: new { label = "h\0i" }) },
+        })
+            Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(alice, message)).StatusCode);
+
+        Assert.Empty(await ListAsync(alice));
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("null")]
+    [InlineData("{\"id\":\"nope\"}")]
+    public async Task ABodyThatIsntAMessage_IsTurnedDown(string body)
+    {
+        var response = await factory.As(NewUser("alice")).PostAsync("/messages", new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    // What was sent has to be there afterwards, whichever got in first.
+    [PostgresFact]
+    public async Task SendingAsTheLastOneDeletesIt_NeverLosesTheMessage()
+    {
+        var (aliceId, bobId) = (NewUser("alice"), NewUser("bob"));
+        var (alice, bob) = (factory.As(aliceId), factory.As(bobId));
+        for (var i = 0; i < 25; i++)
+        {
+            var before = await SendToAsync(alice, bobId, "before");
+            await alice.DeleteAsync($"/conversations/{before.ConversationId}");
+
+            var sending = SendToAsync(alice, bobId, $"during {i}");
+            var deleting = bob.DeleteAsync($"/conversations/{before.ConversationId}");
+            await Task.WhenAll(sending, deleting);
+
+            var sent = await sending;
+            Assert.Contains((await PageAsync(alice, sent.ConversationId)).Messages, m => m.Id == sent.Id);
+        }
     }
 }

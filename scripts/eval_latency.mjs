@@ -42,6 +42,16 @@ function viewport(rng) {
 	return { center: [x, y], resolution: 8, rotation: 0, extent: [x - 6400, y - 3600, x + 6400, y + 3600] };
 }
 
+// Calls send for each of them every `gap` ms, each starting at its own point in the
+// gap - people don't all move at the same moment. Returns what stops it.
+function spreadOut(people, gap, send) {
+	const timers = [];
+	people.forEach((person, i) => {
+		timers.push(setTimeout(() => timers.push(setInterval(send, gap, person)), (gap * i) / people.length));
+	});
+	return () => timers.forEach(clearInterval);
+}
+
 async function connect(signalR, hub, token, sessionId, onOp, onViewport) {
 	const connection = new signalR.HubConnectionBuilder()
 		.withUrl(hub, { accessTokenFactory: () => token, transport: signalR.HttpTransportType.WebSockets, skipNegotiation: true })
@@ -94,16 +104,13 @@ async function measure(signalR, { hub, sessionId, tokens, ops, opsPerSecond, vie
 		seed = (seed * 16807) % 2147483647;
 		return seed / 2147483647;
 	};
-	const moving = viewportsPerSecond
-		? connections.map((connection) =>
-				setInterval(() => {
-					viewportsSent += 1;
-					connection.send("UpdateViewport", viewport(rng)).catch(() => {
-						viewportErrors += 1;
-					});
-				}, 1000 / viewportsPerSecond),
-			)
-		: [];
+	const send = (connection) => {
+		viewportsSent += 1;
+		connection.send("UpdateViewport", viewport(rng)).catch(() => {
+			viewportErrors += 1;
+		});
+	};
+	const stopMoving = viewportsPerSecond ? spreadOut(connections, 1000 / viewportsPerSecond, send) : () => {};
 	await new Promise((resolve) => setTimeout(resolve, 1000));
 
 	let lost = 0;
@@ -118,7 +125,10 @@ async function measure(signalR, { hub, sessionId, tokens, ops, opsPerSecond, vie
 	}
 	await new Promise((resolve) => setTimeout(resolve, 2000));
 	lost = pending.size;
-	moving.forEach(clearInterval);
+	stopMoving();
+	// Time for the last ones to arrive. Disconnecting straight away cuts them off,
+	// and they'd be counted as lost.
+	if (viewportsPerSecond) await new Promise((resolve) => setTimeout(resolve, 2000));
 	await Promise.all(connections.map((connection) => connection.stop()));
 	return {
 		people: tokens.length,
@@ -145,6 +155,6 @@ async function main(path) {
 	process.exit(0);
 }
 
-export { operation, percentile, stats, viewport };
+export { operation, percentile, spreadOut, stats, viewport };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv[2]);

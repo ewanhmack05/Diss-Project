@@ -2,6 +2,7 @@
 import react from "@vitejs/plugin-react";
 import basicSsl from "@vitejs/plugin-basic-ssl";
 import { defineConfig, type ProxyOptions } from "vite";
+import { KEYCLOAK_PATHS } from "./keycloakPaths.ts";
 import { countProxy, Traffic, trafficPlugin } from "./traffic.ts";
 
 // Every backend goes through this server, so other machines (e.g. over the
@@ -26,12 +27,12 @@ const proxy: Record<string, ProxyOptions> = {
 	// Host and X-Forwarded-* headers go through as the browser sent them, so
 	// Keycloak's links and token issuer use the address the viewer was
 	// opened on (localhost, LAN or VPN) rather than localhost:8080.
-	"/auth": { target: "http://localhost:8080", changeOrigin: false, xfwd: true },
+	[KEYCLOAK_PATHS]: { target: "http://localhost:8080", changeOrigin: false, xfwd: true },
 };
 
 // Set by run_all.py --network, which shows what goes through here.
 const traffic = process.env.VIEWER_TRAFFIC ? new Traffic() : null;
-if (traffic) for (const [prefix, options] of Object.entries(proxy)) options.configure = countProxy(traffic, prefix.slice(1));
+if (traffic) for (const [prefix, options] of Object.entries(proxy)) options.configure = countProxy(traffic, prefix.match(/\w+/)![0]);
 
 // https://vite.dev/config/
 // HTTPS (a self-signed certificate - the browser warns once) because

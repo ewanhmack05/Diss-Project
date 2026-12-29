@@ -151,8 +151,11 @@ To share it with another machine (LAN or VPN), they open
 `https://<this machine's IP>:5173`. Only port 5173 needs to be reachable -
 the Vite server proxies `/tiler`, `/store`, `/hub`, `/messaging` and `/auth` through to the
 services on localhost (see `image-viewer/vite.config.ts`), so they stay off
-the network and no firewall rules are needed for them. `npm run dev` passes
-`--host`, so Vite already listens on every interface. `vite preview` uses
+the network and no firewall rules are needed for them. Keycloak's admin console
+isn't proxied, and the containers only listen on this machine. `npm run dev` passes
+`--host`, so Vite already listens on every interface - anyone who can reach the port
+gets a dev server, so on a network you don't trust use `npm run dev:http`, which
+only opens here. `vite preview` uses
 the same proxy and port. Over slow wifi use
 `python scripts/run_all.py --share`, which serves a built viewer - about
 0.5 MB to open rather than 17 MB.

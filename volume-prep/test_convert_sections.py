@@ -178,6 +178,15 @@ class Tiffs(unittest.TestCase):
                 Path(raw, name).touch()
             self.assertEqual(["prostate_001", "prostate_002", "prostate_010"], [f.stem for f in find_sections(raw)])
 
+    def test_two_files_with_one_number_are_refused(self):
+        with tempfile.TemporaryDirectory() as raw:
+            for name in ("scan_01.tif", "rescan_1.tif", "scan_02.tif"):
+                (Path(raw) / name).touch()
+            with self.assertRaises(SystemExit) as stopped:
+                find_sections(raw)
+            self.assertIn("both section 1", str(stopped.exception))
+            self.assertEqual(["scan_02"], [f.stem for f in find_sections(raw, only=[2])])
+
     def test_vsis_win_over_tiffs(self):
         with tempfile.TemporaryDirectory() as raw:
             Path(raw, "Image_00.vsi").touch()

@@ -68,7 +68,7 @@ public static class ChangeKinds
     public static IQueryable<ChangeSet> Filtered(this IQueryable<ChangeSet> query, ChangeSetFilter filter)
     {
         if (filter.CreatedBy is { Length: > 0 } authors) query = query.Where(c => authors.Contains(c.UserId));
-        if (filter.From is { } from) query = query.Where(c => c.Created >= from);
+        if (filter.From is { } from) query = query.Where(c => (c.LastAdded ?? c.Created) >= from);
         if (filter.To is { } to) query = query.Where(c => c.Created < to);
         if (filter.Kind is { Length: > 0 } kinds)
         {

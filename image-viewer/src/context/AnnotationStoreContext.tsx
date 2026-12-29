@@ -9,12 +9,15 @@ import { useAuthContext } from "./AuthContext";
 import { applyOp, isRollbackOp, type AnnotationOp } from "../components/realtime/realtime";
 import { deleteStillThere, failedStatus, undoOp } from "../components/realtime/failedSave";
 import { notStored } from "../components/realtime/quietLoad";
+import { unsavedToast } from "../components/realtime/unsaved";
+import { useOpenCollection } from "../components/realtime/useOpenCollection";
 import { useQuietLoad } from "../components/realtime/useQuietLoad";
 import { useSavedTotalAt } from "../components/saved/useSavedTotal";
 import type { SavedFilters } from "../components/saved/filters";
 import { changedSince, mergeLoad } from "../components/annotation/freshLoad";
 import { changeSetHeaders, deleteAsOneChange, inBatches, jsonHeaders, newChangeSet } from "../components/annotation/bulk";
 import { useToastContext } from "./ToastContext";
+import { newId } from "../newId";
 import { TextEdit, idsOf, readBehind, saveText, type SaveOptions, type When } from "../components/realtime/ownText";
 import { StoredText, takeWhen, textAt, withWhen } from "../components/realtime/storedText";
 import { bulkConflictMessage, conflictMessage, oneAtATime, readConflict, sendsAfterSave, type Conflict } from "../components/realtime/editPolicy";
@@ -131,7 +134,8 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 	const { slideId } = source;
 	const emit = useEmitEvent();
 	const { collectionId, personalCollectionId, status: collectionStatus, canEdit, editPolicy, reopened } = useCollectionContext();
-	const { sendOp, onOp } = useRealtimeContext();
+	const { onOp } = useRealtimeContext();
+	const { isOpen, sendOp, sendOpFor } = useOpenCollection();
 	const { authFetch, user } = useAuthContext();
 	const { addToast } = useToastContext();
 
@@ -187,8 +191,10 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 	const queueRef = useRef(oneAtATime());
 	// Read by a conflict's "Use mine", which runs after this render.
 	const annotationsRef = useRef(annotations);
+	const collectionIdRef = useRef(collectionId);
 	useEffect(() => {
 		annotationsRef.current = annotations;
+		collectionIdRef.current = collectionId;
 	});
 	// The whole collection was put back, here or by someone else - load it all
 	// again. What was deleted may not be now, and whatever's open may be gone.
@@ -325,17 +331,19 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 
 	// A save annotation-store turned down, put back how the store has it - here,
 	// and for everyone else if they were told of it. See failedSave.ts.
-	const putBack = (op: AnnotationOp, before?: object | null, tellOthers = true) => {
+	const putBack = (op: AnnotationOp, before?: object | null, tellOthers = true, from = collectionId) => {
 		const back = undoOp(op, before);
 		if (!back) return;
 		if (back.kind === "create") deletedIdsRef.current.delete(back.id);
+		// It'll be right when you're next in there.
+		if (!isOpen(from)) return;
 		if (back.kind === "delete") {
 			deletedIdsRef.current.add(back.id);
 			setSelectedAnnotationId((current) => (current === back.id ? null : current));
 			setViewedAnnotationId((current) => (current === back.id ? null : current));
 		}
 		setAnnotations((current) => applyOp(current, back));
-		if (tellOthers) sendOp(back);
+		if (tellOthers) sendOpFor(from)(back);
 	};
 
 	// Writes are optimistic - shown and sent straight away, then put back with
@@ -343,37 +351,57 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 	const addAnnotation = (unstamped: Annotation) => {
 		// Shows who saved it straight away - annotation-store sets the same from the token.
 		const annotation = { ...unstamped, createdById: user.id, createdByName: user.name };
-		// Only a viewer in the collection you're working in - annotation-store would
-		// turn it down anyway.
-		if (!canEdit) {
-			emit("collection:read-only");
-			return;
-		}
 		// Neither the draw tools nor AddAnnotationForm wait on this context's own
 		// status before letting a save happen - collectionId can still be null
-		// this early. Posting null there would 400 against the backend's
-		// non-nullable CollectionId, so this bails before the optimistic add
-		// ever makes the annotation look saved when it can't be.
-		if (collectionId === null) {
-			emit("annotation:created:error", annotation);
-			return;
+		// this early, and there's nowhere to put it yet. The same goes for only
+		// being a viewer in the collection you're working in - annotation-store
+		// would turn it down anyway.
+		if (collectionId === null || !canEdit) keepUnsaved(annotation, collectionId, collectionId !== null);
+		else saveNew(annotation, collectionId);
+	};
+
+	// Off the map, with the offer to try again or put it in your own.
+	const keepUnsaved = (annotation: Annotation, into: string | null, viewOnly: boolean) => {
+		emit("annotation:created:error", annotation);
+		const { message, options } = unsavedToast({
+			name: `"${annotation.label}"`,
+			viewOnly,
+			retry: () => {
+				const to = into ?? collectionIdRef.current;
+				if (to === null) keepUnsaved(annotation, null, false);
+				else saveNew(annotation, to);
+			},
+			// A new id, as the one it has could still have got into the other one.
+			saveToOwn:
+				personalCollectionId !== null && into !== null && into !== personalCollectionId
+					? () => saveNew({ ...annotation, id: newId(), groupId: null }, personalCollectionId)
+					: undefined,
+		});
+		addToast(message, "error", options);
+	};
+
+	const saveNew = (annotation: Annotation, into: string) => {
+		if (isOpen(into)) {
+			// It's in here if it's been tried before.
+			deletedIdsRef.current.delete(annotation.id);
+			setAnnotations((current) => [...current, annotation]);
+			emit("annotation:created", annotation);
+			// Sent straight away rather than after the save, to keep the delay down.
+			sendOpFor(into)({ kind: "create", entity: "annotation", id: annotation.id, data: annotation });
 		}
-		setAnnotations((current) => [...current, annotation]);
-		emit("annotation:created", annotation);
-		// Sent straight away rather than after the save, to keep the delay down.
-		sendOp({ kind: "create", entity: "annotation", id: annotation.id, data: annotation });
 		saveFetch(`${baseUrl}/annotations`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ ...annotation, collectionId }),
+			body: JSON.stringify({ ...annotation, collectionId: into }),
 		})
 			.then((response) => {
 				if (!response.ok) throw new Error(String(response.status));
-				remember([annotation]);
+				if (isOpen(into)) remember([annotation]);
+				else addToast(into === personalCollectionId ? `"${annotation.label}" is in your own collection` : `"${annotation.label}" is saved`, "success");
 			})
-			.catch(() => {
-				putBack({ kind: "create", entity: "annotation", id: annotation.id });
-				emit("annotation:created:error", annotation);
+			.catch((error: unknown) => {
+				putBack({ kind: "create", entity: "annotation", id: annotation.id }, null, true, into);
+				keepUnsaved(annotation, into, failedStatus(error) === 403);
 			})
 			.finally(bumpRevision);
 	};
@@ -417,8 +445,10 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 				? Object.fromEntries(batch.flatMap((id) => (storedRef.current.has(id) ? [[id, storedRef.current.get(id)![key]]] : [])))
 				: undefined;
 		const batches = inBatches(ids);
-		// Settled one by one - a batch that went in stays, one that didn't goes back.
-		Promise.allSettled(
+		// After any change of yours to the same ones that's still on its way, or this
+		// would say it started from what they were before that. Settled one by one -
+		// a batch that went in stays, one that didn't goes back.
+		void queueRef.current(ids, () => Promise.allSettled(
 			batches.map((batch) =>
 				saveFetch(`${baseUrl}/annotations/bulk`, {
 					method: "PUT",
@@ -439,6 +469,10 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 			),
 		)
 			.then((results) => {
+				if (!isOpen(collectionId)) {
+					if (results.some((result) => result.status === "rejected")) emit("annotations:updated:error", { count: ids.length });
+					return;
+				}
 				const failed = results.flatMap((result, i) => (result.status === "rejected" ? batches[i] : []));
 				const conflicts = results.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
 				const left = new Set([...conflicts.map((c) => c.id), ...failed]);
@@ -465,7 +499,7 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 					});
 				}
 				if ("groupId" in patch) bumpRevision();
-			});
+			}));
 	};
 
 	const deleteMany = (ids: string[]) => {
@@ -502,6 +536,12 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 			undo()
 				.then(() => {
 					setRemovals((current) => current.filter((r) => r.key !== key));
+					for (const a of removed) deletedIdsRef.current.delete(a.id);
+					if (!isOpen(collectionId)) {
+						if (failed) emit("annotations:deleted:error", { count: removed.length });
+						else addToast("They're back in the collection you deleted them from", "success");
+						return;
+					}
 					addRestored(removed);
 					for (const a of removed) sendOp({ kind: "create", entity: "annotation", id: a.id, data: a });
 					if (failed) emit("annotations:deleted:error", { count: removed.length });
@@ -604,7 +644,22 @@ function AnnotationStoreContextProvider({ baseUrl, children }: AnnotationStoreCo
 				// The text stays as typed - the form still has it and its next save
 				// tries again. A colour others were already sent goes back.
 				if (recolours) putBack({ kind: "update", entity: "annotation", id, data: { colour } }, storedRef.current.get(id), !afterSave);
-				emit("annotation:updated:error", { id, patch });
+				if (!options.closing || !text.hasMore(options.everyones)) {
+					emit("annotation:updated:error", { id, patch });
+					return;
+				}
+				// Unless it's gone, when there isn't a next one. So what's shown is what's
+				// stored, and the typing's kept for if they want to try again.
+				const { wasLabel, wasNotes } = text.next(options.everyones);
+				setAnnotations((current) => current.map((a) => (a.id === id ? { ...a, label: wasLabel, notes: wasNotes } : a)));
+				emit("annotation:closing-save:error", { id, patch });
+				addToast(`Couldn't save your last changes to "${wasLabel}"`, "error", {
+					duration: null,
+					actions: [
+						{ label: "Try again", primary: true, onClick: () => void updateAnnotation(id, colour, text, changeSet, options) },
+						{ label: "Discard" },
+					],
+				});
 			});
 		if (options.closing) bumpRevision();
 		return { turnedDown };

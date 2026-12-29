@@ -62,7 +62,7 @@ containers, at the cost of nothing being kept between restarts.
 
 | File                                                                                 | What it does                                                                                                                    |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| [docker-compose.yml](../../dashboard/docker-compose.yml)                             | The one container. Opens ports 3000, 4317, 4318, mounts the dashboards, and sets the Services dashboard as Grafana's home page. |
+| [docker-compose.yml](../../dashboard/docker-compose.yml)                             | The one container. Opens ports 3000, 4317 and 4318 to this machine only, mounts the dashboards, and sets the Services dashboard as Grafana's home page. |
 | [grafana/dashboards.yaml](../../dashboard/grafana/dashboards.yaml)                   | Grafana provisioning - load every JSON file in `/diss-dashboards` on startup.                                                   |
 | [grafana/dashboards/services.json](../../dashboard/grafana/dashboards/services.json) | The Services dashboard itself, as code.                                                                                         |
 
@@ -185,7 +185,7 @@ Two of the three causes were on the server side:
   doc sizes, dots per count). The hub has debug endpoints for some of that
   instead.
 - **Nothing persists** between container restarts.
-- **`latest` image tag**, so a rebuild can pull a different version.
+- **No sign-in**, so its ports only listen on this machine.
 - **Not deployed.** Azure would use its own monitoring (see
   [azure.md](../azure.md)).
 

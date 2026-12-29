@@ -233,6 +233,14 @@ sections it shows on:
 | Observer 1, 90th percentile | 1495 um | 276 um |
 | Between the two observers | | 7 um median |
 
+**Measured before a fix.** Until 28 December 2026 the full-size transforms were
+half a working pixel out for each half turn between sections, because they left
+out where a small pixel's centre is. On this set that put neighbours up to 20 um
+apart (median 1.7 um), and on the prostate's scale up to the same. On the EPFL
+liver it was 0.8 um at most. So the figures here and below include it, and need a
+run again with the landmark files to say what's left. Sections already written
+with `--write` have it too, until they're registered again.
+
 **The floor.** Five pairs (4-5, 5-6, 11-12, 12-13, 13-14) can't be lined up
 rigidly closer than 290-440 um however it's done: fitting the best rigid
 transform straight to their own landmarks leaves that much. The tissue tore

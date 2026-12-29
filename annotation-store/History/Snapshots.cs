@@ -83,10 +83,13 @@ public static class Snapshots
     // long, and the next check tries again.
     public static async Task<CollectionSnapshot?> TakeAsync(AnnotationDbContext db, Guid collectionId, CancellationToken cancellationToken = default)
     {
+        // The collection first, as a rollback does: it holds that and then writes
+        // entries, and this ends up needing both.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (HistoryLog.IsPostgres(db))
         {
             await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '2s'", cancellationToken);
+            await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Collections" WHERE "CollectionId" = {collectionId} FOR KEY SHARE""", cancellationToken);
             await db.Database.ExecuteSqlRawAsync("""LOCK TABLE history."Entries" IN SHARE MODE""", cancellationToken);
         }
         var upTo = await db.HistoryEntries.Where(e => e.CollectionId == collectionId).MaxAsync(e => (long?)e.Id, cancellationToken);

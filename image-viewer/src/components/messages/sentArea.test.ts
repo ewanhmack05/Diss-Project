@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DefaultColour } from "../annotation/Tools";
 import { RoiBoxColour } from "../cell-count/roiBox";
-import { readArea, readRows, shownFromArea, shownFromRows } from "./sentArea";
+import { readArea, readRows, rowsToAdd, shownFromArea, shownFromRows } from "./sentArea";
 
 const area = { center: [100, -100], resolution: 2, rotation: 0.5, extent: [0, -200, 200, 0] };
 
@@ -23,6 +23,21 @@ function polygon(minX: number, minY: number, maxX: number, maxY: number) {
 		properties: {},
 	});
 }
+
+describe("rowsToAdd", () => {
+	it("keeps what annotation-store will take, and counts the rest", () => {
+		const good = { id: "a", shape: "polygon", colour: "red", geoJson: polygon(0, 0, 1, 1) };
+		const { rows, left } = rowsToAdd(
+			readRows({
+				annotations: [good, { ...good, geoJson: "{}" }, { ...good, shape: "blob" }, null],
+				cellCounts: [{ id: "c", dots: '[null,{"x":1},{"x":1,"y":2,"colour":"#ffffff"}]', regionOfInterest: { geoJson: "nope" } }, null],
+			})!,
+		);
+		expect(left).toBe(4);
+		expect(rows.annotations).toEqual([{ ...good, colour: DefaultColour }]);
+		expect(rows.cellCounts).toEqual([{ id: "c", dots: '[{"x":1,"y":2,"colour":"#ffffff"}]', regionOfInterest: null }]);
+	});
+});
 
 describe("readArea", () => {
 	it("takes one that makes sense", () => {

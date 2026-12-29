@@ -10,6 +10,7 @@ at a throwaway database rather than the one you work in.
 """
 import argparse
 import json
+import os
 import subprocess
 import tempfile
 import urllib.request
@@ -36,7 +37,7 @@ def parse_args(argv=None):
     parser.add_argument("--username", default="alice", help="who starts the sessions (default: %(default)s)")
     parser.add_argument("--password", default="password", help="their password (default: %(default)s)")
     parser.add_argument("--admin-user", default="admin", help="Keycloak admin, to make the simulated people if needed (default: %(default)s)")
-    parser.add_argument("--admin-password", default="admin", help="their password (default: %(default)s)")
+    parser.add_argument("--admin-password", default=os.environ.get("KEYCLOAK_ADMIN_PASSWORD", "admin"), help="their password (default: auth/docker-compose.yml's)")
     return parser.parse_args(argv)
 
 

@@ -21,7 +21,7 @@ import type { DeletedView } from "./DeletedList";
 import HistoryDetail from "./HistoryDetail";
 import ItemHistory from "./ItemHistory";
 import type { Item } from "./itemVersions";
-import { KIND_LABELS, byDay, changeKind, changeLabel, initials, wasPutBack, type ChangeKind, type ChangeSet } from "./history";
+import { KIND_LABELS, byDay, changeKind, changeLabel, initials, lastAddedAt, wasPutBack, type ChangeKind, type ChangeSet } from "./history";
 import useRestoreChangeSet from "./useRestoreChangeSet";
 import "./HistoryList.css";
 
@@ -229,7 +229,7 @@ function HistoryList({ collection }: { collection: Collection }) {
 											<button
 												type="button"
 												className="pn-row-main"
-												title={`${changeSet.userName || "Someone"}, ${formatFullDate(changeSet.created)}`}
+												title={`${changeSet.userName || "Someone"}, ${[formatFullDate(changeSet.created), lastAddedAt(changeSet, formatFullDate)].filter(Boolean).join(" to ")}`}
 												onClick={() => {
 													setOpened(changeSet);
 													setPutBackId(null);
@@ -241,7 +241,7 @@ function HistoryList({ collection }: { collection: Collection }) {
 												<span className="co-avatar" aria-label={changeSet.userName || "Someone"}>
 													{initials(changeSet.userName)}
 												</span>
-												<span className="pn-meta pn-num">{formatTime(changeSet.created)}</span>
+												<span className="pn-meta pn-num">{[formatTime(changeSet.created), lastAddedAt(changeSet, formatTime)].filter(Boolean).join("–")}</span>
 											</button>
 										</RightClickRow>
 									</li>

@@ -305,13 +305,18 @@ came from.
   keeps what it's seen for a day (not over the self-signed https, where Chrome
   caches nothing), but two people looking at the same place both pay
   for it. A response cache or CDN in front would fix it.
-- **CORS allows any origin.** Left over from LAN testing. Needs a real
-  origin list before deploying.
+- **CORS allows any origin unless `Cors:Origins` lists some.** Azure's does.
 - **No sign-in.** Anyone who can reach the tiler can load any slide in
   `data/`. Fine while the slides are public test data.
 - **Square thumbnails crop the middle, not the tissue.** See
   [section 3](#3-what-a-slide-is).
-- **Slides found at startup only.** Adding a slide needs a restart.
+- **Slides found at startup only.** Adding a slide needs a restart. One that
+  can't be read (cut short by a failed copy, say) is left out of the list with a
+  warning in the log, and the rest still show. A volume named in
+  `Slides:Volumes` that can't be read still stops it starting, since it was asked
+  for by name.
+- **Names with spaces and the like open but can't be linked to.** The log warns
+  about them at start: letters, numbers, `_`, `.` and `-` are fine.
 - **Only `.mrxs`.** OpenSlide reads SVS, NDPI, TIFF and others too, but the
   catalog only looks for `*.mrxs`. Ideas for more in
   [section 11](#11-more-formats-and-more-than-one-tiler).

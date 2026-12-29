@@ -71,6 +71,9 @@ def table(rows):
     lines = [f"{'endpoint'.ljust(width)}  {'median':>8}  {'p95':>8}  {'max':>8}  {'size':>9}"]
     for r in rows:
         lines.append(f"{r['name'].ljust(width)}  {r['median']:>6.1f}ms  {r['p95']:>6.1f}ms  {r['max']:>6.1f}ms  {size_text(r['bytes']):>9}")
+    # Under 20 calls, the nearest rank to 95% is the last one.
+    if min(r["runs"] for r in rows) < 20:
+        lines.append("p95 is just the slowest call until there are 20 (--runs)")
     return "\n".join(lines)
 
 

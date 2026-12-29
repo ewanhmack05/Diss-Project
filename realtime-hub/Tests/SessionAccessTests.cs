@@ -49,7 +49,17 @@ public class SessionAccessTests
         Assert.Empty(store.Tokens);
     }
 
-    [Fact]
-    public async Task OneThatsRunOut_GetsNothing() =>
-        Assert.Null(await RoleOf(new Store(HttpStatusCode.Unauthorized), "alice", TokenFor("alice")));
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.NotFound)]
+    public async Task ANo_GetsNothing(HttpStatusCode status) =>
+        Assert.Null(await RoleOf(new Store(status), "alice", TokenFor("alice")));
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    public async Task NotBeingAbleToAnswer_IsntANo(HttpStatusCode status) =>
+        await Assert.ThrowsAsync<HttpRequestException>(() => RoleOf(new Store(status), "alice", TokenFor("alice")));
 }

@@ -209,6 +209,10 @@ describe("base64", () => {
 });
 
 describe("docStateFromWire", () => {
+	it("is null when nobody who can edit has it open", () => {
+		expect(docStateFromWire(null)).toBeNull();
+	});
+
 	it("decodes the updates and keeps the rest", () => {
 		const state = docStateFromWire({
 			docId: "annotation:1",

@@ -35,6 +35,7 @@
 	flex: 1;
 	font-family: var(--sans);
 	font-size: 0.9em;
+	overflow-wrap: anywhere;
 }
 
 .toast--info {
@@ -45,6 +46,16 @@
 	display: flex;
 	flex-shrink: 0;
 	gap: 0.35em;
+}
+
+/* Three buttons beside it leave a message about a word a line. */
+.toast:has(.toast-action:nth-child(3)) {
+	flex-wrap: wrap;
+}
+
+.toast:has(.toast-action:nth-child(3)) .toast-actions {
+	order: 1;
+	flex-basis: 100%;
 }
 
 .toast-action {

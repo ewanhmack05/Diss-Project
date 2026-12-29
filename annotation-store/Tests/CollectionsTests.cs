@@ -136,7 +136,7 @@ public class CollectionsTests : IClassFixture<CellCountApiFactory>
         await alice.PostAsJsonAsync("/annotations", new Annotation { CollectionId = id, Label = "b" });
         await alice.PostAsJsonAsync(
             "/cellcounts",
-            new CellCount { CollectionId = id, Label = "c", Dots = "[]", RegionOfInterest = new RegionOfInterest { GeoJson = "{}" } });
+            new CellCount { CollectionId = id, Label = "c", Dots = "[]", RegionOfInterest = new RegionOfInterest { GeoJson = "{\"type\":\"Polygon\",\"coordinates\":[[[0,0]]]}" } });
         await alice.PostAsJsonAsync(
             "/imageadjustments",
             new ImageAdjustments.ImageAdjustments { CollectionId = id, AdjustmentName = "p", Adjustments = "{}" });
@@ -304,9 +304,9 @@ public class CollectionsTests : IClassFixture<CellCountApiFactory>
         var id = collection.CollectionId;
 
         var response = await alice.PostAsJsonAsync($"/collections/{id}/import", new ImportRequest(
-            [new Annotation { Label = "a", GeoJson = "{}" }, new Annotation { Label = "b", GeoJson = "{}" }],
+            [new Annotation { Label = "a", GeoJson = "{\"type\":\"Polygon\",\"coordinates\":[[[0,0]]]}" }, new Annotation { Label = "b", GeoJson = "{\"type\":\"Polygon\",\"coordinates\":[[[0,0]]]}" }],
             [new CellCount { Label = "c", Dots = "[{\"x\":1,\"y\":2,\"colour\":\"#ff0000\"}]", Count = 1,
-                RegionOfInterest = new RegionOfInterest { GeoJson = "{}" } }]), Json);
+                RegionOfInterest = new RegionOfInterest { GeoJson = "{\"type\":\"Polygon\",\"coordinates\":[[[0,0]]]}" } }]), Json);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var result = (await response.Content.ReadFromJsonAsync<ImportResult>(Json))!;
@@ -335,7 +335,7 @@ public class CollectionsTests : IClassFixture<CellCountApiFactory>
             CollectionId = id,
             Label = "c",
             Dots = "[{\"x\":1,\"y\":2,\"colour\":\"#ff0000\"}]",
-            RegionOfInterest = new RegionOfInterest { GeoJson = "{}" },
+            RegionOfInterest = new RegionOfInterest { GeoJson = "{\"type\":\"Polygon\",\"coordinates\":[[[0,0]]]}" },
         });
 
         var export = (await alice.GetFromJsonAsync<ExportView>($"/collections/{id}/export", Json))!;

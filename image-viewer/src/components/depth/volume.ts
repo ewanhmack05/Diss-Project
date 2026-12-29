@@ -1,4 +1,5 @@
 import { tiersOf, type SlideInfo } from "../messages/previewTiles";
+import { tileQuery } from "../open-layers/tileQuery";
 import type { Slice } from "./slices";
 
 // The 3D view's block: every slice of a volume, small, stacked into one 3D
@@ -416,7 +417,8 @@ function layerZ(layer: number, layers: number, depth: number): number {
 }
 
 function thumbnailUrl(tilerUrl: string, slideId: string, slice: number, width = BLOCK_WIDTH): string {
-	return `${tilerUrl}/slides/${encodeURIComponent(slideId)}/thumbnail.jpg?width=${width}&slice=${slice}`;
+	const query = tileQuery(slideId);
+	return `${tilerUrl}/slides/${encodeURIComponent(slideId)}/thumbnail.jpg${query ? `${query}&` : "?"}width=${width}&slice=${slice}`;
 }
 
 export {

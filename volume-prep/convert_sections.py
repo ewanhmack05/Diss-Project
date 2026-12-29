@@ -21,6 +21,7 @@ itself is standard library only.
         --bftools ../zstack-data/tools/bftools --vips ../zstack-data/tools/vips-dev-8.18/bin
 """
 import argparse
+import itertools
 import json
 import os
 import re
@@ -108,6 +109,9 @@ def find_sections(raw, only=None):
         files = sorted((f for f in Path(raw).iterdir() if f.is_file() and f.suffix.lower() in TIFF_SUFFIXES), key=section_order)
     if only is not None:
         files = [f for f in files if section_order(f) in set(only)]
+    for one, other in itertools.pairwise(files):
+        if section_order(one) == section_order(other):
+            raise SystemExit(f"{one.name} and {other.name} are both section {section_order(one)} - take one out")
     return files
 
 

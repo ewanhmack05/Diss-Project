@@ -1,0 +1,64 @@
+# Fails if a package has a known hole. Weekly, since new ones turn up without
+# anything here changing, and whenever the packages do change.
+
+name: audit
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  push:
+    branches: ["**"]
+    paths:
+      - "**/package-lock.json"
+      - "**/*.csproj"
+      - volume-prep/requirements.txt
+      - .github/workflows/audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        directory: [image-viewer, playback]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm audit
+        working-directory: ${{ matrix.directory }}
+
+  dotnet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [annotation-store/AnnotationStore.csproj, messaging/Messaging.csproj, realtime-hub/RealtimeHub.csproj, tiler/Tiler.csproj]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore ${{ matrix.project }}
+      # It lists them and still exits 0, so the exit code comes from the list.
+      - name: No vulnerable packages
+        run: |
+          dotnet list ${{ matrix.project }} package --vulnerable --include-transitive --format json | tee found.json
+          jq -e '[.projects[].frameworks[]? | (.topLevelPackages[]?, .transitivePackages[]?)] | length == 0' found.json
+
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pipx run pip-audit -r volume-prep/requirements.txt

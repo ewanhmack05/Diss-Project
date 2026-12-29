@@ -21,9 +21,16 @@ public static class GuestAuth
     public const string SessionClaim = "guest_session";
     public const string IdPrefix = "guest-";
 
+    // The one in appsettings.Development.json, which anyone can read and make
+    // themselves a guest of any session with.
+    private const string DevKey = "iJWOQqjfKuNRYB3XfFx7ey9INaa9WbEvvZHK43y9Roo=";
+
     public static void AddGuestAuth(this WebApplicationBuilder builder)
     {
         var key = SigningKey(builder.Configuration["GuestTokens:SigningKey"]);
+        if (!builder.Environment.IsDevelopment() && !builder.Configuration.GetValue<bool>("AllowDevSecrets")
+            && key.Key.AsSpan().SequenceEqual(Convert.FromBase64String(DevKey)))
+            throw new InvalidOperationException("GuestTokens:SigningKey is the dev one from the repo. Make your own, 32 bytes of base64, the same in realtime-hub");
 
         builder.Services.AddAuthentication().AddJwtBearer(Scheme, options =>
         {

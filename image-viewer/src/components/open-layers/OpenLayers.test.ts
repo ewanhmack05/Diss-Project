@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { tileUrl } from "../messages/previewTiles";
+import { rememberVersion } from "./tileQuery";
 import Projection from "ol/proj/Projection";
 import View from "ol/View";
 import {
@@ -302,7 +304,7 @@ describe("sliceSources", () => {
 
 	const size = { width: 7436, height: 15494 };
 	const address = (slice: number | null, smoothEdges?: boolean) => {
-		const sources = sliceSources({ baseUrl: "/tiler/slides/000/", tileSize: 256, smoothEdges }, slideGeometry(size, 256, 20), size);
+		const sources = sliceSources({ slideId: "000", baseUrl: "/tiler/slides/000/", tileSize: 256, smoothEdges }, slideGeometry(size, 256, 20), size);
 		const source = sources(slice) as unknown as Zoomify;
 		return source.getTileUrlFunction()([3, 1, 2], 1, source.getProjection()!);
 	};
@@ -310,6 +312,18 @@ describe("sliceSources", () => {
 	it("asks for smooth edges only when they're on", () => {
 		expect(address(null)).toBe("/tiler/slides/000/TileGroup0/3-1-2.jpg");
 		expect(address(null, true)).toBe("/tiler/slides/000/TileGroup0/3-1-2.jpg?smooth=true");
+	});
+
+	// So a slide that's been replaced isn't drawn from the tiles kept of the old one.
+	it("puts in what the tiler last said its files were", () => {
+		rememberVersion("000", "a1b2c3");
+		try {
+			expect(address(null)).toBe("/tiler/slides/000/TileGroup0/3-1-2.jpg?v=a1b2c3");
+			expect(address(null, true)).toBe("/tiler/slides/000/TileGroup0/3-1-2.jpg?v=a1b2c3&smooth=true");
+			expect(address(4, true)).toBe(tileUrl("/tiler", "000", { z: 3, x: 1, y: 2 }, 4));
+		} finally {
+			rememberVersion("000", undefined);
+		}
 	});
 
 	it("leaves a volume's slices as they are", () => {

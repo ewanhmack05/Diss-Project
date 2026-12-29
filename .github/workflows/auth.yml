@@ -27,19 +27,20 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Lint (shellcheck)
-        run: shellcheck add-realtime-hub-client.sh
+        run: shellcheck ./*.sh
 
       - name: Compose file is valid
         run: docker compose config -q
 
       # The viewer signs in through image-viewer, and the hub reads users
       # through realtime-hub - losing either from the realm breaks sign-in
-      # or the Users tab.
+      # or the Users tab. Turning your account off goes through the third.
       - name: Realm has the clients the services use
         run: >
           jq -e '.realm == "diss"
           and any(.clients[]; .clientId == "image-viewer")
-          and any(.clients[]; .clientId == "realtime-hub")'
+          and any(.clients[]; .clientId == "realtime-hub")
+          and any(.clients[]; .clientId == "account-deactivation")'
           realm/diss-realm.json
 
       - name: Keycloak starts and imports the realm

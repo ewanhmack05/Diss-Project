@@ -50,7 +50,9 @@ Settings are in `appsettings.json`. `Auth:MetadataAddress`, `Auth:Realm` and
 It also signs in to Keycloak itself, as two clients: `Auth:AdminClientId` with
 `Auth:AdminClientSecret` to list everyone, and `Auth:DeactivationClientId` with
 `Auth:DeactivationClientSecret` to turn off an account when its owner asks. The
-secrets in the file are dev ones, so replace them before deploying.
+dev secrets are in `appsettings.Development.json`. Outside Development it won't
+start without your own, or on those ones unless `AllowDevSecrets` is set, as the
+root `docker-compose.yml` does.
 
 In Docker - easiest through the root `docker-compose.yml`, which points it
 at annotation-store and Keycloak (`AnnotationStore__BaseUrl`,
@@ -79,16 +81,16 @@ Connect to `/hubs/slides`. Enums go over the wire as camelCase strings
 | `JoinSession`       | `roomId` (the session's collection id)                        | `JoinResult`  | Only if annotation-store says you're in the session and it hasn't ended. Leaves any room you were already in, closing its docs. You're whoever the token says. Not with a guest token |
 | `JoinAsGuest`       | `roomId`, `name`                                              | `JoinResult`  | Guest tokens only, and only the session in the token. Always view only. `name` is tidied and checked (see [Guests](#guests))                                                          |
 | `LeaveSession`      | -                                                             | -             | Closes any docs you had open                                                                                                                                                          |
-| `UpdateViewport`    | `Viewport`                                                    | -             | Throttle to ~10/sec on the client                                                                                                                                                     |
-| `UpdateSketch`      | `Sketch`                                                      | -             | One per tool - replaces that tool's last one. `tool` and `data` are required. Max 8 tools at once                                                                                     |
+| `UpdateViewport`    | `Viewport`                                                    | -             | Throttle to ~10/sec on the client. Refused if a number in it is missing or not finite                                                                                                 |
+| `UpdateSketch`      | `Sketch`                                                      | -             | One per tool - replaces that tool's last one. `tool` and `data` are required. Max 8 tools at once, 1MB of `data` between them. Refused if the tool couldn't draw `data`. View only: `ruler` only, up to 1,024 characters |
 | `ClearSketch`       | `tool`                                                        | -             | Done or given up with that tool. Other tools' sketches stay                                                                                                                           |
 | `UpdateScreen`      | `Screen`                                                      | -             | What's on screen besides the map, for Present. Any object, max 4KB                                                                                                                    |
 | `SendRequest`       | `to` (connection ids, or `null` for everyone), `kind`, `data` | -             | Host only. Asks people to do something, e.g. `look` (data: `Viewport`) or `openPanel` (data: `{ panel }`)                                                                             |
-| `RefreshRole`       | -                                                             | -             | After the host changes your role. Checked with annotation-store; going view only takes you out of any count. Does nothing for a guest                                                 |
+| `RefreshRole`       | `accessToken`                                                 | -             | After the host changes your role, and every time you get a new token (see [Checking again](#checking-again)). Checked with annotation-store; going view only takes you out of any count, and not being in the session any more closes the connection. Does nothing for a guest |
 | `SetNavigation`     | `'free' \| 'follow' \| 'present'`                             | -             | Host only. Goes to everyone, host included                                                                                                                                            |
 | `SendAnnotationOp`  | `AnnotationOp`                                                | `StampedOp`   | Relay only - still save to annotation-store as normal. Not from view only                                                                                                             |
-| `OpenDoc`           | `docId`, `seed` (base64)                                      | `DocState`    | Seed only used if the doc isn't open yet. Safe to repeat. View only can open one to watch it                                                                                          |
-| `SendDocUpdate`     | `docId`, `update` (base64)                                    | -             | Open the doc first. Max 64KB. Not from view only                                                                                                                                      |
+| `OpenDoc`           | `docId`, `seed` (base64)                                      | `DocState \| null` | Seed only used if nobody's editing the doc yet. Safe to repeat. Up to 20 open each. View only can open one to watch it, but not start it: they get `null` until an editor opens it, then hear `DocEditorsChanged` and open it again |
+| `SendDocUpdate`     | `docId`, `update` (base64)                                    | -             | Open the doc first. Max 64KB, and 1MB for everything typed while the doc is open. Not from view only                                                                                  |
 | `CloseDoc`          | `docId`                                                       | -             | No-op if it isn't open                                                                                                                                                                |
 | `StartComparison`   | `ComparisonSettings`                                          | `Comparison`  | Invites everyone else who can edit. View only can't start one. Fails if one is still running                                                                                          |
 | `JoinComparison`    | `comparisonId`                                                | -             | Only from `invited`, before the reveal                                                                                                                                                |
@@ -98,7 +100,7 @@ Connect to `/hubs/slides`. Enums go over the wire as camelCase strings
 | `JoinSharedCount`   | `sharedCountId`                                               | -             | From an invite, or back in after leaving                                                                                                                                              |
 | `AddSharedDot`      | `sharedCountId`, `SharedDot`                                  | -             | Joined only. Client picks the id. Max 10,000 dots                                                                                                                                     |
 | `RemoveSharedDot`   | `sharedCountId`, `dotId`                                      | -             | Your own dots only (undo)                                                                                                                                                             |
-| `LeaveSharedCount`  | `sharedCountId`                                               | -             | Decline or stop counting. Your dots stay                                                                                                                                              |
+| `LeaveSharedCount`  | `sharedCountId`                                               | -             | Decline or stop counting. Your dots stay. The last one counting to stop ends it                                                                                                       |
 | `FinishSharedCount` | `sharedCountId`                                               | -             | Host only. Ends it for everyone                                                                                                                                                       |
 
 ### Hub → client
@@ -261,7 +263,8 @@ type DocEditors = { docId: string; editors: string[] };
   local history matches the hub's.
 - **Dropping** - once the last editor closes, leaves the slide or drops, the
   doc is gone and the next opener seeds it again. No compaction, since a doc
-  only lives for one editing session and the fields are short.
+  only lives for one editing session and the fields are short. One that gets to
+  1MB takes no more typing until it's closed.
 - **Comparison counts** - one per room. Everyone counts the host's ROI on
   their own, then the dots are compared. `dots` is `null` on everyone until
   it's revealed, so nobody can copy.
@@ -278,12 +281,35 @@ type DocEditors = { docId: string; editors: string[] };
   - Starting invites everyone in the slide, and anyone who joins it later.
   - Leaving keeps your dots. You stay in `contributors` as `left` if you'd
     placed any, so they still have a name.
-  - If the host leaves, hosting passes to whoever joined first. Once nobody
-    is `joined` it's dropped.
+  - If the host leaves, hosting passes to whoever joined first. Once the last
+    one counting stops, it's dropped.
+  - Losing the connection isn't stopping. If everyone's went, a count with dots
+    is kept for 5 minutes (`SlideRooms.KeepCountFor`), and whoever rejoins it
+    first is the host.
   - `FinishSharedCount` ends it for everyone - the host saves it to
     annotation-store as a normal cell count from their own copy.
+- **How often** - a connection can make 300 calls at once and 100 a second after
+  that (`Slides/CallLimit.cs`), about three times what the viewer sends at its
+  busiest. Past it a call is refused. `SendAnnotationOp` isn't counted, since
+  recolouring 5,000 annotations sends one for each.
 - **Message size** - the hub accepts messages up to 1MB (SignalR's default
   of 32KB dropped long freehand annotations).
+
+## Checking again
+
+You're checked when you join, but a connection can stay open for hours. Every
+minute the hub asks annotation-store about everyone in a room again, with the
+last token they sent (`Slides/RoomChecks.cs`). Anyone taken out of the session,
+whose session has ended, or whose token has run out or stopped working has their
+connection closed. A changed role is applied. If annotation-store can't be
+reached, nobody's closed.
+
+So a client has to call `RefreshRole` with each new token. One that doesn't is
+closed within a minute of its token running out, and has to join again. Guests
+have one token for as long as they're let in, so there's nothing for them to send.
+
+SignalR's own `CloseOnAuthenticationExpiration` isn't used: tokens last 15
+minutes, and it would close everyone's connection that often, new token or not.
 
 ## Guests
 
@@ -312,8 +338,9 @@ The token is HS256, signed with `GuestTokens:SigningKey` (base64, 32 bytes,
 the same value as annotation-store's). `iss` is `realtime-hub`, `aud` is
 `diss-guest`, `sub` is the guest id and `guest_session` the session's
 collection id. It runs out with the invite, or after 4 hours if that's
-sooner. **The key in `appsettings.json` is a dev one - replace it (in both
-services) before deploying**, with `GuestTokens__SigningKey`.
+sooner. **The key in `appsettings.Development.json` is a dev one, and neither
+service starts on it outside Development**. Set your own in both with
+`GuestTokens__SigningKey`.
 
 - `/hubs/slides` takes a Keycloak or a guest token, picked by the token's
   issuer. `/hubs/presence` and everything else is Keycloak only.
@@ -386,7 +413,7 @@ type MessageWaiting = { conversationId: string; messageId: string };
   (`GET /admin/realms/diss/users`), signed in as the `realtime-hub`
   client's service account, which only has `view-users` - see
   [auth/README.md](../auth/README.md). Its secret is
-  `Auth:AdminClientSecret` (a dev one in `appsettings.json`; set
+  `Auth:AdminClientSecret` (a dev one in `appsettings.Development.json`; set
   `Auth__AdminClientSecret` anywhere real). Keycloak's address comes from
   `Auth:MetadataAddress`. The list is kept for a minute, and if Keycloak
   goes away the last one is used until it's back. Disabled accounts aren't
@@ -419,7 +446,7 @@ the request can name another, and guests are turned away. It signs in as the
 sets `enabled` to false and ends that account's Keycloak sessions. Nothing
 it made is touched. 204 when done, 404 if there's no such account, 503 if
 Keycloak can't be reached or says no. The secret is
-`Auth:DeactivationClientSecret` (a dev one in `appsettings.json`; set
+`Auth:DeactivationClientSecret` (a dev one in `appsettings.Development.json`; set
 `Auth__DeactivationClientSecret` anywhere real). It's a separate client
 from `realtime-hub` so the token the Users tab uses can only ever view users.
 An older Keycloak needs it added - see [auth/README.md](../auth/README.md).

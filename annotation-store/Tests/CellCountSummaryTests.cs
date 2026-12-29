@@ -210,7 +210,7 @@ public class CellCountSummaryTests : IClassFixture<CellCountApiFactory>
         {
             collectionId,
             label = "count",
-            dots = """[{"colour":"#00ff00"}]""",
+            dots = """[{"x":1,"y":2,"colour":"#00ff00"}]""",
             withAnnotation = true,
             count = 1,
             dotSize = 6,
@@ -250,4 +250,46 @@ public class CellCountSummaryTests : IClassFixture<CellCountApiFactory>
             Assert.NotNull(row.PlacedByCountsJson);
         }
     }
+
+    // Written and read in pieces, so what matters is where one piece ends.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(32 * 1024 - 1)]
+    [InlineData(32 * 1024)]
+    [InlineData(32 * 1024 + 1)]
+    [InlineData(100_001)]
+    public void Dots_AreTheSameJsonAsAnyText_HoweverLong(int length)
+    {
+        foreach (var fill in new[] { "[{\"x\":1}]", "\ud83d\ude00", "a\ud83d\ude00\\\n" })
+        {
+            var text = string.Concat(Enumerable.Repeat(fill, length / fill.Length + 1))[..length];
+            if (length > 0 && char.IsHighSurrogate(text[^1])) text = text[..^1];
+
+            var json = JsonSerializer.Serialize(new CellCount { Dots = text });
+
+            Assert.Equal(text, JsonDocument.Parse(json).RootElement.GetProperty("Dots").GetString());
+            Assert.Equal(text, JsonSerializer.Deserialize<CellCount>(json)!.Dots);
+        }
+    }
+
+    [Theory]
+    [InlineData("[]", true, 0)]
+    [InlineData(" [ {\"x\":1}, 2 ] ", true, 2)]
+    [InlineData("{\"x\":[1]}", false, 0)]
+    [InlineData("7", false, 0)]
+    public void EachDot_GoesThroughAList_AndNothingElse(string dots, bool list, int seen)
+    {
+        var count = 0;
+        Assert.Equal(list, CellCountSummary.EachDot(dots, _ => ++count > 0));
+        Assert.Equal(seen, count);
+    }
+
+    [Theory]
+    [InlineData("[{\"x\":1}")]
+    [InlineData("[1] [2]")]
+    [InlineData("nope")]
+    [InlineData(" ")]
+    public void EachDot_ThrowsForWhatIsntJson(string dots) =>
+        Assert.ThrowsAny<JsonException>(() => CellCountSummary.EachDot(dots, _ => true));
 }

@@ -89,7 +89,7 @@ function usePersonItems() {
 							name: member.displayName || userId,
 							canEdit: member.role === "editor",
 							onRole: (role) => change(setMemberRole(userId, role)),
-							onTakeOut: () => change(removeMember(userId)),
+							onTakeOut: (stopLink) => change(removeMember(userId, stopLink)),
 						}
 					: null,
 		});

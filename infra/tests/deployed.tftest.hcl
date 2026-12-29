@@ -70,7 +70,7 @@ run "deployed" {
   }
 
   assert {
-    condition     = !strcontains(nonsensitive(jsonencode(local.apps)), jsondecode(file("../realtime-hub/appsettings.json")).GuestTokens.SigningKey)
+    condition     = !strcontains(nonsensitive(jsonencode(local.apps)), jsondecode(file("../realtime-hub/appsettings.Development.json")).GuestTokens.SigningKey)
     error_message = "The dev guest signing key is going out."
   }
 
@@ -90,13 +90,13 @@ run "deployed" {
     error_message = "The tiler needs the slides mounted where it looks for them, or it has none."
   }
 
-  # Anything left out here falls back to a dev default in appsettings.json.
+  # Neither service starts outside Development without these.
   assert {
     condition = alltrue([
       for secret in ["GuestTokens__SigningKey", "Auth__AdminClientSecret", "Auth__DeactivationClientSecret"] :
       contains(keys(local.apps["realtime-hub"].secrets), secret)
     ]) && contains(keys(local.apps["annotation-store"].secrets), "GuestTokens__SigningKey")
-    error_message = "A service would run on the dev secret in its appsettings.json."
+    error_message = "A service would not start, as it has no secret of its own."
   }
 
   # A Windows checkout can have CRLF line endings, and bash would keep the \r.

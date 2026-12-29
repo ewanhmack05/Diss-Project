@@ -1,13 +1,13 @@
-import { useEffect, useRef } from "react";
 import { useAuthContext } from "../../../context/AuthContext";
 import { useCollectionContext } from "../../../context/CollectionContext";
 import { useAnnotationStoreContext } from "../../../context/AnnotationStoreContext";
 import { useCellCountStoreContext } from "../../../context/CellCountStoreContext";
-import { useRealtimeContext } from "../../../context/RealtimeContext";
 import { useToastContext } from "../../../context/ToastContext";
+import { useOpenCollection } from "../../realtime/useOpenCollection";
 import { usePutText } from "../../realtime/usePutText";
 import { textToPut } from "../../realtime/putText";
 import { textAt } from "../../realtime/storedText";
+import type { Seen } from "./seen";
 import { restoredOps, type Restored } from "./history";
 import { goBackPath, nameAfter, wentBackMessage, type Item } from "./itemVersions";
 
@@ -18,27 +18,22 @@ type WentBack = { status: "done"; name: string | null } | { status: "changed" } 
 // does it, the row it answers with goes in the map and the Saved lists here,
 // and everyone else gets an op. 'changed' means someone's changed it since you
 // opened it, so nothing happened and the timeline wants loading again.
-function useGoBackItem(): (item: Item, version: number, latest: number | null) => Promise<WentBack> {
+function useGoBackItem(): (item: Item, version: number, preview: Seen) => Promise<WentBack> {
 	const { authFetch } = useAuthContext();
 	const { collectionId } = useCollectionContext();
 	const annotationStore = useAnnotationStoreContext();
 	const cellCountStore = useCellCountStoreContext();
-	const { sendOp } = useRealtimeContext();
-	const putText = usePutText();
-	const { addToast } = useToastContext();
 	// Moving to another collection while it's on its way mustn't put its row
 	// in that one's lists.
-	const collectionIdRef = useRef(collectionId);
-	useEffect(() => {
-		collectionIdRef.current = collectionId;
-	}, [collectionId]);
+	const { isOpen, sendOp } = useOpenCollection();
+	const putText = usePutText();
+	const { addToast } = useToastContext();
 
-	return async (item, version, latest) => {
-		const askedIn = collectionIdRef.current;
+	return async (item, version, preview) => {
 		let restored: Restored;
 		let at: number | undefined;
 		try {
-			const response = await authFetch(`${annotationStore.baseUrl}${goBackPath(item, version, latest)}`, { method: "POST" });
+			const response = await authFetch(`${annotationStore.baseUrl}${goBackPath(item, version, preview)}`, { method: "POST" });
 			if (response.status === 409) {
 				addToast("It's changed since you opened it - have another look", "info");
 				return { status: "changed" };
@@ -51,7 +46,7 @@ function useGoBackItem(): (item: Item, version: number, latest: number | null) =
 			return { status: "failed" };
 		}
 
-		if (collectionIdRef.current === askedIn) {
+		if (isOpen(collectionId)) {
 			const texts = [
 				...textToPut("annotation", restored.changedAnnotations, restored.textWas),
 				...textToPut("cellCount", restored.changedCellCounts ?? [], restored.textWas),

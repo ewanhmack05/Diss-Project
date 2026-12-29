@@ -7,7 +7,7 @@ import ChangeIcon from "./ChangeIcon";
 import ChangeList from "./ChangeList";
 import type { DeletedView } from "./DeletedList";
 import { changeItems } from "../collectionMenus";
-import { canRestore, changeKind, changeLabel, initials, restoreNote, restoreStatus, shortId, wasPutBack, type ChangeSet } from "./history";
+import { canRestore, changeKind, changeLabel, initials, lastAddedAt, restoreNote, restoreStatus, shortId, wasPutBack, type ChangeSet } from "./history";
 import type { Item } from "./itemVersions";
 import Icon from "../../../icons/Icon";
 import chevronLeftSvg from "../../../icons/chevron-left.svg?raw";
@@ -63,6 +63,7 @@ function HistoryDetail({
 	const menu = changeItems(current, { me, canEdit, onMessage, onRollBack, copy: copyText });
 	const { onContextMenu, popup } = useRightClickMenu("Options for this change", menu);
 	const source = changeSet.source;
+	const lastAdded = lastAddedAt(changeSet, formatFullDate);
 	// You can only go and look if you've access to where it came from - the
 	// copy doesn't give you any.
 	const original = source?.collectionId ? collections.find((c) => c.collectionId === source.collectionId) : null;
@@ -95,6 +96,12 @@ function HistoryDetail({
 							{formatFullDate(changeSet.created)}
 							<span className="pn-meta co-fact-sub">{timeAgo(changeSet.created)}</span>
 						</dd>
+						{lastAdded && (
+							<>
+								<dt>Last added to</dt>
+								<dd>{lastAdded}</dd>
+							</>
+						)}
 						{source && (
 							<>
 								<dt>Sent by</dt>

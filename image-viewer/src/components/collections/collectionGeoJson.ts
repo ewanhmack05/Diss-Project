@@ -31,6 +31,9 @@ interface GeoFeatureCollection {
 	name?: string;
 	slideId?: string;
 	exported?: string;
+	// Which way y goes, for reading it back in. Only in files from here, where
+	// it's always down.
+	yAxis?: "down";
 	// The collection's groups, for their notes - which annotation is in which
 	// is on each feature, as properties.group.
 	groups?: { name: string; notes: string }[];
@@ -142,7 +145,7 @@ function cellCountFeature(cellCount: CellCount, groupNames: Map<string, string>)
 			dotPlacedBy: dots.some((d) => d.placedBy) ? dots.map((d) => d.placedBy ?? null) : undefined,
 			location: cellCount.locationX !== null && cellCount.locationY !== null ? flipPosition([cellCount.locationX, cellCount.locationY]) : null,
 			regionOfInterest: roi && flipGeometry(roi),
-			regionOfInterestColour: roi ? (roiFromGeoJson(cellCount.regionOfInterest!.geoJson).get("colour") as string) : undefined,
+			regionOfInterestColour: roi ? (roiFromGeoJson(cellCount.regionOfInterest!.geoJson)?.get("colour") as string | undefined) : undefined,
 			slice: cellCount.slice ?? null,
 			group: (cellCount.groupId && groupNames.get(cellCount.groupId)) || null,
 			created: cellCount.created,
@@ -159,6 +162,7 @@ function collectionToGeoJson(collection: FullCollection, now = new Date()): GeoF
 		name: collection.collectionName,
 		slideId: collection.slideId,
 		exported: now.toISOString(),
+		yAxis: "down",
 		groups: (collection.groups ?? []).map((g) => ({ name: g.name, notes: g.notes ?? "" })),
 		cellCountGroups: (collection.cellCountGroups ?? []).map((g) => ({ name: g.name, notes: g.notes ?? "" })),
 		features: [
@@ -233,6 +237,10 @@ function hexColour(value: unknown): string | null {
 			.toUpperCase()}`;
 	return null;
 }
+
+// The most annotation-store keeps (SaveChecks.cs). One over it would have the
+// whole file turned down.
+const NOTES_LIMIT = 10_000;
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -383,10 +391,15 @@ function parseImport(fileText: string, now = new Date()): ParsedImport {
 			properties: (properties && typeof properties === "object" ? properties : {}) as Record<string, unknown>,
 		};
 	});
-	const flip = needsFlip(readable.flatMap((f) => (f.geometry ? [f.geometry] : [])));
+	const { yAxis, groups, cellCountGroups } = json as { yAxis?: unknown; groups?: unknown; cellCountGroups?: unknown };
+	const flip = yAxis === "down" || needsFlip(readable.flatMap((f) => (f.geometry ? [f.geometry] : [])));
 	const toMap = (geometry: Geometry) => (flip ? flipGeometry(geometry) : geometry);
 
 	readable.forEach(({ geometry, raw, properties }, index) => {
+		if (text(properties.notes).length > NOTES_LIMIT) {
+			result.skipped.push({ index, reason: `Its notes are over ${NOTES_LIMIT.toLocaleString("en-GB")} characters` });
+			return;
+		}
 		const isCount = properties.objectType === "cellCount";
 		// A count saved without dots has no geometry, just its number.
 		if (isCount && raw === null) {
@@ -412,20 +425,25 @@ function parseImport(fileText: string, now = new Date()): ParsedImport {
 			for (const coordinates of onMap.coordinates) addAnnotation(properties, { type: "Polygon", coordinates });
 		}
 	});
-	const { groups, cellCountGroups } = json as { groups?: unknown; cellCountGroups?: unknown };
+	// The ones with nothing in them too, from the file's own lists.
 	const notes = notesByName(groups);
+	for (const name of notes.keys()) if (!grouped.has(name)) grouped.set(name, []);
 	result.groups = [...grouped].map(([name, annotationIds]) => ({ name, annotationIds, notes: notes.get(name) }));
 	const countNotes = notesByName(cellCountGroups);
+	for (const name of countNotes.keys()) if (!countsGrouped.has(name)) countsGrouped.set(name, []);
 	result.cellCountGroups = [...countsGrouped].map(([name, cellCountIds]) => ({ name, cellCountIds, notes: countNotes.get(name) }));
 	return result;
 }
 
-// Group notes come from the file's own list of groups, if it has one.
-function notesByName(listed: unknown): Map<string, string> {
-	const notes = new Map<string, string>();
-	if (Array.isArray(listed))
-		for (const g of listed as { name?: unknown; notes?: unknown }[])
-			if (typeof g?.name === "string" && typeof g.notes === "string" && g.notes.trim()) notes.set(g.name.trim(), g.notes.slice(0, 10_000));
+// The file's own list of groups, if it has one, with the notes of any that have
+// some.
+function notesByName(listed: unknown): Map<string, string | undefined> {
+	const notes = new Map<string, string | undefined>();
+	if (!Array.isArray(listed)) return notes;
+	for (const g of listed as { name?: unknown; notes?: unknown }[]) {
+		const name = text(g?.name).trim().slice(0, 64);
+		if (name) notes.set(name, text(g.notes).trim() ? text(g.notes).slice(0, NOTES_LIMIT) : notes.get(name));
+	}
 	return notes;
 }
 

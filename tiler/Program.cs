@@ -58,13 +58,7 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
 }
 
-app.MapGet("/slides", (SlideCatalog catalog) =>
-{
-    var slides = catalog.SlideIds
-        .Select(catalog.GetInfo)
-        .Where(info => info is not null);
-    return Results.Ok(slides);
-});
+app.MapGet("/slides", (SlideCatalog catalog) => Results.Ok(catalog.ListInfo()));
 
 app.MapGet("/slides/{id}", (string id, SlideCatalog catalog) =>
 {
@@ -83,7 +77,7 @@ app.MapGet("/slides/{id}/TileGroup{group:int}/{z:int}-{x:int}-{y:int}.jpg", (str
 app.MapGet("/slides/{id}/slice/{slice:int}/TileGroup{group:int}/{z:int}-{x:int}-{y:int}.jpg", (string id, int slice, int z, int x, int y, bool? smooth, SlideCatalog catalog, HttpContext http) =>
     Tile(catalog, http, id, slice, z, x, y, smooth == true));
 
-static IResult Tile(SlideCatalog catalog, HttpContext http, string id, int? slice, int z, int x, int y, bool smooth)
+static async Task<IResult> Tile(SlideCatalog catalog, HttpContext http, string id, int? slice, int z, int x, int y, bool smooth)
 {
     var pool = catalog.GetPool(id, slice);
     var info = catalog.GetInfo(id);
@@ -91,7 +85,7 @@ static IResult Tile(SlideCatalog catalog, HttpContext http, string id, int? slic
 
     // Borrows one of the slide's handles for just the native calls, so a pan's
     // burst of requests reads in parallel on separate handles.
-    var read = pool.Use(slide =>
+    var read = await pool.UseAsync(slide =>
     {
         var resolved = ZoomifyTiling.Resolve(slide, info.Width, info.Height, z, x, y);
         if (resolved is null) return null;
@@ -99,7 +93,7 @@ static IResult Tile(SlideCatalog catalog, HttpContext http, string id, int? slic
         // OpenSlide returns pre-multiplied BGRA; Skia's Bgra8888/Premul matches that layout exactly.
         var region = slide.ReadRegion(resolved.SlideLevel, resolved.X0, resolved.Y0, resolved.ReadWidth, resolved.ReadHeight);
         return new { Request = resolved, Raw = region };
-    });
+    }, http.RequestAborted);
     if (read is null) return Results.NotFound();
     var (request, raw) = (read.Request, read.Raw);
 
@@ -129,7 +123,7 @@ static IResult Tile(SlideCatalog catalog, HttpContext http, string id, int? slic
 // can ask for whatever its layout works out.
 // slice picks one slice of a volume - the default slice if it's left out.
 // The viewer's 3D view builds its block from one of these per slice.
-app.MapGet("/slides/{id}/thumbnail.jpg", (string id, int? width, bool? square, int? slice, SlideCatalog catalog, HttpContext http) =>
+app.MapGet("/slides/{id}/thumbnail.jpg", async (string id, int? width, bool? square, int? slice, SlideCatalog catalog, HttpContext http) =>
 {
     var pool = catalog.GetPool(id, slice);
     var info = catalog.GetInfo(id);
@@ -141,9 +135,9 @@ app.MapGet("/slides/{id}/thumbnail.jpg", (string id, int? width, bool? square, i
     var centre = Thumbnail.CentreSquare(info.Width, info.Height);
 
     // The handle goes back before the resize and encode, which don't need it.
-    var level = pool.Use(slide => isSquare
+    var level = await pool.UseAsync(slide => isSquare
         ? Thumbnail.ReadSquare(slide, centre, thumbnailWidth)
-        : Thumbnail.ReadLevel(slide, thumbnailWidth));
+        : Thumbnail.ReadLevel(slide, thumbnailWidth), http.RequestAborted);
     var jpeg = Thumbnail.Encode(level, thumbnailWidth, thumbnailHeight, info.BackgroundColour);
 
     // A slide's pixels never change, so the browser can keep it for a day.

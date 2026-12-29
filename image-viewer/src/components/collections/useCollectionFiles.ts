@@ -10,6 +10,9 @@ import type { Annotation } from "../../interfaces/Annotation";
 import type { CellCount } from "../../interfaces/CellCount";
 import type { CellCountGroup } from "../../interfaces/CellCountGroup";
 import type { ImportSource } from "../messages/messages";
+import { changeSetHeaders } from "../annotation/bulk";
+import { useOpenCollection } from "../realtime/useOpenCollection";
+import { importChangeSet } from "./importChangeSet";
 import { collectionToGeoJson, exportFileName, type FullCollection, type ParsedImport } from "./collectionGeoJson";
 
 function download(fileName: string, contents: string) {
@@ -30,7 +33,8 @@ function useCollectionFiles() {
 	const { addImported: showCellCounts } = useCellCountStoreContext();
 	const { addImported: showGroups } = useAnnotationGroupContext();
 	const { addImported: showCountGroups } = useCellCountGroupContext();
-	const { collectionId: activeId, refresh } = useCollectionContext();
+	const { refresh } = useCollectionContext();
+	const { isOpen } = useOpenCollection();
 
 	const exportCollection = useCallback(
 		async (collectionId: string) => {
@@ -49,7 +53,7 @@ function useCollectionFiles() {
 		async (collectionId: string, parsed: ParsedImport & { source?: ImportSource }) => {
 			const response = await authFetch(`${baseUrl}/collections/${collectionId}/import`, {
 				method: "POST",
-				headers: { "Content-Type": "application/json" },
+				headers: changeSetHeaders(importChangeSet(parsed, collectionId)),
 				body: JSON.stringify({
 					annotations: parsed.annotations,
 					cellCounts: parsed.cellCounts,
@@ -65,7 +69,7 @@ function useCollectionFiles() {
 				groups: AnnotationGroup[];
 				cellCountGroups?: CellCountGroup[];
 			};
-			if (collectionId === activeId) {
+			if (isOpen(collectionId)) {
 				// Groups first, so nobody gets annotations in a group they don't know.
 				showGroups(saved.groups);
 				showCountGroups(saved.cellCountGroups ?? []);
@@ -74,7 +78,7 @@ function useCollectionFiles() {
 			}
 			await refresh();
 		},
-		[authFetch, baseUrl, activeId, showGroups, showCountGroups, showAnnotations, showCellCounts, refresh],
+		[authFetch, baseUrl, isOpen, showGroups, showCountGroups, showAnnotations, showCellCounts, refresh],
 	);
 
 	return { exportCollection, importInto };

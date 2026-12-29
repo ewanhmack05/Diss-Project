@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -12,7 +13,8 @@ public enum SessionRole { Viewer, Editor, Owner }
 // so the hub asks it rather than keeping its own list.
 public interface ISessionAccess
 {
-    // Null if they can't join, or the token isn't userId's.
+    // Null if they can't join, or the token isn't userId's. Throws an
+    // HttpRequestException if annotation-store couldn't say.
     Task<SessionRole?> RoleInAsync(string sessionId, string userId, string accessToken, CancellationToken cancellationToken);
 }
 
@@ -38,7 +40,9 @@ public class AnnotationStoreSessionAccess(HttpClient http) : ISessionAccess
         using var request = new HttpRequestMessage(HttpMethod.Get, $"collections/{id}/membership");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         using var response = await http.SendAsync(request, cancellationToken);
-        if (!response.IsSuccessStatusCode) return null;
+        // It answered, and the answer's no. Anything else is it not being able to.
+        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized) return null;
+        response.EnsureSuccessStatusCode();
 
         var membership = await response.Content.ReadFromJsonAsync<Membership>(Json, cancellationToken);
         return membership is { Kind: Kind.Session, Ended: null } ? membership.Role : null;

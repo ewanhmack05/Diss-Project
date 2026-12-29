@@ -21,6 +21,7 @@ import { attachmentMenuLabel } from "./messageMenus";
 import {
 	BODY_COUNT_FROM,
 	MAX_BODY,
+	draftToSend,
 	mergeMessages,
 	slideTagAttachment,
 	startsRun,
@@ -69,6 +70,9 @@ function ConversationView({ target, conversation, title, readOnlyNote, options, 
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const boxRef = useRef<HTMLTextAreaElement>(null);
 	const draftId = useRef(draft?.id ?? newId());
+	const tried = useRef(draft?.tried);
+	// The newest message that's been loaded, and so shown.
+	const [shownTo, setShownTo] = useState<string | null>(null);
 	// Reading further back shouldn't jump to the bottom, and nor should something
 	// arriving when you've scrolled up.
 	const stickToBottom = useRef(true);
@@ -82,7 +86,7 @@ function ConversationView({ target, conversation, title, readOnlyNote, options, 
 	}, [pendingSend, takePendingSend]);
 
 	const keepDraft = useCallback(() => {
-		if (body || staged) drafts.set(draftKey, { id: draftId.current, body, staged });
+		if (body || staged) drafts.set(draftKey, { id: draftId.current, body, staged, tried: tried.current });
 		else drafts.delete(draftKey);
 	}, [drafts, draftKey, body, staged]);
 
@@ -94,6 +98,7 @@ function ConversationView({ target, conversation, title, readOnlyNote, options, 
 			.then((page) => {
 				setMessages((current) => mergeMessages(current, page.messages));
 				setTotal(page.total);
+				setShownTo(mergeMessages([], page.messages).at(-1)?.id ?? null);
 				setProblem(null);
 				setLoaded(true);
 			})
@@ -107,11 +112,16 @@ function ConversationView({ target, conversation, title, readOnlyNote, options, 
 		if (lastWaiting && lastWaiting.conversationId === conversationId) loadNewest();
 	}, [lastWaiting, conversationId, loadNewest]);
 
-	// Being open is reading it. The answer brings unread back to 0, so this settles.
+	// Being open is reading it, but only what's been shown. One that came while the
+	// hub was away is only heard of as another unread, so that's fetched first.
+	// The answer brings unread back to 0, so this settles.
 	const unread = conversation?.unread ?? 0;
 	useEffect(() => {
-		if (conversationId && unread > 0) markRead(conversationId).catch(() => {});
-	}, [conversationId, unread, markRead]);
+		if (unread > 0) loadNewest();
+	}, [unread, loadNewest]);
+	useEffect(() => {
+		if (conversationId && unread > 0 && shownTo) markRead(conversationId, shownTo).catch(() => {});
+	}, [conversationId, unread, shownTo, markRead]);
 
 	const keepToBottom = useCallback(() => {
 		const scroller = scrollRef.current;
@@ -156,6 +166,9 @@ function ConversationView({ target, conversation, title, readOnlyNote, options, 
 		setSending(true);
 		// On its way, so coming back to this chat before it's gone doesn't show it again.
 		drafts.delete(draftKey);
+		const sent = draftToSend({ id: draftId.current, body: body.trim(), staged, tried: tried.current });
+		draftId.current = sent.id;
+		tried.current = sent.tried;
 		try {
 			const attachment = !staged
 				? undefined
@@ -175,7 +188,15 @@ function ConversationView({ target, conversation, title, readOnlyNote, options, 
 			setBody("");
 			setStaged(null);
 			draftId.current = newId();
+			tried.current = undefined;
 		} catch (error) {
+			// The last go did get there, and this isn't the same as it. So that's
+			// shown, and sending again is another message.
+			if (error instanceof Error && error.cause === 409) {
+				draftId.current = newId();
+				tried.current = undefined;
+				loadNewest();
+			}
 			keepDraft();
 			addToast(error instanceof Error ? error.message : "Couldn't send that", "error");
 		} finally {

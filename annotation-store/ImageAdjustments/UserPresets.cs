@@ -100,17 +100,22 @@ public static class UserPresetEndpoints
         });
     }
 
-    private static string? Problem(UserPresetRequest request)
+    private static string? Problem(UserPresetRequest request) =>
+        Problem(request.AdjustmentName, request.Adjustments)
+        ?? (request.SlideId is { } slide && (string.IsNullOrWhiteSpace(slide) || slide.Length > MaxSlideIdLength)
+            ? $"slideId is at most {MaxSlideIdLength} characters, or left out"
+            : null);
+
+    // The same for one shared with a session.
+    public static string? Problem(string? name, string? adjustments)
     {
-        if (string.IsNullOrWhiteSpace(request.AdjustmentName)) return "adjustmentName is required";
-        if (request.AdjustmentName.Length > MaxNameLength) return $"adjustmentName is at most {MaxNameLength} characters";
-        if (request.Adjustments is null || request.Adjustments.Length > MaxAdjustmentsLength)
+        if (string.IsNullOrWhiteSpace(name)) return "adjustmentName is required";
+        if (name.Length > MaxNameLength) return $"adjustmentName is at most {MaxNameLength} characters";
+        if (adjustments is null || adjustments.Length > MaxAdjustmentsLength)
             return $"adjustments is required, at most {MaxAdjustmentsLength} characters";
-        if (request.SlideId is { } slide && (string.IsNullOrWhiteSpace(slide) || slide.Length > MaxSlideIdLength))
-            return $"slideId is at most {MaxSlideIdLength} characters, or left out";
         try
         {
-            using var json = JsonDocument.Parse(request.Adjustments);
+            using var json = JsonDocument.Parse(adjustments);
             return json.RootElement.ValueKind == JsonValueKind.Object ? null : "adjustments has to be a JSON object";
         }
         catch (JsonException)

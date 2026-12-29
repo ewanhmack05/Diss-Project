@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { UserManager, WebStorageStateStore, type User } from "oidc-client-ts";
 import GuestJoin from "../components/guest/GuestJoin";
 import { deactivateAccount as deactivateThrough, passwordOutcome } from "../components/user-panel/account";
+import { Renewal } from "../components/auth/renewal";
+import { askedFrom, withoutAnswer } from "../components/auth/signInAddress";
 import { useToastContext } from "./ToastContext";
 import { forgetGuestPass, readGuestPass, storeGuestPass, type GuestPass } from "../components/guest/guestPass";
 import "../components/auth/SignIn.css";
@@ -60,6 +62,17 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 // and shared.
 let callbackInFlight: Promise<User> | null = null;
 
+async function finishSigningIn(manager: UserManager, state: string): Promise<User> {
+	const asked = await manager.settings.stateStore.get(state);
+	try {
+		return await manager.signinRedirectCallback();
+	} catch (error) {
+		const { history, location } = window;
+		history.replaceState(history.state, "", location.pathname + withoutAnswer(location.search, askedFrom(asked)) + location.hash);
+		throw error;
+	}
+}
+
 function userFrom(user: User): AuthUser {
 	const { sub, name, preferred_username, email, given_name, family_name } = user.profile;
 	return {
@@ -117,6 +130,8 @@ function AuthContextProvider({ auth, storeUrl, hubUrl, children }: AuthContextPr
 	}, [auth.authority, auth.clientId]);
 
 	const [status, setStatus] = useState<Status>({ kind: "signing-in" });
+	// The token's run out and couldn't be renewed. Everything stays as it was.
+	const [ranOut, setRanOut] = useState(false);
 	const userRef = useRef<User | null>(null);
 	const guestRef = useRef<GuestPass | null>(null);
 	const { addToast } = useToastContext();
@@ -128,7 +143,7 @@ function AuthContextProvider({ auth, storeUrl, hubUrl, children }: AuthContextPr
 
 		const start = async (): Promise<Status | null> => {
 			if (params.has("code") && params.has("state")) {
-				callbackInFlight ??= manager.signinRedirectCallback();
+				callbackInFlight ??= finishSigningIn(manager, params.get("state")!);
 				const user = await callbackInFlight;
 				// Swap the code for whatever the address had before signing in - an
 				// invite link's ?invite= has to survive the trip to Keycloak.
@@ -160,20 +175,25 @@ function AuthContextProvider({ auth, storeUrl, hubUrl, children }: AuthContextPr
 				if (!cancelled) setStatus({ kind: "error", message: error instanceof Error ? error.message : String(error) });
 			});
 
+		const renewal = new Renewal(() => manager.signinSilent(), setRanOut);
 		const onLoaded = (user: User) => {
+			renewal.renewed();
 			userRef.current = user;
 			guestRef.current = null;
 			setStatus({ kind: "signed-in", user });
 		};
-		// Renewing failed (signed out elsewhere, session ended) - sign in again.
-		const onExpired = () => manager.signinRedirect({ state: window.location.search }).catch(() => { });
+		const onRenewFailed = (error: Error) => renewal.failed(error);
+		const onExpired = () => renewal.expired();
 		manager.events.addUserLoaded(onLoaded);
+		manager.events.addSilentRenewError(onRenewFailed);
 		manager.events.addAccessTokenExpired(onExpired);
 		manager.events.addUserSignedOut(onExpired);
 
 		return () => {
 			cancelled = true;
+			renewal.stop();
 			manager.events.removeUserLoaded(onLoaded);
+			manager.events.removeSilentRenewError(onRenewFailed);
 			manager.events.removeAccessTokenExpired(onExpired);
 			manager.events.removeUserSignedOut(onExpired);
 		};
@@ -336,7 +356,27 @@ function AuthContextProvider({ auth, storeUrl, hubUrl, children }: AuthContextPr
 		);
 	}
 
-	return <AuthContext.Provider value={{ user, getAccessToken, authFetch, signOut, switchUser, signIn, accountUrl: `${auth.authority}/account`, refreshUser, changePassword, deactivateAccount: hubUrl ? deactivateAccount : undefined }}>{children}</AuthContext.Provider>;
+	return (
+		<AuthContext.Provider value={{ user, getAccessToken, authFetch, signOut, switchUser, signIn, accountUrl: `${auth.authority}/account`, refreshUser, changePassword, deactivateAccount: hubUrl ? deactivateAccount : undefined }}>
+			{ranOut && status.kind === "signed-in" && (
+				<div className="signed-out" role="alert">
+					<span>Your sign-in has run out, so nothing's saving. Signing in again reloads the page.</span>
+					<button
+						type="button"
+						className="sign-in-button"
+						onClick={() =>
+							manager
+								.signinRedirect({ state: window.location.search })
+								.catch(() => addToast("Couldn't reach the sign-in page - try again in a moment", "error"))
+						}
+					>
+						Sign in again
+					</button>
+				</div>
+			)}
+			{children}
+		</AuthContext.Provider>
+	);
 }
 
 function useAuthContext(): AuthContextValue {

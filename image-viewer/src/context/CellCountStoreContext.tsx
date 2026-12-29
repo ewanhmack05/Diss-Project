@@ -5,9 +5,13 @@ import { useEmitEvent } from "./EventContext";
 import { useCollectionContext } from "./CollectionContext";
 import { useRealtimeContext } from "./RealtimeContext";
 import { useAuthContext } from "./AuthContext";
+import { useToastContext } from "./ToastContext";
+import { newId } from "../newId";
 import { applyOp, isRollbackOp, type AnnotationOp } from "../components/realtime/realtime";
 import { deleteStillThere, failedStatus, undoOp } from "../components/realtime/failedSave";
 import { notStored } from "../components/realtime/quietLoad";
+import { unsavedToast } from "../components/realtime/unsaved";
+import { useOpenCollection } from "../components/realtime/useOpenCollection";
 import { useQuietLoad } from "../components/realtime/useQuietLoad";
 import { changedSince, mergeLoad } from "../components/annotation/freshLoad";
 import { useSavedTotalAt } from "../components/saved/useSavedTotal";
@@ -17,6 +21,7 @@ import { idsOf, readBehind, saveText, whatChanged, type SaveOptions, type TextEd
 import { StoredText, takeWhen, textAt, withWhen } from "../components/realtime/storedText";
 import { NO_FILTERS } from "../components/saved/filters";
 import { pageUrls } from "../components/saved/paging";
+import { GroupPages } from "../components/cell-count-map/groupPages";
 import { countsWantingDots, groupKey, limitTo } from "../components/cell-count-map/shownCounts";
 
 type Status = "loading" | "ready" | "error";
@@ -100,9 +105,11 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 	const { source } = useImageViewerContext();
 	const { slideId } = source;
 	const emit = useEmitEvent();
-	const { collectionId, status: collectionStatus, canEdit, reopened } = useCollectionContext();
-	const { sendOp, onOp } = useRealtimeContext();
+	const { collectionId, personalCollectionId, status: collectionStatus, canEdit, reopened } = useCollectionContext();
+	const { onOp } = useRealtimeContext();
+	const { isOpen, sendOp, sendOpFor } = useOpenCollection();
 	const { authFetch, user } = useAuthContext();
+	const { addToast } = useToastContext();
 
 	const [cellCounts, setCellCounts] = useState<CellCount[]>([]);
 	const [status, setStatus] = useState<Status>("loading");
@@ -121,6 +128,10 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 	// What's loaded right now, for what runs later or shouldn't change
 	// identity every time a count is added.
 	const cellCountsRef = useRef(cellCounts);
+	const collectionIdRef = useRef(collectionId);
+	useEffect(() => {
+		collectionIdRef.current = collectionId;
+	}, [collectionId]);
 	useEffect(() => {
 		cellCountsRef.current = cellCounts;
 	}, [cellCounts]);
@@ -130,15 +141,18 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 	// Same as AnnotationStoreContext - the whole collection was put back. The
 	// Saved list loads its own pages again from the revision.
 	const [reloads, setReloads] = useState(0);
+	// Every page of the groups shown on the map - see where it's used below.
+	const [groupPages] = useState(() => new GroupPages());
 	const reload = useCallback(() => {
 		storedText.collectionPutBack();
 		deletedIdsRef.current.clear();
 		loadedForRef.current = null;
+		groupPages.forget();
 		setSelectedCellCountId(null);
 		setViewedCellCountId(null);
 		setReloads((current) => current + 1);
 		setRevision((current) => current + 1);
-	}, [storedText]);
+	}, [storedText, groupPages]);
 
 	// Anything changed while it was dormant - see CollectionContext's reopened.
 	useEffect(() => {
@@ -239,49 +253,72 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 
 	// The same as AnnotationStoreContext's putBack - a turned down save, put
 	// back here and for everyone else.
-	const putBack = (op: AnnotationOp, before?: object | null) => {
+	const putBack = (op: AnnotationOp, before?: object | null, from = collectionId) => {
 		const back = undoOp(op, before);
 		if (!back) return;
 		if (back.kind === "create") deletedIdsRef.current.delete(back.id);
+		if (!isOpen(from)) return;
 		if (back.kind === "delete") {
 			deletedIdsRef.current.add(back.id);
 			setSelectedCellCountId((current) => (current === back.id ? null : current));
 			setViewedCellCountId((current) => (current === back.id ? null : current));
 		}
 		setCellCounts((current) => applyOp(current, back));
-		sendOp(back);
+		sendOpFor(from)(back);
 	};
 
 	const addCellCount = (unstamped: CellCount) => {
 		// Shows who saved it straight away - annotation-store sets the same from the token.
 		const cellCount = { ...unstamped, createdById: user.id, createdByName: user.name };
-		// Only a viewer in the collection you're working in - annotation-store would
-		// turn it down anyway.
-		if (!canEdit) {
-			emit("collection:read-only");
-			return;
-		}
 		// Same reasoning as AnnotationStoreContext.addAnnotation - counting can
-		// start and finish before collectionId resolves, and posting null would
-		// 400 against the backend's non-nullable CollectionId.
-		if (collectionId === null) {
-			emit("cellcount:created:error", cellCount);
-			return;
+		// start and finish before collectionId resolves, or after you've been made
+		// view only.
+		if (collectionId === null || !canEdit) keepUnsaved(cellCount, collectionId, collectionId !== null);
+		else saveNew(cellCount, collectionId);
+	};
+
+	// The same as AnnotationStoreContext's.
+	const keepUnsaved = (cellCount: CellCount, into: string | null, viewOnly: boolean) => {
+		emit("cellcount:created:error", cellCount);
+		const { message, options } = unsavedToast({
+			name: `"${cellCount.label}" and its count of ${cellCount.count}`,
+			viewOnly,
+			retry: () => {
+				const to = into ?? collectionIdRef.current;
+				if (to === null) keepUnsaved(cellCount, null, false);
+				else saveNew(cellCount, to);
+			},
+			saveToOwn:
+				personalCollectionId !== null && into !== null && into !== personalCollectionId
+					? () =>
+							saveNew(
+								{ ...cellCount, id: newId(), groupId: null, regionOfInterest: cellCount.regionOfInterest && { ...cellCount.regionOfInterest, id: newId() } },
+								personalCollectionId,
+							)
+					: undefined,
+		});
+		addToast(message, "error", options);
+	};
+
+	const saveNew = (cellCount: CellCount, into: string) => {
+		if (isOpen(into)) {
+			deletedIdsRef.current.delete(cellCount.id);
+			setCellCounts((current) => [...current, cellCount]);
+			emit("cellcount:created", cellCount);
+			sendOpFor(into)({ kind: "create", entity: "cellCount", id: cellCount.id, data: cellCount });
 		}
-		setCellCounts((current) => [...current, cellCount]);
-		emit("cellcount:created", cellCount);
-		sendOp({ kind: "create", entity: "cellCount", id: cellCount.id, data: cellCount });
 		saveFetch(`${baseUrl}/cellcounts`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ ...cellCount, collectionId }),
+			body: JSON.stringify({ ...cellCount, collectionId: into }),
 		})
 			.then((response) => {
 				if (!response.ok) throw new Error(String(response.status));
+				if (!isOpen(into)) addToast(into === personalCollectionId ? `"${cellCount.label}" is in your own collection` : `"${cellCount.label}" is saved`, "success");
 			})
-			.catch(() => {
-				putBack({ kind: "create", entity: "cellCount", id: cellCount.id });
-				emit("cellcount:created:error", cellCount);
+			.catch((error: unknown) => {
+				putBack({ kind: "create", entity: "cellCount", id: cellCount.id }, null, into);
+				keepUnsaved(cellCount, into, failedStatus(error) === 403);
 			})
 			.finally(bumpRevision);
 	};
@@ -368,7 +405,23 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 			)
 			// Nobody else was told yet, and the form still has it - its next save
 			// tries again.
-			.catch(() => emit("cellcount:updated:error", { id, patch }));
+			.catch(() => {
+				if (!options.closing || !text.hasMore(options.everyones)) {
+					emit("cellcount:updated:error", { id, patch });
+					return;
+				}
+				// Unless it's gone - see AnnotationStoreContext's.
+				const { wasLabel, wasNotes } = text.next(options.everyones);
+				setCellCounts((current) => current.map((c) => (c.id === id ? { ...c, label: wasLabel, notes: wasNotes } : c)));
+				emit("cellcount:closing-save:error", { id, patch });
+				addToast(`Couldn't save your last changes to "${wasLabel}"`, "error", {
+					duration: null,
+					actions: [
+						{ label: "Try again", primary: true, onClick: () => void updateCellCount(id, facts, text, changeSet, options) },
+						{ label: "Discard" },
+					],
+				});
+			});
 		// For a timeline opened from the form.
 		if (options.closing) bumpRevision();
 		return { turnedDown };
@@ -468,25 +521,14 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 	// A shown group's counts, every page of them. Most won't have been paged
 	// to in the Saved list. Kept per key so showing another group doesn't
 	// fetch this one again; hiding it stops it.
-	const pagingRef = useRef(new Map<string, { cancelled: boolean }>());
 	const [pagesLoading, setPagesLoading] = useState<ReadonlySet<string>>(EMPTY);
 	useEffect(() => {
-		const paging = pagingRef.current;
-		for (const [key, run] of paging) {
-			if (shownGroups.has(key)) continue;
-			run.cancelled = true;
-			paging.delete(key);
-		}
-		if (collectionId === null) return;
-		for (const key of shownGroups) {
-			if (paging.has(key)) continue;
-			const run = { cancelled: false };
-			paging.set(key, run);
+		for (const [key, run] of groupPages.show(collectionId === null ? EMPTY : shownGroups)) {
 			setPagesLoading((current) => new Set(current).add(key));
 			const groups = { ...NO_FILTERS, groups: [key] };
 			(async () => {
 				for (let page = 0; ; page++) {
-					const response = await authFetch(pageUrls(baseUrl, "cellcounts", collectionId, page, GROUP_PAGE, "", groups).page);
+					const response = await authFetch(pageUrls(baseUrl, "cellcounts", collectionId!, page, GROUP_PAGE, "", groups).page);
 					if (!response.ok) throw new Error(String(response.status));
 					const counts = (await response.json()) as CellCount[];
 					if (run.cancelled) return;
@@ -498,8 +540,7 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 					if (!run.cancelled) emit("cellcounts:load-error", { slideId });
 				})
 				.finally(() => {
-					// Hidden and shown again since - the new fetch is still going.
-					if (paging.has(key) && paging.get(key) !== run) return;
+					if (groupPages.replaced(key, run)) return;
 					setPagesLoading((current) => {
 						const next = new Set(current);
 						next.delete(key);
@@ -507,7 +548,7 @@ function CellCountStoreContextProvider({ baseUrl, children }: CellCountStoreCont
 					});
 				});
 		}
-	}, [shownGroups, collectionId, authFetch, baseUrl, rememberCellCounts, emit, slideId]);
+	}, [shownGroups, collectionId, authFetch, baseUrl, rememberCellCounts, emit, slideId, groupPages, reloads]);
 
 	// Dots for every count in a shown group - fetched pages, but also a count
 	// moved into the group, a new save or one arriving live.

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { jsonHeaders } from "../components/annotation/bulk";
 import { bulkConflictMessage, conflictMessage, oneAtATime, readConflict } from "../components/realtime/editPolicy";
 import { isRollbackOp } from "../components/realtime/realtime";
+import { useOpenCollection } from "../components/realtime/useOpenCollection";
 import type { CellCountGroup } from "../interfaces/CellCountGroup";
 import { useAuthContext } from "./AuthContext";
 import { useCellCountStoreContext } from "./CellCountStoreContext";
@@ -41,7 +42,8 @@ const byName = (a: CellCountGroup, b: CellCountGroup) => a.name.localeCompare(b.
 function CellCountGroupContextProvider({ baseUrl, children }: { baseUrl: string; children: ReactNode }) {
 	const { authFetch } = useAuthContext();
 	const { collectionId, reopened } = useCollectionContext();
-	const { sendOp, onOp, onCatchUp } = useRealtimeContext();
+	const { onOp, onCatchUp } = useRealtimeContext();
+	const { isOpen, sendOp } = useOpenCollection();
 	const { cellCounts, revision, markGrouped, forgetGroup, theirGroups } = useCellCountStoreContext();
 	const emit = useEmitEvent();
 	const { addToast } = useToastContext();
@@ -120,10 +122,17 @@ function CellCountGroupContextProvider({ baseUrl, children }: { baseUrl: string;
 		if (collectionId === null) throw new Error("No collection");
 		const response = await send("/cellcountgroups", "POST", { collectionId, name, cellCountIds });
 		const group = (await response.json()) as CellCountGroup;
-		setGroups((current) => [...current, group].sort(byName));
+		if (isOpen(collectionId)) setGroups((current) => [...current, group].sort(byName));
 		markGrouped(cellCountIds, group.id);
 		sendOp({ kind: "create", entity: "cellCountGroup", id: group.id, data: group });
 		return group;
+	};
+
+	// Into the ref as well - see AnnotationGroupContext's.
+	const stored = (groupId: string, now: Partial<CellCountGroup>) => {
+		const update = (list: CellCountGroup[]) => list.map((g) => (g.id === groupId ? { ...g, ...now } : g));
+		groupsRef.current = update(groupsRef.current);
+		setGroups((current) => update(current).sort(byName));
 	};
 
 	// Name and notes go with what they were, so in a first change wins session a
@@ -145,7 +154,7 @@ function CellCountGroupContextProvider({ baseUrl, children }: { baseUrl: string;
 				const conflict = readConflict(await response.json());
 				if (!conflict) throw new Error("409");
 				const theirs = conflict.current as Partial<CellCountGroup>;
-				setGroups((current) => current.map((g) => (g.id === groupId ? { ...g, ...theirs } : g)).sort(byName));
+				stored(groupId, theirs);
 				addToast(conflictMessage(conflict, theirs.name ?? "this group"), "error", {
 					duration: null,
 					actions: [
@@ -157,7 +166,7 @@ function CellCountGroupContextProvider({ baseUrl, children }: { baseUrl: string;
 			}
 			if (!response.ok) throw new Error(String(response.status));
 			const saved = (await response.json()) as CellCountGroup;
-			setGroups((current) => current.map((g) => (g.id === groupId ? saved : g)).sort(byName));
+			stored(groupId, saved);
 			sendOp({ kind: "update", entity: "cellCountGroup", id: groupId, data: saved });
 		});
 

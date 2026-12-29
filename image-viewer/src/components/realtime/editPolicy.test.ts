@@ -109,6 +109,22 @@ describe("oneAtATime", () => {
 		expect(order).toEqual(["other", "first", "second"]);
 	});
 
+	// Red then blue on the same shapes: blue has to say it started from red.
+	it("has a change to many wait for all of theirs, and the next wait for it", async () => {
+		const queue = oneAtATime();
+		const order: string[] = [];
+		const after = (label: string, ms: number) => () => new Promise<void>((resolve) => setTimeout(() => resolve(void order.push(label)), ms));
+
+		await Promise.all([
+			queue("a", after("a", 20)),
+			queue(["a", "b"], after("both", 10)),
+			queue(["c"], after("c", 1)),
+			queue("b", after("b", 1)),
+		]);
+
+		expect(order).toEqual(["c", "a", "both", "b"]);
+	});
+
 	it("carries on after one fails", async () => {
 		const queue = oneAtATime();
 		const failed = queue("a", () => Promise.reject(new Error("409")));

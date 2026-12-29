@@ -169,6 +169,13 @@ public static class HistoryLog
     // the change itself, so they can't end up apart.
     public static async Task WriteAsync(AnnotationDbContext db, IReadOnlyList<HistoryEntry> entries, CancellationToken cancellationToken = default)
     {
+        if (entries.Count == 0) return;
+        // Made a while ago, so this is a form that's still saving, say.
+        if (db.JoinedChangeSet)
+        {
+            var (id, now) = (entries[0].ChangeSetId, DateTimeOffset.UtcNow);
+            await db.ChangeSets.Where(c => c.Id == id).ExecuteUpdateAsync(s => s.SetProperty(c => c.LastAdded, now), cancellationToken);
+        }
         entries = await FoldRepeatsAsync(db, entries, cancellationToken);
         if (entries.Count == 0) return;
         if (db.Database.ProviderName != Postgres)
@@ -205,6 +212,8 @@ public static class HistoryLog
     // Only into the row's latest entry from anyone, and only if that's an
     // update. Nothing folds across a create or delete, or across someone
     // else's change - the entry would span it, and say you'd made it.
+    // Nor into one a snapshot was taken after: the snapshot has the row as that
+    // entry left it, and going back from it undoes the entries that follow.
     // Two saves of the same row can't fold at once: each has already updated
     // the live row in this transaction, and Postgres holds that row until
     // the first commits.
@@ -213,12 +222,16 @@ public static class HistoryLog
     {
         var updates = entries.Where(e => e.Op == HistoryOp.Update).ToList();
         if (updates.Count == 0) return entries;
+        // What writing them takes anyway, but before looking for a snapshot, so one
+        // can't be taken in between (see Snapshots.TakeAsync).
+        if (IsPostgres(db)) await db.Database.ExecuteSqlRawAsync("""LOCK TABLE history."Entries" IN ROW EXCLUSIVE MODE""", cancellationToken);
         var changeSetId = updates[0].ChangeSetId;
         var ids = updates.Select(e => e.EntityId).Distinct().ToList();
         var earlier = (await db.HistoryEntries
                 .Where(e => e.ChangeSetId == changeSetId && ids.Contains(e.EntityId) && e.Op == HistoryOp.Update
                     && !db.HistoryEntries.Any(l => l.CollectionId == e.CollectionId && l.Entity == e.Entity
-                        && l.EntityId == e.EntityId && l.Id > e.Id))
+                        && l.EntityId == e.EntityId && l.Id > e.Id)
+                    && !db.Snapshots.Any(s => s.CollectionId == e.CollectionId && s.UpToEntry >= e.Id))
                 .ToListAsync(cancellationToken))
             .ToDictionary(e => (e.Entity, e.EntityId));
         if (earlier.Count == 0) return entries;
@@ -257,10 +270,23 @@ public static class HistoryLog
         return before.Count == 0 ? (null, null) : (before.ToJsonString(Json), after.ToJsonString(Json));
     }
 
-    // A transaction for a change that's more than one statement - or none, if
-    // the caller already has one going.
-    public static async Task<IDbContextTransaction?> BeginAsync(AnnotationDbContext db) =>
-        db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync() : null;
+    // A transaction for a change to a collection - or none, if the caller already
+    // has one going. Every write starts by holding the collection's row, before
+    // any row in it, so no two of them can each be waiting for the other. Most
+    // share it. Alone waits for every write that's part way through and holds up
+    // new ones until it's done - for a rollback, which reads the whole collection
+    // before it changes any of it, and anything else that can't have a row come
+    // or go under it. Postgres only: SQLite in the tests runs one write at a time.
+    public static async Task<IDbContextTransaction?> BeginAsync(
+        AnnotationDbContext db, Guid collectionId, bool alone = false, CancellationToken cancellationToken = default)
+    {
+        if (db.Database.CurrentTransaction is not null) return null;
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (!IsPostgres(db)) return transaction;
+        if (alone) await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Collections" WHERE "CollectionId" = {collectionId} FOR UPDATE""", cancellationToken);
+        else await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Collections" WHERE "CollectionId" = {collectionId} FOR KEY SHARE""", cancellationToken);
+        return transaction;
+    }
 
     public static bool IsPostgres(AnnotationDbContext db) => db.Database.ProviderName == Postgres;
 

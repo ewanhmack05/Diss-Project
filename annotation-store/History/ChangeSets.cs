@@ -14,7 +14,7 @@ using NpgsqlTypes;
 
 namespace AnnotationStore.History;
 
-public record ChangeSetView(Guid Id, Guid CollectionId, string UserId, string UserName, string What, DateTimeOffset Created, int Deleted, ChangeSetSource? Source);
+public record ChangeSetView(Guid Id, Guid CollectionId, string UserId, string UserName, string What, DateTimeOffset Created, int Deleted, ChangeSetSource? Source, DateTimeOffset? LastAdded = null);
 
 // Where a change came from, when it's adding something sent in a message.
 // annotation-store can't check it, since messages are another service's - it's
@@ -84,6 +84,7 @@ public static class ChangeSetEndpoints
             return (null, Results.BadRequest($"{Header} has to be a GUID"));
 
         var changeSet = await db.ChangeSets.FirstOrDefaultAsync(c => c.Id == id);
+        var joined = changeSet is not null;
         if (changeSet is null)
         {
             changeSet = new ChangeSet
@@ -110,6 +111,7 @@ public static class ChangeSetEndpoints
                 db.Entry(changeSet).State = EntityState.Detached;
                 changeSet = await db.ChangeSets.FirstOrDefaultAsync(c => c.Id == id);
                 if (changeSet is null) throw;
+                joined = true;
             }
         }
 
@@ -117,6 +119,7 @@ public static class ChangeSetEndpoints
             return (null, Results.BadRequest($"That {Header} is already used for something else"));
         http.Response.Headers[Header] = id.ToString();
         db.CurrentChangeSet = changeSet;
+        db.JoinedChangeSet = joined;
         return (changeSet, null);
     }
 
@@ -150,6 +153,7 @@ public static class ChangeSetEndpoints
                     c.UserName,
                     c.What,
                     c.Created,
+                    c.LastAdded,
                     c.Source,
                     Deleted =
                     db.HistoryEntries.Count(e => e.ChangeSetId == c.Id && e.Op == HistoryOp.Delete
@@ -168,7 +172,7 @@ public static class ChangeSetEndpoints
                 })
                 .ToListAsync();
             return Results.Ok(rows.Select(c => new ChangeSetView(c.Id, c.CollectionId, c.UserId, c.UserName, c.What, c.Created, c.Deleted,
-                c.Source is null ? null : JsonSerializer.Deserialize<ChangeSetSource>(c.Source))));
+                c.Source is null ? null : JsonSerializer.Deserialize<ChangeSetSource>(c.Source), c.LastAdded)));
         }).AllowGuests();
 
         app.MapChangeSetChanges();
@@ -215,6 +219,9 @@ public static class ChangeSetEndpoints
             var undoing = await db.ChangeSets.FirstOrDefaultAsync(c => c.Id == id);
             if (undoing is null) return Results.NotFound();
             var collectionId = undoing.CollectionId;
+            // On its own from here, so a save can't go into this change, or land on a
+            // row it's putting back, after it's been read.
+            await using var transaction = await HistoryLog.BeginAsync(db, collectionId, alone: true);
             var collection = await db.Collections.IgnoreQueryFilters().FirstAsync(c => c.CollectionId == collectionId);
             // On Postgres a deleted annotation is rebuilt in the database, so its
             // copy - 20,000 of them can be 60MB of GeoJSON - isn't read here.
@@ -255,7 +262,6 @@ public static class ChangeSetEndpoints
 
             var (restore, problem) = await db.ChangeSetAsync(http, collectionId, user, "restore");
             if (problem is not null) return problem;
-            await using var transaction = await db.Database.BeginTransactionAsync();
             var history = new List<HistoryEntry>();
             if (restoresCollection)
             {
@@ -266,7 +272,7 @@ public static class ChangeSetEndpoints
             await db.SaveChangesAsync();
             await HistoryLog.WriteAsync(db, history);
             EditConflicts.StampText(http);
-            await transaction.CommitAsync();
+            await transaction!.CommitAsync();
 
             var annotations = await db.Annotations.AsNoTracking().Where(a => back.Annotations.Contains(a.Id)).ToListAsync();
             var changed = await db.Annotations.AsNoTracking().Where(a => back.ChangedAnnotations.Contains(a.Id)).ToListAsync();
@@ -426,7 +432,8 @@ public static class ChangeSetEndpoints
                 HistoryLog.ImageAdjustment => await db.ImageAdjustments.FindAsync(entry.EntityId),
                 _ => null,
             };
-            if (live is null) continue;
+            // One with the same id in another collection isn't the row this changed.
+            if (live is null || (Guid)db.Entry(live).Property(nameof(HistoryEntry.CollectionId)).CurrentValue! != entry.CollectionId) continue;
             // A group a count went back to may have gone since.
             Dictionary<Guid, Guid?> groupsNow = [];
             if (live is CellCount && HistoryLog.Reverted(entry, c => db.Entry(live).Property(c).CurrentValue, c => db.Entry(live).Property(c).Metadata.ClrType)
@@ -510,7 +517,8 @@ public static class ChangeSetEndpoints
     {
         if (updates.Count == 0) return;
         var ids = updates.Select(e => e.EntityId).Distinct().ToList();
-        var now = (await AnnotationState.ReadAsync(db.Annotations.Where(a => ids.Contains(a.Id)))).ToDictionary(a => a.Id, a => a.Columns());
+        var collectionId = updates[0].CollectionId;
+        var now = (await AnnotationState.ReadAsync(db.Annotations.Where(a => a.CollectionId == collectionId && ids.Contains(a.Id)))).ToDictionary(a => a.Id, a => a.Columns());
         var was = now.ToDictionary(a => a.Key, a => new Dictionary<string, object?>(a.Value));
         // Slices are put back together, below.
         Type? TypeOf(string column) => EditConflicts.AnnotationSlices.Contains(column) ? null : AnnotationState.TypeOf(db, column);
@@ -534,7 +542,7 @@ public static class ChangeSetEndpoints
             .Select(a => (Id: a.Key, Changes: a.Value.Where(c => !Equals(c.Value, was[a.Key][c.Key])).ToDictionary(c => c.Key, c => c.Value)))
             .Where(a => a.Changes.Count > 0)
             .ToList();
-        foreach (var batch in changes.GroupBy(a => string.Join("|", a.Changes.OrderBy(c => c.Key).Select(c => $"{c.Key}={c.Value}"))))
+        foreach (var batch in changes.GroupBy(a => JsonSerializer.Serialize(a.Changes.OrderBy(c => c.Key))))
         {
             var rows = batch.Select(a => a.Id).ToList();
             var set = batch.First().Changes;

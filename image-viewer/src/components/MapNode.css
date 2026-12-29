@@ -22,10 +22,13 @@
 }
 
 /* Over the map rather than instead of it - see MapNode. */
-.map-node--error {
+.map-node--cover {
 	position: absolute;
 	inset: 0;
+	z-index: 2;
 	display: flex;
+	flex-direction: column;
+	gap: 1em;
 	align-items: center;
 	justify-content: center;
 	color: var(--disabled);

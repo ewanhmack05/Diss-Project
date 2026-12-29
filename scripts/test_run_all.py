@@ -26,6 +26,7 @@ from run_all import (
     rates,
     share_line,
     size,
+    stop_command,
     summary,
     warnings,
     with_ports,
@@ -298,8 +299,23 @@ class Network(unittest.TestCase):
         viewer = Path(__file__).resolve().parent.parent / "image-viewer"
         self.assertIn(f'const TRAFFIC_MARK = "{TRAFFIC_MARK}";', (viewer / "traffic.ts").read_text(encoding="utf-8"))
         config = (viewer / "vite.config.ts").read_text(encoding="utf-8")
-        for service in choose(skip=["viewer"]):
+        for service in choose(skip=["viewer", "auth"]):
             self.assertIn(f'"/{service.name}": ', config)
+        # Only part of Keycloak goes through, so its entry's a pattern.
+        self.assertIn("[KEYCLOAK_PATHS]: ", config)
+        self.assertIn("`^/auth/", (viewer / "keycloakPaths.ts").read_text(encoding="utf-8"))
+
+
+class StopDocker(unittest.TestCase):
+    def test_only_what_it_started(self):
+        # Keycloak and the store were already up, so the stack step only has these two.
+        step = plan([s for s in choose() if s.name in ("hub", "messaging")], docker=True)[0]
+        self.assertEqual(["docker", "compose", "stop", "realtime-hub", "messaging", "messaging-db"], stop_command(step))
+
+    def test_containers_with_a_compose_file_of_their_own(self):
+        steps = {s.name: s for s in plan(choose(["auth", "dashboard"]))}
+        self.assertEqual(["docker", "compose", "stop", "keycloak", "keycloak-db"], stop_command(steps["auth"]))
+        self.assertEqual(["docker", "compose", "stop", "grafana"], stop_command(steps["dashboard"]))
 
 
 class Sharing(unittest.TestCase):

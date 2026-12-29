@@ -423,7 +423,9 @@ function fromBase64(base64: string): Uint8Array {
 	return bytes;
 }
 
-function docStateFromWire(wire: DocStateWire): DocState {
+// Null when nobody who can edit has it open yet, so there's nothing to watch.
+function docStateFromWire(wire: DocStateWire | null): DocState | null {
+	if (!wire) return null;
 	return {
 		instanceId: wire.instanceId,
 		seeded: wire.seeded,
@@ -649,6 +651,7 @@ export {
 	inThreeD,
 	hostDepth,
 	followedCut,
+	knownCut,
 	lookIn3d,
 	sameView,
 	panelChanges,

@@ -43,9 +43,9 @@ describe("paths", () => {
 		expect(previewPath(item, 7)).toBe("/annotations/a%20b/history/7");
 	});
 
-	it("sends the newest entry you saw, when there is one", () => {
-		expect(goBackPath(item, 7, 12)).toBe("/annotations/a%20b/history/7/restore?latest=12");
-		expect(goBackPath(item, 7, null)).toBe("/annotations/a%20b/history/7/restore");
+	it("sends what you saw, so an autosave since is noticed", () => {
+		expect(goBackPath(item, 7, { latest: 12, seen: "AB" })).toBe("/annotations/a%20b/history/7/restore?latest=12&seen=AB");
+		expect(goBackPath(item, 7, { latest: null, seen: "gone" })).toBe("/annotations/a%20b/history/7/restore?seen=gone");
 	});
 });
 

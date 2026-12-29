@@ -13,6 +13,10 @@ on:
       - messaging/Migrations/**
       - messaging/schema-notes.json
       - messaging/README.md
+      # What the Node scripts' tests use, and the figures test_eval_conflicts.py checks.
+      - image-viewer/package-lock.json
+      - docs/evaluation.md
+      - docs/evaluation-data/**
   workflow_dispatch:
 
 concurrency:
@@ -26,7 +30,7 @@ jobs:
   check:
     name: Lint
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
@@ -43,6 +47,14 @@ jobs:
       # the whole check that they still parse.
       - name: Scripts compile
         run: python -m py_compile scripts/*.py
+
+      # The Node scripts use the viewer's packages. test_eval_latency.py runs
+      # their tests along with the Python ones, once these are here.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+        working-directory: image-viewer
 
       - name: Tests
         run: python -m unittest discover -s scripts -v

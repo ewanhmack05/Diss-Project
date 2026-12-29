@@ -1,3 +1,6 @@
+using System.Buffers;
+using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace AnnotationStore.CellCounts;
@@ -29,6 +32,7 @@ public class CellCount
     // Dots from a shared count also carry `"placedBy":{"userId","name"}` -
     // who put each one there. Never read here, so it needed no migration.
     // Fixed at creation - not updatable via PUT, same as GeoJson/Location.
+    [JsonConverter(typeof(LongText))]
     public string Dots { get; set; } = "[]";
     public bool WithAnnotation { get; set; }
     public bool WithRoi { get; set; }
@@ -81,6 +85,27 @@ public static class CellCountSlices
     // Why a slice can't be saved, or null if it can. No upper bound, as for
     // Annotation.SliceRangeProblem - the store doesn't know the slide's slices.
     public static string? Problem(CellCount count) => count.Slice is < 0 ? "slice can't be below 0" : null;
+}
+
+// The same JSON as any string, for one that can be tens of megabytes. Written
+// whole, room's made for every character needing six, and read the usual way it
+// goes through .NET's shared pool, which keeps the memory afterwards. Between
+// them a few million-dot counts were more than the container has.
+public class LongText : JsonConverter<string>
+{
+    private const int Piece = 32 * 1024;
+
+    public override string? Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+    {
+        var text = new byte[reader.HasValueSequence ? checked((int)reader.ValueSequence.Length) : reader.ValueSpan.Length];
+        return Encoding.UTF8.GetString(text, 0, reader.CopyString(text));
+    }
+
+    public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options)
+    {
+        for (var at = 0; at < value.Length - Piece; at += Piece) writer.WriteStringValueSegment(value.AsSpan(at, Piece), false);
+        writer.WriteStringValueSegment(value.AsSpan(value.Length == 0 ? 0 : (value.Length - 1) / Piece * Piece), true);
+    }
 }
 
 public static class CellCountLimits

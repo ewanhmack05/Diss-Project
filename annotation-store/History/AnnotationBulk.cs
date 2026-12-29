@@ -1,4 +1,5 @@
 using AnnotationStore.Annotations;
+using AnnotationStore.Conflicts;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnnotationStore.History;
@@ -13,13 +14,21 @@ public static class AnnotationBulk
 {
     public static async Task<int> DeleteAsync(AnnotationDbContext db, IQueryable<Annotation> rows)
     {
-        await using var transaction = await HistoryLog.BeginAsync(db);
-        var gone = await rows.AsNoTracking().ToListAsync();
-        var ids = gone.Select(a => a.Id).ToList();
+        await using var transaction = await HistoryLog.BeginAsync(db, db.CurrentChangeSet!.CollectionId);
+        var ids = await HeldAsync(db, rows);
+        var gone = await db.Annotations.AsNoTracking().Where(a => ids.Contains(a.Id)).ToListAsync();
         await db.Annotations.Where(a => ids.Contains(a.Id)).ExecuteDeleteAsync();
         await HistoryLog.WriteAsync(db, gone.Select(a => HistoryLog.Deleted(db, a, a.Id)).ToList());
         if (transaction is not null) await transaction.CommitAsync();
         return gone.Count;
+    }
+
+    // Which rows these are, held so what's read next is what's there until it's changed.
+    private static async Task<List<Guid>> HeldAsync(AnnotationDbContext db, IQueryable<Annotation> rows)
+    {
+        var ids = await rows.Select(a => a.Id).ToListAsync();
+        await EditConflicts.LockAnnotationsAsync(db, ids);
+        return ids;
     }
 
     // Colour and group, either or both. Returns how many matched, changed or
@@ -27,9 +36,9 @@ public static class AnnotationBulk
     public static async Task<int> UpdateAsync(
         AnnotationDbContext db, IQueryable<Annotation> rows, string? colour = null, bool setGroup = false, Guid? groupId = null)
     {
-        await using var transaction = await HistoryLog.BeginAsync(db);
-        var before = await rows.AsNoTracking().Select(a => new { a.Id, a.Colour, a.GroupId }).ToListAsync();
-        var ids = before.Select(a => a.Id).ToList();
+        await using var transaction = await HistoryLog.BeginAsync(db, db.CurrentChangeSet!.CollectionId);
+        var ids = await HeldAsync(db, rows);
+        var before = await db.Annotations.AsNoTracking().Where(a => ids.Contains(a.Id)).Select(a => new { a.Id, a.Colour, a.GroupId }).ToListAsync();
         await db.Annotations.Where(a => ids.Contains(a.Id)).ExecuteUpdateAsync(s =>
         {
             if (colour is not null) s.SetProperty(a => a.Colour, colour);

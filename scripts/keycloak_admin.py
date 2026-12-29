@@ -4,6 +4,7 @@ password grant. The defaults are the dev admin from auth/docker-compose.yml.
 Standard library only.
 """
 import json
+import os
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -75,4 +76,4 @@ def set_enabled(keycloak, realm, token, user_id, enabled):
 
 def add_admin_args(parser):
     parser.add_argument("--admin-user", default="admin", help="Keycloak admin (default: auth/docker-compose.yml's)")
-    parser.add_argument("--admin-password", default="admin", help="their password (default: auth/docker-compose.yml's)")
+    parser.add_argument("--admin-password", default=os.environ.get("KEYCLOAK_ADMIN_PASSWORD", "admin"), help="their password (default: auth/docker-compose.yml's)")

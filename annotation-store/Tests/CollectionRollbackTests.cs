@@ -43,7 +43,7 @@ public class CollectionRollbackTests : IClassFixture<CellCountApiFactory>
     private static async Task<(Annotation Row, Guid ChangeSet)> AddAsync(HttpClient client, Guid collectionId, string label, Guid? groupId = null)
     {
         var response = await client.PostAsJsonAsync("/annotations",
-            new Annotation { CollectionId = collectionId, Label = label, Colour = "#FF0000", Shape = "Box", GeoJson = $"{{\"of\":\"{label}\"}}", GroupId = groupId });
+            new Annotation { CollectionId = collectionId, Label = label, Colour = "#FF0000", Shape = "rectangle", GeoJson = $"{{\"type\":\"Polygon\",\"coordinates\":[[[0,0]]],\"of\":\"{label}\"}}", GroupId = groupId });
         var changeSet = ChangeSetOf(response);
         return ((await response.Content.ReadFromJsonAsync<Annotation>(Json))!, changeSet);
     }
@@ -105,7 +105,7 @@ public class CollectionRollbackTests : IClassFixture<CellCountApiFactory>
             Dots = "[{\"x\":1,\"y\":2,\"colour\":\"#ff0000\"}]",
             Count = 1,
             WithRoi = true,
-            RegionOfInterest = new RegionOfInterest { GeoJson = "{\"roi\":1}" },
+            RegionOfInterest = new RegionOfInterest { GeoJson = "{\"type\":\"Polygon\",\"coordinates\":[[[0,0]]]}" },
         });
         var countRow = (await count.Content.ReadFromJsonAsync<CellCount>(Json))!;
         await Mark(ChangeSetOf(count));
@@ -230,6 +230,41 @@ public class CollectionRollbackTests : IClassFixture<CellCountApiFactory>
         Assert.Equal(changeSets, await WithDbAsync(db => db.ChangeSets.CountAsync(c => c.CollectionId == id)));
     }
 
+    // Alice's form saves into its own entry over and over. Bob's change to b is
+    // the newest entry throughout, so its id says nothing's happened.
+    [Fact]
+    public async Task AnAutosaveNotSeen_TurnsItDown_ThoughTheNewestEntryIsTheSame()
+    {
+        var alice = As("alice");
+        var id = await OwnAsync(alice);
+        var (a, point) = await AddAsync(alice, id, "a");
+        var (b, _) = await AddAsync(alice, id, "b");
+        var form = Guid.NewGuid();
+        await AutosaveAsync(alice, a.Id, form, "typ");
+        await EditAsync(alice, b.Id, "b2");
+        var preview = await PreviewAsync(alice, point);
+        await AutosaveAsync(alice, a.Id, form, "typed more");
+        var state = await DumpAsync(alice, id);
+        Assert.Equal(preview.Latest, (await PreviewAsync(alice, point)).Latest);
+
+        var url = $"/changesets/{point}/rollback?latest={preview.Latest}&seen=";
+        Assert.Equal(HttpStatusCode.Conflict, (await alice.PostAsync(url + preview.Seen, null)).StatusCode);
+
+        Assert.Equal(state, await DumpAsync(alice, id));
+        (await alice.PostAsync(url + (await PreviewAsync(alice, point)).Seen, null)).EnsureSuccessStatusCode();
+        Assert.Equal("a", Assert.Single((await alice.GetFromJsonAsync<List<Annotation>>($"/annotations?collectionId={id}", Json))!).Label);
+    }
+
+    private static async Task AutosaveAsync(HttpClient client, Guid id, Guid changeSet, string label)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Put, $"/annotations/{id}")
+        {
+            Content = JsonContent.Create(new Annotation { Label = label, Notes = "", Colour = "#FF0000" }),
+        };
+        request.Headers.Add(Header, changeSet.ToString());
+        (await client.SendAsync(request)).EnsureSuccessStatusCode();
+    }
+
     [Fact]
     public async Task ALaterChangeNotSeen_TurnsItDown_AndChangesNothing()
     {
@@ -256,7 +291,7 @@ public class CollectionRollbackTests : IClassFixture<CellCountApiFactory>
         var alice = As("alice");
         var id = await OwnAsync(alice);
         var response = await alice.PostAsJsonAsync("/annotations",
-            new Annotation { CollectionId = id, Label = "marker", Colour = "#FF0000", Shape = "Box", SliceFrom = 2, SliceTo = 5 });
+            new Annotation { CollectionId = id, Label = "marker", Colour = "#FF0000", Shape = "rectangle", SliceFrom = 2, SliceTo = 5 });
         var add = ChangeSetOf(response);
         var marker = (await response.Content.ReadFromJsonAsync<Annotation>(Json))!;
         ChangeSetOf(await alice.DeleteAsync($"/annotations/{marker.Id}"));
@@ -653,5 +688,221 @@ public class CollectionRollbackTests : IClassFixture<CellCountApiFactory>
 
         Assert.Empty(await WithDbAsync(db => db.Annotations.Where(r => r.CollectionId == id).ToListAsync()));
         Assert.Equal(HttpStatusCode.OK, (await RollBackAsync(alice, add)).StatusCode);
+    }
+
+    private static Task<HttpResponseMessage> TypeAsync(HttpClient client, Guid id, string label, Guid form) =>
+        client.SendAsync(new HttpRequestMessage(HttpMethod.Put, $"/annotations/{id}")
+        {
+            Content = JsonContent.Create(new AnnotationUpdate { Label = label, Colour = "#FF0000" }),
+            Headers = { { Header, form.ToString() } },
+        });
+
+    // Autosaves fold into one entry. One that a snapshot's already counted has to
+    // be left as it is, or going back from the snapshot gives half-typed text that
+    // the entries say was never there.
+    [Theory]
+    [InlineData("hello")]
+    [InlineData("a")]
+    public async Task TypingAcrossASnapshot_GoesBackTheSameWithAndWithoutIt(string finished)
+    {
+        var alice = As("alice");
+        var id = await OwnAsync(alice);
+        var (a, _) = await AddAsync(alice, id, "a");
+        var (b, _) = await AddAsync(alice, id, "b");
+        var form = Guid.NewGuid();
+        (await TypeAsync(alice, a.Id, "he", form)).EnsureSuccessStatusCode();
+        var between = await EditAsync(alice, b.Id, "b2");
+        var then = await DumpAsync(alice, id);
+        Assert.NotNull(await SnapshotAsync(id));
+        (await TypeAsync(alice, a.Id, finished, form)).EnsureSuccessStatusCode();
+
+        var point = await PointOfAsync(between);
+        async Task<string> WorkedOutAsync(bool snapshots)
+        {
+            var plan = await WithDbAsync(db => CollectionRollback.PlanAsync(db, id, point, snapshots));
+            Assert.Equal(snapshots, plan.FromSnapshot);
+            return JsonSerializer.Serialize(plan.Change.Select(c => new { c.Key.Id, c.Value }));
+        }
+        Assert.Equal(await WorkedOutAsync(false), await WorkedOutAsync(true));
+        (await RollBackAsync(alice, between)).EnsureSuccessStatusCode();
+        Assert.Equal(then, await DumpAsync(alice, id));
+    }
+
+    // Holds the collection, as every write does, with this done to it but not
+    // committed - someone else's save that's part way through. Alone holds it the
+    // way a rollback does.
+    private async Task WhileHeldAsync(Guid collectionId, FormattableString change, Func<Task<HttpResponseMessage>> request, Func<AnnotationDbContext, Task>? check = null, bool alone = false)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AnnotationDbContext>();
+        await using var transaction = await HistoryLog.BeginAsync(db, collectionId, alone);
+        await db.Database.ExecuteSqlAsync(change);
+        var waiting = request();
+        await Task.Delay(500);
+        Assert.False(waiting.IsCompleted);
+        if (check is not null) await check(db);
+        await transaction!.CommitAsync();
+        (await waiting).EnsureSuccessStatusCode();
+    }
+
+    // The second save of a form reuses its change set, so nothing about it is new,
+    // and it used to go straight through a rollback. It mustn't have taken the row
+    // while it waits either, or the two would each be waiting for the other.
+    [PostgresFact]
+    public async Task AnAutosaveDuringARollback_WaitsForIt_WithoutHoldingTheRow()
+    {
+        var alice = As("alice");
+        var id = await OwnAsync(alice);
+        var (a, _) = await AddAsync(alice, id, "a");
+        var form = Guid.NewGuid();
+        (await TypeAsync(alice, a.Id, "he", form)).EnsureSuccessStatusCode();
+
+        await WhileHeldAsync(id, $"""UPDATE "Annotations" SET "Notes" = 'rolled back' WHERE "Id" = {a.Id}""",
+            () => TypeAsync(alice, a.Id, "hello", form),
+            db => db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Annotations" WHERE "Id" = {a.Id} FOR UPDATE NOWAIT"""), alone: true);
+
+        Assert.Equal("hello", (await alice.GetFromJsonAsync<List<Annotation>>($"/annotations?collectionId={id}", Json))!.Single().Label);
+    }
+
+    // Notes saved a moment before it goes have to be in what's kept of it.
+    [PostgresTheory]
+    [InlineData("one")]
+    [InlineData("many")]
+    public async Task ADeleteDuringASave_KeepsWhatWasSaved(string how)
+    {
+        var alice = As("alice");
+        var id = await OwnAsync(alice);
+        var (a, _) = await AddAsync(alice, id, "a");
+        HttpResponseMessage? deleted = null;
+
+        await WhileHeldAsync(id, $"""UPDATE "Annotations" SET "Notes" = 'saved just now' WHERE "Id" = {a.Id}""", async () =>
+            deleted = how == "one"
+                ? await alice.DeleteAsync($"/annotations/{a.Id}")
+                : await alice.PostAsJsonAsync("/annotations/bulk-delete", new BulkDeleteRequest(id, [a.Id])));
+
+        (await alice.PostAsync($"/changesets/{ChangeSetOf(deleted!)}/restore", null)).EnsureSuccessStatusCode();
+        Assert.Equal("saved just now", (await alice.GetFromJsonAsync<List<Annotation>>($"/annotations?collectionId={id}", Json))!.Single().Notes);
+    }
+
+    [PostgresFact]
+    public async Task ACountDeletedDuringASave_KeepsWhatWasSaved()
+    {
+        var alice = As("alice");
+        var id = await OwnAsync(alice);
+        var count = (await (await alice.PostAsJsonAsync("/cellcounts", new CellCount { CollectionId = id, Label = "c" })).Content.ReadFromJsonAsync<CellCount>(Json))!;
+        HttpResponseMessage? deleted = null;
+
+        await WhileHeldAsync(id, $"""UPDATE "CellCounts" SET "Notes" = 'saved just now' WHERE "Id" = {count.Id}""",
+            async () => deleted = await alice.DeleteAsync($"/cellcounts/{count.Id}"));
+
+        (await alice.PostAsync($"/changesets/{ChangeSetOf(deleted!)}/restore", null)).EnsureSuccessStatusCode();
+        Assert.Equal("saved just now", await WithDbAsync(db => db.CellCounts.Where(c => c.Id == count.Id).Select(c => c.Notes).SingleAsync()));
+    }
+
+    // A later edit is never undone, even one that's still going in.
+    [PostgresFact]
+    public async Task PuttingAChangeBackDuringASave_LeavesTheSave()
+    {
+        var alice = As("alice");
+        var id = await OwnAsync(alice);
+        var (a, _) = await AddAsync(alice, id, "a");
+        var blue = ChangeSetOf(await alice.PutAsJsonAsync("/annotations/bulk", new BulkUpdateRequest(id, [a.Id], "#0000FF"), Json));
+
+        await WhileHeldAsync(id, $"""UPDATE "Annotations" SET "Colour" = '#00FF00' WHERE "Id" = {a.Id}""",
+            () => alice.PostAsync($"/changesets/{blue}/restore", null));
+
+        Assert.Equal("#00FF00", (await alice.GetFromJsonAsync<List<Annotation>>($"/annotations?collectionId={id}", Json))!.Single().Colour);
+    }
+
+    [PostgresTheory]
+    [InlineData("annotationgroups", "AnnotationGroups")]
+    [InlineData("cellcountgroups", "CellCountGroups")]
+    public async Task MergingGroupsDuringASave_KeepsTheNotesJustSaved(string path, string table)
+    {
+        var alice = As("alice");
+        var id = await OwnAsync(alice);
+        async Task<Guid> GroupAsync(string name) =>
+            (await (await alice.PostAsJsonAsync($"/{path}", new { collectionId = id, name })).Content.ReadFromJsonAsync<GroupView>(Json))!.Id;
+        var (from, into) = (await GroupAsync("from"), await GroupAsync("into"));
+
+        // Table names can't be parameters.
+        var update = System.Runtime.CompilerServices.FormattableStringFactory.Create($$"""UPDATE "{{table}}" SET "Notes" = "Name" || ' notes' WHERE "CollectionId" = {0}""", id);
+        await WhileHeldAsync(id, update, () => alice.PostAsJsonAsync($"/{path}/{from}/merge", new GroupMergeRequest(into)));
+
+        var left = Assert.Single((await alice.GetFromJsonAsync<List<GroupView>>($"/{path}?collectionId={id}", Json))!);
+        Assert.Equal((into, "into notes\n\nfrom notes"), (left.Id, left.Notes));
+    }
+
+    // Rows changed the other way round to each other used to be able to lock each
+    // other out. Everything at once, on the same rows, and nothing fails.
+    [PostgresFact]
+    public async Task SavesDeletesAndRollbacksAtOnce_NoneFail()
+    {
+        var alice = As("alice");
+        var id = await OwnAsync(alice);
+        var ids = new List<Guid>();
+        for (var i = 0; i < 12; i++) ids.Add((await AddAsync(alice, id, $"a{i}")).Row.Id);
+        var start = await EditAsync(alice, ids[0], "start");
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 60).Select(i => (i % 5) switch
+        {
+            0 => alice.PutAsJsonAsync("/annotations/bulk", new BulkUpdateRequest(id, ids, $"#0000{i:D2}"), Json),
+            1 => alice.PutAsJsonAsync("/annotations/bulk", new BulkUpdateRequest(id, [.. ids.AsEnumerable().Reverse()], $"#0000{i:D2}"), Json),
+            2 => RollBackAsync(alice, start),
+            3 => alice.PostAsJsonAsync("/annotations/bulk-delete", new BulkDeleteRequest(id, [ids[i % 12]])),
+            _ => alice.PutAsJsonAsync($"/annotations/{ids[i % 12]}", new Annotation { Label = $"n{i}", Colour = "#FF0000" }),
+        }));
+
+        Assert.All(responses, r => Assert.True(r.IsSuccessStatusCode || r.StatusCode == HttpStatusCode.NotFound, $"{r.RequestMessage!.Method} {r.RequestMessage.RequestUri} {r.StatusCode}"));
+        Assert.Contains(responses, r => r.IsSuccessStatusCode);
+    }
+
+    // Matching one row's values to another's by gluing them together would take
+    // these two for the same.
+    [Fact]
+    public async Task PuttingBackTextThatLooksLikeAnotherColumn_GivesEachRowItsOwn()
+    {
+        var alice = As("alice");
+        var id = await OwnAsync(alice);
+        var (a, _) = await AddAsync(alice, id, "a");
+        var (b, _) = await AddAsync(alice, id, "b");
+        await EditAsync(alice, a.Id, "x|Notes=y");
+        await EditAsync(alice, b.Id, "x", "y");
+        var change = Guid.NewGuid();
+        foreach (var (row, notes) in new[] { (a.Id, ""), (b.Id, "3") })
+            (await alice.SendAsync(new HttpRequestMessage(HttpMethod.Put, $"/annotations/{row}")
+            {
+                Content = JsonContent.Create(new AnnotationUpdate { Label = "2", Notes = notes, Colour = "#FF0000" }),
+                Headers = { { Header, change.ToString() } },
+            })).EnsureSuccessStatusCode();
+
+        (await alice.PostAsync($"/changesets/{change}/restore", null)).EnsureSuccessStatusCode();
+
+        var rows = (await alice.GetFromJsonAsync<List<Annotation>>($"/annotations?collectionId={id}", Json))!.ToDictionary(r => r.Id, r => (r.Label, r.Notes));
+        Assert.Equal(("x|Notes=y", ""), rows[a.Id]);
+        Assert.Equal(("x", "y"), rows[b.Id]);
+    }
+
+    // A form left open saves into one change for as long as it's open.
+    [Fact]
+    public async Task AChangeAddedToLater_SaysWhen()
+    {
+        var alice = As("alice");
+        var id = await OwnAsync(alice);
+        var (a, _) = await AddAsync(alice, id, "a");
+        var form = Guid.NewGuid();
+        async Task<ChangeSetView> ListedAsync(string query = "") =>
+            (await alice.GetFromJsonAsync<List<ChangeSetView>>($"/changesets?collectionId={id}{query}", Json))!.Single(c => c.Id == form);
+
+        (await TypeAsync(alice, a.Id, "he", form)).EnsureSuccessStatusCode();
+        Assert.Null((await ListedAsync()).LastAdded);
+        await WithDbAsync(db => db.ChangeSets.Where(c => c.Id == form).ExecuteUpdateAsync(s => s.SetProperty(c => c.Created, DateTimeOffset.UtcNow.AddHours(-1))));
+        (await TypeAsync(alice, a.Id, "hello", form)).EnsureSuccessStatusCode();
+
+        // Still found by looking for the last few minutes.
+        var listed = await ListedAsync($"&from={Uri.EscapeDataString(DateTimeOffset.UtcNow.AddMinutes(-5).ToString("O"))}");
+        Assert.True(listed.LastAdded > listed.Created.AddMinutes(50));
+        var newest = (await alice.GetFromJsonAsync<ItemTimeline>($"/annotations/{a.Id}/history?collectionId={id}", Json))!.Versions[0];
+        Assert.Equal(listed.LastAdded, newest.Created);
     }
 }

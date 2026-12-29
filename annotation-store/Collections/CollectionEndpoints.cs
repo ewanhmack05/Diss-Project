@@ -152,7 +152,36 @@ public static class CollectionEndpoints
         return null;
     }
 
+    // Null when they're all there, with nothing in them twice.
+    private static string? ListsProblem(ImportRequest request)
+    {
+        if (request.Annotations is null || request.CellCounts is null) return "annotations and cellCounts have to be lists, and can be empty";
+        if (request.Annotations.Any(a => a is null) || request.CellCounts.Any(c => c is null)
+            || request.Groups?.Any(g => g?.Name is null || g.AnnotationIds is null) == true
+            || request.CellCountGroups?.Any(g => g?.Name is null || g.CellCountIds is null) == true) return "something in one of the lists is missing";
+        static bool Twice(IEnumerable<Guid> ids) => ids.Where(i => i != Guid.Empty).GroupBy(i => i).Any(g => g.Count() > 1);
+        return Twice(request.Annotations.Select(a => a.Id)) || Twice(request.CellCounts.Select(c => c.Id))
+            || Twice(request.CellCounts.Select(c => c.RegionOfInterest?.Id ?? Guid.Empty)) ? "two of these have the same id" : null;
+    }
+
+    // What an import already did, as it is now, or null if it did nothing.
+    private static async Task<ImportResult?> ImportedAsync(AnnotationDbContext db, Guid changeSetId)
+    {
+        var did = await db.HistoryEntries.AsNoTracking().Where(e => e.ChangeSetId == changeSetId && e.Op != HistoryOp.Delete)
+            .Select(e => new { e.Entity, e.EntityId }).ToListAsync();
+        if (did.Count == 0) return null;
+        List<Guid> Of(string entity) => did.Where(e => e.Entity == entity).Select(e => e.EntityId).ToList();
+        var (annotations, counts, groups, countGroups) = (Of(HistoryLog.Annotation), Of(HistoryLog.CellCount), Of(HistoryLog.Group), Of(HistoryLog.CellCountGroup));
+        return new ImportResult(
+            await db.Annotations.AsNoTracking().Where(a => annotations.Contains(a.Id)).ToListAsync(),
+            await db.CellCounts.AsNoTracking().Include(c => c.RegionOfInterest).Where(c => counts.Contains(c.Id)).ToListAsync(),
+            // One it only put annotations in, without changing it, has no entry of its own.
+            await db.AnnotationGroups.AsNoTracking().Where(g => groups.Contains(g.Id) || db.Annotations.Any(a => a.GroupId == g.Id && annotations.Contains(a.Id))).ToListAsync(),
+            await db.CellCountGroups.AsNoTracking().Where(g => countGroups.Contains(g.Id) || db.CellCounts.Any(c => c.GroupId == g.Id && counts.Contains(c.Id))).ToListAsync());
+    }
+
     // As much as messaging takes in one message, so whatever's sent can be added.
+    // It takes about 12 times its size in memory while it's saved.
     public const long MaxImportBytes = 512L * 1024 * 1024;
     public const int MaxInviteHours = 24 * 7;
 
@@ -319,6 +348,11 @@ public static class CollectionEndpoints
         app.MapPost("/sessions", async (EnsureRequest request, ClaimsPrincipal user, AnnotationDbContext db) =>
         {
             var me = user.UserId();
+            // Two at once would both find there isn't one. A lock rather than a
+            // unique index, as older data can have more than one going.
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            if (HistoryLog.IsPostgres(db))
+                await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({$"session {me} {request.SlideId}"}, 0))");
             var existing = await db.Collections
                 .Include(c => c.Members)
                 .Where(c => c.SlideId == request.SlideId && c.UserId == me && c.Kind == CollectionKind.Session && c.Ended == null)
@@ -332,6 +366,7 @@ public static class CollectionEndpoints
             var collection = await CreateAsync(db, user, request.SlideId, CollectionKind.Session,
                 string.IsNullOrWhiteSpace(request.CollectionName) ? $"{user.DisplayName()}'s session" : request.CollectionName, maxEditors,
                 request.EditPolicy ?? EditPolicy.LastWriteWins, request.HostSeesViewed);
+            await transaction.CommitAsync();
             return Results.Created($"/collections/{collection.CollectionId}", View(collection, user.UserId()));
         });
 
@@ -366,14 +401,26 @@ public static class CollectionEndpoints
 
         // Editors and the owner. Saves everything from a GeoJSON import in
         // one go, stamped the same way POST /annotations and /cellcounts are.
-        app.MapPost("/collections/{id:guid}/import", [RequestSizeLimit(MaxImportBytes)] async (Guid id, ImportRequest request, HttpContext http, ClaimsPrincipal user, AnnotationDbContext db) =>
+        app.MapPost("/collections/{id:guid}/import", [RequestSizeLimit(MaxImportBytes)] async (Guid id, HttpContext http, ClaimsPrincipal user, AnnotationDbContext db) =>
         {
+            var (request, unread) = await BigUploads.ReadBodyAsync<ImportRequest>(http);
+            if (request is null) return unread!;
             if (await db.RequireAsync(id, user, CollectionRole.Editor) is { } denied) return denied;
+            if (ListsProblem(request) is { } lists) return Results.BadRequest(lists);
             if (request.Source is { } source && SourceProblem(source, request) is { } invalid) return Results.BadRequest(invalid);
-            if (request.Annotations.Select(Annotation.SliceRangeProblem).FirstOrDefault(p => p is not null) is { } badRange) return Results.BadRequest(badRange);
-            if (request.CellCounts.Select(CellCountSlices.Problem).FirstOrDefault(p => p is not null) is { } badSlice) return Results.BadRequest(badSlice);
+            if ((request.Annotations.Select(SaveChecks.Problem).FirstOrDefault(p => p is not null)
+                ?? request.CellCounts.Select(SaveChecks.Problem).FirstOrDefault(p => p is not null)) is { } bad) return Results.BadRequest(bad);
+            if (await db.IdsTakenAsync(id, [.. request.Annotations.Select(a => a.Id), .. request.CellCounts.Select(c => c.Id),
+                .. request.CellCounts.Select(c => c.RegionOfInterest?.Id ?? Guid.Empty)]) is { } taken) return taken;
+            // With the change set, so an import that fails doesn't leave an empty one.
+            await using var transaction = await HistoryLog.BeginAsync(db, id);
             var (changeSet, problem) = await db.ChangeSetAsync(http, id, user, request.Source is null ? "import" : AddFromMessage);
             if (problem is not null) return problem;
+            // Sent again because the answer never arrived - so here it is.
+            if (db.JoinedChangeSet && await ImportedAsync(db, changeSet!.Id) is { } done) return Results.Ok(done);
+            var (annotationIds, countIds) = (request.Annotations.Select(a => a.Id).ToList(), request.CellCounts.Select(c => c.Id).ToList());
+            if (await db.Annotations.AnyAsync(a => annotationIds.Contains(a.Id)) || await db.CellCounts.AnyAsync(c => countIds.Contains(c.Id)))
+                return Results.Conflict("Some of these are in the collection already");
             if (request.Source is { } sent)
             {
                 changeSet!.Source = JsonSerializer.Serialize(new ChangeSetSource(sent.MessageId, sent.FromUserId, sent.FromName, sent.Kind, sent.Name,
@@ -462,6 +509,7 @@ public static class CollectionEndpoints
             db.Annotations.AddRange(request.Annotations);
             db.CellCounts.AddRange(request.CellCounts);
             await db.SaveChangesAsync();
+            await transaction!.CommitAsync();
             return Results.Ok(new ImportResult(request.Annotations, request.CellCounts, used, usedCountGroups));
         });
 
@@ -477,12 +525,12 @@ public static class CollectionEndpoints
             if ((await db.ChangeSetAsync(http, id, user, "delete collection")).Problem is { } problem) return problem;
 
             var collection = await db.Collections.Include(c => c.Invites).FirstAsync(c => c.CollectionId == id);
-            await using var transaction = await db.Database.BeginTransactionAsync();
+            await using var transaction = await HistoryLog.BeginAsync(db, id);
             collection.Deleted = DateTimeOffset.UtcNow;
             foreach (var invite in collection.Invites.Where(i => i.Stopped is null)) invite.Stopped = collection.Deleted;
             await db.SaveChangesAsync();
             await HistoryLog.CollectionDeletedAsync(db, id);
-            await transaction.CommitAsync();
+            await transaction!.CommitAsync();
             return Results.NoContent();
         });
 
@@ -528,13 +576,15 @@ public static class CollectionEndpoints
             });
 
         // The host taking someone out, or someone leaving. The host can't leave.
+        // Whoever's taken out can come straight back with the link they joined by,
+        // unless stopLink stops that as well.
         app.MapDelete("/collections/{id:guid}/members/{userId}",
-            async (Guid id, string userId, HttpContext http, ClaimsPrincipal user, AnnotationDbContext db) =>
+            async (Guid id, string userId, bool? stopLink, HttpContext http, ClaimsPrincipal user, AnnotationDbContext db) =>
             {
                 var me = user.UserId();
                 var myRole = await db.RoleAsync(id, user);
                 if (myRole is null) return Results.NotFound();
-                if (myRole != CollectionRole.Owner && userId != me) return Results.Forbid();
+                if (myRole != CollectionRole.Owner && (userId != me || stopLink == true)) return Results.Forbid();
 
                 var member = await db.CollectionMembers.FindAsync(id, userId);
                 if (member is null) return Results.NotFound();
@@ -543,6 +593,9 @@ public static class CollectionEndpoints
                 var what = userId == me ? PeopleChanges.Leave : PeopleChanges.Remove;
                 if ((await db.ChangeSetAsync(http, id, user, what)).Problem is { } problem) return problem;
                 db.CollectionMembers.Remove(member);
+                if (stopLink == true)
+                    foreach (var invite in await db.CollectionInvites.Where(i => i.CollectionId == id && i.Stopped == null).ToListAsync())
+                        invite.Stopped = DateTimeOffset.UtcNow;
                 await db.SaveChangesAsync();
                 return Results.NoContent();
             });
@@ -669,8 +722,7 @@ public static class CollectionEndpoints
             if (invite is null) return Results.NotFound();
             // Two people taking the last editor place at once would both see
             // room for one - so the members are read under a lock.
-            await using var transaction = await db.Database.BeginTransactionAsync();
-            await LockSessionAsync(db, invite.CollectionId);
+            await using var transaction = await HistoryLog.BeginAsync(db, invite.CollectionId, alone: true);
             var collection = await db.Collections.Include(c => c.Members).FirstOrDefaultAsync(c => c.CollectionId == invite.CollectionId);
             if (collection is null) return Results.NotFound();
             var status = StatusOf(invite, collection);
@@ -699,7 +751,7 @@ public static class CollectionEndpoints
                 member.Role = role;
             }
             await db.SaveChangesAsync();
-            await transaction.CommitAsync();
+            await transaction!.CommitAsync();
             return Results.Ok(View(collection, me));
         });
     }
@@ -721,15 +773,6 @@ public static class CollectionEndpoints
 
     private static string OwnerName(Collections collection) =>
         collection.Members.FirstOrDefault(m => m.Role == CollectionRole.Owner)?.DisplayName ?? "";
-
-    // Holds the session's row until the transaction ends, so joins that
-    // count its editors happen one at a time. Postgres only - the tests run
-    // on SQLite, which has no row locks and runs one write at a time anyway.
-    private static async Task LockSessionAsync(AnnotationDbContext db, Guid id)
-    {
-        if (db.Database.IsNpgsql())
-            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM \"Collections\" WHERE \"CollectionId\" = {id} FOR UPDATE");
-    }
 
     private static Task<bool> IsSessionAsync(AnnotationDbContext db, Guid id) =>
         db.Collections.AnyAsync(c => c.CollectionId == id && c.Kind == CollectionKind.Session);

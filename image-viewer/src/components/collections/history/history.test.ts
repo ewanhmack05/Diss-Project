@@ -3,6 +3,7 @@ import { formatFullDate } from "../../saved/savedDates";
 import {
 	KIND_LABELS,
 	byDay,
+	lastAddedAt,
 	canRestore,
 	changeKind,
 	changeLabel,
@@ -263,6 +264,20 @@ describe("shortId", () => {
 	it("keeps the ends of a GUID", () => {
 		expect(shortId("7f3c0000-1111-2222-3333-44445555a91e")).toBe("7f3c…a91e");
 		expect(shortId("short")).toBe("short");
+	});
+});
+
+describe("lastAddedAt", () => {
+	const minute = (iso: string) => iso.slice(11, 16);
+
+	it("says when a change was last added to", () => {
+		expect(lastAddedAt({ created: "2026-10-21T10:02:00Z", lastAdded: "2026-10-21T11:04:00Z" }, minute)).toBe("11:04");
+	});
+
+	it("says nothing when it never was, or it reads the same", () => {
+		expect(lastAddedAt({ created: "2026-10-21T10:02:00Z" }, minute)).toBeNull();
+		expect(lastAddedAt({ created: "2026-10-21T10:02:00Z", lastAdded: null }, minute)).toBeNull();
+		expect(lastAddedAt({ created: "2026-10-21T10:02:01Z", lastAdded: "2026-10-21T10:02:40Z" }, minute)).toBeNull();
 	});
 });
 

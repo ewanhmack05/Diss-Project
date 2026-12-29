@@ -49,7 +49,7 @@ public class ItemHistoryTests : IClassFixture<CellCountApiFactory>
     private static async Task<Annotation> AddAsync(HttpClient client, Guid collectionId, string label = "v1", string colour = "#FF0000", Guid? groupId = null)
     {
         var response = await client.PostAsJsonAsync("/annotations",
-            new Annotation { CollectionId = collectionId, Label = label, Colour = colour, Shape = "Box", GeoJson = "{\"shape\":1}", GroupId = groupId });
+            new Annotation { CollectionId = collectionId, Label = label, Colour = colour, Shape = "rectangle", GeoJson = "{\"type\":\"Polygon\",\"coordinates\":[[[0,0]]]}", GroupId = groupId });
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<Annotation>(Json))!;
     }
@@ -194,7 +194,7 @@ public class ItemHistoryTests : IClassFixture<CellCountApiFactory>
 
         var now = await ReadAsync(alice, id, annotation.Id);
         Assert.Equal(("v2", "notes 2", "#FF0000"), (now.Label, now.Notes, now.Colour));
-        Assert.Equal("{\"shape\":1}", now.GeoJson);
+        Assert.Equal("{\"type\":\"Polygon\",\"coordinates\":[[[0,0]]]}", now.GeoJson);
 
         var latest = (await TimelineAsync(alice, id, annotation.Id)).Versions[0];
         Assert.Equal(("update", "alice", "restore annotation"), (latest.Op, latest.UserId, latest.What));
@@ -310,7 +310,7 @@ public class ItemHistoryTests : IClassFixture<CellCountApiFactory>
         Assert.Equal(new RestoreResult(1, 0, 0, 0, false), restored.Counts);
         Assert.Equal(annotation.Id, Assert.Single(restored.Annotations).Id);
         var now = await ReadAsync(alice, id, annotation.Id);
-        Assert.Equal(("v2", "{\"shape\":1}", created), (now.Label, now.GeoJson, now.Created));
+        Assert.Equal(("v2", "{\"type\":\"Polygon\",\"coordinates\":[[[0,0]]]}", created), (now.Label, now.GeoJson, now.Created));
 
         // The change set's own Put back has nothing left to do.
         var list = (await alice.GetFromJsonAsync<List<ChangeSetView>>($"/changesets?collectionId={id}", Json))!;
@@ -342,7 +342,7 @@ public class ItemHistoryTests : IClassFixture<CellCountApiFactory>
         var alice = As("alice");
         var id = await OwnAsync(alice);
         var response = await alice.PostAsJsonAsync("/annotations",
-            new Annotation { CollectionId = id, Label = "v1", Colour = "#FF0000", Shape = "Box", SliceFrom = 4, SliceTo = 9 });
+            new Annotation { CollectionId = id, Label = "v1", Colour = "#FF0000", Shape = "rectangle", SliceFrom = 4, SliceTo = 9 });
         var marker = (await response.Content.ReadFromJsonAsync<Annotation>(Json))!;
         await EditAsync(alice, marker.Id, "v2");
         var v2 = (await TimelineAsync(alice, id, marker.Id)).Versions[0].Id;
@@ -357,7 +357,7 @@ public class ItemHistoryTests : IClassFixture<CellCountApiFactory>
     private static async Task<Annotation> AddOnSlicesAsync(HttpClient client, Guid collectionId, int? from, int? to)
     {
         var response = await client.PostAsJsonAsync("/annotations",
-            new Annotation { CollectionId = collectionId, Label = "v1", Colour = "#FF0000", Shape = "Box", SliceFrom = from, SliceTo = to });
+            new Annotation { CollectionId = collectionId, Label = "v1", Colour = "#FF0000", Shape = "rectangle", SliceFrom = from, SliceTo = to });
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<Annotation>(Json))!;
     }
@@ -524,7 +524,7 @@ public class ItemHistoryTests : IClassFixture<CellCountApiFactory>
             Dots = "[{\"x\":1,\"y\":2,\"colour\":\"#ff0000\"}]",
             Count = 1,
             WithRoi = true,
-            RegionOfInterest = new RegionOfInterest { GeoJson = "{\"roi\":1}" },
+            RegionOfInterest = new RegionOfInterest { GeoJson = "{\"type\":\"Polygon\",\"coordinates\":[[[0,0]]]}" },
         });
         var count = (await response.Content.ReadFromJsonAsync<CellCount>(Json))!;
         (await alice.PutAsJsonAsync($"/cellcounts/{count.Id}", new CellCount { Label = "c2", Notes = "", WithRoi = true, Count = 1 })).EnsureSuccessStatusCode();
@@ -547,7 +547,7 @@ public class ItemHistoryTests : IClassFixture<CellCountApiFactory>
 
         var full = (await alice.GetFromJsonAsync<CellCount>($"/cellcounts/{count.Id}", Json))!;
         Assert.Equal(("c1", count.Dots), (full.Label, full.Dots));
-        Assert.Equal("{\"roi\":1}", full.RegionOfInterest!.GeoJson);
+        Assert.Equal("{\"type\":\"Polygon\",\"coordinates\":[[[0,0]]]}", full.RegionOfInterest!.GeoJson);
     }
 
     [Fact]
@@ -599,6 +599,38 @@ public class ItemHistoryTests : IClassFixture<CellCountApiFactory>
         (await alice.PostAsync($"/collections/{id}/end", null)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Conflict, (await GoBackAsync(alice, annotation.Id, added)).StatusCode);
         Assert.Equal("v2", (await ReadAsync(alice, id, annotation.Id)).Label);
+    }
+
+    [Fact]
+    public async Task AnAutosaveNotSeen_TurnsItDown_ThoughTheNewestEntryIsTheSame()
+    {
+        var alice = As("alice");
+        var id = await OwnAsync(alice);
+        var annotation = await AddAsync(alice, id);
+        var form = Guid.NewGuid();
+        async Task AutosaveAsync(string label)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Put, $"/annotations/{annotation.Id}")
+            {
+                Content = JsonContent.Create(new Annotation { Label = label, Notes = "", Colour = "#FF0000" }),
+            };
+            request.Headers.Add(ChangeSetEndpoints.Header, form.ToString());
+            (await alice.SendAsync(request)).EnsureSuccessStatusCode();
+        }
+        await AutosaveAsync("typ");
+        var added = (await TimelineAsync(alice, id, annotation.Id)).Versions[1].Id;
+        Task<ItemPreview?> PreviewAsync() => alice.GetFromJsonAsync<ItemPreview>($"/annotations/{annotation.Id}/history/{added}", Json);
+        var preview = (await PreviewAsync())!;
+        await AutosaveAsync("typed more");
+        var now = (await PreviewAsync())!;
+        Assert.Equal(preview.Latest, now.Latest);
+
+        var url = $"/annotations/{annotation.Id}/history/{added}/restore?latest={preview.Latest}&seen=";
+        Assert.Equal(HttpStatusCode.Conflict, (await alice.PostAsync(url + preview.Seen, null)).StatusCode);
+        Assert.Equal("typed more", (await ReadAsync(alice, id, annotation.Id)).Label);
+
+        (await alice.PostAsync(url + now.Seen, null)).EnsureSuccessStatusCode();
+        Assert.Equal("v1", (await ReadAsync(alice, id, annotation.Id)).Label);
     }
 
     // An entry only counts for its own row - and its own kind of row.

@@ -3,8 +3,13 @@ removed, who never is, and which sessions they're taken out of.
 
     python -m unittest discover -s scripts
 """
+import sys
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from unittest.mock import patch
 
+import teardown_users
 from teardown_users import (
     PROTECTED,
     is_protected,
@@ -90,6 +95,20 @@ class ToChange(unittest.TestCase):
     def test_keep_and_sim_only_apply_to_every_mode(self):
         self.assertEqual(self.names("disable", keep=["dave"]), ["sim1"])
         self.assertEqual(self.names("delete", sim_only=True), ["sim1", "sim2"])
+
+
+class Deleting(unittest.TestCase):
+    def test_someone_turned_off_is_turned_on_to_leave_their_sessions(self):
+        did = []
+        users = [{"id": "1", "username": "sim1", "enabled": False}, {"id": "2", "username": "sim2", "enabled": True}]
+        with patch.multiple(
+                teardown_users, admin_token=lambda *_: "admin", list_users=lambda *_: users,
+                set_enabled=lambda _k, _r, _t, user_id, on: did.append((user_id, "on" if on else "off")),
+                access_token=lambda _k, _r, username, _p: did.append((username, "signed in")),
+                leave_everything=lambda *_: (1, []), delete_user=lambda _k, _r, _t, user_id: did.append((user_id, "deleted")) or True), \
+                patch.object(sys, "argv", ["teardown_users.py", "--delete", "--yes"]), redirect_stdout(StringIO()):
+            teardown_users.main()
+        self.assertEqual([("1", "on"), ("sim1", "signed in"), ("1", "deleted"), ("sim2", "signed in"), ("2", "deleted")], did)
 
 
 class TheirCollections(unittest.TestCase):

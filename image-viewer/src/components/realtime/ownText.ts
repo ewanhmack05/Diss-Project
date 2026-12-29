@@ -96,11 +96,14 @@ class OwnText {
 	toSave(max: number, everyones: boolean): { text: string; ids: string[] } {
 		let chars = this.chars.filter(everyones ? isAnyones : isMine);
 		const spells = () => chars.map((c) => c.ch).join("");
+		const { stored } = this;
+		// It's for what's typed. What's stored can be over it - an import's can -
+		// and opening the form isn't a reason to cut it.
+		max = Math.max(max, stored.trim().length);
 		// Merged text can run past the inputs' own maxLength, and half of a pair
 		// can't be sent - then it's everyone's, which is what the box says.
 		if (spells().trim().length > max || BROKEN_PAIR.test(spells())) chars = this.chars.filter(isAnyones);
 		// Only a space at either end of what's stored isn't worth a save.
-		const { stored } = this;
 		if (spells().trim().slice(0, max) === stored.trim()) return this.asStored;
 		const start = spells().length - spells().trimStart().length;
 		chars = chars.slice(start, start + Math.min(spells().trim().length, max));

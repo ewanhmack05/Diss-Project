@@ -184,8 +184,25 @@ public class HandlePool<T> : IHandleOwner, IDisposable where T : class, IDisposa
     public TResult Use<TResult>(Func<T, TResult> read)
     {
         _slots.Wait();
+        return UseSlot(read, default);
+    }
+
+    /// <summary>
+    /// Use without holding a thread while every one of this pool's handles is
+    /// busy, and not reading at all once whoever asked has gone: a fast pan
+    /// cancels most of the tiles it asked for.
+    /// </summary>
+    public async Task<TResult> UseAsync<TResult>(Func<T, TResult> read, CancellationToken cancellationToken)
+    {
+        await _slots.WaitAsync(cancellationToken);
+        return UseSlot(read, cancellationToken);
+    }
+
+    private TResult UseSlot<TResult>(Func<T, TResult> read, CancellationToken cancellationToken)
+    {
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             T? handle = null;
             lock (_budget.Gate)
             {
@@ -212,6 +229,8 @@ public class HandlePool<T> : IHandleOwner, IDisposable where T : class, IDisposa
 
             try
             {
+                // Waiting for room in the budget can take a while as well.
+                cancellationToken.ThrowIfCancellationRequested();
                 return read(handle);
             }
             finally

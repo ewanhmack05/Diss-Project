@@ -94,6 +94,16 @@ interface Draft {
 	id: string;
 	body: string;
 	staged: Staged | null;
+	// What it said when it was last sent, if that didn't go through.
+	tried?: Pick<Draft, "body" | "staged">;
+}
+
+// The same id again for the same message, but a new one once it's been changed.
+// The one that failed may have been saved with its answer lost, and this isn't it.
+function draftToSend(draft: Draft): Draft {
+	const { body, staged, tried } = draft;
+	const changed = tried && (tried.body !== body || tried.staged !== staged);
+	return { ...draft, id: changed ? newId() : draft.id, tried: { body, staged } };
 }
 
 // Who a conversation's with, before there's necessarily a conversation.
@@ -329,6 +339,7 @@ function problemText(status: number, detail: string): string {
 }
 
 export {
+	draftToSend,
 	BODY_COUNT_FROM,
 	MAX_BODY,
 	addRequest,

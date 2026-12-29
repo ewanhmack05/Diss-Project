@@ -93,6 +93,16 @@ Saving these names would need ethical approval, which is why they aren't saved. 
 the rule can't cover is the screen: other people in the session see the name, and can
 write it down or screenshot it.
 
+## Who's looking at what
+
+The Users tab shows everyone signed in which slide each other person has open and
+whether they're in a session, whether or not the two have ever worked together. That's
+what lets you find someone and ask to join them, and it's never saved: it's in the hub's
+memory while they're connected. Knowing a session's id doesn't let anyone in, the store
+still decides that. But on a real system it says what somebody's working on, and when, to
+people with no reason to know. It'd need either showing only to people you share a
+session with, or telling everyone it's there. Guests don't see it.
+
 ## Keeping history
 
 There's no purge rule. Nothing's purged, so the log grows forever, and deleting

@@ -21,8 +21,9 @@ using RowState = Dictionary<string, JsonElement>;
 public record RollbackCounts(int Back, int Changed, int Gone);
 
 // Latest is the collection's newest entry, to send back with the rollback.
-// EntriesWalked and FromSnapshot say what it took to work out.
-public record RollbackView(RollbackCounts Annotations, RollbackCounts Groups, RollbackCounts CellCounts, long? Latest, int EntriesWalked, bool FromSnapshot);
+// EntriesWalked and FromSnapshot say what it took to work out. Seen is what was
+// there when it was worked out, to send back as well - see StateHash.
+public record RollbackView(RollbackCounts Annotations, RollbackCounts Groups, RollbackCounts CellCounts, long? Latest, int EntriesWalked, bool FromSnapshot, string Seen);
 
 // The whole collection back to how it was just after a change: rows added since
 // are taken out, rows deleted since come back, and everything else goes back to
@@ -74,7 +75,8 @@ public static class CollectionRollback
         Dictionary<(string Entity, Guid Id), RowState> Change,
         List<(string Entity, Guid Id)> Remove,
         int EntriesWalked,
-        bool FromSnapshot);
+        bool FromSnapshot,
+        string Seen);
 
     // One entry as far as working back goes - Before without what can't change.
     private record EntryRow(string Entity, Guid EntityId, string Op, string? Before);
@@ -166,7 +168,7 @@ public static class CollectionRollback
             if (different.Count > 0) change[key] = different;
         }
         var remove = now.Keys.Where(key => !target.ContainsKey(key)).ToList();
-        return new Plan(add, change, remove, entries.Count, snapshot is not null);
+        return new Plan(add, change, remove, entries.Count, snapshot is not null, StateHash.Of(now));
     }
 
     // On Postgres the shapes and dots are left out in the database - a delete's
@@ -193,7 +195,7 @@ public static class CollectionRollback
             plan.Remove.Count(k => k.Entity == entity));
         var (groups, countGroups) = (Counts(HistoryLog.Group), Counts(HistoryLog.CellCountGroup));
         var allGroups = new RollbackCounts(groups.Back + countGroups.Back, groups.Changed + countGroups.Changed, groups.Gone + countGroups.Gone);
-        return new RollbackView(Counts(HistoryLog.Annotation), allGroups, Counts(HistoryLog.CellCount), latest, plan.EntriesWalked, plan.FromSnapshot);
+        return new RollbackView(Counts(HistoryLog.Annotation), allGroups, Counts(HistoryLog.CellCount), latest, plan.EntriesWalked, plan.FromSnapshot, plan.Seen);
     }
 
     // Not settings, which a rollback leaves alone - someone joining while you
@@ -229,8 +231,9 @@ public static class CollectionRollback
 
         // Any editor, the same as putting a change back. latest is the newest
         // entry the person saw - if there's a newer one it's a 409, since this
-        // would undo it without them knowing. Left out, it isn't checked.
-        app.MapPost("/changesets/{id:guid}/rollback", async (Guid id, long? latest, HttpContext http, ClaimsPrincipal user, AnnotationDbContext db, IConfiguration config) =>
+        // would undo it without them knowing. seen is the same for an autosave
+        // that went into an entry they'd already seen. Left out, they aren't checked.
+        app.MapPost("/changesets/{id:guid}/rollback", async (Guid id, long? latest, string? seen, HttpContext http, ClaimsPrincipal user, AnnotationDbContext db, IConfiguration config) =>
         {
             var changeSet = await db.ChangeSets.FirstOrDefaultAsync(c => c.Id == id);
             if (changeSet is null) return Results.NotFound();
@@ -241,7 +244,7 @@ public static class CollectionRollback
             AllowLonger(db, config);
             try
             {
-                return await RollBackAsync(db, http, user, collectionId, point, latest);
+                return await RollBackAsync(db, http, user, collectionId, point, latest, seen);
             }
             catch (Exception e) when (TimedOut(e))
             {
@@ -250,19 +253,17 @@ public static class CollectionRollback
         });
     }
 
-    private static async Task<IResult> RollBackAsync(AnnotationDbContext db, HttpContext http, ClaimsPrincipal user, Guid collectionId, long point, long? latest)
+    private static async Task<IResult> RollBackAsync(AnnotationDbContext db, HttpContext http, ClaimsPrincipal user, Guid collectionId, long point, long? latest, string? seen)
     {
         var timer = Stopwatch.StartNew();
-        await using var transaction = await db.Database.BeginTransactionAsync();
-        // Waits for anything that's part way through, and any new change
-        // waits for this - every change set and row points at the
-        // collection, and adding one needs this row left alone.
-        if (HistoryLog.IsPostgres(db))
-            await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Collections" WHERE "CollectionId" = {collectionId} FOR UPDATE""");
-        if (latest is { } seen && await LatestAsync(db, collectionId) != seen)
+        // Waits for anything that's part way through, and any new save waits for
+        // this, so nothing changes between working it out and doing it.
+        await using var transaction = await HistoryLog.BeginAsync(db, collectionId, alone: true);
+        if (latest is { } newest && await LatestAsync(db, collectionId) != newest)
             return Results.Conflict("It's changed since you opened it");
 
         var plan = await PlanAsync(db, collectionId, point);
+        if (seen is not null && seen != plan.Seen) return Results.Conflict("It's changed since you opened it");
         // Already how it was, so it isn't a change.
         if (plan.Add.Count + plan.Change.Count + plan.Remove.Count == 0)
             return Results.Ok(View(plan, await LatestAsync(db, collectionId)));
@@ -270,7 +271,7 @@ public static class CollectionRollback
         if ((await db.ChangeSetAsync(http, collectionId, user, "restore collection")).Problem is { } problem) return problem;
         await ApplyAsync(db, collectionId, plan);
         var now = await LatestAsync(db, collectionId);
-        await transaction.CommitAsync();
+        await transaction!.CommitAsync();
 
         var fromSnapshot = new KeyValuePair<string, object?>("from_snapshot", plan.FromSnapshot);
         Durations.Record(timer.Elapsed.TotalMilliseconds, fromSnapshot);

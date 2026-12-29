@@ -15,7 +15,7 @@ describe("roiBox", () => {
 		roi.set("kind", "roi");
 
 		const geoJson = roiToGeoJson(roi);
-		const back = roiFromGeoJson(geoJson);
+		const back = roiFromGeoJson(geoJson)!;
 
 		expect(JSON.parse(geoJson).properties).toEqual({ colour: "#FB0909" });
 		expect(back.getGeometry()!.getExtent()).toEqual([0, 0, 100, 50]);
@@ -25,7 +25,8 @@ describe("roiBox", () => {
 
 	it("is cyan when it was saved without a colour", () => {
 		const old = '{"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[0,0],[0,5],[5,5],[0,0]]]},"properties":null}';
-		expect(roiFromGeoJson(old).get("colour")).toBe(RoiBoxColour);
+		expect(roiFromGeoJson(old)!.get("colour")).toBe(RoiBoxColour);
+		expect(roiFromGeoJson("{}")).toBeNull();
 	});
 
 	it.each([

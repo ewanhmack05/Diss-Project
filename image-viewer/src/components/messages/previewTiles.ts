@@ -1,6 +1,7 @@
 import type Feature from "ol/Feature";
 import type { Geometry } from "ol/geom";
 import { DefaultColour } from "../annotation/Tools";
+import { tileQuery } from "../open-layers/tileQuery";
 import { viewportRing, type Viewport } from "../realtime/realtime";
 
 // What's needed to draw a small picture of part of a slide from its tiles, on a
@@ -99,10 +100,10 @@ function previewTiles(slide: SlideInfo, bounds: Bounds, pixelsWide: number): Pre
 
 // slice for one slice of a volume; left out, the slide's own tiles (a volume's
 // default slice).
-function tileUrl(tilerUrl: string, slideId: string, tile: Pick<PreviewTile, "z" | "x" | "y">, slice?: number): string {
+function tileUrl(tilerUrl: string, slideId: string, tile: Pick<PreviewTile, "z" | "x" | "y">, slice?: number, smooth = false): string {
 	const slide = `${tilerUrl}/slides/${encodeURIComponent(slideId)}${slice === undefined ? "" : `/slice/${slice}`}`;
 	// The group number's only for static Zoomify files, and the tiler ignores it.
-	return `${slide}/TileGroup0/${tile.z}-${tile.x}-${tile.y}.jpg`;
+	return `${slide}/TileGroup0/${tile.z}-${tile.x}-${tile.y}.jpg${tileQuery(slideId, smooth)}`;
 }
 
 // Keeps the shape of what's being shown, within limits that fit a panel.

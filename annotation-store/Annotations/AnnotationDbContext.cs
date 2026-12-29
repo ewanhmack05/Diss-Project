@@ -34,6 +34,8 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
     // The change set this request's writes go in - set by ChangeSetAsync.
     // Every save writes what it did to versioned rows under it (HistoryLog).
     public ChangeSet? CurrentChangeSet { get; set; }
+    // It was there before this request, which is adding to it.
+    internal bool JoinedChangeSet { get; set; }
     // Extra said about a delete - a merged group says where it went.
     internal Dictionary<object, object> DeleteNotes { get; } = new(ReferenceEqualityComparer.Instance);
 
@@ -47,7 +49,7 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
         await UseKnownNamesAsync(cancellationToken);
         var history = HistoryLog.Capture(this);
         if (history.Count == 0) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
-        await using var transaction = await HistoryLog.BeginAsync(this);
+        await using var transaction = await HistoryLog.BeginAsync(this, CurrentChangeSet!.CollectionId, cancellationToken: cancellationToken);
         var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         await HistoryLog.WriteAsync(this, history, cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
@@ -262,6 +264,8 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
         modelBuilder.Entity<HistoryEntry>().Property(e => e.Op).HasConversion<string>();
         modelBuilder.Entity<HistoryEntry>().HasIndex(e => e.ChangeSetId);
         modelBuilder.Entity<HistoryEntry>().HasIndex(e => new { e.CollectionId, e.Entity, e.EntityId });
+        // For IdsTakenAsync, which asks about every collection at once.
+        modelBuilder.Entity<HistoryEntry>().HasIndex(e => e.EntityId);
         modelBuilder.Entity<HistoryEntry>()
             .HasOne<ChangeSet>()
             .WithMany()

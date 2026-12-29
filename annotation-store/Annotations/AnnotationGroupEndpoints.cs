@@ -65,7 +65,7 @@ public static class AnnotationGroupEndpoints
                 Name = request.Name.Trim(),
                 Created = DateTimeOffset.UtcNow,
             };
-            await using var transaction = await HistoryLog.BeginAsync(db);
+            await using var transaction = await HistoryLog.BeginAsync(db, request.CollectionId);
             db.AnnotationGroups.Add(group);
             await db.SaveChangesAsync();
             if (request.AnnotationIds is { Count: > 0 } ids)
@@ -84,7 +84,7 @@ public static class AnnotationGroupEndpoints
             if (request.Name is not null && InvalidName(request.Name) is { } invalid) return invalid;
             if (request.Notes is { Length: > MaxNotesLength }) return Results.BadRequest($"Notes are up to {MaxNotesLength} characters");
 
-            await using var transaction = await HistoryLog.BeginAsync(db);
+            await using var transaction = await HistoryLog.BeginAsync(db, group.CollectionId);
             await EditConflicts.LockGroupAsync(db, id);
             await db.Entry(group).ReloadAsync();
             if (db.Entry(group).State == EntityState.Detached) return Results.NotFound();
@@ -122,11 +122,15 @@ public static class AnnotationGroupEndpoints
             if (group is null) return Results.NotFound();
             if (await db.RequireAsync(group.CollectionId, user, CollectionRole.Editor) is { } denied) return denied;
             if (request.IntoId == id) return Results.BadRequest("A group can't merge into itself");
+            // On its own, so nothing goes into the group, and nobody edits either
+            // one's notes, while they're being merged.
+            await using var transaction = await HistoryLog.BeginAsync(db, group.CollectionId, alone: true);
+            await db.Entry(group).ReloadAsync();
+            if (db.Entry(group).State == EntityState.Detached) return Results.NotFound();
             var into = await db.AnnotationGroups.FirstOrDefaultAsync(g => g.Id == request.IntoId && g.CollectionId == group.CollectionId);
             if (into is null) return Results.BadRequest("That group isn't in this collection");
             if ((await db.ChangeSetAsync(http, group.CollectionId, user, "merge groups")).Problem is { } problem) return problem;
 
-            await using var transaction = await HistoryLog.BeginAsync(db);
             await AnnotationBulk.UpdateAsync(db, db.Annotations.Where(a => a.GroupId == id), setGroup: true, groupId: into.Id);
             into.Notes = JoinNotes(into.Notes, group.Notes);
             db.AnnotationGroups.Remove(group);
@@ -143,9 +147,11 @@ public static class AnnotationGroupEndpoints
             var group = await db.AnnotationGroups.FirstOrDefaultAsync(g => g.Id == id);
             if (group is null) return Results.NotFound();
             if (await db.RequireAsync(group.CollectionId, user, CollectionRole.Editor) is { } denied) return denied;
+            await using var transaction = await HistoryLog.BeginAsync(db, group.CollectionId, alone: true);
+            await db.Entry(group).ReloadAsync();
+            if (db.Entry(group).State == EntityState.Detached) return Results.NotFound();
             if ((await db.ChangeSetAsync(http, group.CollectionId, user, "delete group")).Problem is { } problem) return problem;
 
-            await using var transaction = await HistoryLog.BeginAsync(db);
             await AnnotationBulk.UpdateAsync(db, db.Annotations.Where(a => a.GroupId == id), setGroup: true, groupId: null);
             db.AnnotationGroups.Remove(group);
             await db.SaveChangesAsync();
@@ -172,7 +178,7 @@ public static class AnnotationGroupEndpoints
                 return Results.Ok(new BulkResult(await AnnotationBulk.UpdateAsync(db, rows, request.Colour, request.SetGroup, request.GroupId)));
             }
 
-            await using var transaction = await HistoryLog.BeginAsync(db);
+            await using var transaction = await HistoryLog.BeginAsync(db, request.CollectionId);
             await EditConflicts.LockAnnotationsAsync(db, request.Ids);
             var now = await rows.AsNoTracking().Select(a => new { a.Id, a.Colour, a.GroupId }).ToListAsync();
             var inWay = now.Where(a =>

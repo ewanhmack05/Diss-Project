@@ -59,6 +59,15 @@ the browser's crypto, which only works on https or localhost, so without it
 nobody connecting over the VPN could sign in. `npm run dev:http` skips it
 for localhost-only use.
 
+Of Keycloak, only signing in goes through
+([keycloakPaths.ts](../../image-viewer/keycloakPaths.ts)). Its admin console
+doesn't, or sharing the viewer would share that too.
+
+**One bad row can't take the page down.** A saved row or live sketch that can't
+be drawn is left out, and a toast says how many saved ones were. If the map or the 3D block does
+throw, [ErrorBoundary.tsx](../../image-viewer/src/components/ErrorBoundary.tsx)
+says so in its place with **Try again**, and the panels carry on.
+
 What each service is for, from the viewer's side:
 
 | Service          | Used for                           | If it's down                                 |
@@ -194,8 +203,15 @@ sequenceDiagram
 - **One tab, one person.** Tokens are kept in `sessionStorage`, so two tabs
   can be signed in as two people. "Switch user" signs in again asking which
   account - handy for testing a session alone.
-- **Renewed in the background** with the refresh token. If renewing fails
-  (signed out elsewhere) it sends you back to sign in.
+- **Renewed in the background** with the refresh token. If that fails it tries
+  again, 2 seconds later and then up to 30 apart
+  ([renewal.ts](../../image-viewer/src/components/auth/renewal.ts)), unless you've been
+  signed out elsewhere, when there's nothing to renew. Once the token's run out a bar
+  says so with **Sign in again**. The page is left alone, so nothing you haven't saved
+  goes until you press it.
+- **A failed sign-in can be tried again.** The used code comes out of the address,
+  and an invite link goes back in it
+  ([signInAddress.ts](../../image-viewer/src/components/auth/signInAddress.ts)).
 - **Code swapped once.** React runs effects twice in development, and a code
   can only be used once, so the first attempt is kept and shared.
 
@@ -309,7 +325,7 @@ the History tab - the only way to a row that isn't in a Saved list.
   whoever made it, and says so if the group it was in has gone.
 - **Going back** is
   [useGoBackItem.ts](../../image-viewer/src/components/collections/history/useGoBackItem.ts).
-  It sends the newest entry the page knew about, so if someone's changed it
+  It sends the newest entry and the row the preview was worked out from, so if someone's changed it
   since it gets a 409, says so in a toast, and the timeline loads again with
   their change on it. Otherwise the answer goes through the same `addRestored`
   and `restoredOps` as a change set's restore, so it changes on the map and in
@@ -477,6 +493,15 @@ builds the map once the slide's size has come back from the tiler:
   new tile sources and a new view for the main map and the overview, the
   zoom label and scale bar moved onto it, and nothing else rebuilt - see
   [gallery.md](../gallery.md#moving-to-another-slide).
+- **Covered until the slide's there.** The new slide's annotations can arrive before
+  its details do, so "Opening 003…" goes over the old picture and keeps the tools off
+  it. If it can't be loaded it says why, with **Try again**
+  ([slideDetails.ts](../../image-viewer/src/components/open-layers/slideDetails.ts)).
+- **`?v=` on every tile**, with what the tiler says that slide's files are, so a slide
+  that's been replaced isn't drawn from tiles the browser kept
+  ([tileQuery.ts](../../image-viewer/src/components/open-layers/tileQuery.ts)). The
+  map, message previews and 3D all ask the same way, so each can use what another's
+  fetched.
 
 ### What's drawn on it
 
@@ -728,7 +753,8 @@ on top - see
 ([compare.ts](../../image-viewer/src/components/cell-count/comparison/compare.ts))
 and double-count check
 ([sharedCount.ts](../../image-viewer/src/components/cell-count/shared/sharedCount.ts))
-happen in the viewer.
+happen in the viewer. If your connection goes during a shared count, everyone's dots so
+far go on the save form as an ordinary count.
 
 ## 9. The other tools
 
@@ -752,12 +778,12 @@ and `CellCountStoreContext` save the same way:
 ```mermaid
 flowchart LR
   A["addAnnotation"] --> B{"canEdit?<br/>collection loaded?"}
-  B -- no --> X["toast, stop"]
+  B -- no --> X["kept in a toast"]
   B -- yes --> C["add to local state<br/>(shows straight away)"]
   C --> D["emit annotation:created"]
   C --> E["sendOp to hub<br/>(others see it)"]
   C --> F["POST to annotation-store"]
-  F -- fails --> G["taken off here and for everyone,<br/>emit annotation:created:error"]
+  F -- fails --> G["taken off here and for everyone,<br/>kept in a toast to try again"]
   F --> H["revision + 1<br/>(Saved list refetches)"]
 ```
 
@@ -768,6 +794,11 @@ flowchart LR
   group or slices go back to what was stored. `undoOp` in
   [failedSave.ts](../../image-viewer/src/components/realtime/failedSave.ts)
   works out the op; it goes through the same `applyOp` as anyone else's.
+  - Something new is kept in a toast that stays up
+    ([unsaved.ts](../../image-viewer/src/components/realtime/unsaved.ts)): **Try again**,
+    **Save to my own collection** or **Discard**. A reload loses it.
+  - A form's last save, as it closes, has nowhere left to try again from. What's stored
+    goes back on screen, with **Try again** and **Discard** in a toast.
   - A bulk delete that half went in restores its change set, so it's all or
     nothing, the same as Undo. If the restore fails too, they stay off the map
     and a toast says so, with **Try again**.
@@ -796,6 +827,8 @@ screen can end up different from what's stored. `CatchUp` in
   been saved, or put back.
 - **Someone changed something while they were disconnected.** Nobody was told, so
   they say so once they're back (`missedOp`).
+- **One went missing, or came out of order.** The hub numbers them, and `OpOrder` waits 5
+  seconds for a gap to fill. An older change to something never goes over a newer one.
 
 3 to 8 seconds later, spread out so a room doesn't all do it at once,
 everyone affected loads the list again quietly. No loading state, no toast, and open
@@ -831,6 +864,10 @@ tries again.
   (`PUT /annotations/bulk`), with an op per annotation for everyone else. A
   bulk delete is shown and sent straight away, and Undo restores it - see
   [the Groups tab](#the-groups-tab---many-at-once).
+- **Only for the collection it started in.** An Undo, a retry or a restore can finish
+  after you've moved to another, so it's saved but doesn't touch what's open now or
+  tell that room
+  ([useOpenCollection.ts](../../image-viewer/src/components/realtime/useOpenCollection.ts)).
 
 `newId()` uses `crypto.randomUUID()` where it exists and builds a v4 UUID
 from `getRandomValues` where it doesn't (plain http from another machine).
@@ -1138,7 +1175,7 @@ same list of `MenuItem`s, so neither can fall behind the other.
 | A click in a count's History | Go to this dot, Copy position |
 | A comparison's agreement or table | Copy table, tab separated for a spreadsheet, Copy agreement |
 | Someone else's name in Cell Count, or beside an edit form you both have open | Hide or Show where they're looking, Only show theirs or Show everyone's, Go to where they're looking, Message. Only Message once they've gone |
-| Someone else on the Active tab | The same, and for the host Ask them to… (Look here, or open a tab), Let them edit or Change to view only, and Take out of the session, which asks again in the menu. A guest has no Message or role |
+| Someone else on the Active tab | The same, and for the host Ask them to… (Look here, or open a tab), Let them edit or Change to view only, and Take out of the session, which asks in the menu whether to stop the invite link too. A guest has no Message or role |
 | Someone else's name over the slide, or in the list +N more opens | The same without Hide or Show, which a click does. For a guest the host also has Ask to edit |
 | +N more | Show all, Hide all |
 | Everyone is following you, or You're presenting | Let everyone move freely, Switch to Present or Switch to Follow me |
@@ -1254,7 +1291,7 @@ Annotations opens on Saved, since annotations only show while that panel's open.
   `cellcount:deleted:error`, `annotations:load-error` and so on.
   [EventContext.tsx](../../image-viewer/src/context/EventContext.tsx) is the
   one place every user action goes through: it calls `on` and shows the
-  matching toast.
+  matching toast. `index.tsx` logs them to the console, in dev only.
 - **Toasts** for most things, some with buttons (Go / Not now).
 - **Popups** ([DialogContext.tsx](../../image-viewer/src/context/DialogContext.tsx))
   for things too easy to miss as a toast, like being taken out of a session.
@@ -1274,14 +1311,14 @@ Annotations opens on Saved, since annotations only show while that panel's open.
 
 ## 15. Tests
 
-70 test files, 1,332 tests, run with Vitest (`npm test`). They sit next to
+138 test files, 2,240 tests, run with Vitest (`npm test`). They sit next to
 the code they cover and test the plain `.ts` logic, not React components or
 a live map.
 
 | Area        | Files                                                                                                        | Covers                                                                                                                                                                                                             |
 | ----------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | open-layers | OpenLayers, Styles, GeoJSON                                                                                  | Zoom ladder, styles, GeoJSON round trips                                                                                                                                                                           |
-| realtime    | realtime, sharedFields, ownText, sharedTyping, textMerge, storedText, putText, textSaves, sketch, editPolicy, catchUp, quietLoad | `applyOp`, caret moves, Yjs merges, sketch simplifying; which of a shared box is yours to save and when, simulated with people, a store and a hub; reading a 409, the conflict card's wording, saves one at a time |
+| realtime    | realtime, sharedFields, ownText, sharedTyping, textMerge, storedText, putText, textSaves, sketch, editPolicy, catchUp, quietLoad, unsaved, useOpenCollection | `applyOp`, caret moves, Yjs merges, sketch simplifying; which of a shared box is yours to save and when, simulated with people, a store and a hub; reading a 409, the conflict card's wording, saves one at a time |
 | cell-count  | CellCountDots, CellCountView, compare, sharedCount                                                           | Dot parsing, view extent, comparison matching, double counts                                                                                                                                                       |
 | saved       | paging, filters, savedBy, savedDates, sheetPlacement, useSavedTotal                                          | Page maths, `mergePage`, filter query strings, live filtering, search matching, the tab label, History's day headings and times                                                              |
 | annotation  | selection, bulk                                                                                              | Fully inside a box or lasso, which shape a click is on; batches and one change set per bulk change                                                                                                                 |
@@ -1306,7 +1343,7 @@ build on every push that touches the viewer.
   [rendering.md](../rendering.md#big-counts-without-the-freeze---2026-12-22).
 - **A create that went in but whose answer was lost** (a dropped connection
   after the store committed) is taken off as if it failed, until the next
-  load shows it.
+  load shows it or you press **Try again**, which the store answers with the one it has.
 - **`MapNode.tsx` is ~1500 lines.** It's the one place with the map, so
   everything that touches it ends up there.
 - **Dev server only.** It's run with `vite`, whose proxy is what joins the

@@ -140,9 +140,12 @@ async function live({ sam, jo }) {
 		drawPolygon(sam, [around(MIDDLE, 40, -40), around(MIDDLE, 130, -50), around(MIDDLE, 110, 70)]),
 	);
 	await saveAnnotation(sam, "Never saved");
-	await expect(toast(sam, "Couldn't save annotation - it's been taken off")).toBeVisible({ timeout: 10_000 });
+	const unsaved = toast(sam, 'Couldn\'t save "Never saved"');
+	await expect(unsaved).toBeVisible({ timeout: 10_000 });
 	// Back to just how it was, so it's gone off Jo's map, not just left there.
 	await expect.poll(async () => joBefore.equals(await jo.pixels(REMOTE_CLIP)), { timeout: 8000 }).toBe(true);
+	// It stays up until Sam says what to do with it.
+	await sam.press("Discard", unsaved);
 	await sam.page.unroute("**/annotations", turnDown);
 	sam.did("live-save-failed");
 	await closePanel(sam, "Annotations");
@@ -595,7 +598,7 @@ async function running({ sam, jo }) {
 	await closePanel(jo, "Annotations");
 
 	await both(sam, jo, "takes Jo out", "is told, and goes back to their own work");
-	await more(sam, samPanel, "More for Jo Bell", "Take out of the session", "Take out Jo Bell");
+	await more(sam, samPanel, "More for Jo Bell", "Take out of the session", "Take out Jo Bell and stop the link");
 	await answerDialog(jo, "OK");
 	await expect(activeTab(samPanel, 1)).toBeVisible({ timeout: 10_000 });
 	sam.did("session-remove");
@@ -623,6 +626,7 @@ async function running({ sam, jo }) {
 
 	await both(sam, jo, "lets Jo back in with a new link", "joins, then leaves for good");
 	await sam.click(tab(samPanel, "Session"));
+	await sam.press("Make a link", samPanel);
 	const link = samPanel.getByLabel("Invite link");
 	await expect(link).toHaveValue(/invite=/, { timeout: 10_000 });
 	const invite = await link.inputValue();

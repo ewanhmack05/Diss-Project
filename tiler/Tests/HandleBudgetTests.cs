@@ -190,4 +190,33 @@ public class HandleBudgetTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new HandleBudget(0));
     }
+
+    [Fact]
+    public async Task A_read_cancelled_while_it_waits_never_happens_and_leaves_the_slot_free()
+    {
+        var pool = Pool(new Tracker(), new HandleBudget(4), size: 1);
+        var started = new TaskCompletionSource();
+        using var release = new ManualResetEventSlim();
+        var holder = Task.Run(() => pool.Use(handle =>
+        {
+            started.SetResult();
+            release.Wait();
+            return handle.Read();
+        }));
+        await started.Task;
+        using var gone = new CancellationTokenSource();
+        var reads = 0;
+
+        // Comes back straight away with nothing to read on, rather than holding a thread.
+        var waiting = pool.UseAsync(_ => ++reads, gone.Token);
+        Assert.False(waiting.IsCompleted);
+        gone.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+
+        release.Set();
+        await holder;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pool.UseAsync(_ => ++reads, gone.Token));
+        Assert.Equal(0, reads);
+        Assert.Equal(1, await pool.UseAsync(handle => handle.Read(), default).WaitAsync(TimeSpan.FromSeconds(5)));
+    }
 }

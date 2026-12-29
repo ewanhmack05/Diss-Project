@@ -91,16 +91,17 @@ function sendsAfterSave(policy: EditPolicy): boolean {
 
 // Saves to one item one at a time, so a save never starts from a value an
 // earlier save of yours hasn't stored yet - otherwise dragging the colour
-// picker could conflict with itself.
+// picker could conflict with itself. One to many items waits for all of theirs.
 function oneAtATime() {
 	const queues = new Map<string, Promise<unknown>>();
-	return <T>(key: string, run: () => Promise<T>): Promise<T> => {
-		const previous = queues.get(key) ?? Promise.resolve();
-		const next = previous.catch(() => {}).then(run);
-		queues.set(key, next);
+	return <T>(items: string | readonly string[], run: () => Promise<T>): Promise<T> => {
+		const keys = typeof items === "string" ? [items] : items;
+		const before = new Set(keys.flatMap((key) => queues.get(key) ?? []));
+		const next = Promise.allSettled(before).then(run);
+		for (const key of keys) queues.set(key, next);
 		void next
 			.finally(() => {
-				if (queues.get(key) === next) queues.delete(key);
+				for (const key of keys) if (queues.get(key) === next) queues.delete(key);
 			})
 			.catch(() => {});
 		return next;

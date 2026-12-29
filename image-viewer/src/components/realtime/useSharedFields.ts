@@ -66,12 +66,17 @@ function useSharedFields<F extends string>(
 		const offUpdate = onDocUpdate((id, update) => {
 			if (id === docId) shared.receive(update);
 		});
+		const connect = () =>
+			shared.connect({ open: (seed) => openDoc(docId, seed), send: (update) => sendDocUpdate(docId, update) }).then((state) => {
+				if (state) setEditors(state.editors);
+			});
 		const offEditors = onDocEditors((id, list) => {
-			if (id === docId) setEditors(list);
+			if (id !== docId) return;
+			setEditors(list);
+			// Only watching, and nobody who can edit had it open until now.
+			if (list.length > 0 && !shared.connected) void connect();
 		});
-		shared.connect({ open: (seed) => openDoc(docId, seed), send: (update) => sendDocUpdate(docId, update) }).then((state) => {
-			if (state) setEditors(state.editors);
-		});
+		void connect();
 		return () => {
 			offUpdate();
 			offEditors();

@@ -37,7 +37,7 @@ class Config(unittest.TestCase):
 @unittest.skipUnless(NODE_READY, "needs node and image-viewer's node_modules")
 class NodeScripts(unittest.TestCase):
     def test_their_own_tests_pass(self):
-        files = sorted(str(path) for path in HERE.glob("eval_*.test.mjs"))
+        files = sorted(str(path) for path in HERE.glob("*.test.mjs"))
         self.assertTrue(files)
         finished = subprocess.run(["node", "--test", *files], capture_output=True, text=True, timeout=300, check=False)
         self.assertEqual(0, finished.returncode, finished.stdout[-2000:])

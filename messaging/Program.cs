@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using DotNetEnv;
+using Messaging;
 using Messaging.Auth;
 using Messaging.Conversations;
 using Messaging.Sessions;
@@ -26,6 +27,7 @@ var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>();
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => (origins is null ? policy.AllowAnyOrigin() : policy.WithOrigins(origins)).AllowAnyMethod().AllowAnyHeader()));
 
 builder.Services.AddOpenApi();
+builder.Services.AddBigUploadLimit();
 builder.Services.AddSingleton<NameCatchUp>();
 builder.AddKeycloakAuth();
 
@@ -79,6 +81,7 @@ app.Use(async (context, next) =>
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.UseNameCatchUp();
 
 if (app.Environment.IsDevelopment())

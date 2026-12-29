@@ -5,6 +5,7 @@
 # image-viewer works the same against either. Stop any you're running
 # with dotnet first, and the auth/ stack if it's up - this one includes it.
 # The *_PORT variables move a port if something else already has it.
+# They only listen on this machine: others come in through the viewer.
 
 name: diss
 
@@ -37,12 +38,15 @@ services:
       # name whatever address the browser used, which is fine - see Auth/.
       Auth__MetadataAddress: http://keycloak:8080/auth/realms/diss/.well-known/openid-configuration
       # Checks the hub's guest tokens, so it has to match the hub's. Dev key,
-      # the same as both appsettings.json - see docs/guests.md.
+      # which anyone can read, so it won't start with it unless it's told to.
+      # Somewhere real, set your own and take AllowDevSecrets out - see docs/guests.md.
+      AllowDevSecrets: "true"
       GuestTokens__SigningKey: iJWOQqjfKuNRYB3XfFx7ey9INaa9WbEvvZHK43y9Roo=
       # Grafana's OTLP port on the machine, if dashboard/ is running.
       OTEL_EXPORTER_OTLP_ENDPOINT: http://host.docker.internal:4317
     ports:
-      - "${ANNOTATION_STORE_PORT:-5252}:8080"
+      - "127.0.0.1:${ANNOTATION_STORE_PORT:-5252}:8080"
+      - "[::1]:${ANNOTATION_STORE_PORT:-5252}:8080"
     extra_hosts:
       - host.docker.internal:host-gateway
     depends_on:
@@ -77,7 +81,8 @@ services:
       Auth__MetadataAddress: http://keycloak:8080/auth/realms/diss/.well-known/openid-configuration
       OTEL_EXPORTER_OTLP_ENDPOINT: http://host.docker.internal:4317
     ports:
-      - "${MESSAGING_PORT:-5260}:8080"
+      - "127.0.0.1:${MESSAGING_PORT:-5260}:8080"
+      - "[::1]:${MESSAGING_PORT:-5260}:8080"
     extra_hosts:
       - host.docker.internal:host-gateway
     depends_on:
@@ -93,11 +98,16 @@ services:
     environment:
       AnnotationStore__BaseUrl: http://annotation-store:8080/
       Auth__MetadataAddress: http://keycloak:8080/auth/realms/diss/.well-known/openid-configuration
-      # Signs guest tokens - has to match annotation-store's.
+      # The dev ones, as above. The key signs guest tokens and has to match
+      # annotation-store's, and the other two are in auth/realm/diss-realm.json.
+      AllowDevSecrets: "true"
       GuestTokens__SigningKey: iJWOQqjfKuNRYB3XfFx7ey9INaa9WbEvvZHK43y9Roo=
+      Auth__AdminClientSecret: realtime-hub-dev-secret
+      Auth__DeactivationClientSecret: account-deactivation-dev-secret
       OTEL_EXPORTER_OTLP_ENDPOINT: http://host.docker.internal:4317
     ports:
-      - "${REALTIME_HUB_PORT:-5180}:8080"
+      - "127.0.0.1:${REALTIME_HUB_PORT:-5180}:8080"
+      - "[::1]:${REALTIME_HUB_PORT:-5180}:8080"
     extra_hosts:
       - host.docker.internal:host-gateway
     depends_on:
@@ -112,7 +122,8 @@ services:
     volumes:
       - ./tiler/data:/app/data:ro
     ports:
-      - "${TILER_PORT:-5095}:8080"
+      - "127.0.0.1:${TILER_PORT:-5095}:8080"
+      - "[::1]:${TILER_PORT:-5095}:8080"
     extra_hosts:
       - host.docker.internal:host-gateway
     restart: unless-stopped

@@ -17,9 +17,16 @@ First start takes a minute (it pulls the images and imports the realm).
 Keycloak brings its own Postgres container, so nothing needs setting up on
 the machine's Postgres.
 
-- Admin console: http://localhost:8080/auth/admin - `admin` / `admin`
-- The viewer reaches it through its own dev server at `/auth`, so other
-  machines only need the viewer's port.
+- Admin console: http://localhost:8080/auth/admin - `admin` / `admin`, on this
+  machine only. For another password, set `KEYCLOAK_ADMIN_PASSWORD` before the
+  first start - after that it's whatever it was, and changed in the console. The
+  scripts here, in `scripts/` and in `playback/` read the same variable.
+- The viewer reaches it through its own server at `/auth`, so other
+  machines only need the viewer's port. Only signing in to the `diss` realm goes
+  through (`image-viewer/keycloakPaths.ts`), not the admin console or the
+  `master` realm.
+- The dev accounts' passwords are in this repo, so anyone the viewer's shared
+  with can sign in as them.
 
 ## Data
 
@@ -54,7 +61,8 @@ start it again.
 - **Client:** `realtime-hub` - confidential, no sign-in of its own. Its
   service account only has `view-users`, which realtime-hub uses to list
   everyone for the viewer's Users tab. The secret is a dev one,
-  `realtime-hub-dev-secret`, also in realtime-hub's `appsettings.json`.
+  `realtime-hub-dev-secret`, also in realtime-hub's
+  `appsettings.Development.json`.
   An older Keycloak won't have it - see
   [Adding the realtime-hub client](#adding-the-realtime-hub-client).
 - **Client:** `account-deactivation` - confidential, no sign-in of its own.
@@ -63,7 +71,7 @@ start it again.
   panel (`POST /me/deactivate`). It's kept apart from `realtime-hub` so the
   token the Users tab uses can only ever view users. The secret is a dev
   one, `account-deactivation-dev-secret`, also in realtime-hub's
-  `appsettings.json`. An older Keycloak won't have it - see
+  `appsettings.Development.json`. An older Keycloak won't have it - see
   [Adding the account-deactivation client](#adding-the-account-deactivation-client).
 - **Test users** (password `password` for all three):
 

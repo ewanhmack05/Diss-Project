@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using AnnotationStore;
 using AnnotationStore.Annotations;
 using AnnotationStore.Auth;
 using AnnotationStore.CellCounts;
@@ -51,6 +52,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddResponseCompression(options => options.Providers.Add<GzipCompressionProvider>());
 
 builder.Services.AddOpenApi();
+builder.Services.AddBigUploadLimit();
 
 // Sign-in via Keycloak on every endpoint - see Auth/KeycloakAuth.cs.
 builder.AddKeycloakAuth();
@@ -95,8 +97,23 @@ if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedSer
 var app = builder.Build();
 app.UseResponseCompression();
 app.UseCors();
+// Rather than a bare 500 - nothing was saved, and going again is all there is to do.
+app.Use(async (context, next) =>
+{
+    try
+    {
+        await next();
+    }
+    catch (Exception problem) when (EditConflicts.GaveUp(problem) && !context.Response.HasStarted)
+    {
+        app.Logger.LogWarning(problem, "Gave up on {Method} {Path}", context.Request.Method, context.Request.Path);
+        await Results.Problem("Someone else was changing this at the same time, so nothing's been saved - try again", statusCode: StatusCodes.Status503ServiceUnavailable)
+            .ExecuteAsync(context);
+    }
+});
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.UseNameCatchUp();
 
 // The API reference stays open - it's only the data that needs signing in.
@@ -182,8 +199,11 @@ app.MapGet("/annotations/facets", async (Guid collectionId, ClaimsPrincipal user
 app.MapPost("/annotations", async (Annotation annotation, HttpContext http, ClaimsPrincipal user, AnnotationDbContext db) =>
 {
     if (await db.RequireAsync(annotation.CollectionId, user, CollectionRole.Editor) is { } denied) return denied;
-    if (Annotation.SliceRangeProblem(annotation) is { } badRange) return Results.BadRequest(badRange);
+    if (SaveChecks.Problem(annotation) is { } bad) return Results.BadRequest(bad);
+    if (await db.IdsTakenAsync(annotation.CollectionId, [annotation.Id]) is { } taken) return taken;
+    if (await SavedAlreadyAsync() is { } already) return already;
     if (!await db.GroupIsInAsync(annotation.GroupId, annotation.CollectionId)) return Results.BadRequest("That group isn't in this collection");
+    await using var transaction = await HistoryLog.BeginAsync(db, annotation.CollectionId);
     if ((await db.ChangeSetAsync(http, annotation.CollectionId, user, "add annotation")).Problem is { } problem) return problem;
     var collection = await db.Collections.FirstAsync(c => c.CollectionId == annotation.CollectionId);
 
@@ -195,8 +215,30 @@ app.MapPost("/annotations", async (Annotation annotation, HttpContext http, Clai
     annotation.CreatedById = user.UserId();
     annotation.CreatedByName = user.DisplayName();
     db.Annotations.Add(annotation);
-    await db.SaveChangesAsync();
+    try
+    {
+        await db.SaveChangesAsync();
+    }
+    catch (DbUpdateException)
+    {
+        // The same one sent twice at the same moment.
+        db.ChangeTracker.Clear();
+        if (await SavedAlreadyAsync() is { } first) return first;
+        throw;
+    }
+    if (transaction is not null) await transaction.CommitAsync();
     return Results.Created($"/annotations/{annotation.Id}", annotation);
+
+    // Sent again because the answer to the first never arrived, so it gets that
+    // answer. Anything else with the id is a different annotation.
+    async Task<IResult?> SavedAlreadyAsync()
+    {
+        if (await db.Annotations.AsNoTracking().FirstOrDefaultAsync(a => a.Id == annotation.Id) is not { } saved) return null;
+        return saved.CollectionId == annotation.CollectionId && saved.CreatedById == user.UserId()
+            && saved.Shape == annotation.Shape && saved.GeoJson == GeoJsonRounding.Round(annotation.GeoJson)
+            ? Results.Ok(saved)
+            : Results.Conflict("There's already an annotation with that id");
+    }
 });
 
 // A colour from an old copy - changed by someone else since WasColour - is a
@@ -211,13 +253,14 @@ app.MapPut("/annotations/{id:guid}", async (Guid id, AnnotationUpdate update, Ht
     if (existing is null) return Results.NotFound();
     if (await db.RequireAsync(existing.CollectionId, user, CollectionRole.Editor) is { } denied) return denied;
 
-    await using var transaction = await HistoryLog.BeginAsync(db);
+    await using var transaction = await HistoryLog.BeginAsync(db, existing.CollectionId);
     await EditConflicts.LockAnnotationsAsync(db, [id]);
     await db.Entry(existing).ReloadAsync();
     if (db.Entry(existing).State == EntityState.Detached) return Results.NotFound();
     EditConflicts.StampText(http);
     if (EditConflicts.StaleText(update.WasLabel, existing.Label, update.Label) || EditConflicts.StaleText(update.WasNotes, existing.Notes, update.Notes))
         return await EditConflicts.StaleTextAsync(db, HistoryLog.Annotation, id, existing.Label, existing.Notes);
+    if ((SaveChecks.Edit(update.Label, update.Notes, existing.Label, existing.Notes) ?? SaveChecks.Colour(update.Colour)) is { } bad) return Results.BadRequest(bad);
     var changingColour = update.WasColour is not null && update.Colour != update.WasColour;
     if (EditConflicts.InWay(changingColour, update.WasColour, existing.Colour, update.Colour))
     {
@@ -247,7 +290,7 @@ app.MapPut("/annotations/{id:guid}/slices", async (Guid id, SliceRangeUpdate upd
     var wanted = new Annotation { SliceFrom = update.SliceFrom, SliceTo = update.SliceTo };
     if (Annotation.SliceRangeProblem(wanted) is { } badRange) return Results.BadRequest(badRange);
 
-    await using var transaction = await HistoryLog.BeginAsync(db);
+    await using var transaction = await HistoryLog.BeginAsync(db, existing.CollectionId);
     await EditConflicts.LockAnnotationsAsync(db, [id]);
     await db.Entry(existing).ReloadAsync();
     if (db.Entry(existing).State == EntityState.Detached) return Results.NotFound();
@@ -274,9 +317,14 @@ app.MapDelete("/annotations/{id:guid}", async (Guid id, HttpContext http, Claims
     var existing = await db.Annotations.FirstOrDefaultAsync(r => r.Id == id);
     if (existing is null) return Results.NotFound();
     if (await db.RequireAsync(existing.CollectionId, user, CollectionRole.Editor) is { } denied) return denied;
+    await using var transaction = await HistoryLog.BeginAsync(db, existing.CollectionId);
+    await EditConflicts.LockAnnotationsAsync(db, [id]);
+    await db.Entry(existing).ReloadAsync();
+    if (db.Entry(existing).State == EntityState.Detached) return Results.NotFound();
     if ((await db.ChangeSetAsync(http, existing.CollectionId, user, "delete annotation")).Problem is { } problem) return problem;
     db.Annotations.Remove(existing);
     await db.SaveChangesAsync();
+    if (transaction is not null) await transaction.CommitAsync();
     return Results.NoContent();
 });
 
@@ -341,10 +389,15 @@ app.MapGet("/cellcounts/{id:guid}", async (Guid id, ClaimsPrincipal user, Annota
 
 // Every dot goes in the one request, at about 60 bytes a dot, so the 30 MB
 // default only took counts up to ~495k. This takes a million with room spare.
-app.MapPost("/cellcounts", [RequestSizeLimit(CellCountLimits.MaxRequestBytes)] async (CellCount cellCount, HttpContext http, ClaimsPrincipal user, AnnotationDbContext db) =>
+app.MapPost("/cellcounts", [RequestSizeLimit(CellCountLimits.MaxRequestBytes)] async (HttpContext http, ClaimsPrincipal user, AnnotationDbContext db) =>
 {
+    var (cellCount, unread) = await BigUploads.ReadBodyAsync<CellCount>(http);
+    if (cellCount is null) return unread!;
     if (await db.RequireAsync(cellCount.CollectionId, user, CollectionRole.Editor) is { } denied) return denied;
-    if (CellCountSlices.Problem(cellCount) is { } badSlice) return Results.BadRequest(badSlice);
+    if (SaveChecks.Problem(cellCount) is { } bad) return Results.BadRequest(bad);
+    if (await db.IdsTakenAsync(cellCount.CollectionId, [cellCount.Id, cellCount.RegionOfInterest?.Id ?? Guid.Empty]) is { } taken) return taken;
+    if (await SavedAlreadyAsync() is { } already) return already;
+    await using var transaction = await HistoryLog.BeginAsync(db, cellCount.CollectionId);
     if ((await db.ChangeSetAsync(http, cellCount.CollectionId, user, "add cell count")).Problem is { } problem) return problem;
     var collection = await db.Collections.FirstAsync(c => c.CollectionId == cellCount.CollectionId);
 
@@ -362,8 +415,30 @@ app.MapPost("/cellcounts", [RequestSizeLimit(CellCountLimits.MaxRequestBytes)] a
         cellCount.RegionOfInterest.Created = cellCount.Created;
     }
     db.CellCounts.Add(cellCount);
-    await db.SaveChangesAsync();
+    try
+    {
+        await db.SaveChangesAsync();
+    }
+    catch (DbUpdateException)
+    {
+        db.ChangeTracker.Clear();
+        if (await SavedAlreadyAsync() is { } first) return first;
+        throw;
+    }
+    if (transaction is not null) await transaction.CommitAsync();
     return Results.Created($"/cellcounts/{cellCount.Id}", cellCount);
+
+    // The same as for an annotation, above.
+    async Task<IResult?> SavedAlreadyAsync()
+    {
+        if (await db.CellCounts.AsNoTracking().Include(c => c.RegionOfInterest).FirstOrDefaultAsync(c => c.Id == cellCount.Id) is { } saved)
+            return saved.CollectionId == cellCount.CollectionId && saved.CreatedById == user.UserId() && saved.Dots == cellCount.Dots
+                ? Results.Ok(saved)
+                : Results.Conflict("There's already a cell count with that id");
+        return cellCount.RegionOfInterest is { } region && await db.RegionsOfInterest.AnyAsync(r => r.Id == region.Id)
+            ? Results.Conflict("There's already a region of interest with that id")
+            : null;
+    }
 });
 
 // Label and notes are checked the way an annotation's are.
@@ -373,13 +448,14 @@ app.MapPut("/cellcounts/{id:guid}", async (Guid id, CellCountUpdate update, Http
     if (collectionId is null) return Results.NotFound();
     if (await db.RequireAsync(collectionId.Value, user, CollectionRole.Editor) is { } denied) return denied;
 
-    await using var transaction = await HistoryLog.BeginAsync(db);
+    await using var transaction = await HistoryLog.BeginAsync(db, collectionId.Value);
     await EditConflicts.LockCellCountAsync(db, id);
     var existing = await db.CellCounts.FirstOrDefaultAsync(r => r.Id == id);
     if (existing is null) return Results.NotFound();
     EditConflicts.StampText(http);
     if (EditConflicts.StaleText(update.WasLabel, existing.Label, update.Label) || EditConflicts.StaleText(update.WasNotes, existing.Notes, update.Notes))
         return await EditConflicts.StaleTextAsync(db, HistoryLog.CellCount, id, existing.Label, existing.Notes);
+    if (SaveChecks.Edit(update.Label, update.Notes, existing.Label, existing.Notes) is { } bad) return Results.BadRequest(bad);
     if ((await db.ChangeSetAsync(http, existing.CollectionId, user, "change cell count")).Problem is { } problem) return problem;
     existing.Label = EditConflicts.TextToStore(update.WasLabel, existing.Label, update.Label);
     existing.Notes = EditConflicts.TextToStore(update.WasNotes, existing.Notes, update.Notes);
@@ -395,12 +471,18 @@ app.MapPut("/cellcounts/{id:guid}", async (Guid id, CellCountUpdate update, Http
 // Its region of interest goes with it, and comes back with it.
 app.MapDelete("/cellcounts/{id:guid}", async (Guid id, HttpContext http, ClaimsPrincipal user, AnnotationDbContext db) =>
 {
+    var collectionId = await db.CellCounts.Where(c => c.Id == id).Select(c => (Guid?)c.CollectionId).FirstOrDefaultAsync();
+    if (collectionId is null) return Results.NotFound();
+    if (await db.RequireAsync(collectionId.Value, user, CollectionRole.Editor) is { } denied) return denied;
+
+    await using var transaction = await HistoryLog.BeginAsync(db, collectionId.Value);
+    await EditConflicts.LockCellCountAsync(db, id);
     var existing = await db.CellCounts.Include(c => c.RegionOfInterest).FirstOrDefaultAsync(r => r.Id == id);
     if (existing is null) return Results.NotFound();
-    if (await db.RequireAsync(existing.CollectionId, user, CollectionRole.Editor) is { } denied) return denied;
     if ((await db.ChangeSetAsync(http, existing.CollectionId, user, "delete cell count")).Problem is { } problem) return problem;
     db.CellCounts.Remove(existing);
     await db.SaveChangesAsync();
+    if (transaction is not null) await transaction.CommitAsync();
     return Results.NoContent();
 });
 
@@ -417,6 +499,9 @@ app.MapPost("/imageadjustments", async (AnnotationStore.ImageAdjustments.ImageAd
     var collection = await db.Collections.FirstAsync(c => c.CollectionId == adjustment.CollectionId);
     // Nothing would show one in a personal collection.
     if (collection.Kind != CollectionKind.Session) return Results.BadRequest("Only a session has shared presets - your own go to POST /userpresets");
+    if (UserPresetEndpoints.Problem(adjustment.AdjustmentName, adjustment.Adjustments) is { } bad) return Results.BadRequest(bad);
+    if (await db.IdsTakenAsync(adjustment.CollectionId, [adjustment.ImageAdjustmentId]) is { } taken) return taken;
+    if (await db.ImageAdjustments.AnyAsync(a => a.ImageAdjustmentId == adjustment.ImageAdjustmentId)) return Results.Conflict("There's already a preset with that id");
     if ((await db.ChangeSetAsync(http, adjustment.CollectionId, user, "add image adjustment")).Problem is { } problem) return problem;
     adjustment.UserId = user.UserId();
 
@@ -433,10 +518,15 @@ app.MapPut("/imageadjustments/{id:guid}", async (Guid id, AnnotationStore.ImageA
     var existing = await db.ImageAdjustments.FirstOrDefaultAsync(r => r.ImageAdjustmentId == id);
     if (existing is null) return Results.NotFound();
     if (await db.RequireAsync(existing.CollectionId, user, CollectionRole.Editor) is { } denied) return denied;
+    if (UserPresetEndpoints.Problem(update.AdjustmentName, update.Adjustments) is { } bad) return Results.BadRequest(bad);
+    await using var transaction = await HistoryLog.BeginAsync(db, existing.CollectionId, alone: true);
+    await db.Entry(existing).ReloadAsync();
+    if (db.Entry(existing).State == EntityState.Detached) return Results.NotFound();
     if ((await db.ChangeSetAsync(http, existing.CollectionId, user, "change image adjustment")).Problem is { } problem) return problem;
     existing.AdjustmentName = update.AdjustmentName;
     existing.Adjustments = update.Adjustments;
     await db.SaveChangesAsync();
+    if (transaction is not null) await transaction.CommitAsync();
     return Results.Ok(existing);
 });
 
@@ -445,9 +535,13 @@ app.MapDelete("/imageadjustments/{id:guid}", async (Guid id, HttpContext http, C
     var existing = await db.ImageAdjustments.FirstOrDefaultAsync(r => r.ImageAdjustmentId == id);
     if (existing is null) return Results.NotFound();
     if (await db.RequireAsync(existing.CollectionId, user, CollectionRole.Editor) is { } denied) return denied;
+    await using var transaction = await HistoryLog.BeginAsync(db, existing.CollectionId, alone: true);
+    await db.Entry(existing).ReloadAsync();
+    if (db.Entry(existing).State == EntityState.Detached) return Results.NotFound();
     if ((await db.ChangeSetAsync(http, existing.CollectionId, user, "delete image adjustment")).Problem is { } problem) return problem;
     db.ImageAdjustments.Remove(existing);
     await db.SaveChangesAsync();
+    if (transaction is not null) await transaction.CommitAsync();
     return Results.NoContent();
 });
 

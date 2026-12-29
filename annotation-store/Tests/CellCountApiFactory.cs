@@ -52,9 +52,12 @@ public class CellCountApiFactory : WebApplicationFactory<Program>, IAsyncLifetim
         await _connection.DisposeAsync();
     }
 
+    private static readonly string SigningKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.UseSetting("GuestTokens:SigningKey", SigningKey);
         builder.ConfigureServices(services =>
         {
             // Removing DbContextOptions<T> alone isn't enough - Npgsql's
@@ -89,6 +92,14 @@ public class CellCountApiFactory : WebApplicationFactory<Program>, IAsyncLifetim
 public sealed class PostgresFactAttribute : FactAttribute
 {
     public PostgresFactAttribute()
+    {
+        if (CellCountApiFactory.Postgres is null) Skip = "Needs ANNOTATION_STORE_TEST_POSTGRES";
+    }
+}
+
+public sealed class PostgresTheoryAttribute : TheoryAttribute
+{
+    public PostgresTheoryAttribute()
     {
         if (CellCountApiFactory.Postgres is null) Skip = "Needs ANNOTATION_STORE_TEST_POSTGRES";
     }

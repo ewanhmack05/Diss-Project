@@ -1,7 +1,8 @@
 # Keycloak for local dev, with its own small Postgres so it doesn't need
 # anything set up on the machine's Postgres. The viewer reaches it through
 # its dev server at /auth (see image-viewer/vite.config.ts), so only the
-# viewer's port needs to be reachable from other machines.
+# viewer's port needs to be reachable from other machines. That leaves out the
+# admin console, which only opens on this one.
 services:
   keycloak-db:
     image: postgres:17
@@ -22,7 +23,8 @@ services:
     command: start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # Only used the first time it starts. Set your own if anyone else can get to it.
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
       KC_DB_USERNAME: keycloak
@@ -34,7 +36,10 @@ services:
       KC_PROXY_HEADERS: xforwarded
       KC_HEALTH_ENABLED: "true"
     ports:
-      - "8080:8080" # http://localhost:8080/auth/admin - admin / admin
+      # This machine only. Both, as localhost is either, and some things wait
+      # two seconds on ::1 before trying the other.
+      - "127.0.0.1:8080:8080" # http://localhost:8080/auth/admin
+      - "[::1]:8080:8080"
     volumes:
       - ./realm:/opt/keycloak/data/import:ro
     depends_on:

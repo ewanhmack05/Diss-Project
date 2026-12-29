@@ -21,6 +21,7 @@ import {
 	type Viewport,
 	viewportsHidden,
 } from "../components/realtime/realtime";
+import { readViewport } from "../components/realtime/readPeople";
 import type { ImageAdjustmentValues } from "../components/adjustments/adjustments";
 
 interface NavigationContextValue {
@@ -293,12 +294,14 @@ function NavigationContextProvider({ children }: { children: ReactNode }) {
 				if (request.kind === "look") {
 					// From the 3D view: a pulse at the spot for anyone in 3D -
 					// following or not - and Go takes you into 3D to their camera.
+					const viewport = readViewport(request.data);
+					if (!viewport) return;
 					const inBlock = lookIn3d(request.data, volumeRef.current);
 					const colour = othersRef.current.find((p) => p.connectionId === request.fromConnectionId)?.colour ?? "#fff";
 					if (inBlock) showPulse(inBlock.point, colour);
 					if (followingRef.current) return;
 					const go = () => {
-						goTo(request.data);
+						goTo(viewport);
 						if (inBlock) showPulse(inBlock.point, colour);
 					};
 					addToast(`${request.fromName} wants you to look at something${inBlock ? " in 3D" : ""}`, "info", {

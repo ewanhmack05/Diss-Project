@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.SignalR;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -11,6 +12,8 @@ using Scalar.AspNetCore;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton<SlideRooms>();
+builder.Services.AddSingleton<RoomChecks>();
+builder.Services.AddHostedService(services => services.GetRequiredService<RoomChecks>());
 // So a guest's name can't end up in the logs - see Slides/HubCallLogging.cs.
 builder.Services.KeepHubCallsOutOfLogs();
 builder.Services.AddSingleton<OnlineUsers>();
@@ -23,14 +26,23 @@ builder.Services.AddSingleton<IAccountDeactivation, KeycloakAccountDeactivation>
 // Who's in which session lives in annotation-store - see Slides/SessionAccess.cs.
 // So do invites, which guests are let in by - see Auth/GuestInvites.cs.
 var annotationStore = new Uri(builder.Configuration["AnnotationStore:BaseUrl"] ?? "http://localhost:5252/");
-builder.Services.AddHttpClient<ISessionAccess, AnnotationStoreSessionAccess>(client => client.BaseAddress = annotationStore);
+builder.Services.AddHttpClient<ISessionAccess, AnnotationStoreSessionAccess>(client =>
+{
+    client.BaseAddress = annotationStore;
+    // Joining waits on this, and a hung store would hold it for .NET's 100 seconds.
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
 builder.Services.AddHttpClient<IGuestInvites, AnnotationStoreGuestInvites>(client =>
 {
     client.BaseAddress = annotationStore;
     client.Timeout = TimeSpan.FromSeconds(10);
 });
 // The 32KB default silently dropped long freehand annotations.
-builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 1024 * 1024)
+builder.Services.AddSignalR(options =>
+    {
+        options.MaximumReceiveMessageSize = 1024 * 1024;
+        options.AddFilter<CallLimit>();
+    })
     .AddJsonProtocol(options => HubJson.Configure(options.PayloadSerializerOptions));
 
 // Any origin unless Cors:Origins lists some, so the viewer works from other
@@ -82,6 +94,7 @@ builder.Services.AddOpenTelemetry()
     .WithLogging(logging => logging.AddOtlpExporter());
 
 var app = builder.Build();
+DevSecrets.Refuse(app.Configuration, app.Environment);
 // Through the viewer's proxy, every browser comes from localhost, so they'd
 // all share one guest rate limit. The proxy says who it's passing on in
 // X-Forwarded-For, which is only believed from localhost - the default.

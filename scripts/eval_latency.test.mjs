@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { operation, percentile, stats, viewport } from "./eval_latency.mjs";
+import { operation, percentile, spreadOut, stats, viewport } from "./eval_latency.mjs";
 
 test("percentile is the value at or above that share", () => {
 	const ordered = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -31,4 +31,18 @@ test("a viewport has the shape the viewer sends", () => {
 	const view = viewport(() => 0.5);
 	assert.deepEqual(view.center, [50000, -50000]);
 	assert.equal(view.extent.length, 4);
+});
+
+test("everyone sends at their own moment, and stopping stops them", async () => {
+	const sent = [];
+	const started = performance.now();
+	const stop = spreadOut(["a", "b", "c", "d"], 80, (person) => sent.push([person, performance.now() - started]));
+	await new Promise((resolve) => setTimeout(resolve, 175));
+	stop();
+	const first = Object.fromEntries([...sent].reverse());
+	assert.ok(first.d - first.a > 30, `a at ${first.a}, d at ${first.d}`);
+	const many = sent.length;
+	assert.ok(many >= 4);
+	await new Promise((resolve) => setTimeout(resolve, 120));
+	assert.equal(sent.length, many);
 });

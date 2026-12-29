@@ -10,6 +10,7 @@ import {
 	placedByBreakdown,
 	countSummary,
 } from "./CellCountDots";
+import { DefaultColour } from "../annotation/Tools";
 import type { CellCountDot } from "../../interfaces/CellCount";
 
 function dotFeature(x: number, y: number, colour: string): Feature<Point> {
@@ -38,7 +39,7 @@ describe("dotFeatures", () => {
 		features.flatMap((f) => f.getGeometry()!.getCoordinates().map(([x]) => ({ x, colour: f.get("colour") as string })));
 
 	it("keeps the order dots were placed in, so overlapping ones stack the same", () => {
-		const dots = ["red", "blue", "red"].map((colour, x) => ({ x, y: 1, colour }));
+		const dots = ["#ff0000", "#0000ff", "#ff0000"].map((colour, x) => ({ x, y: 1, colour }));
 
 		const features = dotFeatures(dots, 8);
 
@@ -47,7 +48,7 @@ describe("dotFeatures", () => {
 	});
 
 	it("caps the features for a big count, without losing a dot or stacking one colour over the rest", () => {
-		const dots = Array.from({ length: 50_001 }, (_, x) => ({ x, y: x, colour: x % 2 ? "red" : "blue" }));
+		const dots = Array.from({ length: 50_001 }, (_, x) => ({ x, y: x, colour: x % 2 ? "#ff0000" : "#0000ff" }));
 
 		const features = dotFeatures(dots, 6);
 
@@ -67,6 +68,11 @@ describe("dotFeatures", () => {
 
 		expect(features[0].getGeometry()!.getExtent()).toEqual([5, 6, 5, 6]);
 		expect(drawn(features)).toHaveLength(3999);
+	});
+
+	it("draws one with a colour that isn't one, rather than none of them", () => {
+		expect(dotFeatures([{ x: 1, y: 2, colour: "nope" }], 6)[0].get("colour")).toBe(DefaultColour);
+		expect(parseCellCountDots('[null,1,{"x":1,"y":2,"colour":"#ffffff"}]')).toEqual([{ x: 1, y: 2, colour: "#ffffff" }]);
 	});
 
 	it("puts anything extra on every feature", () => {

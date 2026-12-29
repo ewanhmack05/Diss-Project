@@ -365,6 +365,40 @@ public sealed class VolumeConfigTests : IDisposable
         return folder;
     }
 
+    // One bad folder used to stop the tiler starting.
+    [OpenSlideFact]
+    public void A_volume_in_the_data_folder_that_cant_be_read_is_left_out_not_fatal()
+    {
+        DataVolume("good");
+        File.WriteAllText(Path.Combine(DataVolume("half-copied"), VolumeManifest.FileName), "{\"sections\": [");
+        TiledTiff.Write(Path.Combine(DataVolume("mixed"), "Image_01.tif"), 300, 201, (0, 0, 0));
+        File.WriteAllText(Path.Combine(DataVolume("cut-short"), "Image_01.tif"), "II");
+
+        using var catalog = Catalog();
+
+        Assert.Equal(["good"], catalog.SlideIds);
+        Assert.Equal(["cut-short", "half-copied", "mixed"], catalog.Skipped);
+    }
+
+    [OpenSlideFact]
+    public void The_version_changes_when_a_volume_is_registered_again()
+    {
+        var folder = DataVolume("liver");
+        string? Version()
+        {
+            using var catalog = Catalog();
+            return catalog.GetInfo("liver")!.Version;
+        }
+        var first = Version();
+
+        Assert.Equal(12, first!.Length);
+        Assert.Equal(first, Version());
+
+        TiledTiff.Write(Path.Combine(folder, "Image_01.tif"), 300, 200, (90, 20, 30));
+        File.SetLastWriteTimeUtc(Path.Combine(folder, "Image_01.tif"), DateTime.UtcNow.AddMinutes(1));
+        Assert.NotEqual(first, Version());
+    }
+
     [OpenSlideFact]
     public void A_volume_in_the_data_folder_is_found_by_its_folder_name()
     {

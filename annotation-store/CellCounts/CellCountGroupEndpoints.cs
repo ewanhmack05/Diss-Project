@@ -48,7 +48,7 @@ public static class CellCountGroupEndpoints
                 Name = request.Name.Trim(),
                 Created = DateTimeOffset.UtcNow,
             };
-            await using var transaction = await HistoryLog.BeginAsync(db);
+            await using var transaction = await HistoryLog.BeginAsync(db, request.CollectionId);
             db.CellCountGroups.Add(group);
             await db.SaveChangesAsync();
             if (request.CellCountIds is { Count: > 0 } ids)
@@ -65,7 +65,7 @@ public static class CellCountGroupEndpoints
             if (request.Name is not null && InvalidName(request.Name) is { } invalid) return invalid;
             if (request.Notes is { Length: > AnnotationGroupEndpoints.MaxNotesLength }) return Results.BadRequest($"Notes are up to {AnnotationGroupEndpoints.MaxNotesLength} characters");
 
-            await using var transaction = await HistoryLog.BeginAsync(db);
+            await using var transaction = await HistoryLog.BeginAsync(db, group.CollectionId);
             await EditConflicts.LockCountGroupAsync(db, id);
             await db.Entry(group).ReloadAsync();
             if (db.Entry(group).State == EntityState.Detached) return Results.NotFound();
@@ -103,11 +103,14 @@ public static class CellCountGroupEndpoints
             if (group is null) return Results.NotFound();
             if (await db.RequireAsync(group.CollectionId, user, CollectionRole.Editor) is { } denied) return denied;
             if (request.IntoId == id) return Results.BadRequest("A group can't merge into itself");
+            // On its own, as merging annotation groups is.
+            await using var transaction = await HistoryLog.BeginAsync(db, group.CollectionId, alone: true);
+            await db.Entry(group).ReloadAsync();
+            if (db.Entry(group).State == EntityState.Detached) return Results.NotFound();
             var into = await db.CellCountGroups.FirstOrDefaultAsync(g => g.Id == request.IntoId && g.CollectionId == group.CollectionId);
             if (into is null) return Results.BadRequest("That group isn't in this collection");
             if ((await db.ChangeSetAsync(http, group.CollectionId, user, "merge groups")).Problem is { } problem) return problem;
 
-            await using var transaction = await HistoryLog.BeginAsync(db);
             await MoveAsync(db, db.CellCounts.Where(c => c.GroupId == id), into.Id);
             into.Notes = AnnotationGroupEndpoints.JoinNotes(into.Notes, group.Notes);
             db.CellCountGroups.Remove(group);
@@ -124,9 +127,11 @@ public static class CellCountGroupEndpoints
             var group = await db.CellCountGroups.FirstOrDefaultAsync(g => g.Id == id);
             if (group is null) return Results.NotFound();
             if (await db.RequireAsync(group.CollectionId, user, CollectionRole.Editor) is { } denied) return denied;
+            await using var transaction = await HistoryLog.BeginAsync(db, group.CollectionId, alone: true);
+            await db.Entry(group).ReloadAsync();
+            if (db.Entry(group).State == EntityState.Detached) return Results.NotFound();
             if ((await db.ChangeSetAsync(http, group.CollectionId, user, "delete cell count group")).Problem is { } problem) return problem;
 
-            await using var transaction = await HistoryLog.BeginAsync(db);
             await MoveAsync(db, db.CellCounts.Where(c => c.GroupId == id), null);
             db.CellCountGroups.Remove(group);
             await db.SaveChangesAsync();
@@ -152,7 +157,7 @@ public static class CellCountGroupEndpoints
                 return Results.Ok(new BulkResult(await MoveAsync(db, rows, request.GroupId)));
             }
 
-            await using var transaction = await HistoryLog.BeginAsync(db);
+            await using var transaction = await HistoryLog.BeginAsync(db, request.CollectionId);
             await EditConflicts.LockCellCountsAsync(db, request.Ids);
             var now = await rows.AsNoTracking().Select(c => new { c.Id, c.GroupId }).ToListAsync();
             var inWay = now.Where(c => request.WasGroups.TryGetValue(c.Id, out var was) && EditConflicts.InWay(true, was, c.GroupId, request.GroupId)).ToList();
@@ -185,9 +190,10 @@ public static class CellCountGroupEndpoints
     // moved are in the history.
     private static async Task<int> MoveAsync(AnnotationDbContext db, IQueryable<CellCount> rows, Guid? groupId)
     {
-        await using var transaction = await HistoryLog.BeginAsync(db);
-        var before = await rows.AsNoTracking().Select(c => new { c.Id, c.GroupId }).ToListAsync();
-        var ids = before.Select(c => c.Id).ToList();
+        await using var transaction = await HistoryLog.BeginAsync(db, db.CurrentChangeSet!.CollectionId);
+        var ids = await rows.Select(c => c.Id).ToListAsync();
+        await EditConflicts.LockCellCountsAsync(db, ids);
+        var before = await db.CellCounts.AsNoTracking().Where(c => ids.Contains(c.Id)).Select(c => new { c.Id, c.GroupId }).ToListAsync();
         await db.CellCounts.Where(c => ids.Contains(c.Id)).ExecuteUpdateAsync(s => s.SetProperty(c => c.GroupId, groupId));
         var history = before
             .Select(c => HistoryLog.Updated(db, HistoryLog.CellCount, c.Id, new Dictionary<string, (object?, object?)>

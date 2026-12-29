@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
 using System.Security.Claims;
 using AnnotationStore.Auth;
 
@@ -44,4 +46,27 @@ public class GuestAuthTests
         Assert.False(keycloak.IsGuest());
         Assert.Null(keycloak.GuestSessionId());
     }
+
+    // The committed key makes a pass to any session, so only a dev machine takes it.
+    [Theory]
+    [InlineData("Development", null, true)]
+    [InlineData("Production", null, false)]
+    [InlineData("Staging", null, false)]
+    [InlineData("Production", "true", true)]
+    public void TheDevKey_OnlyStartsInDevelopment_OrWhenToldTo(string environment, string? allowed, bool starts)
+    {
+        // The one in the file, so this fails if it's changed and the check isn't.
+        var committed = new ConfigurationBuilder().AddJsonFile(Path.Combine(SourceDirectory(), "..", "appsettings.Development.json")).Build();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment, ContentRootPath = Path.GetTempPath() });
+        builder.Configuration["GuestTokens:SigningKey"] = committed["GuestTokens:SigningKey"];
+        builder.Configuration["AllowDevSecrets"] = allowed;
+
+        var error = Record.Exception(() => { builder.AddGuestAuth(); });
+
+        if (starts) Assert.Null(error);
+        else Assert.Contains("dev one", Assert.IsType<InvalidOperationException>(error).Message);
+        Assert.Null(new ConfigurationBuilder().AddJsonFile(Path.Combine(SourceDirectory(), "..", "appsettings.json")).Build()["GuestTokens:SigningKey"]);
+    }
+
+    private static string SourceDirectory([System.Runtime.CompilerServices.CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
 }

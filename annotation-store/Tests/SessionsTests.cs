@@ -313,4 +313,44 @@ public class SessionsTests : IClassFixture<CellCountApiFactory>
         Assert.True(await db.CollectionMembers.AnyAsync(m => m.CollectionId == session.CollectionId && m.UserId == "bob"));
         Assert.NotNull((await db.CollectionInvites.SingleAsync(i => i.Code == invite.Code)).Stopped);
     }
+
+    // Whoever's taken out still has the link, so stopping it is part of the same thing.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TakingSomeoneOut_LetsThemBackInWithTheLink_UnlessItsStoppedToo(bool stopLink)
+    {
+        var (alice, bob) = (As("alice"), As("bob"));
+        var session = await StartAsync(alice, NewSlide());
+        var invite = await InviteAsync(alice, session.CollectionId);
+        (await AcceptAsync(bob, invite.Code)).EnsureSuccessStatusCode();
+
+        (await alice.DeleteAsync($"/collections/{session.CollectionId}/members/bob{(stopLink ? "?stopLink=true" : "")}")).EnsureSuccessStatusCode();
+
+        Assert.Equal(stopLink ? HttpStatusCode.Gone : HttpStatusCode.OK, (await AcceptAsync(bob, invite.Code)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Leaving_CantStopTheLink()
+    {
+        var (alice, bob) = (As("alice"), As("bob"));
+        var session = await StartAsync(alice, NewSlide());
+        var invite = await InviteAsync(alice, session.CollectionId);
+        (await AcceptAsync(bob, invite.Code)).EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await bob.DeleteAsync($"/collections/{session.CollectionId}/members/bob?stopLink=true")).StatusCode);
+        Assert.Equal("open", (await PreviewAsync(bob, invite.Code))!.Status);
+    }
+
+    [PostgresFact]
+    public async Task StartsAtTheSameMoment_MakeOneSession()
+    {
+        var alice = As("alice");
+        var slideId = NewSlide();
+        var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => alice.PostAsJsonAsync("/sessions", new EnsureRequest(slideId))));
+
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Created);
+        Assert.All(responses, r => Assert.True(r.StatusCode is HttpStatusCode.Created or HttpStatusCode.Conflict));
+        Assert.Single((await alice.GetFromJsonAsync<List<CollectionView>>($"/collections?slideId={slideId}", Json))!);
+    }
 }

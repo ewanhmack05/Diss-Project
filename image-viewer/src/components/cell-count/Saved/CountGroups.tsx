@@ -30,18 +30,18 @@ function CountGroupPage({ group, onBack, onShow }: CountGroupPageProps) {
 	const others = groups.filter((g) => g.id !== group.id);
 	const target = others.find((g) => g.id === mergeInto);
 	// Someone else's change comes through, unless you're in the middle of yours.
-	const { text: name, type: setName, typed: nameTyped, reset: resetName } = useBox(group.name);
-	const { text: notes, type: setNotes, typed: notesTyped, reset: resetNotes } = useBox(group.notes);
+	const { text: name, type: setName, typed: nameTyped, reset: resetName, settled: nameSettled } = useBox(group.name);
+	const { text: notes, type: setNotes, typed: notesTyped, reset: resetNotes, settled: notesSettled } = useBox(group.notes);
 
 	const saveName = () => {
 		const tidy = name.trim();
 		if (!nameTyped || !tidy || tidy === group.name) resetName();
-		else updateGroup(group.id, { name: tidy }).catch(() => {}).finally(resetName);
+		else updateGroup(group.id, { name: tidy }).then(() => nameSettled(name), () => {});
 	};
 
 	const saveNotes = () => {
 		if (!notesTyped || notes === group.notes) resetNotes();
-		else updateGroup(group.id, { notes }).catch(() => {}).finally(resetNotes);
+		else updateGroup(group.id, { notes }).then(() => notesSettled(notes), () => {});
 	};
 
 	const menu = countGroupPageItems(groupMapItem(group.id, group.name, group.count === 0), canEdit ? () => confirmDelete(group, onBack) : null);

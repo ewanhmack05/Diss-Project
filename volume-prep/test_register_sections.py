@@ -64,16 +64,33 @@ def warp(img, m):
 
 
 class Geometry(unittest.TestCase):
-    def test_full_res_scales_only_the_shift(self):
-        full = to_full_res(rigid(10, 3, -2), 16)
-        np.testing.assert_allclose(rigid(10, 0, 0)[:, :2], full[:2, :2])
+    def test_full_res_of_a_plain_shift_is_the_shift_scaled(self):
+        full = to_full_res(rigid(0, 3, -2), 16)
+        np.testing.assert_allclose(np.eye(2), full[:2, :2])
         np.testing.assert_allclose([48, -32], full[:2, 2])
 
     def test_full_res_agrees_with_scaling_the_points(self):
-        m, d = rigid(7, 5, 9), 16
+        m, d = rigid(137, 5, 9), 16
         point_full = np.array([1600.0, 3200.0])
-        small_then_up = (m[:, :2] @ (point_full / d) + m[:, 2]) * d
+        centre = (d - 1) / 2
+        small_then_up = (m[:, :2] @ ((point_full - centre) / d) + m[:, 2]) * d + centre
         np.testing.assert_allclose(small_then_up, to_full_res(m, d)[:2, :2] @ point_full + to_full_res(m, d)[:2, 2])
+
+    def test_a_turned_picture_lands_in_the_same_place_at_full_size(self):
+        # A spot, turned upside down small and full size. Half a pixel out per scale step would move it 15 pixels here.
+        d, size = 16, 640
+        full = np.zeros((size, size), np.float32)
+        cv2.circle(full, (200, 260), 60, 255, -1)
+        small = cv2.resize(full, None, fx=1 / d, fy=1 / d, interpolation=cv2.INTER_AREA)
+        m = rigid(180, size / d - 1, size / d - 1)
+
+        def middle(image):
+            moments = cv2.moments(image)
+            return np.array([moments["m10"], moments["m01"]]) / moments["m00"]
+
+        turned_small = middle(cv2.warpAffine(small, m, (size // d, size // d)))
+        turned_full = middle(cv2.warpAffine(full, to_full_res(m, d)[:2], (size, size)))
+        np.testing.assert_allclose(turned_small * d + (d - 1) / 2, turned_full, atol=0.5)
 
     def test_chain_reaches_the_reference_both_ways(self):
         pairs = [rigid(5, 10, 0), rigid(-3, 0, 4), rigid(2, -6, 1)]

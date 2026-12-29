@@ -56,6 +56,10 @@ why. **Draw**, **New** and **Groups** only show if you can edit.
 Opening the viewer takes you to the sign-in page, then back to the slide.
 You start in your own collection, which only you can see until you share it.
 
+You stay signed in while the viewer's open. If that runs out, a bar says so and
+nothing saves until you press **Sign in again**. That reloads the page, so copy out
+anything half-typed first.
+
 ### As a guest
 
 You need an invite link from someone hosting a session.
@@ -221,6 +225,10 @@ the corners. Two fingers move the slide instead.
 Until you save, you can drag the shape to move it. A label can be 64
 characters and notes 256. Type a new name in **Group** and the group is made
 when you save.
+
+If it can't be saved, a message stays up with **Try again**, **Save to my own
+collection** and **Discard**. Don't reload the page before picking one, or it's gone.
+Cell counts are the same.
 
 The shape stays picked for the next one. Click it again to put it down.
 
@@ -453,7 +461,8 @@ view, even from an edit link. Nobody already editing is moved down.
 **People**, under **Active**, has everyone in the session, whoever's here first.
 The host can change what someone can do from the menu by their name: **Let them
 edit**, past the limit if they like, **Change to view only**, or **Take out of
-the session**, which asks again first. Right-clicking someone opens the same menu,
+the session**. That asks whether to stop the invite link too. If you don't, they can
+use it to come straight back. Right-clicking someone opens the same menu,
 and their name over the slide has it too, so it works with the panel shut. Guests
 can't be made editors. **Ask to edit** asks them to make an account.
 
@@ -531,6 +540,9 @@ can start one, not only the session's host. The others get an invite with
 - **Undo** only takes back your own.
 - Whoever started it presses **Finish and save**, and it's saved as one count
   with who counted what. If they leave, that passes to whoever joined first.
+- If your connection drops, everyone's dots so far come up ready to save as a count
+  of your own. If somebody's still counting it carries on without you, so check with them
+  first or it could be saved twice.
 - Turn on **With region of interest** first to keep it inside a box.
 
 **Comparison** - everyone counts the same box on their own, to see how well

@@ -330,6 +330,15 @@ describe("TextEdit", () => {
 		expect([edit.next().label.length, edit.next().notes.length]).toEqual([64, 256]);
 	});
 
+	it("doesn't cut what's stored for being over the limit", () => {
+		const { edit, type } = form({ label: "l".repeat(200), notes: "n".repeat(5000) });
+		expect(edit.hasMore()).toBe(false);
+		type("notes", "n".repeat(4999));
+		expect([edit.next().label.length, edit.next().notes.length]).toEqual([200, 4999]);
+		type("notes", "n".repeat(6000));
+		expect(edit.next().notes.length).toBe(5000);
+	});
+
 	it("doesn't send half an emoji", () => {
 		const { edit, type, theyType } = form({ label: "😀", notes: "" });
 		theyType("label", "😁");

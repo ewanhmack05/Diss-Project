@@ -5,10 +5,30 @@ namespace RealtimeHub.Slides;
 // list for each would add up.
 public partial class SlideRooms
 {
+    // Long enough for the Wi-Fi to come back, or the page to be reloaded.
+    public static readonly TimeSpan KeepCountFor = TimeSpan.FromMinutes(5);
+
+    // Counts everyone dropped out of and nobody came back to.
+    public IReadOnlyList<SharedCountChange> DropLeftCounts(DateTimeOffset now)
+    {
+        lock (_lock)
+        {
+            var dropped = _rooms.Where(r => r.Value.SharedCount?.Left is { } left && now - left >= KeepCountFor).ToList();
+            foreach (var (roomId, room) in dropped)
+            {
+                room.SharedCount = null;
+                if (room.Participants.Count == 0) _rooms.Remove(roomId);
+            }
+            return [.. dropped.Select(r => new SharedCountChange(r.Key, null))];
+        }
+    }
+
     private class SharedCountState(Guid id, string host, SharedCountSettings settings)
     {
         public Guid Id { get; } = id;
         public string Host { get; set; } = host;
+        // Since when nobody's been counting. Null while someone is.
+        public DateTimeOffset? Left { get; set; }
         public SharedCountSettings Settings { get; } = settings;
         public DateTimeOffset Started { get; } = DateTimeOffset.UtcNow;
         public List<Contributor> Contributors { get; } = new();
@@ -54,6 +74,8 @@ public partial class SlideRooms
             if (me.State == ContributorState.Joined) throw new CountException("You're already in that shared count");
 
             state.Set(me with { State = ContributorState.Joined });
+            // Back to one everybody had dropped out of, so there's no host.
+            if (state.Left is not null) (state.Left, state.Host) = (null, connectionId);
             return new SharedCountChange(roomId, state.Snapshot());
         }
     }
@@ -66,7 +88,7 @@ public partial class SlideRooms
             if (!_roomByConnection.TryGetValue(connectionId, out var roomId)) return null;
             var room = _rooms[roomId];
             if (room.SharedCount?.Id != sharedCountId) return null;
-            return RemoveContributor(room, connectionId) ? new SharedCountChange(roomId, room.SharedCount?.Snapshot()) : null;
+            return RemoveContributor(room, connectionId, onPurpose: true) ? new SharedCountChange(roomId, room.SharedCount?.Snapshot()) : null;
         }
     }
 
@@ -140,9 +162,10 @@ public partial class SlideRooms
 
     // Caller holds the lock. False if they weren't in it. An invite just
     // goes, but someone with dots is kept as Left so the dots keep a name.
-    // Hosting passes to whoever joined first, and with nobody left in it
-    // the count is dropped.
-    private static bool RemoveContributor(Room room, string connectionId)
+    // Hosting passes to whoever joined first. With nobody left in it the count
+    // is dropped, unless it has dots and the last one didn't choose to stop
+    // counting - then it's kept a while for them to come back to.
+    private bool RemoveContributor(Room room, string connectionId, bool onPurpose = false)
     {
         var state = room.SharedCount;
         var me = state?.Find(connectionId);
@@ -154,7 +177,8 @@ public partial class SlideRooms
             state.Contributors.Remove(me);
 
         var joined = state.Contributors.Where(c => c.State == ContributorState.Joined).ToList();
-        if (joined.Count == 0) room.SharedCount = null;
+        if (joined.Count == 0 && (state.Dots.Count == 0 || (onPurpose && me.State == ContributorState.Joined))) room.SharedCount = null;
+        else if (joined.Count == 0) state.Left ??= time.GetUtcNow();
         else if (state.Host == connectionId) state.Host = joined[0].ConnectionId;
         return true;
     }

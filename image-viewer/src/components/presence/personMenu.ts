@@ -29,7 +29,7 @@ interface PersonMenu {
 		onEdit: (() => void) | null;
 	} | null;
 	// Null for anyone but the host, and for a guest.
-	member: { name: string; canEdit: boolean; onRole: (role: "editor" | "viewer") => void; onTakeOut: () => void } | null;
+	member: { name: string; canEdit: boolean; onRole: (role: "editor" | "viewer") => void; onTakeOut: (stopLink: boolean) => void } | null;
 }
 
 // Someone else's name, wherever it is.
@@ -58,7 +58,14 @@ function personMenuItems({ view, onMessage, ask, member }: PersonMenu): MenuItem
 			member.canEdit
 				? { label: "Change to view only", onSelect: () => member.onRole("viewer") }
 				: { label: "Let them edit", onSelect: () => member.onRole("editor") },
-			{ label: "Take out of the session", danger: true, items: [{ label: `Take out ${member.name}`, danger: true, onSelect: member.onTakeOut }] },
+			{
+				label: "Take out of the session",
+				danger: true,
+				items: [
+					{ label: `Take out ${member.name} - the link still lets them back in`, danger: true, onSelect: () => member.onTakeOut(false) },
+					{ label: `Take out ${member.name} and stop the link`, danger: true, onSelect: () => member.onTakeOut(true) },
+				],
+			},
 		);
 	}
 	return items;

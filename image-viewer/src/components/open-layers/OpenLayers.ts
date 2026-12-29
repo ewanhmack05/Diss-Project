@@ -12,7 +12,7 @@ import { unByKey } from "ol/Observable";
 import { DEFAULT_ADJUSTMENTS, type ImageAdjustmentValues } from "../adjustments/adjustments";
 import { sliceUrlFrom } from "../depth/slices";
 import { SliceLayers } from "./sliceLayers";
-import { edgesQuery } from "./smoothEdges";
+import { tileQuery } from "./tileQuery";
 
 interface ImageSize {
 	width: number;
@@ -151,9 +151,9 @@ type TileLayerSource = NonNullable<WebGLTileLayerOptions["source"]>;
 // default when the source doesn't declare its own bandCount, which is
 // exactly Zoomify's case. This is a gap in ol's .d.ts, not a real
 // runtime mismatch.
-function zoomifySource(baseUrl: string, tileSize: number, size: ImageSize, projection: Projection, extent: number[], smoothEdges = false): TileLayerSource {
+function zoomifySource(baseUrl: string, tileSize: number, size: ImageSize, projection: Projection, extent: number[], query = ""): TileLayerSource {
 	const source = new Zoomify({
-		url: `${baseUrl}{TileGroup}/{z}-{x}-{y}.jpg${edgesQuery(smoothEdges)}`,
+		url: `${baseUrl}{TileGroup}/{z}-{x}-{y}.jpg${query}`,
 		size: [size.width, size.height],
 		extent,
 		tileSize,
@@ -238,6 +238,7 @@ function wholeSlideView(projection: Projection, extent: number[], size: number[]
 }
 
 interface BaseLayerSpec {
+	slideId: string;
 	baseUrl: string;
 	tileSize: number;
 	smoothEdges?: boolean;
@@ -248,7 +249,7 @@ interface BaseLayerSpec {
 // slices have no gaps to smooth, so they keep the address 3D shares with them.
 function sliceSources(spec: BaseLayerSpec, geometry: SlideGeometry, size: ImageSize): (slice: number | null) => TileLayerSource {
 	return (slice) =>
-		zoomifySource(sliceUrlFrom(spec.baseUrl, slice), spec.tileSize, size, geometry.projection, geometry.extent, !!spec.smoothEdges && slice === null);
+		zoomifySource(sliceUrlFrom(spec.baseUrl, slice), spec.tileSize, size, geometry.projection, geometry.extent, tileQuery(spec.slideId, !!spec.smoothEdges && slice === null));
 }
 
 type WatchZoom = (view: View, resolutions: number[], objectivePower: number | null) => EventsKey;

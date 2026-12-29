@@ -37,16 +37,24 @@ public interface ISlideClient
 // guest from an invite link, their guest token (see Auth/GuestTokens.cs).
 // Each open shared doc gets its own group inside the room. Shared count
 // methods are in SlideHub.SharedCount.cs.
-public partial class SlideHub(SlideRooms rooms, ISessionAccess sessions, ILogger<SlideHub> logger) : Hub<ISlideClient>
+public partial class SlideHub(SlideRooms rooms, RoomChecks checks, ISessionAccess sessions, ILogger<SlideHub> logger) : Hub<ISlideClient>
 {
     public const int MaxDocIdLength = 128;
     public const int MaxDocUpdateBytes = 64 * 1024;
+    // Everything typed in one form while it's open, tens of thousands of letters.
+    public const int MaxDocBytes = 1024 * 1024;
+    // Forms one person has open in a room. The viewer opens one or two.
+    public const int MaxDocsEach = 20;
     public const int MaxRoiGeoJsonLength = 16 * 1024;
     public const int MaxComparisonDots = 10_000;
     public const int MaxSharedDots = 10_000;
     public const int MaxScreenLength = 4 * 1024;
     public const int MaxSketchTools = 8;
     public const int MaxSketchToolLength = 32;
+    // All of one person's together, since anyone joining is sent the lot.
+    public const int MaxSketchLength = 1024 * 1024;
+    // From view only, which is a ruler.
+    public const int MaxViewOnlySketchLength = 1024;
     public const int MaxRequestKindLength = 32;
     public const int MaxRequestDataLength = 4 * 1024;
 
@@ -61,7 +69,7 @@ public partial class SlideHub(SlideRooms rooms, ISessionAccess sessions, ILogger
         var user = Context.User ?? throw new HubException("Sign in first");
         if (user.IsGuest()) throw new HubException("Guest links join with JoinAsGuest");
         var userId = user.UserId();
-        var role = await sessions.RoleInAsync(roomId, userId, AccessToken(), Context.ConnectionAborted)
+        var role = await RoleIn(roomId, userId, AccessToken())
             ?? throw new HubException("You're not in that session, or it's ended");
 
         var result = await EnterRoom(roomId, userId, user.DisplayName(), role, guest: false);
@@ -85,7 +93,7 @@ public partial class SlideHub(SlideRooms rooms, ISessionAccess sessions, ILogger
         // annotation-store says viewer for a guest's own session, so this is
         // just to turn them away once it's ended.
         var guestId = user.UserId();
-        if (await sessions.RoleInAsync(roomId, guestId, AccessToken(), Context.ConnectionAborted) is null)
+        if (await RoleIn(roomId, guestId, AccessToken()) is null)
             throw new HubException("That session has ended");
 
         var result = await EnterRoom(roomId, guestId, displayName!, SessionRole.Viewer, guest: true);
@@ -94,12 +102,29 @@ public partial class SlideHub(SlideRooms rooms, ISessionAccess sessions, ILogger
         return result;
     }
 
+    // Not being able to ask is said as that, rather than telling someone
+    // they're not in a session they are in.
+    private async Task<SessionRole?> RoleIn(string roomId, string userId, string accessToken)
+    {
+        try
+        {
+            return await sessions.RoleInAsync(roomId, userId, accessToken, Context.ConnectionAborted);
+        }
+        catch (Exception e) when (e is HttpRequestException || (e is TaskCanceledException && !Context.ConnectionAborted.IsCancellationRequested))
+        {
+            logger.LogWarning("Couldn't check {UserId} is in session {RoomId}: {Problem}", userId, roomId, e.Message);
+            throw new HubException("Couldn't check you're in that session - try again");
+        }
+    }
+
     private async Task<JoinResult> EnterRoom(string roomId, string userId, string displayName, SessionRole role, bool guest)
     {
         await LeaveCurrentRoom();
 
-        var result = rooms.Join(roomId, Context.ConnectionId, userId, displayName, role, guest);
+        // Into the group before the snapshot, as OpenDoc does, so nothing falls between them.
         await Groups.AddToGroupAsync(Context.ConnectionId, GroupName(roomId));
+        var result = rooms.Join(roomId, Context.ConnectionId, userId, displayName, role, guest);
+        checks.Watch(Context, AccessToken());
         await Clients.OthersInGroup(GroupName(roomId)).UserJoined(result.Me);
         // They've just been added to it as invited, so everyone else's list is out of date.
         if (result.Comparison is { Revealed: false })
@@ -114,8 +139,8 @@ public partial class SlideHub(SlideRooms rooms, ISessionAccess sessions, ILogger
     // Clients throttle this to ~10/sec, the hub just passes it on.
     public async Task UpdateViewport(Viewport viewport)
     {
-        if (viewport.Z is < 0) throw new HubException("viewport.z can't be negative");
-        if (viewport.Camera is { } camera && CameraProblem(camera) is { } problem) throw new HubException(problem);
+        if (viewport is null) throw new HubException("viewport is required");
+        if (SketchChecks.Problem(viewport) is { } problem) throw new HubException(problem);
         var me = rooms.SetViewport(Context.ConnectionId, viewport) ?? throw NotJoined();
         await Clients.OthersInGroup(GroupName(me.RoomId))
             .ViewportUpdated(new ViewportUpdate(Context.ConnectionId, viewport));
@@ -131,6 +156,7 @@ public partial class SlideHub(SlideRooms rooms, ISessionAccess sessions, ILogger
         // break the relay rather than just this call.
         if (sketch.Data.ValueKind == JsonValueKind.Undefined)
             throw new HubException("sketch.data is required");
+        if (SketchChecks.Problem(sketch) is { } problem) throw new HubException(problem);
 
         var me = Counting(() => rooms.SetSketch(Context.ConnectionId, sketch.Tool, sketch)) ?? throw NotJoined();
         await Clients.OthersInGroup(GroupName(me.RoomId))
@@ -144,18 +170,6 @@ public partial class SlideHub(SlideRooms rooms, ISessionAccess sessions, ILogger
         var me = rooms.SetSketch(Context.ConnectionId, tool, null) ?? throw NotJoined();
         await Clients.OthersInGroup(GroupName(me.RoomId))
             .SketchUpdated(new SketchUpdate(Context.ConnectionId, tool, null));
-    }
-
-    // Three finite numbers each for where it is and what it's looking at, and
-    // a field of view a camera could have. Anything else would draw nonsense
-    // in everyone else's block.
-    private static string? CameraProblem(Camera camera)
-    {
-        static bool Point(double[]? p) => p is { Length: 3 } && p.All(double.IsFinite);
-        if (!Point(camera.Position)) return "viewport.camera.position has to be three numbers";
-        if (!Point(camera.Target)) return "viewport.camera.target has to be three numbers";
-        if (!double.IsFinite(camera.Fov) || camera.Fov <= 0 || camera.Fov >= 180) return "viewport.camera.fov has to be between 0 and 180";
-        return null;
     }
 
     private static void ValidateTool(string tool, string name)
@@ -178,23 +192,19 @@ public partial class SlideHub(SlideRooms rooms, ISessionAccess sessions, ILogger
             .ScreenUpdated(new ScreenUpdate(Context.ConnectionId, screen));
     }
 
-    // After the host changes your role - checked with annotation-store, not
-    // taken from the client. Going view only takes you out of any count.
-    // Taken out of the session altogether is left to the client, which
-    // leaves the room once it sees that. A guest is always view only, so
+    // After the host changes your role, and whenever you get a new token -
+    // checked with annotation-store, not taken from the client. Going view only
+    // takes you out of any count, and not being in the session any more closes
+    // the connection. A guest is always view only and has the one token, so
     // there's nothing to check. accessToken is their one now - the one they
     // connected with has often run out by the time this is called.
     public async Task RefreshRole(string accessToken)
     {
         if (Context.User?.IsGuest() == true) return;
         var me = rooms.Get(Context.ConnectionId) ?? throw NotJoined();
-        var role = await sessions.RoleInAsync(me.RoomId, me.UserId, accessToken, Context.ConnectionAborted);
-        if (role is null) return;
-        var change = rooms.SetRole(Context.ConnectionId, role.Value);
-        if (change is null) return;
-        await Clients.Clients([Context.ConnectionId, .. change.Hosts]).ParticipantUpdated(change.Participant);
-        if (change.Comparison is not null) await Broadcast(change.Comparison);
-        if (change.SharedCount is not null) await Broadcast(change.SharedCount);
+        var role = await RoleIn(me.RoomId, me.UserId, accessToken);
+        if (role is not null) checks.Watch(Context, accessToken);
+        await checks.ApplyAsync(me, role);
     }
 
     // Host only. to is connection ids, or null for everyone else in the room.
@@ -289,8 +299,10 @@ public partial class SlideHub(SlideRooms rooms, ISessionAccess sessions, ILogger
         await Broadcast(change);
     }
 
-    // The seed is only used if nobody has the doc open yet.
-    public async Task<DocState> OpenDoc(string docId, byte[] seed)
+    // The seed is only used if nobody's editing the doc yet, and never from view
+    // only, or they'd be putting text in an editor's form. They get null until
+    // an editor opens it, and hear that as DocEditorsChanged.
+    public async Task<DocState?> OpenDoc(string docId, byte[] seed)
     {
         ValidateDocId(docId);
         ValidateUpdate(seed, "seed");
@@ -301,12 +313,17 @@ public partial class SlideHub(SlideRooms rooms, ISessionAccess sessions, ILogger
         // it still reaches us. Getting one twice is harmless to Yjs, missing
         // one isn't.
         await Groups.AddToGroupAsync(Context.ConnectionId, group);
-        var state = rooms.OpenDoc(Context.ConnectionId, me.RoomId, docId, seed);
-        if (state is null)
+        DocState? state;
+        try
+        {
+            state = Counting(() => rooms.OpenDoc(Context.ConnectionId, me.RoomId, docId, seed)) ?? throw NotJoined();
+        }
+        catch (HubException)
         {
             await Groups.RemoveFromGroupAsync(Context.ConnectionId, group);
-            throw NotJoined();
+            throw;
         }
+        if (state.Updates.Count == 0) return null;
 
         await Clients.OthersInGroup(group).DocEditorsChanged(new DocEditors(docId, state.Editors));
         logger.LogInformation("{UserId} opened doc {DocId} on {RoomId} ({Editors} editors, {Updates} updates)",
@@ -339,6 +356,7 @@ public partial class SlideHub(SlideRooms rooms, ISessionAccess sessions, ILogger
     // room still needs tidying and everyone else needs telling.
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
+        checks.Forget(Context.ConnectionId);
         var left = rooms.Leave(Context.ConnectionId);
         if (left is not null)
         {
@@ -354,6 +372,7 @@ public partial class SlideHub(SlideRooms rooms, ISessionAccess sessions, ILogger
 
     private async Task LeaveCurrentRoom()
     {
+        checks.Forget(Context.ConnectionId);
         var left = rooms.Leave(Context.ConnectionId);
         if (left is null) return;
         var me = left.Participant;

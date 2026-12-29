@@ -3,6 +3,7 @@ using System.Text.Json;
 using AnnotationStore.Annotations;
 using AnnotationStore.History;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace AnnotationStore.Conflicts;
 
@@ -114,12 +115,14 @@ public static class EditConflicts
             new KeyValuePair<string, object?>("outcome", policy == EditPolicy.FirstComeWins ? "refused" : "overwrote"));
     }
 
-    // Holds these rows until the transaction ends. Postgres only - SQLite in
-    // the tests runs one write at a time anyway.
+    // Holds these rows until the transaction ends, in id order so two of these
+    // can't each be waiting for the other. Take it before reading what's going in
+    // the history, or an edit saved in between is lost from it. Postgres only -
+    // SQLite in the tests runs one write at a time anyway.
     public static async Task LockAnnotationsAsync(AnnotationDbContext db, List<Guid> ids)
     {
         if (HistoryLog.IsPostgres(db))
-            await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Annotations" WHERE "Id" = ANY({ids.ToArray()}) FOR UPDATE""");
+            await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Annotations" WHERE "Id" = ANY({ids.ToArray()}) ORDER BY "Id" FOR UPDATE""");
     }
 
     public static async Task LockCellCountAsync(AnnotationDbContext db, Guid id)
@@ -137,13 +140,22 @@ public static class EditConflicts
     public static async Task LockCellCountsAsync(AnnotationDbContext db, List<Guid> ids)
     {
         if (HistoryLog.IsPostgres(db))
-            await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "CellCounts" WHERE "Id" = ANY({ids.ToArray()}) FOR UPDATE""");
+            await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "CellCounts" WHERE "Id" = ANY({ids.ToArray()}) ORDER BY "Id" FOR UPDATE""");
     }
 
     public static async Task LockCountGroupAsync(AnnotationDbContext db, Guid id)
     {
         if (HistoryLog.IsPostgres(db))
             await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "CellCountGroups" WHERE "Id" = {id} FOR UPDATE""");
+    }
+
+    // The database gave up on it: it and another change each had what the other
+    // needed, or it waited too long for one. Either way nothing was saved.
+    public static bool GaveUp(Exception problem)
+    {
+        for (Exception? inner = problem; inner is not null; inner = inner.InnerException)
+            if (inner is PostgresException { SqlState: PostgresErrorCodes.DeadlockDetected } or NpgsqlException { InnerException: TimeoutException }) return true;
+        return false;
     }
 
     // The 409 - the row now, and the latest change to the fields in the way.
@@ -164,7 +176,7 @@ public static class EditConflicts
     {
         var updates = await db.HistoryEntries
             .Where(e => e.Entity == entity && ids.Contains(e.EntityId) && e.Op == HistoryOp.Update)
-            .Join(db.ChangeSets, e => e.ChangeSetId, c => c.Id, (e, c) => new { e.Id, e.EntityId, e.After, c.UserName, c.Created })
+            .Join(db.ChangeSets, e => e.ChangeSetId, c => c.Id, (e, c) => new { e.Id, e.EntityId, e.After, c.UserName, Created = c.LastAdded ?? c.Created })
             .ToListAsync();
         var last = new Dictionary<Guid, LastChange>();
         foreach (var update in updates.OrderByDescending(u => u.Id))

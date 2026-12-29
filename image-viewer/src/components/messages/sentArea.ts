@@ -3,9 +3,9 @@ import type { Geometry } from "ol/geom";
 import Polygon from "ol/geom/Polygon";
 import { dotFeatures, parseCellCountDots } from "../cell-count/CellCountDots";
 import { roiFromGeoJson } from "../cell-count/roiBox";
-import { geoJsonToFeature } from "../open-layers/GeoJSON";
+import { readShape } from "../open-layers/GeoJSON";
 import { viewportRing, type Viewport } from "../realtime/realtime";
-import { DefaultColour } from "../annotation/Tools";
+import { safeColour, ShapeTools } from "../annotation/Tools";
 import type { SentRows } from "./messages";
 
 // Something sent, being looked at on the map. Nothing's saved - it's gone when
@@ -23,11 +23,7 @@ interface ShownArea {
 // none: they're drawn as annotations are.
 type SentPart = "area" | "region" | "dot";
 
-// From someone else's viewer, so these are checked before anything draws with them.
-function safeColour(colour: unknown): string {
-	return typeof colour === "string" && /^#[0-9a-f]{3,8}$/i.test(colour) ? colour : DefaultColour;
-}
-
+// From someone else's viewer, so it's checked before anything draws with it.
 function safeNumber(value: unknown, min: number, max: number, otherwise: number): number {
 	return isNumber(value) ? Math.min(Math.max(value, min), max) : otherwise;
 }
@@ -65,21 +61,34 @@ function readRows(payload: unknown): SentRows | null {
 	};
 }
 
-// One that can't be read is left out rather than losing the rest.
-function featureFrom(geoJson: string | undefined | null, read = geoJsonToFeature): Feature<Geometry> | null {
-	if (!geoJson) return null;
-	try {
-		return read(geoJson);
-	} catch {
-		return null;
-	}
+// What can go in your own collection: annotation-store turns a whole lot down
+// for one row nothing can draw. A count's box is dropped if it's only that, and
+// so are single dots. left is how many rows couldn't be kept.
+function rowsToAdd(rows: SentRows): { rows: SentRows; left: number } {
+	const annotations = rows.annotations
+		.filter((annotation) => readShape(annotation?.geoJson) && Object.hasOwn(ShapeTools, annotation.shape))
+		.map((annotation) => ({ ...annotation, colour: safeColour(annotation.colour) }));
+	const cellCounts = rows.cellCounts
+		.filter((count) => typeof count === "object" && count !== null)
+		.map((count) => ({
+			...count,
+			dots: JSON.stringify(
+				parseCellCountDots(count.dots)
+					.filter((dot) => isNumber(dot.x) && isNumber(dot.y))
+					.map((dot) => ({ ...dot, colour: safeColour(dot.colour) })),
+			),
+			regionOfInterest: readShape(count.regionOfInterest?.geoJson) ? count.regionOfInterest : null,
+		}));
+	const left = rows.annotations.length - annotations.length + (rows.cellCounts.length - cellCounts.length);
+	return { rows: { ...rows, annotations, cellCounts }, left };
 }
 
 // The shapes to draw: annotations, and each count's box and dots.
 function featuresOf(rows: SentRows): Feature<Geometry>[] {
 	const features: Feature<Geometry>[] = [];
 	for (const annotation of rows.annotations) {
-		const feature = featureFrom(annotation.geoJson);
+		// One that can't be read is left out rather than losing the rest.
+		const feature = readShape(annotation?.geoJson);
 		if (!feature) continue;
 		feature.setProperties({
 			colour: safeColour(annotation.colour),
@@ -90,7 +99,8 @@ function featuresOf(rows: SentRows): Feature<Geometry>[] {
 		features.push(feature);
 	}
 	for (const count of rows.cellCounts) {
-		const region = featureFrom(count.regionOfInterest?.geoJson, roiFromGeoJson);
+		if (!count) continue;
+		const region = count.regionOfInterest ? roiFromGeoJson(count.regionOfInterest.geoJson) : null;
 		if (region) {
 			region.setProperties({ part: "region" satisfies SentPart, lineStyle: "dashed", lineThickness: 2 });
 			features.push(region);
@@ -147,5 +157,5 @@ function shownFromRows(messageId: string, payload: unknown): ShownArea | null {
 	return viewport ? { messageId, viewport, keepRotation: false, features } : null;
 }
 
-export { readArea, readRows, shownFromArea, shownFromRows };
+export { isNumber, readArea, readRows, rowsToAdd, safeNumber, shownFromArea, shownFromRows };
 export type { SentPart, ShownArea };

@@ -57,7 +57,11 @@ public class SlideHubTests : IClassFixture<HubFactory>
         c.InvokeAsync<DocState>("OpenDoc", docId, seed);
 
     private static Sketch LineSketch(double x) =>
-        new("annotation", JsonSerializer.SerializeToElement(new { points = new[] { 0, 0, x, x } }));
+        new("annotation", JsonSerializer.SerializeToElement(new
+        {
+            shape = "line", colour = "#ff0000", lineThickness = 2, lineStyle = "solid",
+            geoJson = $"{{\"type\":\"LineString\",\"coordinates\":[[0,0],[{x},{x}]]}}",
+        }));
 
     // Same short wait the other "not sent" checks use.
     private static async Task AssertNothing<T>(params TaskCompletionSource<T>[] listeners)
@@ -554,11 +558,11 @@ public class SlideHubTests : IClassFixture<HubFactory>
         var got = await updated.Task.WaitAsync(Timeout);
         Assert.Equal(aJoin.Me.ConnectionId, got.ConnectionId);
         Assert.Equal("annotation", got.Tool);
-        Assert.Equal(5, got.Sketch!.Data.GetProperty("points")[2].GetDouble());
+        Assert.Contains("[5,5]", got.Sketch!.Data.GetProperty("geoJson").GetString());
         await AssertNothing(echoed);
 
         // A second tool sits alongside the first rather than replacing it.
-        var ruler = new Sketch("ruler", JsonSerializer.SerializeToElement(new { done = true }));
+        var ruler = new Sketch("ruler", JsonSerializer.SerializeToElement(new { from = new[] { 0, 0 }, to = new[] { 3, 4 }, done = true }));
         await a.InvokeAsync("UpdateSketch", ruler);
         await using var c = await ConnectAsync("c");
         var aSeenByC = Assert.Single((await Join(c, slide)).Others, p => p.UserId == "a");
@@ -601,6 +605,82 @@ public class SlideHubTests : IClassFixture<HubFactory>
         var tooMany = await Assert.ThrowsAsync<HubException>(() =>
             a.InvokeAsync("UpdateSketch", LineSketch(1) with { Tool = "one-more" }));
         Assert.Contains("tools sketching at once", tooMany.Message);
+    }
+
+    // Everyone else draws it as it comes, and gets it again on reloading, since
+    // the hub hands it to whoever joins.
+    [Theory]
+    [InlineData("annotation", """{"colour":"#ff0000","lineThickness":2,"geoJson":"nonsense"}""")]
+    [InlineData("annotation", """{"colour":"#ff0000","lineThickness":2,"geoJson":"{\"type\":\"Point\",\"coordinates\":[0,0]}"}""")]
+    [InlineData("annotation", """{"colour":"#ff0000","lineThickness":2,"geoJson":"{\"type\":\"LineString\",\"coordinates\":[[0,null]]}"}""")]
+    [InlineData("annotation", """{"colour":"red","lineThickness":2,"geoJson":"{\"type\":\"LineString\",\"coordinates\":[[0,0]]}"}""")]
+    [InlineData("annotation", "null")]
+    [InlineData("ruler", "{}")]
+    [InlineData("ruler", """{"from":[0],"to":[1,1]}""")]
+    [InlineData("ruler", """{"from":[0,1e999],"to":[1,1]}""")]
+    [InlineData("cellCount", """{"dots":[null],"dotSize":4,"count":1,"roiGeoJson":null}""")]
+    [InlineData("cellCount", """{"dots":null,"dotSize":4,"count":1,"roiGeoJson":null}""")]
+    [InlineData("cellCount", """{"dots":[],"dotSize":4,"count":0,"roiGeoJson":"{}"}""")]
+    [InlineData("marker3d", """{"box":null,"colour":"#ff0000"}""")]
+    [InlineData("marker3d", """{"box":{"minX":1},"colour":"#ff0000"}""")]
+    public async Task ASketchNothingCanDraw_IsTurnedDown_AndReachesNobody(string tool, string data)
+    {
+        var slide = NewRoom();
+        await using var a = await ConnectAsync("a");
+        await using var b = await ConnectAsync("b");
+        await Join(a, slide);
+        await Join(b, slide);
+        var updated = Listen<SketchUpdate>(b, nameof(ISlideClient.SketchUpdated));
+
+        await Assert.ThrowsAsync<HubException>(() => a.InvokeAsync("UpdateSketch", new Sketch(tool, JsonDocument.Parse(data).RootElement)));
+
+        await AssertNothing(updated);
+        await using var c = await ConnectAsync("c");
+        Assert.All((await Join(c, slide)).Others, p => Assert.Null(p.Sketches));
+    }
+
+    [Theory]
+    [InlineData("annotation", """{"shape":"polygon","colour":"#ff000080","lineThickness":2,"lineStyle":"solid","geoJson":"{\"type\":\"Feature\",\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[0,0],[1.5,1]]]},\"properties\":null}"}""")]
+    [InlineData("cellCount", """{"dots":[{"x":1,"y":2,"colour":"#fff"}],"dotSize":4,"count":1,"roiGeoJson":null,"slice":3}""")]
+    [InlineData("cellCount", """{"dots":[],"dotSize":4,"count":0,"roiGeoJson":"{\"type\":\"Polygon\",\"coordinates\":[[[0,0],[1,1]]]}"}""")]
+    [InlineData("marker3d", """{"box":{"minX":1,"minY":1,"maxX":2,"maxY":2,"sliceFrom":0,"sliceTo":3},"colour":"#ff0000"}""")]
+    public async Task WhatTheViewerSends_GetsThrough_ButNotFromViewOnly(string tool, string data)
+    {
+        var slide = NewRoom();
+        var sketch = new Sketch(tool, JsonDocument.Parse(data).RootElement);
+        await using var a = await ConnectAsync("a");
+        await using var viewer = await ConnectAsync("viewer-sketch");
+        await Join(a, slide);
+        await Join(viewer, slide);
+
+        await a.InvokeAsync("UpdateSketch", sketch);
+        await Assert.ThrowsAsync<HubException>(() => viewer.InvokeAsync("UpdateSketch", sketch));
+        await viewer.InvokeAsync("UpdateSketch", new Sketch("ruler", JsonSerializer.SerializeToElement(new { from = new[] { 0, 0 }, to = new[] { 3, 4 }, done = false })));
+    }
+
+    [Fact]
+    public async Task AViewportNothingCanDraw_IsTurnedDown()
+    {
+        await using var a = await ConnectAsync("a");
+        await Join(a, NewRoom());
+        var good = new Viewport([1, 2], 1, 0, [0, 0, 2, 4]);
+        await a.InvokeAsync("UpdateViewport", good);
+        foreach (var bad in new[]
+        {
+            good with { Center = null! }, good with { Center = [1] }, good with { Extent = null! }, good with { Extent = [0, 0, 1] },
+            good with { Extent = [2, 0, 0, 4] }, good with { Resolution = 0 }, good with { Resolution = -1 },
+        })
+            await Assert.ThrowsAsync<HubException>(() => a.InvokeAsync("UpdateViewport", bad));
+        await Assert.ThrowsAsync<HubException>(() => a.InvokeAsync("UpdateViewport", (Viewport?)null));
+    }
+
+    // annotation-store being down isn't the same as not being in the session.
+    [Fact]
+    public async Task Join_SaysSoWhenItCouldntCheck()
+    {
+        await using var a = await ConnectAsync("a");
+        var problem = await Assert.ThrowsAsync<HubException>(() => Join(a, "down-session"));
+        Assert.Contains("Couldn't check", problem.Message);
     }
 
     [Fact]
@@ -1143,5 +1223,228 @@ public class SlideHubTests : IClassFixture<HubFactory>
         await Rejected(b, "SubmitComparison", [started.Id, Dots(1)], "not counting");
         await Rejected(a, "JoinComparison", [started.Id], "not invited");
         await Rejected(a, "SubmitComparison", [started.Id, new ComparisonDot[SlideHub.MaxComparisonDots + 1]], "More than");
+    }
+
+    private RoomChecks Checks => _factory.Services.GetRequiredService<RoomChecks>();
+
+    private static Task ClosedAsync(HubConnection c)
+    {
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        c.Closed += _ => { closed.TrySetResult(); return Task.CompletedTask; };
+        return closed.Task;
+    }
+
+    // Taken out, the session ended or their account turned off, whatever their
+    // viewer does about it.
+    [Theory]
+    [InlineData("taken out")]
+    [InlineData("ended")]
+    [InlineData("token ran out")]
+    public async Task NotInTheSessionAnyMore_IsOutOfTheRoom_AtTheNextCheck(string how)
+    {
+        var slide = NewRoom();
+        var (userId, token) = ($"gone-{Guid.NewGuid():N}", $"token-{Guid.NewGuid():N}");
+        await using var a = await ConnectAsync("a");
+        await using var b = await ConnectAsync(userId, token);
+        await Join(a, slide);
+        await Join(b, slide);
+        await Checks.CheckAsync(CancellationToken.None);
+        await b.InvokeAsync<StampedOp>("SendAnnotationOp", CreateOp());
+
+        var closed = ClosedAsync(b);
+        var left = Listen<string>(a, nameof(ISlideClient.UserLeft));
+        if (how == "taken out") TestSessionAccess.Removed[userId] = true;
+        else if (how == "ended") TestSessionAccess.Ended[slide] = true;
+        else TestSessionAccess.RunOut[token] = true;
+        try
+        {
+            await Checks.CheckAsync(CancellationToken.None);
+            await closed.WaitAsync(Timeout);
+            if (how != "ended") await left.Task.WaitAsync(Timeout);
+        }
+        finally
+        {
+            TestSessionAccess.Ended.TryRemove(slide, out _);
+        }
+    }
+
+    [Fact]
+    public async Task ANewTokenKeepsYouIn_AndTheStoreBeingDownDoesntPutYouOut()
+    {
+        var slide = NewRoom();
+        var (userId, first) = ($"stays-{Guid.NewGuid():N}", $"token-{Guid.NewGuid():N}");
+        await using var a = await ConnectAsync(userId, first);
+        await Join(a, slide);
+        var told = Listen<Participant>(a, nameof(ISlideClient.ParticipantUpdated));
+        await a.InvokeAsync("RefreshRole", "second");
+        TestSessionAccess.RunOut[first] = true;
+        await Checks.CheckAsync(CancellationToken.None);
+        TestSessionAccess.Unreachable[slide] = true;
+        await Checks.CheckAsync(CancellationToken.None);
+
+        await a.InvokeAsync<StampedOp>("SendAnnotationOp", CreateOp());
+        // Nothing's changed, so an open form isn't made to start again.
+        await AssertNothing(told);
+    }
+
+    [Fact]
+    public async Task RefreshRole_WhenTheyreNotInIt_ClosesTheConnection()
+    {
+        var userId = $"gone-{Guid.NewGuid():N}";
+        await using var b = await ConnectAsync(userId);
+        await Join(b, NewRoom());
+        var closed = ClosedAsync(b);
+        TestSessionAccess.Removed[userId] = true;
+        await Assert.ThrowsAnyAsync<Exception>(async () => { await b.InvokeAsync("RefreshRole", "token"); await closed.WaitAsync(Timeout); await b.InvokeAsync("LeaveSession"); });
+        await closed.WaitAsync(Timeout);
+    }
+
+    // The host took a viewer's editing away, and their own viewer didn't say.
+    [Fact]
+    public async Task MadeViewOnly_IsNoticedAtTheNextCheck()
+    {
+        var userId = $"demoted-{Guid.NewGuid():N}";
+        await using var b = await ConnectAsync(userId);
+        await Join(b, NewRoom());
+        TestSessionAccess.Changed[userId] = SessionRole.Viewer;
+        await Checks.CheckAsync(CancellationToken.None);
+        await Assert.ThrowsAsync<HubException>(() => b.InvokeAsync("SendAnnotationOp", CreateOp()));
+    }
+
+    [Fact]
+    public async Task ViewOnly_CantStartADoc_ButWatchesOnceAnEditorDoes()
+    {
+        var slide = NewRoom();
+        await using var viewer = await ConnectAsync($"viewer-{Guid.NewGuid():N}");
+        await using var editor = await ConnectAsync("e");
+        await Join(viewer, slide);
+        await Join(editor, slide);
+
+        Assert.Null(await viewer.InvokeAsync<DocState?>("OpenDoc", "doc", new byte[] { 9, 9 }));
+        var heard = Listen<DocEditors>(viewer, nameof(ISlideClient.DocEditorsChanged));
+        var started = await OpenDoc(editor, "doc", [1]);
+        Assert.True(started.Seeded);
+        Assert.Equal([[1]], started.Updates);
+
+        await heard.Task.WaitAsync(Timeout);
+        var watching = await OpenDoc(viewer, "doc", [9, 9]);
+        Assert.False(watching.Seeded);
+        Assert.Equal([[1]], watching.Updates);
+    }
+
+    [Fact]
+    public async Task Docs_AreCapped_HowManyEach_AndHowMuchInOne()
+    {
+        var slide = NewRoom();
+        await using var a = await ConnectAsync("a");
+        await using var b = await ConnectAsync("b");
+        await Join(a, slide);
+        await Join(b, slide);
+        for (var i = 0; i < SlideHub.MaxDocsEach; i++) await OpenDoc(a, $"doc{i}", [1]);
+        await Assert.ThrowsAsync<HubException>(() => OpenDoc(a, "one more", [1]));
+        await OpenDoc(a, "doc0", [1]);
+        await OpenDoc(b, "one more", [1]);
+        await a.InvokeAsync("CloseDoc", "doc1");
+        await OpenDoc(a, "one more", [1]);
+
+        var big = new byte[SlideHub.MaxDocUpdateBytes];
+        for (var i = 0; i < SlideHub.MaxDocBytes / SlideHub.MaxDocUpdateBytes - 1; i++) await a.InvokeAsync("SendDocUpdate", "doc0", big);
+        await Assert.ThrowsAsync<HubException>(() => a.InvokeAsync("SendDocUpdate", "doc0", big));
+    }
+
+    [Fact]
+    public async Task Sketches_AreCappedTogether_AndToARulerForViewOnly()
+    {
+        var slide = NewRoom();
+        await using var a = await ConnectAsync("a");
+        await using var viewer = await ConnectAsync($"viewer-{Guid.NewGuid():N}");
+        await Join(a, slide);
+        await Join(viewer, slide);
+        Task Send(HubConnection c, string tool, int size) => c.InvokeAsync("UpdateSketch",
+            new Sketch(tool, JsonSerializer.SerializeToElement(new { from = new[] { 0, 0 }, to = new[] { 1, 1 }, extra = new string('a', size) })));
+
+        await Send(a, "one", 600_000);
+        await Send(a, "one", 600_000);
+        await Assert.ThrowsAsync<HubException>(() => Send(a, "two", 600_000));
+        await Send(viewer, "ruler", 10);
+        await Assert.ThrowsAsync<HubException>(() => Send(viewer, "ruler", 2000));
+    }
+
+    // Nothing the viewer does comes near it, and a bulk change's messages all go
+    // at once.
+    [Fact]
+    public async Task CallingTooOften_IsTurnedDown_ButNotABulkChangesMessages()
+    {
+        await using var a = await ConnectAsync("a");
+        await Join(a, NewRoom());
+        async Task<int> RefusedAsync(int calls, Func<Task> call) =>
+            (await Task.WhenAll(Enumerable.Range(0, calls).Select(async _ =>
+            {
+                try { await call(); return 0; }
+                catch (HubException) { return 1; }
+            }))).Sum();
+
+        Assert.Equal(0, await RefusedAsync(2000, () => a.InvokeAsync("SendAnnotationOp", CreateOp())));
+        Assert.True(await RefusedAsync(2000, () => a.InvokeAsync("ClearSketch", "ruler")) > 0);
+        await Task.Delay(500);
+        await a.InvokeAsync("ClearSketch", "ruler");
+    }
+
+    [Fact]
+    public async Task SharedCount_EveryoneDropping_IsKeptForThemToComeBackTo()
+    {
+        var slide = NewRoom();
+        var a = await ConnectAsync("a");
+        await Join(a, slide);
+        var count = await a.InvokeAsync<SharedCount>("StartSharedCount", new SharedCountSettings(null, 6, 5));
+        await a.InvokeAsync("AddSharedDot", count.Id, new SharedDot(Guid.NewGuid(), 1, 2, "#ff0000"));
+        await a.DisposeAsync();
+
+        await using var back = await ConnectAsync("a");
+        var joined = await Join(back, slide);
+        for (var i = 0; i < 50 && joined.SharedCount?.HostConnectionId is null; i++) joined = await Join(back, slide);
+        Assert.Single(joined.SharedCount!.Dots);
+        await back.InvokeAsync("JoinSharedCount", count.Id);
+        // Whoever comes back first runs it, or nobody could finish it.
+        await back.InvokeAsync("FinishSharedCount", count.Id);
+        Assert.Null((await Join(back, slide)).SharedCount);
+    }
+
+    [Fact]
+    public void SharedCount_NobodyComesBackTo_GoesAfterAWhile_AndTheRoomWithIt()
+    {
+        var clock = new Clock();
+        var rooms = new SlideRooms(clock);
+        rooms.Join("room", "a", "a", "A", SessionRole.Editor);
+        rooms.Join("room", "b", "b", "B", SessionRole.Editor);
+        var id = rooms.StartSharedCount("a", new SharedCountSettings(null, 6, 5))!.SharedCount!.Id;
+        rooms.AddSharedDot("a", id, new SharedDot(Guid.NewGuid(), 1, 2, "#ff0000"));
+        rooms.Leave("a");
+        // Turning down the invite to it doesn't lose it.
+        rooms.LeaveSharedCount("b", id);
+        rooms.Leave("b");
+
+        clock.Now += SlideRooms.KeepCountFor - TimeSpan.FromSeconds(1);
+        Assert.Empty(rooms.DropLeftCounts(clock.Now));
+        Assert.NotNull(rooms.SharedCountInRoom("room"));
+        clock.Now += TimeSpan.FromSeconds(1);
+        Assert.Equal("room", Assert.Single(rooms.DropLeftCounts(clock.Now)).RoomId);
+        Assert.Empty(rooms.Summary());
+    }
+
+    [Fact]
+    public void SharedCount_TheLastOneChoosingToStop_EndsIt()
+    {
+        var rooms = new SlideRooms(new Clock());
+        rooms.Join("room", "a", "a", "A", SessionRole.Editor);
+        var id = rooms.StartSharedCount("a", new SharedCountSettings(null, 6, 5))!.SharedCount!.Id;
+        rooms.AddSharedDot("a", id, new SharedDot(Guid.NewGuid(), 1, 2, "#ff0000"));
+        Assert.Null(rooms.LeaveSharedCount("a", id)!.SharedCount);
+    }
+
+    private class Clock : TimeProvider
+    {
+        public DateTimeOffset Now = DateTimeOffset.UtcNow;
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 }

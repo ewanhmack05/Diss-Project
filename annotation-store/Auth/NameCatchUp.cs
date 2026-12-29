@@ -24,7 +24,8 @@ public class NameCatchUp(IServiceScopeFactory scopes, ILogger<NameCatchUp> logge
 
     public async Task SeenAsync(ClaimsPrincipal user, CancellationToken cancellationToken)
     {
-        if (user.FindFirstValue("sub") is not { } userId) return;
+        // A guest has no name to catch up with, and nothing of theirs is ever saved.
+        if (user.IsGuest() || user.FindFirstValue("sub") is not { } userId) return;
         var name = user.DisplayName();
         if (_seen.TryGetValue(userId, out var last) && last == name) return;
         try

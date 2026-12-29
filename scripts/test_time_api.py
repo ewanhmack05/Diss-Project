@@ -41,9 +41,13 @@ class Table(unittest.TestCase):
         rows = [summary("fast", [1.0], [10]), summary("slow", [200.0], [9_800_000]), summary("middle", [20.0], [2048])]
         lines = table(rows).splitlines()
         self.assertTrue(lines[0].startswith("endpoint"))
-        self.assertEqual(["slow", "middle", "fast"], [line.split()[0] for line in lines[1:]])
+        self.assertEqual(["slow", "middle", "fast"], [line.split()[0] for line in lines[1:4]])
         self.assertIn("9.3 MB", lines[1])
         self.assertIn("2.0 KB", lines[2])
+
+    def test_says_when_p95_is_only_the_slowest(self):
+        self.assertIn("just the slowest", table([summary("x", [1.0] * 10, [10])]))
+        self.assertNotIn("just the slowest", table([summary("x", [1.0] * 20, [10])]))
 
     def test_sizes(self):
         self.assertEqual("512 B", size_text(512))

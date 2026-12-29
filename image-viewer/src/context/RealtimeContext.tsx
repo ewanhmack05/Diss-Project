@@ -32,7 +32,9 @@ import {
 	type Viewport,
 	type ViewportUpdate,
 } from "../components/realtime/realtime";
-import { CatchUp, isMissedOp, missedOp } from "../components/realtime/catchUp";
+import { readParticipant, readScreen, readSketch, readViewport } from "../components/realtime/readPeople";
+import { keepConnected } from "../components/realtime/keepConnected";
+import { CatchUp, isMissedOp, missedOp, OpOrder } from "../components/realtime/catchUp";
 import type { OpenFields } from "../components/realtime/putText";
 import { useEmitEvent } from "./EventContext";
 import { useAuthContext } from "./AuthContext";
@@ -116,8 +118,10 @@ const RealtimeContext = createContext<RealtimeContextValue | null>(null);
 
 // ~10/sec, per docs/thought-process.md.
 const VIEWPORT_THROTTLE_MS = 100;
-const RETRY_MIN_MS = 2000;
-const RETRY_MAX_MS = 30000;
+// Several people joining at once only load the people list again once, and
+// everyone in the room doesn't do it at the same moment.
+const PEOPLE_WAIT_MS = 500;
+const PEOPLE_SPREAD_MS = 1500;
 
 interface RealtimeContextProviderProps {
 	// Leave out to run the viewer without the hub.
@@ -135,8 +139,10 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 	const guestName = user.guest ? user.name : null;
 	// Read from the connection's handlers, which shouldn't reconnect when it changes.
 	const refreshRef = useRef(refreshCollections);
+	const membersRef = useRef(session?.members);
 	useEffect(() => {
 		refreshRef.current = refreshCollections;
+		membersRef.current = session?.members;
 	});
 
 	const [status, setStatus] = useState<Exclude<RealtimeStatus, "off" | "alone">>("connecting");
@@ -163,6 +169,7 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 	const catchUpHandlersRef = useRef(new Set<() => void>());
 	// Something changed while disconnected, so nobody was told.
 	const unsentRef = useRef(false);
+	const orderRef = useRef<OpOrder | null>(null);
 	const requestHandlersRef = useRef(new Set<RequestHandler>());
 	const docUpdateHandlersRef = useRef(new Set<DocUpdateHandler>());
 	const docEditorsHandlersRef = useRef(new Set<DocEditorsHandler>());
@@ -211,8 +218,6 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 		throttledScreenRef.current = throttledScreen;
 
 		let stopped = false;
-		let retryTimer: ReturnType<typeof setTimeout> | undefined;
-		let retryMs = RETRY_MIN_MS;
 		let reportedError = false;
 		// Since the last join, so whatever was sent meanwhile didn't get here.
 		let wasDown = false;
@@ -221,9 +226,23 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 			refreshRef.current();
 			catchUpHandlersRef.current.forEach((handler) => handler());
 		});
+		const order = new OpOrder(() => catchUp.soon());
+		orderRef.current = order;
+		let peopleTimer: ReturnType<typeof setTimeout> | undefined;
+		// What's heard between the hub putting you in the room and its answer being
+		// taken in, which would otherwise be written over by it. Every one of these
+		// is safe to do twice.
+		let early: (() => void)[] = [];
+		const on = <T,>(name: string, handle: (sent: T) => void) =>
+			connection.on(name, (sent: T) => {
+				if (joinedRef.current) handle(sent);
+				else early.push(() => handle(sent));
+			});
 
 		const reset = () => {
 			joinedRef.current = false;
+			early = [];
+			order.stop();
 			setMe(null);
 			setOthers([]);
 			setComparison(null);
@@ -240,101 +259,99 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 			if (stopped) return;
 			joinedRef.current = true;
 			setMe(result.me);
-			setOthers(result.others);
+			setOthers(result.others.map(readParticipant));
 			setComparison(result.comparison);
 			setSharedCount(result.sharedCount);
 			setNavigationState(result.navigation);
+			order.start(result.seq);
+			const heard = early;
+			early = [];
+			heard.forEach((handle) => handle());
 			setStatus("connected");
-			retryMs = RETRY_MIN_MS;
 			if (lastViewportRef.current) connection.send("UpdateViewport", lastViewportRef.current).catch(() => {});
 			lastSketchesRef.current.forEach((sketch) => connection.send("UpdateSketch", sketch).catch(() => {}));
 			if (lastScreenRef.current) connection.send("UpdateScreen", lastScreenRef.current).catch(() => {});
-			if (wasDown) catchUp.soon();
+			// The lists were loading while this was joining, so a change in between is
+			// in neither. Not when there's been nobody here to make one.
+			if (wasDown || result.others.length > 0 || result.seq > 0) catchUp.soon();
 			wasDown = false;
 			if (unsentRef.current) {
 				unsentRef.current = false;
-				connection.invoke("SendAnnotationOp", missedOp(roomId)).catch(() => {});
+				const missed = missedOp(roomId);
+				const sent = order.sending(missed);
+				connection
+					.invoke<StampedOp>("SendAnnotationOp", missed)
+					.then(({ seq }) => sent(seq))
+					.catch(() => {});
 			}
 		};
 
-		const start = async () => {
-			setStatus("connecting");
-			try {
-				await connection.start();
-				await join();
-			} catch {
-				if (stopped) return;
-				wasDown = true;
-				setStatus("offline");
-				// Only toast the first failure - it keeps retrying quietly after.
-				if (!reportedError) {
-					reportedError = true;
-					emit("realtime:connect-error", { hubUrl });
-				}
-				retryTimer = setTimeout(start, retryMs);
-				retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
-			}
-		};
-
-		// Someone new may have just joined the session through a link, so the
-		// people list needs fetching again.
-		connection.on("UserJoined", (participant: Participant) => {
-			setOthers((current) => [...current.filter((p) => p.connectionId !== participant.connectionId), participant]);
-			refreshRef.current();
+		on("UserJoined", (participant: Participant) => {
+			setOthers((current) => [...current.filter((p) => p.connectionId !== participant.connectionId), readParticipant(participant)]);
+			// Someone who's just come in through a link isn't in the people list yet.
+			// A guest never is.
+			if (participant.guest || membersRef.current?.some((m) => m.userId === participant.userId)) return;
+			peopleTimer ??= setTimeout(() => {
+				peopleTimer = undefined;
+				refreshRef.current();
+			}, PEOPLE_WAIT_MS + Math.random() * PEOPLE_SPREAD_MS);
 		});
-		connection.on("UserLeft", (connectionId: string) => {
+		on("UserLeft", (connectionId: string) => {
 			catchUp.left(connectionId);
 			setOthers((current) => current.filter((p) => p.connectionId !== connectionId));
 		});
-		connection.on("ViewportUpdated", ({ connectionId, viewport }: ViewportUpdate) =>
-			setOthers((current) => current.map((p) => (p.connectionId === connectionId ? { ...p, viewport } : p))),
+		on("ViewportUpdated", ({ connectionId, viewport }: ViewportUpdate) =>
+			setOthers((current) => current.map((p) => (p.connectionId === connectionId ? { ...p, viewport: readViewport(viewport) } : p))),
 		);
-		connection.on("SketchUpdated", ({ connectionId, tool, sketch }: SketchUpdate) =>
+		on("SketchUpdated", ({ connectionId, tool, sketch }: SketchUpdate) =>
 			setOthers((current) =>
 				current.map((p) => {
 					if (p.connectionId !== connectionId) return p;
 					const sketches = { ...p.sketches };
-					if (sketch) sketches[tool] = sketch;
+					const read = readSketch(sketch);
+					if (read) sketches[read.tool] = read;
 					else delete sketches[tool];
 					return { ...p, sketches };
 				}),
 			),
 		);
-		connection.on("ScreenUpdated", ({ connectionId, screen }: ScreenUpdate) =>
-			setOthers((current) => current.map((p) => (p.connectionId === connectionId ? { ...p, screen } : p))),
+		on("ScreenUpdated", ({ connectionId, screen }: ScreenUpdate) =>
+			setOthers((current) => current.map((p) => (p.connectionId === connectionId ? { ...p, screen: readScreen(screen) } : p))),
 		);
-		connection.on("NavigationChanged", (mode: NavigationMode) => setNavigationState(mode));
-		connection.on("RequestReceived", (request: HostRequest) => requestHandlersRef.current.forEach((handler) => handler(request)));
+		on("NavigationChanged", (mode: NavigationMode) => setNavigationState(mode));
+		on("RequestReceived", (request: HostRequest) => requestHandlersRef.current.forEach((handler) => handler(request)));
 		// Someone's role was checked again - only they and the host hear.
-		connection.on("ParticipantUpdated", (participant: Participant) => {
+		on("ParticipantUpdated", (participant: Participant) => {
 			setMe((current) => (current?.connectionId === participant.connectionId ? { ...current, ...participant } : current));
 			setOthers((current) => current.map((p) => (p.connectionId === participant.connectionId ? { ...p, canEdit: participant.canEdit } : p)));
 		});
-		connection.on("DocUpdated", ({ docId, update }: DocUpdateWire) => {
+		on("DocUpdated", ({ docId, update }: DocUpdateWire) => {
 			const bytes = fromBase64(update);
 			docUpdateHandlersRef.current.forEach((handler) => handler(docId, bytes));
 		});
-		connection.on("DocEditorsChanged", ({ docId, editors }: DocEditors) =>
+		on("DocEditorsChanged", ({ docId, editors }: DocEditors) =>
 			docEditorsHandlersRef.current.forEach((handler) => handler(docId, editors)),
 		);
 		// Comes to the sender too, so this is the only place it's set.
-		connection.on("MessageWaiting", (waiting: MessageWaitingNote) => messageHandlersRef.current.forEach((handler) => handler(waiting)));
-		connection.on("ComparisonChanged", (next: Comparison | null) => setComparison(next));
-		connection.on("SharedCountChanged", (next: SharedCount | null) => setSharedCount(next));
+		on("MessageWaiting", (waiting: MessageWaitingNote) => messageHandlersRef.current.forEach((handler) => handler(waiting)));
+		on("ComparisonChanged", (next: Comparison | null) => setComparison(next));
+		on("SharedCountChanged", (next: SharedCount | null) => setSharedCount(next));
 		// Ignored if it's for a count we've already moved on from.
-		connection.on("SharedDotAdded", ({ sharedCountId, dot }: SharedDotAdded) =>
+		on("SharedDotAdded", ({ sharedCountId, dot }: SharedDotAdded) =>
 			setSharedCount((current) =>
 				current?.id === sharedCountId && !current.dots.some((d) => d.id === dot.id) ? { ...current, dots: [...current.dots, dot] } : current,
 			),
 		);
-		connection.on("SharedDotRemoved", ({ sharedCountId, dotId }: SharedDotRemoved) =>
+		on("SharedDotRemoved", ({ sharedCountId, dotId }: SharedDotRemoved) =>
 			setSharedCount((current) => (current?.id === sharedCountId ? { ...current, dots: current.dots.filter((d) => d.id !== dotId) } : current)),
 		);
-		connection.on("AnnotationOp", (op: StampedOp) => {
+		on("AnnotationOp", (op: StampedOp) => {
+			const show = order.heard(op.seq, op.op);
 			// Someone's role changed, they were taken out, or the session ended.
 			if (op.op.entity === "collection") refreshRef.current();
 			if (isMissedOp(op.op)) catchUp.soon();
 			else catchUp.heard(op.connectionId);
+			if (!show) return;
 			opHandlersRef.current.forEach((handler) => handler(op));
 			emit("realtime:op", op);
 		});
@@ -344,25 +361,26 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 			reset();
 			setStatus("reconnecting");
 		});
-		connection.onreconnected(() => {
-			join().catch(() => connection.stop());
-		});
-		// Automatic reconnect gave up (or the hub went away mid-join) - fall
-		// back to the same retry loop as the first connect.
-		connection.onclose(() => {
-			if (stopped) return;
-			wasDown = true;
-			reset();
-			setStatus("offline");
-			retryTimer = setTimeout(start, retryMs);
-		});
 
-		start();
+		const disconnect = keepConnected(connection, {
+			connecting: () => setStatus("connecting"),
+			join,
+			down: () => {
+				wasDown = true;
+				reset();
+				setStatus("offline");
+				// Only toast the first failure - it keeps retrying quietly after.
+				if (reportedError) return;
+				reportedError = true;
+				emit("realtime:connect-error", { hubUrl });
+			},
+		});
 
 		return () => {
 			stopped = true;
-			clearTimeout(retryTimer);
 			catchUp.stop();
+			clearTimeout(peopleTimer);
+			orderRef.current = null;
 			reset();
 			throttledViewport.cancel();
 			throttledViewportRef.current = null;
@@ -371,7 +389,7 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 			throttledScreen.cancel();
 			throttledScreenRef.current = null;
 			connectionRef.current = null;
-			connection.stop();
+			disconnect();
 		};
 	}, [hubUrl, roomId, emit, getAccessToken, guestName]);
 
@@ -397,9 +415,13 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 			return;
 		}
 		// One lost to the connection dropping is made up for on rejoining.
-		connection.invoke("SendAnnotationOp", op).catch(() => {
-			if (!joinedRef.current) unsentRef.current = true;
-		});
+		const sent = orderRef.current?.sending(op);
+		connection
+			.invoke<StampedOp>("SendAnnotationOp", op)
+			.then(({ seq }) => sent?.(seq))
+			.catch(() => {
+				if (!joinedRef.current) unsentRef.current = true;
+			});
 	}, []);
 
 	const onCatchUp = useCallback((handler: () => void) => {
@@ -432,15 +454,15 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 	}, []);
 
 	// The host changed your role - the hub checks it again itself, so going
-	// view only takes you out of any count you were asked into.
+	// view only takes you out of any count you were asked into. And each new token
+	// (user is new with each one): the hub keeps checking you're still in the
+	// session with the last it was given, and closes the connection when that's
+	// run out.
 	const myRole = session?.myRole;
-	const lastRoleRef = useRef(myRole);
 	useEffect(() => {
-		if (myRole === lastRoleRef.current) return;
-		lastRoleRef.current = myRole;
 		const connection = connectionRef.current;
 		if (connection && joinedRef.current) connection.invoke("RefreshRole", getAccessToken()).catch(() => {});
-	}, [myRole, getAccessToken]);
+	}, [myRole, user, getAccessToken]);
 
 	const sendScreen = useCallback((screen: Screen) => {
 		lastScreenRef.current = screen;
@@ -490,7 +512,7 @@ function RealtimeContextProvider({ hubUrl, children }: RealtimeContextProviderPr
 	const openDoc = useCallback(async (docId: string, seed: Uint8Array) => {
 		const connection = connectionRef.current;
 		if (!connection || !joinedRef.current) return null;
-		const wire = await connection.invoke<DocStateWire>("OpenDoc", docId, toBase64(seed));
+		const wire = await connection.invoke<DocStateWire | null>("OpenDoc", docId, toBase64(seed));
 		return docStateFromWire(wire);
 	}, []);
 

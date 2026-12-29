@@ -1,10 +1,11 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { useAnnotationStoreContext } from "../../context/AnnotationStoreContext";
 import { useAuthContext } from "../../context/AuthContext";
 import { useCollectionContext } from "../../context/CollectionContext";
 import { useEmitEvent } from "../../context/EventContext";
 import { useImageViewerContext } from "../../context/ImageViewerContext";
 import { useMessagingContext } from "../../context/MessagingContext";
+import { useToastContext } from "../../context/ToastContext";
 import type { FullCollection } from "../collections/collectionGeoJson";
 import { useCollectionFiles } from "../collections/useCollectionFiles";
 import {
@@ -18,7 +19,7 @@ import {
 	type SendPick,
 	type StagedArea,
 } from "./messages";
-import { readRows, shownFromArea, shownFromRows, type ShownArea } from "./sentArea";
+import { readRows, rowsToAdd, shownFromArea, shownFromRows, type ShownArea } from "./sentArea";
 
 // What's sent never changes, so it's only worked out once for each message -
 // the preview and View both want it.
@@ -38,6 +39,7 @@ function useSentThings() {
 	const { loadAttachment, markAdded, showArea } = useMessagingContext();
 	const { importInto } = useCollectionFiles();
 	const emit = useEmitEvent();
+	const { addToast } = useToastContext();
 
 	// Read when it goes rather than when it's picked, so it's what's there then.
 	const rowsFor = useCallback(
@@ -125,18 +127,26 @@ function useSentThings() {
 	// Into your collection as new rows, with a note of where they came from.
 	// Answers the card as it now is - the same as before if only saying it was
 	// added failed, since the rows are in by then and that's what matters.
+	const askedRef = useRef(new Map<string, ReturnType<typeof addRequest>>());
 	const addToMine = useCallback(
 		async (message: Message): Promise<Attachment> => {
 			const attachment = message.attachment;
 			if (!attachment) throw new Error("Nothing to add");
-			const rows = readRows((await loadAttachment(message.id)).payload);
-			if (!rows) throw new Error("There's nothing in that to add");
+			const sent = readRows((await loadAttachment(message.id)).payload);
+			if (!sent) throw new Error("There's nothing in that to add");
+			const { rows, left } = rowsToAdd(sent);
+			if (rows.annotations.length + rows.cellCounts.length === 0) throw new Error("There's nothing in that to add");
 			const target = await collectionFor(attachment.slideId);
-			await importInto(target, addRequest(rows, message, attachment));
+			// The same one again if the last go had no answer, as it could have got in.
+			const request = askedRef.current.get(message.id) ?? addRequest(rows, message, attachment);
+			askedRef.current.set(message.id, request);
+			await importInto(target, request);
+			askedRef.current.delete(message.id);
 			emit("message:added", { messageId: message.id, kind: attachment.kind });
+			if (left > 0) addToast(`${left} in that couldn't be read, so ${left === 1 ? "it wasn't" : "they weren't"} added`, "info");
 			return markAdded(message.id).catch(() => attachment);
 		},
-		[loadAttachment, collectionFor, importInto, emit, markAdded],
+		[loadAttachment, collectionFor, importInto, emit, markAdded, addToast],
 	);
 
 	return { rowsFor, inviteFor, areaFor, shownFor, tagFor, viewOnMap, addToMine };

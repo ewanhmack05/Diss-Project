@@ -13,7 +13,6 @@ const EventContext = createContext<EmitEvent | null>(null);
 // CollectionContext), so they're not here.
 const TOAST_MESSAGES: Record<string, { message: string; variant: "success" | "error" }> = {
 	"annotation:created": { message: "Annotation saved", variant: "success" },
-	"annotation:created:error": { message: "Couldn't save annotation - it's been taken off", variant: "error" },
 	"annotation:updated": { message: "Annotation updated", variant: "success" },
 	"annotation:updated:error": { message: "Couldn't update annotation", variant: "error" },
 	"annotation:deleted": { message: "Annotation deleted", variant: "success" },
@@ -27,7 +26,6 @@ const TOAST_MESSAGES: Record<string, { message: string; variant: "success" | "er
 	"cellcountgroup:error": { message: "Couldn't change that group - try again", variant: "error" },
 	"collection:rolled-back": { message: "Someone put this collection back to an earlier point", variant: "success" },
 	"cellcount:created": { message: "Cell count saved", variant: "success" },
-	"cellcount:created:error": { message: "Couldn't save cell count - it's been taken off", variant: "error" },
 	"cellcount:updated": { message: "Cell count updated", variant: "success" },
 	"cellcount:updated:error": { message: "Couldn't update cell count", variant: "error" },
 	"cellcount:deleted": { message: "Cell count deleted", variant: "success" },
@@ -35,7 +33,7 @@ const TOAST_MESSAGES: Record<string, { message: string; variant: "success" | "er
 	"cellcounts:load-error": { message: "Couldn't reach the annotation store", variant: "error" },
 	"cellcount:click-outside-roi": { message: "Can't click here", variant: "error" },
 	"cellcount:off-slice": { message: "This count is on another slice - go back to it to add to it", variant: "error" },
-	"slide:load-error": { message: "Couldn't reach the tile server", variant: "error" },
+	"slide:load-error": { message: "Couldn't open that slide", variant: "error" },
 	"collection:load-error": { message: "Couldn't reach the annotation store", variant: "error" },
 	"preferences:save-error": { message: "Couldn't save your settings - they're kept in this browser and go next time", variant: "error" },
 	"viewed-areas:save-error": { message: "Couldn't save what you've viewed - it keeps trying while this page is open", variant: "error" },
@@ -73,6 +71,10 @@ const TOAST_MESSAGES: Record<string, { message: string; variant: "success" | "er
 	"comparison:join-error": { message: "Couldn't join the comparison", variant: "error" },
 	"comparison:submit-error": { message: "Couldn't hand in your count", variant: "error" },
 	"sharedcount:invited": { message: "You've been invited to a shared count", variant: "success" },
+	"sharedcount:dropped": {
+		message: "Lost the connection part way through the shared count. Save everyone's dots so far, or discard them and join again once you're back",
+		variant: "error",
+	},
 	"sharedcount:ended": { message: "The shared count has ended", variant: "success" },
 	"sharedcount:start-error": { message: "Couldn't start the shared count", variant: "error" },
 	"sharedcount:join-error": { message: "Couldn't join the shared count", variant: "error" },

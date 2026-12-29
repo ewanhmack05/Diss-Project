@@ -1,4 +1,5 @@
 import { changeLines, type ChangeLine, type FieldChange } from "./changes";
+import { seenQuery, type Seen } from "./seen";
 import { formatFullDate } from "../../saved/savedDates";
 import { changeKind, type ChangeKind, type Restored } from "./history";
 
@@ -40,6 +41,8 @@ interface ItemPreview {
 	// The group it was in, when that's gone since.
 	groupGone: string | null;
 	latest: number | null;
+	// The row as it was then, to send back as well.
+	seen: string;
 }
 
 const PATHS: Record<ItemEntity, string> = { annotation: "annotations", cellCount: "cellcounts" };
@@ -58,11 +61,10 @@ function previewPath({ entity, id }: Pick<Item, "entity" | "id">, version: numbe
 	return `/${PATHS[entity]}/${encodeURIComponent(id)}/history/${version}`;
 }
 
-// latest is the newest entry you were looking at - if there's a newer one, the
-// store says so rather than undoing something you haven't seen.
-function goBackPath(item: Pick<Item, "entity" | "id">, version: number, latest: number | null): string {
-	const path = `${previewPath(item, version)}/restore`;
-	return latest === null ? path : `${path}?latest=${latest}`;
+// From the preview you were looking at - if it's changed since, the store says
+// so rather than undoing something you haven't seen.
+function goBackPath(item: Pick<Item, "entity" | "id">, version: number, preview: Seen): string {
+	return `${previewPath(item, version)}/restore?${seenQuery(preview)}`;
 }
 
 // What happened to this row. The change set's own label would be about the

@@ -15,6 +15,9 @@ public class ChangeSet
     // What the first request in it did, e.g. "delete annotations".
     public string What { get; set; } = "";
     public DateTimeOffset Created { get; set; }
+    // When it was last added to - a form saves into one change set for as long as
+    // it's open. Null if everything in it went in with the first request.
+    public DateTimeOffset? LastAdded { get; set; }
     // Where it came from, when it's something sent in a message: who sent it,
     // the message and the collection it was copied from. See ChangeSetSource.
     public string? Source { get; set; }

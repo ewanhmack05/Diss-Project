@@ -214,6 +214,11 @@ class SharedFields<F extends string> {
 	}
 
 	// Stops sending. Edits carry on locally until the next connect.
+	// Joined to the hub's copy, or on the way to being.
+	get connected(): boolean {
+		return this.transport !== null || this.buffered !== null;
+	}
+
 	disconnect(): void {
 		if (this.transport) this.inStep = this.values();
 		this.generation++;

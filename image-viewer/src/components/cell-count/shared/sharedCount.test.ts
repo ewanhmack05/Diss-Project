@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findDoubleCounts, savedDots, tallyByContributor } from "./sharedCount";
+import { droppedDots, findDoubleCounts, savedDots, tallyByContributor } from "./sharedCount";
 import type { SharedCount, SharedDot } from "../../realtime/realtime";
 
 let next = 0;
@@ -67,6 +67,28 @@ describe("savedDots", () => {
 
 	it("is empty with no count", () => {
 		expect(savedDots(null)).toEqual([]);
+	});
+});
+
+describe("droppedDots", () => {
+	const last: SharedCount = {
+		id: "count",
+		hostConnectionId: "a",
+		settings: { roiGeoJson: null, dotSize: 6, matchRadius: 5 },
+		started: "",
+		contributors: [{ connectionId: "b", userId: "user-b", displayName: "Bo", colour: "#f00", state: "joined" }],
+		dots: [dot("b", 1, 2)],
+	};
+
+	it("keeps everyone's dots when the connection goes part way through", () => {
+		for (const status of ["reconnecting", "offline", "connecting"])
+			expect(droppedDots(status, last)).toEqual([{ x: 1, y: 2, colour: "#fff614", placedBy: { userId: "user-b", name: "Bo" } }]);
+	});
+
+	it("has nothing to keep when the host finished it, or there were none", () => {
+		expect(droppedDots("connected", last)).toBeNull();
+		expect(droppedDots("offline", { ...last, dots: [] })).toBeNull();
+		expect(droppedDots("offline", null)).toBeNull();
 	});
 });
 

@@ -229,4 +229,32 @@ public class ImageAdjustmentsTests : IClassFixture<CellCountApiFactory>
         var onlyResult = Assert.Single(adjustments!);
         Assert.Equal(SampleAdjustments, onlyResult.Adjustments);
     }
+
+    // The same limits as a preset of your own.
+    [Fact]
+    public async Task ANameOrSettingsTooLong_OrNotSettings_IsABadRequest_NewOrChanged()
+    {
+        var client = _factory.CreateClient();
+        var collectionId = await CreateCollectionAsync(client, Guid.NewGuid().ToString());
+        var saved = await client.PostAsJsonAsync("/imageadjustments", NewImageAdjustment(collectionId));
+        saved.EnsureSuccessStatusCode();
+        var id = (await saved.Content.ReadFromJsonAsync<ImageAdjustments.ImageAdjustments>())!.ImageAdjustmentId;
+
+        foreach (var (name, adjustments) in new[]
+        {
+            (new string('a', UserPresetEndpoints.MaxNameLength + 1), SampleAdjustments),
+            ("", SampleAdjustments),
+            ("a", $$"""{"a":"{{new string('a', UserPresetEndpoints.MaxAdjustmentsLength)}}"}"""),
+            ("a", "not json"),
+        })
+        {
+            var bad = NewImageAdjustment(collectionId, name);
+            bad.Adjustments = adjustments;
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/imageadjustments", bad)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"/imageadjustments/{id}", bad)).StatusCode);
+        }
+        var again = NewImageAdjustment(collectionId);
+        again.ImageAdjustmentId = id;
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/imageadjustments", again)).StatusCode);
+    }
 }

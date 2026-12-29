@@ -6,9 +6,9 @@ import { useAnnotationStoreContext } from "../../../context/AnnotationStoreConte
 import { useAnnotationGroupContext } from "../../../context/AnnotationGroupContext";
 import { useCellCountGroupContext } from "../../../context/CellCountGroupContext";
 import { useCellCountStoreContext } from "../../../context/CellCountStoreContext";
-import { useRealtimeContext } from "../../../context/RealtimeContext";
 import { useToastContext } from "../../../context/ToastContext";
 import { rollbackOp } from "../../realtime/realtime";
+import { useOpenCollection } from "../../realtime/useOpenCollection";
 import type { ChangeSet } from "./history";
 import { nothingToDo, previewPath, ROLLBACK_NOTE, rollbackLines, rollbackPath, type RollbackView } from "./rollback";
 
@@ -35,7 +35,7 @@ function CollectionRollbackPanel({
 	const cellCountStore = useCellCountStoreContext();
 	const groups = useAnnotationGroupContext();
 	const countGroups = useCellCountGroupContext();
-	const { sendOp } = useRealtimeContext();
+	const { isOpen, sendOpFor } = useOpenCollection();
 	const { addToast } = useToastContext();
 	const [step, setStep] = useState<Step>({ step: "loading" });
 	const { baseUrl } = annotationStore;
@@ -59,7 +59,7 @@ function CollectionRollbackPanel({
 
 	const go = (view: RollbackView) => {
 		setStep({ step: "going", view });
-		authFetch(`${baseUrl}${rollbackPath(changeSet.id, view.latest)}`, { method: "POST" })
+		authFetch(`${baseUrl}${rollbackPath(changeSet.id, view)}`, { method: "POST" })
 			.then((response) => {
 				if (response.status === 409) {
 					addToast("It's changed since you looked - here's what it would do now", "info");
@@ -67,11 +67,14 @@ function CollectionRollbackPanel({
 					return;
 				}
 				if (!response.ok) throw new Error(String(response.status));
-				annotationStore.reload();
-				cellCountStore.reload();
-				groups.reload();
-				countGroups.reload();
-				sendOp(rollbackOp(changeSet.collectionId));
+				// Moved to another one since - it loads when you're next in there.
+				if (isOpen(changeSet.collectionId)) {
+					annotationStore.reload();
+					cellCountStore.reload();
+					groups.reload();
+					countGroups.reload();
+					sendOpFor(changeSet.collectionId)(rollbackOp(changeSet.collectionId));
+				}
 				addToast("Put the collection back to that point", "success");
 				onDone();
 			})

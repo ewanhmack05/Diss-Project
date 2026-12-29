@@ -82,7 +82,7 @@ function useChatMenus() {
 		});
 
 	const readMenu = (conversation: Conversation | null): MenuItem[] =>
-		readItems(conversation, [...conversations, sessionChat], (ids) => void Promise.all(ids.map(markRead)).catch(failed));
+		readItems(conversation, [...conversations, sessionChat], (ids) => void Promise.all(ids.map((id) => markRead(id))).catch(failed));
 
 	return { personMenu, directMenu, sessionMenu, readMenu };
 }

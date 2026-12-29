@@ -23,9 +23,9 @@ public record ItemTimeline(List<ItemVersion> Versions, int Total, long? Latest, 
 
 // What going back to a version would do, before it's done. Gone means the row
 // is deleted now, so Changes is everything it'd come back as. GroupGone names
-// the group it was in when that's gone since - it goes where that group went,
-// or in none.
-public record ItemPreview(bool Gone, List<FieldChange> Changes, Dictionary<Guid, string> Groups, string? GroupGone, long? Latest);
+// the group it was in when that's gone since - it goes where that group went, or
+// in none. Seen is the row as it is now, to send back with a restore - see StateHash.
+public record ItemPreview(bool Gone, List<FieldChange> Changes, Dictionary<Guid, string> Groups, string? GroupGone, long? Latest, string Seen);
 
 // How a row was after some entry, worked out from the entries since. Whole
 // means Columns is every column, from a delete's copy. Absent means the entries
@@ -115,28 +115,31 @@ public static class ItemHistory
                         if (group is { } known) groups[known] = await ChangeSetChangesEndpoint.GroupNameAsync(db, known);
                 var gone = plan.GroupWas is { } was ? await ChangeSetChangesEndpoint.GroupNameAsync(db, was) : null;
                 return Results.Ok(new ItemPreview(plan.Live is null, plan.Changes.Select(c => c.AsFieldChange(entity, plan.Live is null)).ToList(),
-                    groups, gone, await LatestAsync(db, version)));
+                    groups, gone, await LatestAsync(db, version), plan.Seen));
             }).AllowGuests();
 
             // latest is the newest entry the person was looking at. If there's
             // a newer one they haven't seen it, so it's a 409 whatever the
             // session's edit policy - going back would undo it without them
-            // knowing. Left out, it isn't checked.
-            app.MapPost($"/{path}/{{id:guid}}/history/{{entryId:long}}/restore", async (Guid id, long entryId, long? latest, HttpContext http, ClaimsPrincipal user, AnnotationDbContext db) =>
+            // knowing. That misses an autosave, which goes into the entry that's
+            // already there, so seen is what the preview said the row was. Left
+            // out, they aren't checked.
+            app.MapPost($"/{path}/{{id:guid}}/history/{{entryId:long}}/restore", async (Guid id, long entryId, long? latest, string? seen, HttpContext http, ClaimsPrincipal user, AnnotationDbContext db) =>
             {
                 var version = await VersionAsync(db, entity, id, entryId);
                 if (version is null) return Results.NotFound();
                 if (await db.RequireAsync(version.CollectionId, user, CollectionRole.Editor) is { } denied) return denied;
 
-                await using var transaction = await db.Database.BeginTransactionAsync();
+                await using var transaction = await HistoryLog.BeginAsync(db, version.CollectionId);
                 // Held until it's done, so no save can land between the check and this.
                 if (entity == HistoryLog.Annotation) await EditConflicts.LockAnnotationsAsync(db, [id]);
                 else await EditConflicts.LockCellCountAsync(db, id);
-                if (latest is { } seen && await LatestAsync(db, version) != seen)
+                if (latest is { } newest && await LatestAsync(db, version) != newest)
                     return Results.Conflict("It's changed since you opened it");
 
                 var plan = await PlanAsync(db, version);
                 if (plan is null) return NothingToGoBackTo();
+                if (seen is not null && seen != plan.Seen) return Results.Conflict("It's changed since you opened it");
                 // Already how it was, so it isn't a change.
                 if (plan.Changes.Count == 0 && plan.Live is not null) return Results.Ok(Answer(null, null, null, null));
 
@@ -160,7 +163,7 @@ public static class ItemHistory
                     return Results.Conflict("It's changed since you opened it");
                 }
                 EditConflicts.StampText(http);
-                await transaction.CommitAsync();
+                await transaction!.CommitAsync();
 
                 var textWas = await ChangeSetEndpoints.TextWasAsync(db, changeSet!.Id);
                 if (entity == HistoryLog.Annotation)
@@ -208,7 +211,7 @@ public static class ItemHistory
                 c.UserId,
                 c.UserName,
                 c.What,
-                c.Created,
+                Created = c.LastAdded ?? c.Created,
             })
             .OrderByDescending(r => r.Id)
             .Skip(skip)
@@ -249,7 +252,7 @@ public static class ItemHistory
             new(entity, Column, gone ? Empty : JsonSerializer.SerializeToElement(Now), JsonSerializer.SerializeToElement(Wanted), 1, []);
     }
 
-    private record Plan(object? Live, EntityEntry Row, List<Change> Changes, Guid? GroupWas, List<HistoryEntry> Entries);
+    private record Plan(object? Live, EntityEntry Row, List<Change> Changes, Guid? GroupWas, List<HistoryEntry> Entries, string Seen);
 
     // What it'd take to put the row how it was. Going back to a delete means
     // how it was when it was deleted, so the delete's own copy is part of the
@@ -265,9 +268,11 @@ public static class ItemHistory
         var walked = WalkBack(since);
         if (walked.Absent) return null;
 
+        // Only in the collection the entry's from. The same id in another one is
+        // somebody else's row, which this person may not even be able to see.
         object? live = version.Entity == HistoryLog.Annotation
-            ? await db.Annotations.FindAsync(version.EntityId)
-            : await db.CellCounts.FindAsync(version.EntityId);
+            ? await db.Annotations.FirstOrDefaultAsync(a => a.Id == version.EntityId && a.CollectionId == version.CollectionId)
+            : await db.CellCounts.FirstOrDefaultAsync(c => c.Id == version.EntityId && c.CollectionId == version.CollectionId);
         if (live is null && !walked.Whole) return null;
 
         var row = db.Entry(live ?? Rebuild(db, version.Entity, walked.Columns));
@@ -293,7 +298,8 @@ public static class ItemHistory
             if (live is null && wanted is null && EditConflicts.AnnotationSlices.Contains(column)) continue;
             if (live is null || !Equals(current, wanted)) changes.Add(new Change(column, current, wanted));
         }
-        return new Plan(live, row, changes, groupWas, since);
+        var seen = StateHash.Of(live is null ? null : Changeable[version.Entity].ToDictionary(c => c, c => row.Property(c).CurrentValue));
+        return new Plan(live, row, changes, groupWas, since, seen);
     }
 
     private static object Rebuild(AnnotationDbContext db, string entity, Dictionary<string, JsonElement> columns)

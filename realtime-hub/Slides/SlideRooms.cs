@@ -39,7 +39,7 @@ public record DocSummary(string DocId, Guid InstanceId, int Editors, int Updates
 // of the hub (see docs/libraries.md), and nothing here needs to survive a
 // restart since clients just rejoin.
 // Shared counts are in SharedCounts.cs.
-public partial class SlideRooms
+public partial class SlideRooms(TimeProvider time)
 {
     private static readonly string[] Palette =
     [
@@ -69,6 +69,7 @@ public partial class SlideRooms
     private class SharedDoc
     {
         public Guid InstanceId { get; } = Guid.NewGuid();
+        // None until an editor opens it - only people watching have.
         public List<byte[]> Updates { get; } = new();
         public List<string> Editors { get; } = new();
     }
@@ -123,7 +124,12 @@ public partial class SlideRooms
                 ? new SharedCountChange(roomId, room.SharedCount?.Snapshot())
                 : null;
 
-            if (room.Participants.Count == 0) _rooms.Remove(roomId);
+            // A count someone's dropped out of is kept for them - see DropLeftCounts.
+            if (room.Participants.Count == 0)
+            {
+                if (room.SharedCount is null) _rooms.Remove(roomId);
+                else room.Navigation = NavigationMode.Free;
+            }
             return new LeaveResult(participant!, docs, comparison, sharedCount);
         }
     }
@@ -163,6 +169,11 @@ public partial class SlideRooms
             if (sketch is null) sketches.Remove(tool);
             else
             {
+                // Measuring changes nothing, so anyone can. The rest is for making something.
+                if (!current.CanEdit && tool != "ruler") throw new CountException(ViewOnlyEdit);
+                var length = sketch.Data.GetRawText().Length + sketches.Where(s => s.Key != tool).Sum(s => s.Value.Data.GetRawText().Length);
+                if (length > (current.CanEdit ? SlideHub.MaxSketchLength : SlideHub.MaxViewOnlySketchLength))
+                    throw new CountException("That's too big to show to everyone while it's drawn");
                 if (!sketches.ContainsKey(tool) && sketches.Count >= SlideHub.MaxSketchTools)
                     throw new CountException($"More than {SlideHub.MaxSketchTools} tools sketching at once");
                 sketches[tool] = sketch;
@@ -186,7 +197,7 @@ public partial class SlideRooms
     }
 
     // Their role, checked again after the host changed it. Going view only
-    // takes them out of any count. Null if they're not in a room.
+    // takes them out of any count. Null if they're not in a room, or it's the same.
     public RoleChange? SetRole(string connectionId, SessionRole role)
     {
         lock (_lock)
@@ -194,6 +205,7 @@ public partial class SlideRooms
             if (!_roomByConnection.TryGetValue(connectionId, out var roomId)) return null;
             var room = _rooms[roomId];
             var updated = room.Participants[connectionId] with { CanEdit = role != SessionRole.Viewer };
+            if (updated.CanEdit == room.Participants[connectionId].CanEdit) return null;
             room.Participants[connectionId] = updated;
             var hosts = room.Participants.Values
                 .Where(p => p.Host && p.ConnectionId != connectionId)
@@ -237,8 +249,9 @@ public partial class SlideRooms
         }
     }
 
-    // The seed only counts if this call creates the doc. Opening twice is fine.
-    // Null if the connection isn't in that room any more.
+    // The seed only counts if this is the first editor to open it. Opening twice is
+    // fine. Null if the connection isn't in that room any more, and no updates if
+    // it's view only and there's nothing to watch yet.
     public DocState? OpenDoc(string connectionId, string roomId, string docId, byte[] seed)
     {
         lock (_lock)
@@ -246,14 +259,13 @@ public partial class SlideRooms
             if (!_roomByConnection.TryGetValue(connectionId, out var current) || current != roomId) return null;
             var room = _rooms[roomId];
 
-            var seeded = false;
-            if (!room.Docs.TryGetValue(docId, out var doc))
-            {
-                doc = new SharedDoc();
-                doc.Updates.Add(seed);
-                room.Docs[docId] = doc;
-                seeded = true;
-            }
+            var me = room.Participants[connectionId];
+            var mine = room.Docs.Count(d => d.Key != docId && d.Value.Editors.Any(e => room.Participants[e].UserId == me.UserId));
+            if (mine >= SlideHub.MaxDocsEach) throw new CountException($"More than {SlideHub.MaxDocsEach} forms open at once");
+
+            if (!room.Docs.TryGetValue(docId, out var doc)) room.Docs[docId] = doc = new SharedDoc();
+            var seeded = doc.Updates.Count == 0 && me.CanEdit;
+            if (seeded) doc.Updates.Add(seed);
             if (!doc.Editors.Contains(connectionId)) doc.Editors.Add(connectionId);
 
             return new DocState(docId, doc.InstanceId, seeded, doc.Updates.ToList(), doc.Editors.ToList());
@@ -269,7 +281,9 @@ public partial class SlideRooms
             if (!_roomByConnection.TryGetValue(connectionId, out var current) || current != roomId) return false;
             var room = _rooms[roomId];
             if (!room.Participants[connectionId].CanEdit) throw new CountException(ViewOnlyEdit);
-            if (!room.Docs.TryGetValue(docId, out var doc) || !doc.Editors.Contains(connectionId)) return false;
+            if (!room.Docs.TryGetValue(docId, out var doc) || !doc.Editors.Contains(connectionId) || doc.Updates.Count == 0) return false;
+            if (doc.Updates.Sum(u => (long)u.Length) + update.Length > SlideHub.MaxDocBytes)
+                throw new CountException("Too much has been typed in this form to share - close it and open it again");
             doc.Updates.Add(update);
             return true;
         }

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useSmoothEdgesContext } from "../../context/ChoicePreference";
 import { useImageViewerContext } from "../../context/ImageViewerContext";
-import { edgesQuery } from "../open-layers/smoothEdges";
+import { loadSlideDetails } from "../open-layers/slideDetails";
 import { boundsOf, previewScale, previewSize, previewTiles, shapesOf, tileUrl, type SlideInfo } from "./previewTiles";
 import type { ShownArea } from "./sentArea";
 
@@ -11,15 +11,12 @@ const PIXELS_WIDE = 400;
 // Slides don't change while the viewer's open, and a chat may show dozens of these.
 const slides = new Map<string, Promise<SlideInfo>>();
 
-function slideInfo(url: string): Promise<SlideInfo> {
-	let info = slides.get(url);
+function slideInfo(tilerUrl: string, slideId: string): Promise<SlideInfo> {
+	let info = slides.get(slideId);
 	if (!info) {
-		info = fetch(url).then((response) => {
-			if (!response.ok) throw new Error(String(response.status));
-			return response.json() as Promise<SlideInfo>;
-		});
-		info.catch(() => slides.delete(url));
-		slides.set(url, info);
+		info = loadSlideDetails(tilerUrl, slideId);
+		info.catch(() => slides.delete(slideId));
+		slides.set(slideId, info);
 	}
 	return info;
 }
@@ -91,7 +88,7 @@ function AreaPreview({ area, slideId, label, onOpen }: AreaPreviewProps) {
 		};
 
 		draw();
-		slideInfo(`${source.tilerUrl}/slides/${encodeURIComponent(slideId)}`)
+		slideInfo(source.tilerUrl, slideId)
 			.then((slide) => {
 				for (const tile of previewTiles(slide, boundsOf(viewport), PIXELS_WIDE)) {
 					const image = new Image();
@@ -100,7 +97,10 @@ function AreaPreview({ area, slideId, label, onOpen }: AreaPreviewProps) {
 						drawn.push({ image, left: tile.left, top: tile.top, downsample: tile.downsample });
 						draw();
 					};
-					image.src = tileUrl(source.tilerUrl, slideId, tile) + edgesQuery(smoothEdges);
+					// As the map asks for them. Kept without it, a copy can't be used there
+					// when the tiler's on another address.
+					image.crossOrigin = "anonymous";
+					image.src = tileUrl(source.tilerUrl, slideId, tile, undefined, smoothEdges);
 				}
 			})
 			.catch(() => {});

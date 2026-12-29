@@ -1,0 +1,19 @@
+# Pull requests for vulnerable and out of date packages. Grouped, so it's one a
+# week for each rather than one a package.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: ["/image-viewer", "/playback"]
+    schedule: { interval: weekly }
+    groups: { npm: { patterns: ["*"], update-types: [minor, patch] } }
+  - package-ecosystem: nuget
+    directories: ["/annotation-store", "/messaging", "/realtime-hub", "/tiler"]
+    schedule: { interval: weekly }
+    groups: { nuget: { patterns: ["*"], update-types: [minor, patch] } }
+  - package-ecosystem: pip
+    directory: /volume-prep
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups: { actions: { patterns: ["*"] } }

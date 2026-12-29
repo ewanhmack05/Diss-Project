@@ -55,4 +55,11 @@ function savedDots(sharedCount: SharedCount | null): CellCountDot[] {
 	});
 }
 
-export { findDoubleCounts, tallyByContributor, savedDots };
+// What there is to save when the connection's lost part way through, or null if
+// there's nothing, or it wasn't that. Alone is having left the session.
+function droppedDots(status: string, last: SharedCount | null): CellCountDot[] | null {
+	const dropped = status === "reconnecting" || status === "offline" || status === "connecting";
+	return dropped && last && last.dots.length > 0 ? savedDots(last) : null;
+}
+
+export { droppedDots, findDoubleCounts, tallyByContributor, savedDots };

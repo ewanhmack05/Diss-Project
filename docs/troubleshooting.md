@@ -29,6 +29,9 @@ with half of it going. `--network` shows the same as a live table.
 | **Offline** or **Reconnecting…** top left           | realtime-hub     | 5180 |
 | **Can't reach messaging.** in the Messages panel    | messaging        | 5260 |
 
+If a slide won't open for another reason, it says which over the slide, with **Try
+again**. "Couldn't show" is something wrong in the browser, not the tiler.
+
 The viewer keeps going without the hub or messaging. The hub reconnects by
 itself once it's back.
 

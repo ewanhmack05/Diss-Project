@@ -8,7 +8,7 @@ on:
       - .github/workflows/infra.yml
       # The deployed realm and secrets are worked out from these.
       - auth/realm/**
-      - realtime-hub/appsettings.json
+      - realtime-hub/appsettings.Development.json
       - image-viewer/src/index.tsx
   workflow_dispatch:
 

@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Contributor, SharedCount } from "../components/realtime/realtime";
 import type { CellCountDot } from "../interfaces/CellCount";
-import { findDoubleCounts, savedDots, tallyByContributor } from "../components/cell-count/shared/sharedCount";
+import { droppedDots, findDoubleCounts, savedDots, tallyByContributor } from "../components/cell-count/shared/sharedCount";
 import { useRealtimeContext } from "./RealtimeContext";
 import { useCollectionContext } from "./CollectionContext";
 import { useCellCountDrawContext } from "./CellCountDrawContext";
@@ -96,18 +96,27 @@ function SharedCountContextProvider({ children }: { children: ReactNode }) {
 	}, [invitedId, emit]);
 
 	// Finished by the host, or you were the last one in. Whatever you counted
-	// is in the host's copy, so there's nothing of yours to save.
+	// is in the host's copy, so there's nothing of yours to save. Losing the
+	// connection looks the same from here, but nobody's finished it - so
+	// everyone's dots so far go on the save form.
 	const lastStageRef = useRef(stage);
 	useEffect(() => {
 		const last = lastStageRef.current;
 		lastStageRef.current = stage;
-		if (last === "counting" && stage === null) {
-			if (!leavingRef.current) {
+		if (last === "counting" && stage === null && !leavingRef.current) {
+			const soFar = droppedDots(status, lastCountRef.current);
+			if (counting && soFar) {
+				emit("sharedcount:dropped");
+				setFinishedDots(soFar);
+				setCounting(false);
+			} else {
 				emit("sharedcount:ended");
 				if (counting) cancelCounting();
 			}
-			leavingRef.current = false;
 		}
+		// On any change, or backing out before it had started would leave it set
+		// for the next one.
+		if (last !== stage) leavingRef.current = false;
 		// Only on a stage change - the rest is read fresh from this render.
 	}, [stage]);
 

@@ -26,7 +26,7 @@ public class ViewedArea
     public DateTimeOffset Updated { get; set; }
 }
 
-// Runs is start, length, start, length... of the cells newly viewed.
+// Runs is start, length, start, length... of the cells newly viewed, in order.
 public record ViewedAreaAdd(string SlideId, string Rule, int Columns, int Rows, int[] Runs);
 
 // Started and Updated are null when there's nothing saved.
@@ -41,6 +41,8 @@ public static class ViewedAreaEndpoints
     // Cells along a side. The viewer uses 1024 on the longer one.
     public const int MaxSide = 4096;
     public const int MaxBodyBytes = 4 * 1024 * 1024;
+    // A row for each slice of each slide, under each rule. The biggest block here has 260 slices.
+    public const int MaxRowsEach = 5000;
 
     // Two tabs saving at once is normal, more than a few isn't.
     private const int Attempts = 10;
@@ -87,6 +89,7 @@ public static class ViewedAreaEndpoints
                 var now = DateTimeOffset.UtcNow;
                 if (saved is null)
                 {
+                    if (await db.ViewedAreas.CountAsync(v => v.UserId == me) >= MaxRowsEach) return Results.BadRequest($"That's {MaxRowsEach} slices viewed, the most that are kept");
                     saved = new ViewedArea
                     {
                         UserId = me,
@@ -127,10 +130,14 @@ public static class ViewedAreaEndpoints
         if (add.Columns is < 1 or > MaxSide || add.Rows is < 1 or > MaxSide) return $"columns and rows are 1 to {MaxSide}";
         if (add.Runs is null || add.Runs.Length == 0 || add.Runs.Length % 2 != 0) return "runs is start, length pairs";
         var cells = add.Columns * add.Rows;
+        var end = 0;
         for (var i = 0; i < add.Runs.Length; i += 2)
         {
             var (start, length) = (add.Runs[i], add.Runs[i + 1]);
             if (start < 0 || length < 1 || start >= cells || length > cells - start) return "a run is outside the slide";
+            // So each cell's only set once, however many runs there are.
+            if (start < end) return "runs go in order and don't overlap";
+            end = start + length;
         }
         return null;
     }

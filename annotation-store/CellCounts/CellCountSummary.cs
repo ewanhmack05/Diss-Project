@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using AnnotationStore.Annotations;
 using Microsoft.EntityFrameworkCore;
@@ -24,25 +25,13 @@ public static class CellCountSummary
         var placedBy = new List<PlacedByCount>();
         if (string.IsNullOrWhiteSpace(dots)) return (colours, placedBy);
 
-        JsonDocument document;
         try
         {
-            document = JsonDocument.Parse(dots);
-        }
-        catch (JsonException)
-        {
-            // The viewer treats unreadable dots as none - same here.
-            return (colours, placedBy);
-        }
-
-        using (document)
-        {
-            if (document.RootElement.ValueKind != JsonValueKind.Array) return (colours, placedBy);
             var colourIndex = new Dictionary<string, int>();
             var personIndex = new Dictionary<string, int>();
-            foreach (var dot in document.RootElement.EnumerateArray())
+            EachDot(dots, dot =>
             {
-                if (dot.ValueKind != JsonValueKind.Object) continue;
+                if (dot.ValueKind != JsonValueKind.Object) return true;
 
                 if (dot.TryGetProperty("colour", out var colour) && colour.ValueKind == JsonValueKind.String)
                 {
@@ -67,9 +56,30 @@ public static class CellCountSummary
                         placedBy.Add(new PlacedByCount(id, name, 1));
                     }
                 }
-            }
+                return true;
+            });
+        }
+        catch (JsonException)
+        {
+            // The viewer treats unreadable dots as none - same here.
+            return ([], []);
         }
         return (colours, placedBy);
+    }
+
+    // One dot at a time, as reading a million whole takes several times the
+    // memory. False if it isn't a list, or visit says to stop. Throws a
+    // JsonException for something that isn't JSON.
+    public static bool EachDot(string dots, Func<JsonElement, bool> visit)
+    {
+        var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(dots));
+        reader.Read();
+        if (reader.TokenType != JsonTokenType.StartArray) return false;
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+            if (!visit(JsonElement.ParseValue(ref reader))) return false;
+        // Throws if there's anything after it.
+        reader.Read();
+        return true;
     }
 
     // Sets the stored summary on a count from its dots.

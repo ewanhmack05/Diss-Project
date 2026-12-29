@@ -167,16 +167,16 @@ public static partial class SlideTagEndpoints
                 .OrderByDescending(e => e.Id)
                 .ToListAsync();
 
-            await using var transaction = await db.Database.BeginTransactionAsync();
+            await using var transaction = await HistoryLog.BeginAsync(db, Library);
             if ((await db.ChangeSetAsync(http, Library, user, "restore")).Problem is { } problem) return problem;
             if (!await PutBackAsync(db, entries))
             {
-                await transaction.RollbackAsync();
+                await transaction!.RollbackAsync();
                 http.Response.Headers.Remove(ChangeSetEndpoints.Header);
                 return Results.Conflict("There's nothing in this change to put back");
             }
             if (await SaveAsync(db) is { } clash) return clash;
-            await transaction.CommitAsync();
+            await transaction!.CommitAsync();
             return Results.Ok(await ViewsAsync(db));
         });
     }

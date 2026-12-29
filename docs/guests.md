@@ -52,7 +52,7 @@ Minted by realtime-hub, checked by realtime-hub and annotation-store.
 |                 |                                                                                                                                                                                    |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Algorithm       | HS256                                                                                                                                                                              |
-| Key             | `GuestTokens:SigningKey`, base64, 32 bytes. Same value in both services. The dev key is in each `appsettings.json` and the root `docker-compose.yml` - replace it before deploying |
+| Key             | `GuestTokens:SigningKey`, base64, 32 bytes. Same value in both services. The dev key is in each `appsettings.Development.json` and the root `docker-compose.yml`. Outside Development neither service starts on it unless `AllowDevSecrets` is set |
 | `iss`           | `realtime-hub`                                                                                                                                                                     |
 | `aud`           | `diss-guest`                                                                                                                                                                       |
 | `sub`           | `guest-` + 16 random bytes, base64url without padding (22 characters)                                                                                                              |

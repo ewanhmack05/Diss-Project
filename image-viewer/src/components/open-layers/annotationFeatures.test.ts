@@ -26,6 +26,14 @@ function watched() {
 }
 
 describe("showAnnotations", () => {
+	it("draws the rest when one can't be, and says how many", () => {
+		const { source, take } = watched();
+		const broken = ["", "nonsense", "{}", '{"type":"Point","coordinates":[0,0]}', '{"type":"LineString","coordinates":[[0,null]]}'];
+		const undrawn = showAnnotations(source, [annotation("a"), ...broken.map((geoJson, i) => annotation(`bad${i}`, { geoJson })), annotation("b", { colour: "nope" })]);
+		expect(undrawn).toBe(broken.length);
+		expect(take()).toEqual(["+a", "+b"]);
+	});
+
 	const all = [annotation("a", { groupId: "g" }), annotation("b"), annotation("c", { groupId: "g" })];
 
 	it("only takes off what's hidden, and puts the same shapes back", () => {

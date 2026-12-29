@@ -3,7 +3,7 @@ export const DEFAULTS = {
 	keycloak: "http://localhost:8080/auth",
 	realm: "diss",
 	adminUser: "admin",
-	adminPassword: "admin",
+	adminPassword: process.env.KEYCLOAK_ADMIN_PASSWORD ?? "admin",
 	out: "videos",
 };
 

@@ -87,8 +87,8 @@ function remoteCellCountFeatures(others: Participant[], mySlice: number | null =
 		});
 		if (roiGeoJson) {
 			const roi = roiFromGeoJson(roiGeoJson);
-			roi.setProperties({ kind: "roi", label: `${participant.displayName} · ${count}`, ownerColour: participant.colour });
-			features.push(roi);
+			roi?.setProperties({ kind: "roi", label: `${participant.displayName} · ${count}`, ownerColour: participant.colour });
+			if (roi) features.push(roi);
 		}
 		return features;
 	});

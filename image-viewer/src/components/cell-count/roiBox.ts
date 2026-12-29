@@ -1,6 +1,6 @@
 import Feature from "ol/Feature";
 import type Geometry from "ol/geom/Geometry";
-import { featureToGeoJson, geoJsonToFeature } from "../open-layers/GeoJSON";
+import { featureToGeoJson, readShape } from "../open-layers/GeoJSON";
 
 // What boxes were before they had a colour, so ones saved without still look the same.
 const RoiBoxColour = "#00e0ff";
@@ -21,16 +21,16 @@ function roiFeature<T extends Geometry>(geometry: T, colour: unknown): Feature<T
 	return feature;
 }
 
-// Throws if it isn't GeoJson, as geoJsonToFeature does.
-function roiFromGeoJson(geoJson: string): Feature<Geometry> {
-	const saved = geoJsonToFeature(geoJson);
-	return roiFeature(saved.getGeometry()!, saved.get("colour"));
+// Null if it can't be read, so a count with a broken box still shows its dots.
+function roiFromGeoJson(geoJson: string): Feature<Geometry> | null {
+	const saved = readShape(geoJson);
+	return saved && roiFeature<Geometry>(saved.getGeometry()!, saved.get("colour"));
 }
 
 // The colour of the box being counted in: someone else's when you've joined
 // theirs, or the one you've picked.
 function boxColour(joinedGeoJson: string | null, picked: string): string {
-	return joinedGeoJson ? (roiFromGeoJson(joinedGeoJson).get("colour") as string) : roiColourOf(picked);
+	return joinedGeoJson ? ((roiFromGeoJson(joinedGeoJson)?.get("colour") as string | undefined) ?? RoiBoxColour) : roiColourOf(picked);
 }
 
 function roiToGeoJson(roi: Feature<Geometry>): string {

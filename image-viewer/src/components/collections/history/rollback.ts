@@ -1,3 +1,5 @@
+import { seenQuery } from "./seen";
+
 // Putting a whole collection back to how it was just after a change, as
 // annotation-store's History/CollectionRollback.cs does it, and the wording.
 
@@ -14,6 +16,8 @@ interface RollbackView {
 	cellCounts: RollbackCounts;
 	// The collection's newest entry, to send back with the rollback.
 	latest: number | null;
+	// What was there when it was worked out, to send back as well.
+	seen: string;
 	entriesWalked: number;
 	fromSnapshot: boolean;
 }
@@ -28,11 +32,10 @@ function previewPath(changeSetId: string): string {
 	return `/changesets/${encodeURIComponent(changeSetId)}/rollback`;
 }
 
-// latest is the newest entry you were looking at - if there's a newer one the
-// store says so, rather than undoing something you haven't seen.
-function rollbackPath(changeSetId: string, latest: number | null): string {
-	const path = previewPath(changeSetId);
-	return latest === null ? path : `${path}?latest=${latest}`;
+// From the preview you were looking at - if anything's changed since the store
+// says so, rather than undoing something you haven't seen.
+function rollbackPath(changeSetId: string, preview: Pick<RollbackView, "latest" | "seen">): string {
+	return `${previewPath(changeSetId)}?${seenQuery(preview)}`;
 }
 
 // A deleted collection is never the one you're in. Who can is the same as for

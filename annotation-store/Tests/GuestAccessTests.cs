@@ -442,4 +442,15 @@ public class GuestAccessTests : IClassFixture<CellCountApiFactory>
     {
         Assert.Equal(HttpStatusCode.NotFound, (await WithToken("not.a.token").GetAsync("/invites/nope/guest")).StatusCode);
     }
+
+    [Fact]
+    public async Task AGuestLeavesNoRowBehind()
+    {
+        var seeded = await SeedAsync();
+        var guestId = GuestTokens.NewGuestId();
+        (await Guest(seeded.SessionId, guestId).GetAsync($"/annotations?collectionId={seeded.SessionId}")).EnsureSuccessStatusCode();
+
+        using var scope = _factory.Services.CreateScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<AnnotationDbContext>().KnownNames.AnyAsync(k => k.UserId == guestId));
+    }
 }

@@ -28,7 +28,7 @@ function ImportPreview({ target, fileName, parsed, onDone }: ImportPreviewProps)
 	const shapes = new Map<ShapeTool, number>();
 	for (const a of parsed.annotations) shapes.set(a.shape, (shapes.get(a.shape) ?? 0) + 1);
 	const dots = parsed.cellCounts.reduce((sum, c) => sum + parseCellCountDots(c.dots).length, 0);
-	const nothing = parsed.annotations.length === 0 && parsed.cellCounts.length === 0;
+	const nothing = [parsed.annotations, parsed.cellCounts, parsed.groups, parsed.cellCountGroups ?? []].every((list) => list.length === 0);
 
 	const save = () => {
 		setSaving(true);

@@ -99,6 +99,8 @@ import { useSharedCountContext } from "../context/SharedCountContext";
 import type { Annotation } from "../interfaces/Annotation";
 import type { SharedDot } from "./realtime/realtime";
 import { useEmitEvent } from "../context/EventContext";
+import { useToastContext } from "../context/ToastContext";
+import ErrorBoundary from "./ErrorBoundary";
 import { ShapeTools, straightLine } from "./annotation/Tools";
 import ZoomLabelMenu from "./navigation/ZoomLabelMenu";
 import ViewedAreas from "./viewed-areas/ViewedAreas";
@@ -108,25 +110,12 @@ import { useSliceContext } from "../context/SliceContext";
 import { useSmoothEdgesContext } from "../context/ChoicePreference";
 import { countOnSlice, onSlice, sliceOf } from "./depth/markers";
 import { countsToDraw, mapChanges, type DrawnFrom } from "./cell-count-map/shownCounts";
-import { isVolume, keyStep, readSlices, sliceLabel, sliceWindow, wheelStepper, type Slice } from "./depth/slices";
+import { isVolume, keyStep, readSlices, sliceLabel, sliceWindow, wheelStepper } from "./depth/slices";
 import { isTypingTarget } from "../typing";
+import { loadSlideDetails, slideAddress, slideProblem, type SlideMetadata } from "./open-layers/slideDetails";
 
 // three.js only loads the first time someone opens a volume in 3D.
 const VolumeView = lazy(() => import("./depth/VolumeView"));
-
-interface SlideMetadata {
-	width: number;
-	height: number;
-	tileSize: number;
-	objectivePower: number | null;
-	mppX: number | null;
-	mppY: number | null;
-	kind?: "brightfield" | "fluorescence" | null;
-	// Missing from a tiler from before volumes - see readSlices.
-	slices?: Slice[];
-	defaultSlice?: number;
-	sectionMicrons?: number | null;
-}
 
 // The box is a fixed size (see RoiBoxSizeOptions) - dragging only ever
 // moves it, so this just needs the last pointer position to compute each
@@ -369,6 +358,11 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 	const shownMeasurementRef = useRef(shownMeasurement);
 	const rotationDegreesRef = useRef(rotationDegrees);
 	const [error, setError] = useState<string | null>(null);
+	const [retries, setRetries] = useState(0);
+	// The slide on the map, which isn't the one that's open until its details are
+	// in. Its annotations and counts can be there well before that.
+	const [slideOnMap, setSlideOnMap] = useState<typeof source | null>(null);
+	const slideReady = slideOnMap === source;
 	// Bumped right after mapRef.current is (re)built - the map is constructed
 	// asynchronously (after the slide-metadata fetch resolves), so nothing
 	// about that assignment is visible to React's own effect scheduling.
@@ -387,12 +381,8 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 
 		let cancelled = false;
 
-		const slideUrl = `${source.tilerUrl}/slides/${source.slideId}`;
-		fetch(slideUrl)
-			.then((response) => {
-				if (!response.ok) throw new Error(String(response.status));
-				return response.json() as Promise<SlideMetadata>;
-			})
+		const slideUrl = slideAddress(source.tilerUrl, source.slideId);
+		loadSlideDetails(source.tilerUrl, source.slideId)
 			.then((metadata) => {
 				if (cancelled || !mapElement.current) return;
 				slideMetadataRef.current = { ...metadata, id: source.slideId, url: slideUrl };
@@ -404,13 +394,14 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 				if (showSlideRef.current) {
 					showSlideRef.current(
 						{ width: metadata.width, height: metadata.height },
-						{ baseUrl: `${slideUrl}/`, tileSize: metadata.tileSize, smoothEdges: smoothEdgesRef.current },
+						{ slideId: source.slideId, baseUrl: `${slideUrl}/`, tileSize: metadata.tileSize, smoothEdges: smoothEdgesRef.current },
 						metadata.objectivePower,
 						metadata.mppX,
 					);
 					remoteRulersLayerRef.current?.setStyle(remoteRulerStyle(metadata.mppX, metadata.mppY));
 					setSlices(slideSlices, defaultSlice, source.slideId, sectionMicrons);
 					setMapVersion((version) => version + 1);
+					setSlideOnMap(source);
 					return;
 				}
 				// Saved annotations, dots and ROI boxes draw on the GPU. The draw
@@ -568,7 +559,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 				const { map, tiles, overview, showSlide, setSmoothEdges } = OpenLayerMap(
 					mapElement.current,
 					{ width: metadata.width, height: metadata.height },
-					{ baseUrl: `${slideUrl}/`, tileSize: metadata.tileSize, smoothEdges: smoothEdgesRef.current },
+					{ slideId: source.slideId, baseUrl: `${slideUrl}/`, tileSize: metadata.tileSize, smoothEdges: smoothEdgesRef.current },
 					metadata.objectivePower,
 					metadata.mppX,
 					[
@@ -632,27 +623,28 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 				}
 				setSlices(slideSlices, defaultSlice, source.slideId, sectionMicrons);
 				setMapVersion((version) => version + 1);
+				setSlideOnMap(source);
 			})
-			.catch(() => {
-				if (!cancelled) {
-					setError(`Couldn't reach the tile server for "${source.slideId}" at ${source.tilerUrl}`);
-					emit("slide:load-error", { slideId: source.slideId, tilerUrl: source.tilerUrl });
-				}
+			.catch((problem: unknown) => {
+				if (cancelled) return;
+				console.error(problem);
+				setError(slideProblem(problem, source.slideId));
+				emit("slide:load-error", { slideId: source.slideId, tilerUrl: source.tilerUrl });
 			});
 
 		return () => {
 			cancelled = true;
 		};
-	}, [source, emit, setSlices]);
+	}, [source, retries, emit, setSlices]);
 
 	// For the Navigation panel, and the magnification's menu.
 	useEffect(() => {
 		const map = mapRef.current;
 		const details = slideMetadataRef.current;
-		if (!map || !details) return;
+		if (!map || !details || !slideReady) return;
 		setSlideMap({ map, extent: getExtent(details), objectivePower: details.objectivePower, zoomLabel: overviewRef.current?.zoomLabel ?? null });
 		return () => setSlideMap(null);
-	}, [mapVersion, setSlideMap]);
+	}, [mapVersion, slideReady, setSlideMap]);
 
 	// The map lasts as long as the viewer does - a change of slide is dealt
 	// with above, on the one that's there.
@@ -679,13 +671,19 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 	// People and groups turned off on the Collections panel's On the map tab
 	// are left off, and so is anything the Saved list's search and filters
 	// leave out while it's open.
+	const { addToast } = useToastContext();
+	const undrawnRef = useRef(0);
 	useEffect(() => {
 		// A 3D marker is only on the slices it spans.
-		showAnnotations(
+		const undrawn = showAnnotations(
 			annotationsSource,
 			annotations.filter((annotation) => onSlice(annotation, currentSlice, volume) && isOnTheMap(annotation)),
 		);
-	}, [annotations, annotationsSource, isOnTheMap, currentSlice, volume]);
+		// Said when there are more than last time, not on every slice and edit.
+		if (undrawn > undrawnRef.current)
+			addToast(`${undrawn} ${undrawn === 1 ? "annotation has a shape" : "annotations have shapes"} that can't be read, so can't be drawn`, "error");
+		undrawnRef.current = undrawn;
+	}, [annotations, annotationsSource, isOnTheMap, currentSlice, volume, addToast]);
 
 	useMapSelection(mapRef, mapVersion, annotationsSource, annotations, annotationsVisible);
 
@@ -906,14 +904,14 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 
 	// Keep annotation shapes off the image unless the annotations panel is
 	// actually open - re-applied on every toggle; the layers' own construction
-	// above already picks up whatever this was at map-build time.
+	// above only knows what this was when the slide was asked for.
 	useEffect(() => {
 		annotationsLayerRef.current?.setVisible(annotationsVisible);
 		annotationArrowsLayerRef.current?.setVisible(annotationsVisible);
 		viewedAnnotationLayerRef.current?.setVisible(annotationsVisible);
 		drawLayerRef.current?.setVisible(annotationsVisible);
 		remoteSketchesLayerRef.current?.setVisible(annotationsVisible);
-	}, [annotationsVisible]);
+	}, [annotationsVisible, mapVersion]);
 
 	// Closing the Annotations panel, however it's closed, drops what was
 	// picked with View on map - opening it again doesn't bring the halo back.
@@ -938,7 +936,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 		viewedRoiLayerRef.current?.setVisible(cellCountVisible);
 		shownDotsLayerRef.current?.setVisible(cellCountVisible);
 		shownRoiLayerRef.current?.setVisible(cellCountVisible);
-	}, [cellCountVisible, countHere, comparisonResults, sharedCounting]);
+	}, [cellCountVisible, countHere, comparisonResults, sharedCounting, mapVersion]);
 
 	// Same as annotations: closing the Cell Count panel takes the viewed count
 	// off the map for good, rather than it coming back on reopening.
@@ -951,7 +949,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 	useEffect(() => {
 		rulerLayerRef.current?.setVisible(rulerVisible);
 		if (!rulerVisible) showMeasurement(null);
-	}, [rulerVisible, showMeasurement]);
+	}, [rulerVisible, showMeasurement, mapVersion]);
 
 	// Puts the shown measurement on the map, for us and everyone else. A new
 	// one is already there from the Draw; one picked from Recent is drawn here.
@@ -1263,7 +1261,8 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 		const initialExtent: Extent = [center[0] - halfWidth, center[1] - halfHeight, center[0] + halfWidth, center[1] + halfHeight];
 
 		// Joining someone's comparison - their box, not a fresh one here.
-		const feature = fixedRoiGeoJson ? (roiFromGeoJson(fixedRoiGeoJson) as Feature<Polygon>) : roiFeature(fromExtent(initialExtent), roiColour);
+		const feature = fixedRoiGeoJson ? (roiFromGeoJson(fixedRoiGeoJson) as Feature<Polygon> | null) : roiFeature(fromExtent(initialExtent), roiColour);
+		if (!feature) return;
 		roiFeatureRef.current = feature;
 		roiSourceRef.current.addFeature(feature);
 
@@ -1355,6 +1354,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 		);
 
 		const roi = roiFromGeoJson(settings.roiGeoJson);
+		if (!roi) return;
 		roi.set("kind", "roi");
 		const rings = summary.cells
 			.filter((cell) => cell.foundBy.length < counters.length)
@@ -1679,8 +1679,8 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 		let roiExtent: Extent | null = null;
 		if (cellCountToView.regionOfInterest) {
 			const roi = roiFromGeoJson(cellCountToView.regionOfInterest.geoJson);
-			viewedRoiSourceRef.current.addFeature(roi);
-			roiExtent = roi.getGeometry()?.getExtent() ?? null;
+			if (roi) viewedRoiSourceRef.current.addFeature(roi);
+			roiExtent = roi?.getGeometry()?.getExtent() ?? null;
 		}
 
 		const location =
@@ -1907,27 +1907,35 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 			/>
 			<ViewedAreas storeUrl={storeUrl} mapRef={mapRef} overviewRef={overviewRef} slideRef={slideMetadataRef} mapVersion={mapVersion} active={!volume && !error} />
 			<ZoomLabelMenu />
-			{volume && depthView === "3d" && slideSize && !error && (
-				<Suspense fallback={<div className="volume-view" />}>
-					<VolumeView
-						key={source.slideId}
-						tilerUrl={source.tilerUrl}
-						slideId={source.slideId}
-						slideWidth={slideSize.width}
-						slideHeight={slideSize.height}
-						micronsPerPixel={slideSize.mppX}
-						tileSize={slideSize.tileSize}
-					/>
-				</Suspense>
+			{volume && depthView === "3d" && slideSize && slideReady && !error && (
+				<ErrorBoundary key={source.slideId} what="The 3D view">
+					<Suspense fallback={<div className="volume-view" />}>
+						<VolumeView
+							tilerUrl={source.tilerUrl}
+							slideId={source.slideId}
+							slideWidth={slideSize.width}
+							slideHeight={slideSize.height}
+							micronsPerPixel={slideSize.mppX}
+							tileSize={slideSize.tileSize}
+						/>
+					</Suspense>
+				</ErrorBoundary>
 			)}
-			{volume && !error && (
+			{volume && slideReady && !error && (
 				<div className="map-node-slice" aria-live="polite">
 					{sliceLabel(currentSlice, slices.length)}
 				</div>
 			)}
-			{error && (
-				<div className="map-node map-node--error">
-					<p>{error}</p>
+			{/* Over the last slide and out of reach of the tools, or this one's shapes
+			    would show on it and new ones be saved to the wrong slide. */}
+			{(error || !slideReady) && (
+				<div className="map-node map-node--cover" role="status">
+					<p>{error ?? `Opening ${source.slideId}…`}</p>
+					{error && (
+						<button type="button" className="pn-btn" onClick={() => setRetries((n) => n + 1)}>
+							Try again
+						</button>
+					)}
 				</div>
 			)}
 		</>

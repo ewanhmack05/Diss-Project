@@ -263,6 +263,7 @@ default; `?slide=<id>` overrides it per-request.
   | `slices`           | `[{index, gapBefore}]`, one for a flat slide. `gapBefore` is true when the cuts before it are missing                |
   | `defaultSlice`     | The slice tiles come from when none is asked for. `0` for a flat slide                                                |
   | `sectionMicrons`   | How thick each slice was cut, from `registration.json`, or null. The 3D view assumes 4 um when it's null              |
+  | `version`          | Changes when any of the slide's files does. The viewer adds it to tile addresses as `?v=`, see below                   |
 
   The MIRAX values come from OpenSlide, which hands every line of the
   slide's `Slidedat.ini` back as a property named `mirax.SECTION.KEY`.
@@ -293,8 +294,11 @@ default; `?slide=<id>` overrides it per-request.
   slide, increasing tiers double resolution up to native), `x`/`y` are the
   tile's column/row within that tier. From the default slice, so a viewer
   that doesn't know about slices still works. Same cache header as the
-  thumbnail, so a slide file swapped for another under the same id can show
-  old tiles for up to a day. Chrome ignores it on an https page whose
+  thumbnail, so a slide file swapped for another under the same id could show
+  old tiles for up to a day. The viewer's map, message previews and 3D view add
+  `?v={version}`, which the tiler ignores, so theirs are asked for again. The
+  gallery's pictures don't. A tile nobody's waiting for any more (panned past,
+  so the browser cancelled it) isn't read. Chrome ignores it on an https page whose
   certificate it doesn't trust, which the viewer's self-signed one is.
   `?smooth=true` rounds off the blocky edge of the scan (see below) - left
   out, a tile is as it was scanned.

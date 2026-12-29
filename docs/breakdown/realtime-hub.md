@@ -73,6 +73,7 @@ break when annotation-store's data model changes.
 | [Slides/Messages.cs](../../realtime-hub/Slides/Messages.cs)                                                                                                                               | The wire format. A C# record for every message shape, plus a JSON setting so enums go over the wire as `"create"` rather than `0`.                                                                                                                             |
 | [Auth/GuestTokens.cs](../../realtime-hub/Auth/GuestTokens.cs), [GuestEndpoints.cs](../../realtime-hub/Auth/GuestEndpoints.cs), [GuestInvites.cs](../../realtime-hub/Auth/GuestInvites.cs) | Guests from an invite link. Mints and checks guest tokens, `POST /guests` and its rate limit, and asking annotation-store about an invite.                                                                                                                     |
 | [Slides/GuestName.cs](../../realtime-hub/Slides/GuestName.cs)                                                                                                                             | Tidies and checks the name a guest types, with the same rules as the viewer.                                                                                                                                                                                   |
+| [Slides/RoomChecks.cs](../../realtime-hub/Slides/RoomChecks.cs), [CallLimit.cs](../../realtime-hub/Slides/CallLimit.cs)                                                                   | Asks the store every minute whether everyone in a room should still be there, and limits how often one connection can call.                                                                                                                                    |
 | [Tests/SlideHubTests.cs](../../realtime-hub/Tests/SlideHubTests.cs), [GuestTests.cs](../../realtime-hub/Tests/GuestTests.cs)                                                              | Integration tests. They boot the real app in memory and connect real SignalR clients to it. Guest tokens are minted and checked by the real code.                                                                                                              |
 
 On the viewer side the matching code is
@@ -192,6 +193,10 @@ sequenceDiagram
 4. When the connection closes (tab closed, Wi-Fi drops), SignalR calls
    `OnDisconnectedAsync`. The hub removes the participant, closes any text
    docs they had open, and tells the room `UserLeft`.
+5. Every minute while they're there, the hub asks the store about them again
+   (`Slides/RoomChecks.cs`). Someone taken out of the session, or whose account's
+   been turned off, has their connection closed. Before, it was left to their own
+   viewer to leave, and one that didn't kept hearing everything until it closed.
 
 ### Guests
 
@@ -243,7 +248,15 @@ sketch per person, so a late joiner sees a half-drawn shape too. Finishing
 sends `null` straight away (skipping the throttle) so the sketch and the
 saved shape are never on screen together. On a z-stack the viewer only draws
 someone's sketch on the slice their viewport says they're on, or for a
-presented count, the slice in its own data. The hub never looks.
+presented count, the slice in its own data. The hub never looks at that.
+
+It does check a sketch or viewport is one that can be drawn
+([SketchChecks.cs](../../realtime-hub/Slides/SketchChecks.cs)), since it goes to
+everyone else's map, and to late joiners after that. The viewer reads what
+arrives the same careful way
+([readPeople.ts](../../image-viewer/src/components/realtime/readPeople.ts)), so
+bad data leaves one shape out rather than the whole page. View only can send the
+ruler, and no other sketch.
 
 **Ops** are the real change. The hub checks the op has an id (and data,
 unless it's a delete), then stamps it:
@@ -289,7 +302,9 @@ byte arrays and relays new ones. The doc id looks like
 2. **Seeding.** If nobody has the doc open, the hub makes it with your seed
    as the first update and replies `seeded: true`. If someone already has it
    open, your seed is ignored and you get back every update so far to catch
-   up from.
+   up from. Someone view only can't seed one, or they'd be choosing what text
+   the next editor starts from. They're told there's nothing yet, and open it
+   again when an editor has.
 3. **Typing.** Each local change goes out via `SendDocUpdate`. The hub
    appends it to the list and relays it to the doc's group as `DocUpdated`.
    The receiver applies it with `Y.applyUpdate`.
@@ -467,9 +482,18 @@ viewer through React context.
   `JoinSession` again, re-sends its last viewport and sketch, and
   [catches up](image-viewer.md#catching-up) on what it missed. If automatic
   reconnect gives up, a retry loop takes over, starting at 2s and doubling up
-  to 30s. Only the first failure shows a toast.
+  to 30s. Only the first failure shows a toast. Connecting but not getting into
+  the room counts as failing, so it drops the connection and goes round again
+  ([keepConnected.ts](../../image-viewer/src/components/realtime/keepConnected.ts),
+  used for the Users tab's connection as well).
+- **The store being down isn't "no".** If annotation-store can't say what
+  someone's role is, the hub says it couldn't check, not that they aren't in the
+  session.
+- **Everyone dropping out of a shared count.** The hub keeps its dots for 5
+  minutes, so the first one back carries on with it as the host. The hub itself
+  restarting still loses them, so each viewer also offers what it has to save.
 - **A change of role.** The viewer calls `RefreshRole(accessToken)` with its
-  token now, and the hub asks annotation-store with that one, once it's checked
+  token now, and again each time it gets a new one, and the hub asks annotation-store with that one, once it's checked
   it's the same person's. The one it connected with only lasts 15 minutes, so
   before this anyone made an editor later on had every op refused.
 - **Rate limits.** Viewport and sketch sends are throttled to one per 100ms.
@@ -483,12 +507,15 @@ viewer through React context.
 | Limit                  | Value                                                                 | Why                                                                         |
 | ---------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | Max SignalR message    | 1MB                                                                   | The 32KB default silently dropped long freehand annotations                 |
+| Calls                  | 300 at once, then 100 a second, on each connection                    | One client can't take the hub's time from everyone. Not `SendAnnotationOp`  |
+| Sketches               | 1MB for one person's together, 1,024 characters from view only        | Anyone joining is sent all of them. View only has a ruler, which is short   |
+| Docs                   | 20 open each, 1MB typed into one                                      | Kept in memory until it's closed                                            |
 | Max doc update or seed | 64KB                                                                  | Label and notes are short. Stops one client filling the hub's memory        |
 | Max doc id length      | 128 chars                                                             | Same reason                                                                 |
 | Required fields        | roomId, op id, op data (not delete), sketch tool/data                 | A bad call throws a `HubException` back to the caller only, never to others |
 | Must join first        | Every method except `JoinSession`                                     | "Join a session first"                                                      |
 | Must open doc first    | `SendDocUpdate`                                                       | "Open the doc first"                                                        |
-| View only              | No `SendAnnotationOp` or `SendDocUpdate`. `OpenDoc` is fine, to watch | Before, the hub passed on ops and text edits from anyone in the room        |
+| View only              | No `SendAnnotationOp` or `SendDocUpdate`. `OpenDoc` only to watch     | Before, the hub passed on ops and text edits from anyone in the room        |
 | Guest name             | 2 to 24 characters, letters, marks, numbers, space `. _ ' -`, NFC     | Same rules as the viewer, in case something else calls the hub              |
 | `POST /guests`         | 60 a minute per address                                               | It's open to anyone, so this stops floods. Codes are too long to guess      |
 | Comparison ROI         | 16K chars                                                             | Only ever a box                                                             |
@@ -511,24 +538,23 @@ connections. If Grafana isn't running nothing breaks.
 - **Guests are view only, on every link.** A host can't keep guests off
   one link but not another, and guests can't be made editors - their edits
   would save their name with the annotation (see [guests.md](../guests.md)).
-- **Guest rate limit is per address.** Behind a proxy every guest shares
-  the proxy's address, so the limit needs forwarded headers set up before
-  it's per person there.
-- **Dev guest signing key.** `GuestTokens:SigningKey` in `appsettings.json`
-  is a dev key, shared with annotation-store. It has to be replaced in both
-  before deploying.
+- **Guest rate limit is per address.** Behind a proxy that isn't on the same
+  machine, every guest shares the proxy's address unless
+  `ASPNETCORE_FORWARDEDHEADERS_ENABLED` is set, as it is on Azure.
 - **One copy only.** State is in memory, so two copies of the hub would
   split users between them. Scaling out needs a Redis backplane or Azure
   SignalR Service.
-- **CORS allows any origin.** Left over from LAN testing - the viewer now
-  goes through its dev server's proxy, so it isn't needed there. Needs a real
-  origin list before deploying.
+- **CORS allows any origin unless `Cors:Origins` lists some.** Azure's does.
+  Locally the viewer goes through its dev server's proxy and doesn't need it.
 - **Ops are relay only.** The hub doesn't replay missed ops, or check them
   against the store. A viewer that may have missed some loads the list again (see
   [Catching up](image-viewer.md#catching-up)). `seq` also resets when a room
   empties.
 - **No doc compaction.** A doc's update list grows until the last editor
-  leaves. Fine for short fields that live for one editing session.
+  leaves, or it gets to 1MB and takes no more. That's tens of thousands of
+  letters typed with the form open, and closing it starts again.
+- **Taken out of a session, but up to a minute late.** That's how often the hub
+  asks the store. Someone's own viewer leaves straight away when it's told.
 - **Double counts aren't saved.** Each dot does keep who placed it (see
   [section 9](#9-shared-count)), but the double-count flags are only worked
   out live.

@@ -59,7 +59,7 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 	const [mergeInto, setMergeInto] = useState("");
 
 	// Someone else changing them shows here, unless you're typing in that box.
-	const { text: name, type: setName, typed: nameTyped, reset: resetName } = useBox(group.name);
+	const { text: name, type: setName, typed: nameTyped, reset: resetName, settled: nameSettled } = useBox(group.name);
 	const cancelRef = useRef(() => {});
 	const { text: notes, type: setNotes, reset: resetNotes } = useBox(
 		group.notes,
@@ -68,8 +68,9 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 	// Back to following the saved notes, once you've left the box and it's in.
 	const notesFocusedRef = useRef(false);
 	const savingRef = useRef(0);
+	const failedRef = useRef(false);
 	const settleNotes = useCallback(() => {
-		if (!notesFocusedRef.current && savingRef.current === 0) resetNotes();
+		if (!notesFocusedRef.current && savingRef.current === 0 && !failedRef.current) resetNotes();
 	}, [resetNotes]);
 
 	// Renaming and every notes save while the page is open are one change -
@@ -84,9 +85,11 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 			savingRef.current++;
 			updateRef
 				.current(id, { notes: text }, changeSet)
-				.catch(() => {})
-				.finally(() => {
+				.then(() => true, () => false)
+				.then((saved) => {
 					savingRef.current--;
+					// One that failed stays in the box, to go again when you next leave it.
+					failedRef.current = !saved;
 					settleNotes();
 				});
 		}, TEXT_SAVE_MS),
@@ -100,7 +103,7 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 	const saveName = () => {
 		const trimmed = name.trim();
 		if (!nameTyped || !trimmed || trimmed === group.name) resetName();
-		else updateGroup(group.id, { name: trimmed }, changeSet).catch(() => {}).finally(resetName);
+		else updateGroup(group.id, { name: trimmed }, changeSet).then(() => nameSettled(name), () => {});
 	};
 
 	const others = groups.filter((g) => g.id !== group.id);
@@ -253,6 +256,7 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 						}}
 						onBlur={() => {
 							notesFocusedRef.current = false;
+							if (failedRef.current) saveNotes(group.id, notes);
 							saveNotes.flush();
 							settleNotes();
 						}}

@@ -144,7 +144,7 @@ function GoBackPage({
 						disabled={going}
 						onClick={() => {
 							setGoing(true);
-							goBack(item, version.id, preview.latest)
+							goBack(item, version.id, preview)
 								.then((result) => {
 									if (result.status !== "failed") onWentBack(result);
 								})

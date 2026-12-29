@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
 using OpenSlideSharp;
 
 namespace Tiler.Slides;
@@ -26,7 +27,11 @@ public sealed record SlideInfo(
     int DefaultSlice,
     // How thick each slice was cut, in microns - only for a volume whose
     // registration.json says. The 3D view assumes when it's null.
-    double? SectionMicrons);
+    double? SectionMicrons,
+    // Changes when any of the slide's files does. The viewer puts it in tile
+    // addresses, which browsers keep for a day, so a volume that's been
+    // registered again isn't shown with some of its old tiles.
+    string? Version = null);
 
 /// <summary>
 /// The slides there are and a pool of opened OpenSlide handles for each slice
@@ -38,7 +43,7 @@ public sealed record SlideInfo(
 /// in the data folder with a registration.json in it, named after the
 /// folder, or one given in config as Slides:Volumes:{id} = {folder}.
 /// </summary>
-public sealed class SlideCatalog : IDisposable
+public sealed partial class SlideCatalog : IDisposable
 {
     // Browsers send about 6 tile requests at once per host, so 8 covers a pan
     // from one viewer with a little room for a second.
@@ -58,6 +63,7 @@ public sealed class SlideCatalog : IDisposable
     private readonly ConcurrentDictionary<string, Lazy<SlideInfo>> _infos = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, Lazy<ScanEdge>> _edges = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _skipped = [];
+    private readonly ILogger<SlideCatalog>? _logger;
     private readonly Timer _trim;
     private readonly TimeSpan _idleFor;
     private int _infoReads;
@@ -70,6 +76,7 @@ public sealed class SlideCatalog : IDisposable
     // set. A relative path, there or in Slides:Volumes, is from the app's folder.
     public SlideCatalog(IWebHostEnvironment env, IConfiguration configuration, ILogger<SlideCatalog>? logger = null)
     {
+        _logger = logger;
         // Slides:MaxOpenHandles and Slides:IdleHandleMinutes change the budget.
         Budget = new HandleBudget(configuration.GetValue("Slides:MaxOpenHandles", DefaultMaxOpenHandles));
         _idleFor = TimeSpan.FromMinutes(configuration.GetValue("Slides:IdleHandleMinutes", DefaultIdleHandleMinutes));
@@ -113,7 +120,16 @@ public sealed class SlideCatalog : IDisposable
         {
             var id = Path.GetFileName(folder);
             if (_sources.ContainsKey(id)) throw new InvalidOperationException($"{folder} is a volume with the same id as {id}.mrxs");
-            var manifest = VolumeManifest.Read(folder);
+            VolumeManifest manifest;
+            try
+            {
+                manifest = VolumeManifest.Read(folder);
+            }
+            catch (Exception e)
+            {
+                LeaveOut(id, e);
+                continue;
+            }
             // Checked out without Git LFS (CI does that) the slices are small
             // text pointers, not pictures. Leave the volume out rather than stop
             // the tiler starting - the same as the slide tests skip.
@@ -124,8 +140,22 @@ public sealed class SlideCatalog : IDisposable
                 logger?.LogWarning("Leaving out volume {Id}: {File} is a Git LFS pointer, not the picture - git lfs pull to get it", id, Path.GetFileName(pointer));
                 continue;
             }
+            try
+            {
+                CheckSameSize(id, manifest.Files);
+            }
+            catch (Exception e)
+            {
+                LeaveOut(id, e);
+                continue;
+            }
             _sources[id] = new Source(id, manifest.Files, manifest.Slices, manifest.DefaultSlice, manifest.SectionMicrons);
-            CheckSameSize(id, manifest.Files);
+        }
+
+        void LeaveOut(string id, Exception why)
+        {
+            _skipped.Add(id);
+            logger?.LogWarning("Leaving out volume {Id}: it can't be read - {Error}", id, why.Message);
         }
 
         foreach (var volume in configuration.GetSection("Slides:Volumes").GetChildren())
@@ -138,14 +168,21 @@ public sealed class SlideCatalog : IDisposable
             _sources[volume.Key] = new Source(Path.GetFileName(folder), manifest.Files, manifest.Slices, manifest.DefaultSlice, manifest.SectionMicrons);
             CheckSameSize(volume.Key, manifest.Files);
         }
+
+        foreach (var id in _sources.Keys.Where(id => !LinkableId().IsMatch(id)))
+            logger?.LogWarning("Slide {Id} opens, but a link to it or a reload won't: rename it using only letters, numbers, _ . and -, up to 64 of them", id);
     }
+
+    // The same as the viewer's gallery/slideUrl.ts.
+    [GeneratedRegex(@"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\z")]
+    private static partial Regex LinkableId();
 
     public IReadOnlyCollection<string> SlideIds => _sources.Keys;
 
     /// <summary>How many OpenSlide handles are open across every slide - see HandleBudget.</summary>
     public HandleBudget Budget { get; }
 
-    /// <summary>Slides and volumes in the data folder that were left out because their files are Git LFS pointers.</summary>
+    /// <summary>Slides and volumes in the data folder that were left out: Git LFS pointers, and volumes that can't be read.</summary>
     public IReadOnlyList<string> Skipped => _skipped;
 
     /// <summary>Where MIRAX slides' info is kept between starts - see SlideInfoCache.</summary>
@@ -211,6 +248,27 @@ public sealed class SlideCatalog : IDisposable
     }
 
     /// <summary>
+    /// Every slide's info for the gallery. One that can't be read (cut short by
+    /// a failed copy, say) is left out rather than taking the rest with it.
+    /// </summary>
+    public IReadOnlyList<SlideInfo> ListInfo()
+    {
+        var infos = new List<SlideInfo>();
+        foreach (var id in SlideIds)
+        {
+            try
+            {
+                if (GetInfo(id) is { } info) infos.Add(info);
+            }
+            catch (Exception e)
+            {
+                _logger?.LogWarning("Leaving slide {Id} out of the list, it can't be read - {Error}", id, e.Message);
+            }
+        }
+        return infos;
+    }
+
+    /// <summary>
     /// The rim to draw round the slide's scanned area, worked out once and
     /// kept. Null for a slide that doesn't get one - see ScanEdge.Wanted.
     /// </summary>
@@ -236,23 +294,23 @@ public sealed class SlideCatalog : IDisposable
         var mrxs = source.Files.Count == 1 && source.Files[0].EndsWith(".mrxs", StringComparison.OrdinalIgnoreCase)
             ? Path.GetFullPath(source.Files[0])
             : null;
-        string? stamp = null;
+        // Worked out before it's read, so a file changed while it's being
+        // read is stamped as it was and read again next start.
+        var stamp = SlideInfoCache.Stamp(mrxs is null ? source.Files : MiraxFiles(mrxs));
+        var version = stamp[..12];
         if (mrxs is not null)
         {
-            // Worked out before it's read, so a file changed while it's being
-            // read is stamped as it was and read again next start.
-            stamp = SlideInfoCache.Stamp(MiraxFiles(mrxs));
             if (InfoCache.Get(mrxs, stamp) is { } kept && kept.Id == id)
             {
                 Interlocked.Increment(ref _infoHits);
-                return kept;
+                return kept with { Version = version };
             }
         }
 
         var info = GetPool(id)!.Use(slide => ReadInfo(id, source, slide));
         Interlocked.Increment(ref _infoReads);
-        if (mrxs is not null) InfoCache.Put(mrxs, stamp!, info);
-        return info;
+        if (mrxs is not null) InfoCache.Put(mrxs, stamp, info);
+        return info with { Version = version };
     }
 
     // Every slice of a volume has to be the same size, or the same tile would

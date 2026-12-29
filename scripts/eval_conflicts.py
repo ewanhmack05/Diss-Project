@@ -9,10 +9,12 @@ combination, for --seconds, --repeats times. Standard library only.
 
     python scripts/eval_conflicts.py --store http://localhost:5253 --hub http://localhost:5181/hubs/slides --out conflicts.json
     python scripts/eval_conflicts.py --people 6 --notice 2 --seconds 20 --repeats 1   # a quick look
+    python scripts/eval_conflicts.py --again conflicts.json   # add up saved runs again, running nothing
 """
 import argparse
 import itertools
 import json
+import os
 import statistics
 import subprocess
 import sys
@@ -22,6 +24,7 @@ from pathlib import Path
 
 from keycloak_admin import add_admin_args
 from keycloak_login import access_token
+from simulate_conflicts import first_tries
 
 HERE = Path(__file__).resolve().parent
 POLICIES = ("lastWriteWins", "firstComeWins")
@@ -42,6 +45,7 @@ def parse_args(argv=None):
     parser.add_argument("--change-every", type=float, default=4, help="seconds between recolours, per person (default: %(default)s)")
     parser.add_argument("--use-mine", type=float, default=0.5, help="how often someone turned down puts theirs over it (default: %(default)s)")
     parser.add_argument("--out", help="write every run and the summary to this file, as it goes")
+    parser.add_argument("--again", type=Path, help="work the summary out again from this file's runs, save it there and print it")
     parser.add_argument("--keycloak", default="http://localhost:8080/auth", help="Keycloak URL (default: %(default)s)")
     parser.add_argument("--realm", default="diss", help="Keycloak realm (default: %(default)s)")
     parser.add_argument("--username", default="alice", help="who starts the sessions (default: %(default)s)")
@@ -72,19 +76,22 @@ def per_minute(count, seconds, people):
 def summarise(runs, seconds):
     """One row per policy, group size and notice, across its repeats. Silently lost
     is a change that was replaced without anyone being told: only last change wins
-    can do that. Asked is someone being stopped to choose: only first change wins."""
+    can do that. How often they collide is out of first tries, so both policies are
+    worked out the same way. Asked is someone being stopped to choose: only first change wins."""
     rows = []
     keys = sorted({(r["policy"], r["people"], r["notice"]) for r in runs})
     for policy, people, notice in keys:
         group = [r for r in runs if (r["policy"], r["people"], r["notice"]) == (policy, people, notice)]
-        collision_rates = [percent(r["collided"], r["saves"]) for r in group]
+        tries = [first_tries(r) for r in group]
+        collision_rates = [percent(collided, made) for made, collided in tries]
         silent_rates = [percent(r["overwrote"], r["saves"]) for r in group]
         asked_rates = [per_minute(r["refused"], seconds, people) for r in group]
         mean_rate, sd_rate = spread(collision_rates)
         rows.append({
             "policy": policy, "people": people, "notice": notice, "runs": len(group),
             "saves": sum(r["saves"] for r in group),
-            "collided": sum(r["collided"] for r in group),
+            "first_tries": sum(made for made, _ in tries),
+            "collided": sum(collided for _, collided in tries),
             "collision_percent": mean_rate,
             "collision_percent_sd": sd_rate,
             "silently_lost": sum(r["overwrote"] for r in group),
@@ -99,12 +106,12 @@ def summarise(runs, seconds):
 
 
 def table(rows):
-    lines = ["| Policy | People | Notice | Saves | Collided | Silently lost | Turned down | Asked per person per minute | Median save |",
+    lines = ["| Policy | People | Notice | Changes | Collided | Silently lost | Turned down | Asked per person per minute | Median save |",
              "|---|---|---|---|---|---|---|---|---|"]
     for row in rows:
         name = "First change wins" if row["policy"] == "firstComeWins" else "Last change wins"
         save = f"{row['save_ms_median']:.0f}ms" if row["save_ms_median"] is not None else "-"
-        lines.append(f"| {name} | {row['people']} | {row['notice']:g}s | {row['saves']} "
+        lines.append(f"| {name} | {row['people']} | {row['notice']:g}s | {row['first_tries']} "
                      f"| {row['collided']} ({row['collision_percent']:.1f}% ± {row['collision_percent_sd']:.1f}) "
                      f"| {row['silently_lost']} | {row['turned_down']} | {row['asked_per_person_minute']:.2f} | {save} |")
     return "\n".join(lines)
@@ -116,7 +123,17 @@ def conflict_command(args, code, run, out):
             "--seed", str(run["seed"]), "--targets", str(args.targets), "--change-every", str(args.change_every),
             "--use-mine", str(args.use_mine), "--store", args.store, "--hub", args.hub, "--tiler", args.tiler,
             "--keycloak", args.keycloak, "--realm", args.realm, "--json", str(out),
-            "--admin-user", args.admin_user, "--admin-password", args.admin_password]
+            "--admin-user", args.admin_user]
+
+
+def run_conflicts(args, code, run, out):
+    """The admin password goes in the environment, as anyone on the machine can see a
+    command line. A failure is only what the run said, not the command."""
+    done = subprocess.run(conflict_command(args, code, run, out), check=False, capture_output=True, text=True,
+                          env={**os.environ, "KEYCLOAK_ADMIN_PASSWORD": args.admin_password})
+    if done.returncode:
+        said = (done.stderr or done.stdout).strip().splitlines()[-5:]
+        raise SystemExit(f"simulate_conflicts.py failed ({done.returncode}): " + "\n".join(said))
 
 
 class Store:
@@ -139,7 +156,7 @@ def one_run(args, store, run):
         code = store.call("POST", f"/collections/{session_id}/invites", {"role": "editor", "hours": 2})["code"]
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder) / "run.json"
-            subprocess.run(conflict_command(args, code, run, out), check=True, capture_output=True, text=True)
+            run_conflicts(args, code, run, out)
             result = json.loads(out.read_text(encoding="utf-8"))
         result["changes_in_history"] = store.call("GET", f"/changesets/total?collectionId={session_id}")
         return {**run, **result}
@@ -149,6 +166,12 @@ def one_run(args, store, run):
 
 def main(argv=None):
     args = parse_args(argv)
+    if args.again:
+        saved = json.loads(args.again.read_text(encoding="utf-8"))
+        saved["summary"] = summarise(saved["runs"], saved["settings"]["seconds"])
+        args.again.write_text(json.dumps(saved, indent="\t") + "\n", encoding="utf-8")
+        print(table(saved["summary"]))
+        return
     store = Store(args.store, access_token(args.keycloak, args.realm, args.username, args.password))
     runs = []
     todo = grid(POLICIES, args.people, args.notice, args.repeats)

@@ -18,6 +18,9 @@ interface ChangeSet {
 	userName: string;
 	what: string;
 	created: string;
+	// When something last went in it, if that's after it was made - a form that's
+	// open a while is all one change.
+	lastAdded?: string | null;
 	deleted: number;
 	// Where it came from, when it's something sent in a message.
 	source?: ChangeSetSource | null;
@@ -261,6 +264,12 @@ function shortId(id: string): string {
 	return id.length > 12 ? `${id.slice(0, 4)}…${id.slice(-4)}` : id;
 }
 
+// When it was last added to, unless that reads the same as when it was made.
+function lastAddedAt(changeSet: Pick<ChangeSet, "created" | "lastAdded">, format: (iso: string) => string): string | null {
+	const last = changeSet.lastAdded ? format(changeSet.lastAdded) : null;
+	return last === format(changeSet.created) ? null : last;
+}
+
 // A page of changes under day headings, keeping their order. The heading
 // is worked out by the caller (savedDates' dayHeading), so this stays plain.
 function byDay<T extends { created: string }>(items: T[], heading: (iso: string) => string): { heading: string; items: T[] }[] {
@@ -329,6 +338,7 @@ export {
 	initials,
 	shortId,
 	byDay,
+	lastAddedAt,
 	restoredOps,
 };
 export type { ChangeSetSource, ChangeSet, ChangeKind, Restored, RestoreCounts };

@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using AnnotationStore.Annotations;
 using AnnotationStore.Collections;
 using AnnotationStore.ViewedAreas;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AnnotationStore.Tests;
 
@@ -242,5 +244,31 @@ public class ViewedAreasTests : IClassFixture<CellCountApiFactory>
         var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(i => AddAsync(As(me), [i * 8, 2])));
         Assert.All(results, r => Assert.Equal(HttpStatusCode.NoContent, r.StatusCode));
         Assert.Equal([0, 2, 8, 2, 16, 2, 24, 2, 32, 2, 40, 2], (await GetAsync(As(me))).Runs);
+    }
+
+    // Each cell's only looked at once, so a request can't keep the store busy by
+    // saying the same ones over and over.
+    [Theory]
+    [InlineData(new[] { 0, 5, 4, 2 })]
+    [InlineData(new[] { 0, 5, 0, 5 })]
+    [InlineData(new[] { 10, 2, 0, 2 })]
+    public async Task RunsThatOverlapOrGoBack_AreABadRequest(int[] runs) =>
+        Assert.Equal(HttpStatusCode.BadRequest, (await AddAsync(Someone(), runs)).StatusCode);
+
+    [Fact]
+    public async Task OnePersonCantFillTheTable()
+    {
+        var me = $"ann-{Guid.NewGuid():N}";
+        (await AddAsync(As(me), [0, 1])).EnsureSuccessStatusCode();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AnnotationDbContext>();
+            db.ViewedAreas.AddRange(Enumerable.Range(1, ViewedAreaEndpoints.MaxRowsEach - 1).Select(i => new ViewedArea { UserId = me, SlideId = $"s{i}", Rule = Rule, Columns = 10, Rows = 5, Cells = new byte[7] }));
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await AddAsync(As(me), [0, 1], slide: "one more")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await AddAsync(As(me), [3, 1])).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await AddAsync(Someone(), [0, 1])).StatusCode);
     }
 }

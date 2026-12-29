@@ -8,6 +8,7 @@ import {
 	buildPayload,
 	conversationName,
 	deactivatedName,
+	draftToSend,
 	formatBytes,
 	mergeMessages,
 	previewOf,
@@ -18,6 +19,7 @@ import {
 	totalUnread,
 	type Conversation,
 	type Message,
+	type Staged,
 } from "./messages";
 
 function message(id: string, sent: string, extra: Partial<Message> = {}): Message {
@@ -148,6 +150,25 @@ describe("mergeMessages", () => {
 	it("keeps the order steady when two have the same time", () => {
 		const order = (list: Message[]) => mergeMessages([], list).map((m) => m.id);
 		expect(order([message("b", "1"), message("a", "1")])).toEqual(order([message("a", "1"), message("b", "1")]));
+	});
+});
+
+describe("draftToSend", () => {
+	const draft = { id: "m1", body: "Look at this", staged: null };
+
+	it("keeps its id for the same message sent again", () => {
+		const first = draftToSend(draft);
+		expect(first.id).toBe("m1");
+		expect(draftToSend(first).id).toBe("m1");
+	});
+
+	// The first could have been saved, and messaging would answer with that one.
+	it("gets a new one once it's been changed since it failed", () => {
+		const first = draftToSend(draft);
+		const changed = draftToSend({ ...first, body: "Look at this one" });
+		expect(changed.id).not.toBe("m1");
+		expect(draftToSend(changed).id).toBe(changed.id);
+		expect(draftToSend({ ...first, staged: { area: true } as unknown as Staged }).id).not.toBe("m1");
 	});
 });
 

@@ -6,7 +6,8 @@ run them again is at the end.
 
 Measured on 5 November 2026 on a Lenovo laptop (Intel Core Ultra 7 155H, 31GB, Intel
 integrated graphics) with everything local: annotation-store and realtime-hub as Release
-builds in Production mode, Postgres 17 in Docker, and a database made for this and
+builds in Production mode (which now need a guest key and client secrets set, or
+`AllowDevSecrets=true`), Postgres 17 in Docker, and a database made for this and
 nothing else. Sign-in was real Keycloak. **There's no real network in any of this**, so
 times are what the software adds, and a real connection adds to them. What a real
 connection adds is in [Hosted on Azure](#hosted-on-azure): the same scripts against the
@@ -16,8 +17,9 @@ deployed site, from the same laptop over home broadband.
 
 1. **Last change wins silently loses a lot once people overlap.** Up to 73% of saves
    replaced someone else's change with nobody told. First change wins lost none across
-   3,117 saves, at the cost of stopping people to choose, up to about 10 times per person
-   per minute under this load. Neither is simply better - it's a trade between losing
+   2,525 changes, at the cost of stopping people to choose, up to about 10 times per person
+   per minute under this load. Changes collide about as often either way, so what a policy
+   decides is what happens then. Neither is simply better - it's a trade between losing
    work and interrupting people, which is the case for picking per session.
 2. **How fast people see changes matters as much as who's in the room.** Going from 0.5
    to 5 seconds' notice more than doubled collisions at 6 and 12 people, and more than
@@ -55,34 +57,40 @@ first change wins, they put theirs over it half the time. From
 [eval_conflicts.py](../scripts/eval_conflicts.py) and
 [simulate_conflicts.py](../scripts/simulate_conflicts.py).
 
-| Policy            | People | Notice | Saves | Collided          | Silently lost | Turned down | Asked per person per minute | Median save |
-| ----------------- | ------ | ------ | ----- | ----------------- | ------------- | ----------- | --------------------------- | ----------- |
-| First change wins | 2      | 0.5s   | 81    | 2 (2.4% ± 2.1)    | 0             | 2           | 0.33                        | 72ms        |
-| First change wins | 2      | 2s     | 85    | 12 (14.1% ± 3.3)  | 0             | 12          | 2.00                        | 71ms        |
-| First change wins | 2      | 5s     | 97    | 23 (23.7% ± 1.0)  | 0             | 23          | 3.83                        | 69ms        |
-| First change wins | 6      | 0.5s   | 280   | 50 (17.9% ± 1.0)  | 0             | 50          | 2.78                        | 74ms        |
-| First change wins | 6      | 2s     | 314   | 112 (35.7% ± 1.4) | 0             | 112         | 6.22                        | 64ms        |
-| First change wins | 6      | 5s     | 338   | 159 (47.0% ± 0.2) | 0             | 159         | 8.83                        | 28ms        |
-| First change wins | 12     | 0.5s   | 580   | 154 (26.5% ± 1.2) | 0             | 154         | 4.28                        | 68ms        |
-| First change wins | 12     | 2s     | 651   | 308 (47.3% ± 2.4) | 0             | 308         | 8.56                        | 45ms        |
-| First change wins | 12     | 5s     | 691   | 370 (53.5% ± 0.2) | 0             | 370         | 10.28                       | 32ms        |
-| Last change wins  | 2      | 0.5s   | 81    | 4 (5.2% ± 6.1)    | 4             | 0           | 0.00                        | 74ms        |
-| Last change wins  | 2      | 2s     | 81    | 11 (13.4% ± 7.2)  | 11            | 0           | 0.00                        | 72ms        |
-| Last change wins  | 2      | 5s     | 83    | 23 (27.8% ± 8.0)  | 23            | 0           | 0.00                        | 73ms        |
-| Last change wins  | 6      | 0.5s   | 252   | 44 (17.4% ± 3.4)  | 44            | 0           | 0.00                        | 70ms        |
-| Last change wins  | 6      | 2s     | 251   | 128 (51.0% ± 0.4) | 128           | 0           | 0.00                        | 70ms        |
-| Last change wins  | 6      | 5s     | 251   | 166 (66.1% ± 0.8) | 166           | 0           | 0.00                        | 70ms        |
-| Last change wins  | 12     | 0.5s   | 503   | 167 (33.2% ± 2.0) | 167           | 0           | 0.00                        | 79ms        |
-| Last change wins  | 12     | 2s     | 500   | 337 (67.4% ± 4.3) | 337           | 0           | 0.00                        | 78ms        |
-| Last change wins  | 12     | 5s     | 503   | 367 (73.0% ± 4.9) | 367           | 0           | 0.00                        | 72ms        |
+| Policy            | People | Notice | Changes | Collided          | Silently lost | Turned down | Asked per person per minute | Median save |
+| ----------------- | ------ | ------ | ------- | ----------------- | ------------- | ----------- | --------------------------- | ----------- |
+| First change wins | 2      | 0.5s   | 80      | 2 (2.4% ± 2.1)    | 0             | 2           | 0.33                        | 72ms        |
+| First change wins | 2      | 2s     | 82      | 12 (14.6% ± 3.4)  | 0             | 12          | 2.00                        | 71ms        |
+| First change wins | 2      | 5s     | 84      | 23 (27.4% ± 2.0)  | 0             | 23          | 3.83                        | 69ms        |
+| First change wins | 6      | 0.5s   | 256     | 50 (19.5% ± 0.9)  | 0             | 50          | 2.78                        | 74ms        |
+| First change wins | 6      | 2s     | 256     | 112 (43.8% ± 2.2) | 0             | 112         | 6.22                        | 64ms        |
+| First change wins | 6      | 5s     | 253     | 159 (62.9% ± 3.0) | 0             | 159         | 8.83                        | 28ms        |
+| First change wins | 12     | 0.5s   | 506     | 154 (30.4% ± 1.5) | 0             | 154         | 4.28                        | 68ms        |
+| First change wins | 12     | 2s     | 507     | 306 (60.3% ± 3.8) | 0             | 308         | 8.56                        | 45ms        |
+| First change wins | 12     | 5s     | 501     | 369 (73.6% ± 1.5) | 0             | 370         | 10.28                       | 32ms        |
+| Last change wins  | 2      | 0.5s   | 81      | 4 (5.2% ± 6.1)    | 4             | 0           | 0.00                        | 74ms        |
+| Last change wins  | 2      | 2s     | 81      | 11 (13.4% ± 7.2)  | 11            | 0           | 0.00                        | 72ms        |
+| Last change wins  | 2      | 5s     | 83      | 23 (27.8% ± 8.0)  | 23            | 0           | 0.00                        | 73ms        |
+| Last change wins  | 6      | 0.5s   | 252     | 44 (17.4% ± 3.4)  | 44            | 0           | 0.00                        | 70ms        |
+| Last change wins  | 6      | 2s     | 251     | 128 (51.0% ± 0.4) | 128           | 0           | 0.00                        | 70ms        |
+| Last change wins  | 6      | 5s     | 251     | 166 (66.1% ± 0.8) | 166           | 0           | 0.00                        | 70ms        |
+| Last change wins  | 12     | 0.5s   | 503     | 167 (33.2% ± 2.0) | 167           | 0           | 0.00                        | 79ms        |
+| Last change wins  | 12     | 2s     | 500     | 337 (67.4% ± 4.3) | 337           | 0           | 0.00                        | 78ms        |
+| Last change wins  | 12     | 5s     | 503     | 367 (73.0% ± 4.9) | 367           | 0           | 0.00                        | 72ms        |
 
 The ± is the standard deviation between the 3 runs.
 
-- **Collided** means a save would have replaced a change the person hadn't seen. Under last
+- **Collided** means a change would have replaced one the person hadn't seen. Under last
   change wins, every one of those is a silent loss, so those two columns match.
+- **It's out of first tries**, so the two policies can be compared. Someone turned down who puts
+  theirs over it saves a second time, which almost never collides. Until 28 December 2026 those
+  counted as changes too, which made first change wins look like it collided less: 53.5% rather
+  than 73.6% at the most. The runs are the same ones, added up again (`--again`).
+- **The policy doesn't change how often people collide.** The two are within a few points of each
+  other at 5 seconds' notice, and about as far apart as runs vary elsewhere.
 - **Nothing was lost silently under first change wins.** Of 1,190 turned down, 595 kept the
-  other person's and 589 put theirs over it, knowing it was there. The other 6 were turned
-  down again on the way, by someone getting in first.
+  other person's and 589 put theirs over it, knowing it was there. The other 6 are 3 changes
+  turned down twice, by someone else getting in first while they put theirs over it.
 - **The store's history agrees.** In all 54 runs the number of changes in the history is
   exactly what the script counted: every save and the 3 annotations added, less anything
   turned down. So these counts aren't only the script's own view.
@@ -273,7 +281,7 @@ check that it draws the same thing. Measured 9 December 2026 on the same laptop 
 GPU, a 1582x804 map at device pixel ratio 1, slide 003. The counts are set in the page
 from alice's 20,000 saved annotations - copied and shifted for 25k and 50k - so every
 renderer draws the same shapes. A fresh page per count and renderer, 3 runs, the first a
-warm-up: each cell is the median of the other 2. Data in
+warm-up: each cell is the lower of the other 2. Data in
 [evaluation-data/rendering-custom.json](evaluation-data/rendering-custom.json).
 
 | Annotations | Step                   | OpenLayers fps | Ours fps | OpenLayers worst frame | Ours worst frame | OpenLayers long tasks | Ours long tasks |
@@ -298,18 +306,22 @@ warm-up: each cell is the median of the other 2. Data in
 | 50,000      | A redraw once it stops | 381ms          | 5.9ms    | 648ms                  | 11ms             | -                     | -               |
 
 - **Ours is 60fps to 25k and still usable at 50k**, where OpenLayers' layer is 3-8fps from
-  25k up. At 50k ours is 33-53fps with no long tasks, so what's left is the GPU drawing,
+  25k up. At 50k ours is 33-53fps with no long tasks in its better run, so what's left is the GPU drawing,
   not the main thread.
 - **The redraw once the view stops drops from hundreds of milliseconds to a few.** That
   was OpenLayers rebuilding its buffers; ours never rebuilds them for a change of view.
-- **No long tasks at all with ours**, so the page answers input the whole time.
+- **No long tasks with ours in at least one of the two runs**, at every size, so the page can answer input
+  the whole time. The other run's weren't kept.
 - **Most of what was left at 20k was the canvas arrowheads.** A first version of ours
   still had OpenLayers' canvas arrowhead layer on top. Switching that layer off
   (`--hide arrowheads`) took panning at 20k from 11fps to 59fps and the redraw once it
   stops from 134ms to 2.2ms, one run each. Ours now draws the heads itself, so there's no
   such layer.
 
-**How far to trust this:** one machine, integrated graphics, 2 counted runs each. Headless
+**How far to trust this:** one machine, integrated graphics, 2 counted runs each, and the cells are the
+lower of the two rather than their middle, which was a mistake in the script (fixed 28 December 2026, not
+run again). So frame rates here are if anything a little low, and worst frames and long tasks are each
+renderer's better run. It was the same for both. Headless
 Chrome draws on the real GPU (it reports the same Intel adapter) but isn't composited to a
 screen, so absolute numbers will differ from a visible window - the gap between the two
 layers is the finding. Idle at 10k came out at 30fps for OpenLayers' layer, which is still
@@ -321,7 +333,8 @@ if anything costs ours more (fill area) than OpenLayers'.
 
 The numbers above are one laptop. Two tiers bracket other machines without having them,
 both from [map_bench_headless.mjs](../scripts/map_bench_headless.mjs) on the same laptop,
-same map size and data, same 2 counted runs after a warm-up:
+same map size and data, same 2 counted runs after a warm-up. The tables here with 4 runs
+took the lower of the middle two as well, as above:
 
 - **Slow CPU** (`--cpu 4`) - Chrome's own CPU throttling, 4x slower, the setting
   Lighthouse uses for a mid-range phone. It slows the main thread only; the GPU runs at
@@ -452,12 +465,13 @@ connections open, so that's paid once per service.
   and the rest is the hub. Two people in different places would each have their own half.
 - **No op was lost**, 54,000 deliveries again.
 - **50 people with viewports moving is where the small hub shows.** The slowest 5% went from
-  under 40ms to 100ms, and 2,362 of 377,300 viewport updates (0.6%) never arrived, where
-  locally every one did. Azure's figures put the hub at 68 of its 250 millicores at most in
+  under 40ms to 100ms. 2,362 of 377,300 viewport updates (0.6%) weren't counted as arriving,
+  where locally every one was. **That's probably the script, not the hub:** everyone sent at the
+  same moment, 2,450 deliveries a burst, and it disconnected straight after the last one. It
+  now spreads people out and waits before disconnecting, but hasn't been run hosted since. Azure's figures put the hub at 68 of its 250 millicores at most in
   any minute, so it wasn't flat out on average; a minute's average hides bursts, and this
   laptop's one Node process holding 50 TLS connections could be as much to blame. Ops,
-  which are what change annotations, all arrived. A viewport is redrawn by the next one
-  half a second later, so a lost one is a box that skips.
+  which are what change annotations, all arrived.
 
 ### Two people changing the same thing
 
@@ -475,21 +489,21 @@ local numbers:
 | Last change wins | 12 | 0.5s | 33.2% | 36.7% | 79ms | 131ms |
 | Last change wins | 12 | 2s | 67.4% | 72.1% | 78ms | 137ms |
 | Last change wins | 12 | 5s | 73.0% | 77.1% | 72ms | 136ms |
-| First change wins | 2 | 0.5s | 2.4% | 7.9% | 72ms | 135ms |
-| First change wins | 2 | 2s | 14.1% | 16.6% | 71ms | 134ms |
-| First change wins | 2 | 5s | 23.7% | 26.5% | 69ms | 127ms |
-| First change wins | 6 | 0.5s | 17.9% | 16.7% | 74ms | 130ms |
-| First change wins | 6 | 2s | 35.7% | 34.6% | 64ms | 122ms |
-| First change wins | 6 | 5s | 47.0% | 47.7% | 28ms | 115ms |
-| First change wins | 12 | 0.5s | 26.5% | 32.0% | 68ms | 124ms |
-| First change wins | 12 | 2s | 47.3% | 47.3% | 45ms | 119ms |
-| First change wins | 12 | 5s | 53.5% | 55.8% | 32ms | 123ms |
+| First change wins | 2 | 0.5s | 2.4% | 8.3% | 72ms | 135ms |
+| First change wins | 2 | 2s | 14.6% | 18.5% | 71ms | 134ms |
+| First change wins | 2 | 5s | 27.4% | 32.1% | 69ms | 127ms |
+| First change wins | 6 | 0.5s | 19.5% | 18.1% | 74ms | 130ms |
+| First change wins | 6 | 2s | 43.8% | 40.3% | 64ms | 122ms |
+| First change wins | 6 | 5s | 62.9% | 64.6% | 28ms | 115ms |
+| First change wins | 12 | 0.5s | 30.4% | 37.0% | 68ms | 124ms |
+| First change wins | 12 | 2s | 60.3% | 61.2% | 45ms | 119ms |
+| First change wins | 12 | 5s | 73.6% | 74.1% | 32ms | 123ms |
 
 - **The finding is the same.** Last change wins silently lost up to 77% of saves; first
-  change wins lost none across 3,158, turning down 1,261 (597 put theirs over it, 638 kept
-  the other person's, the rest turned down again on the way).
-- **Collisions are within noise of local**, with the ± between runs as wide as 9 points at
-  2 people. The one consistent gap is 12 people at 0.5s, 4-6 points higher under both
+  change wins lost none across 2,548 changes, turning down 1,261 saves (597 put theirs over
+  it, 638 kept the other person's, and the other 26 are 13 changes turned down twice).
+- **Collisions are within noise of local**, with the ± between runs as wide as 12 points at
+  2 people. The one consistent gap is 12 people at 0.5s, 4-7 points higher under both
   policies. That's where a save taking 60ms longer is the largest share of the notice
   delay, so it's the cell you'd expect to move.
 - **A save takes about 130ms**, 24ms of it the network. The rest is the store and Postgres
@@ -643,6 +657,8 @@ annotation-store and realtime-hub running.
 python scripts/eval_conflicts.py --store http://localhost:5253 --hub http://localhost:5181/hubs/slides --out conflicts.json
 ```
 
+`--again conflicts.json` adds up runs that are already saved, without running anything.
+
 ```bash
 node scripts/eval_text_merge.mjs --json text.json
 ```
@@ -695,12 +711,14 @@ Hosted Keycloak only sends sign-in back to the viewer, so the scripts need `VIEW
 to sign in. There's no alice, so make `sim0` with the password `password` in the admin
 console first (`<keycloak>/auth/admin`, realm `diss`, Users) - with an email, first and last
 name, or Keycloak stops sign-in to ask for them. The scripts make `sim1` and up with the admin password from `terraform -chdir=infra output -raw keycloak_admin_password`.
-In PowerShell, with `$kc`, `$store`, `$hub`, `$tiler` and `$admin` set from those:
+In PowerShell, with `$kc`, `$store`, `$hub` and `$tiler` set from those. The admin password goes in the
+environment rather than on each command, where anything listing processes would show it:
 
 ```powershell
+$env:KEYCLOAK_ADMIN_PASSWORD = terraform -chdir=infra output -raw keycloak_admin_password
 $env:VIEWER_URL = terraform -chdir=infra output -raw viewer_url
-python scripts/eval_latency.py --store $store --hub "$hub/hubs/slides" --keycloak "$kc/auth" --username sim0 --admin-password $admin --out hosted-latency.json
-python scripts/eval_conflicts.py --store $store --hub "$hub/hubs/slides" --tiler $tiler --keycloak "$kc/auth" --username sim0 --admin-password $admin --out hosted-conflicts.json
+python scripts/eval_latency.py --store $store --hub "$hub/hubs/slides" --keycloak "$kc/auth" --username sim0 --out hosted-latency.json
+python scripts/eval_conflicts.py --store $store --hub "$hub/hubs/slides" --tiler $tiler --keycloak "$kc/auth" --username sim0 --out hosted-conflicts.json
 python scripts/seed_stress.py --store $store --tiler $tiler --keycloak "$kc/auth" --username sim0 --annotations 5000
 python scripts/time_api.py --store $store --keycloak "$kc/auth" --username sim0 --json hosted-reads.json
 python scripts/time_tiles.py --tiler $tiler --skip 5 --json hosted-tiles.json

@@ -6,7 +6,7 @@ import random
 import unittest
 
 from simulate_annotations import COLOURS
-from simulate_conflicts import Board, Tally, pick_colour
+from simulate_conflicts import Board, Tally, first_tries, pick_colour
 
 
 class Copies(unittest.TestCase):
@@ -52,6 +52,16 @@ class PickColour(unittest.TestCase):
                 self.assertIn(picked, COLOURS)
 
 
+class FirstTries(unittest.TestCase):
+    def test_putting_yours_over_it_isnt_another_try(self):
+        # 10 changes: 4 turned down, of which 1 kept theirs, 2 put theirs over it and 1 tried to and was turned down again.
+        run = {"saves": 13, "collided": 5, "refused": 5, "kept_theirs": 1, "used_mine": 2}
+        self.assertEqual((10, 4), first_tries(run))
+
+    def test_last_change_wins_has_no_second_tries(self):
+        self.assertEqual((10, 3), first_tries({"saves": 10, "collided": 3, "refused": 0, "kept_theirs": 0, "used_mine": 0}))
+
+
 class Summary(unittest.TestCase):
     def test_first_change_wins_says_what_happened_to_the_ones_turned_down(self):
         tally = Tally()
@@ -60,7 +70,7 @@ class Summary(unittest.TestCase):
             tally.add(ms=ms)
         text = tally.summary("firstComeWins")
         self.assertIn("Saves sent: 20", text)
-        self.assertIn("Collided with someone else's change: 4 (20.0%)", text)
+        self.assertIn("Changes that collided with someone else's: 4 of 17 (23.5%)", text)
         self.assertIn("turned down: 4", text)
         self.assertIn("then used mine: 3", text)
         self.assertIn("then kept theirs: 1", text)

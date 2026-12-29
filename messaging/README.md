@@ -107,20 +107,22 @@ interface SendMessage {
 | `GET /conversations`                           | `Conversation[]`                         | Your direct ones you haven't hidden, most recent first                                                                              |
 | `GET /sessions/{id}/conversation`              | `Conversation`                           | The session's chat, made if it's the first time. 404 if you're not in the session                                                   |
 | `GET /conversations/{id}/messages?skip=&take=` | `{ messages: Message[], total: number }` | Newest first. `take` is 1 to 100, 50 by default                                                                                     |
-| `POST /messages`                               | `Message`, 201                           | Makes the conversation if needed. The same `id` again answers the first one with a 200                                              |
+| `POST /messages`                               | `Message`, 201                           | Makes the conversation if needed. The same `id` again answers the first one with a 200, or a 409 if what's in it has changed        |
 | `GET /messages/{id}/attachment`                | `Attachment & { payload: unknown }`      | With the rows. 404 if there's none                                                                                                  |
 | `POST /messages/{id}/added`                    | `Attachment`                             | Say you've added it to a collection, after the store's said yes. A 400 for an invite, an area or a slide tag, which can't be added            |
-| `POST /conversations/{id}/read`                | 204                                      | Marks it read up to now                                                                                                             |
+| `POST /conversations/{id}/read?messageId=`     | 204                                      | Marks it read up to that message, so one that arrived since still counts as unread. Only ever moves forward. Left out, up to now    |
 | `DELETE /conversations/{id}`                   | 204                                      | Direct: hides it for you, and it's gone once you both have. A new message brings it back. Session: the host removes it for everyone |
 
 What can go wrong:
 
-- **400** - saying you added an invite, an area or a slide tag, nothing to send, too long, a bad invite code, messaging yourself, an id that isn't a GUID, or both or neither of `toUserId` and `sessionId`.
+- **400** - saying you added an invite, an area or a slide tag, nothing to send, too long, a bad invite code, messaging yourself, an id that isn't a GUID, a user id over 128 characters, a null character in anything, or both or neither of `toUserId` and `sessionId`.
 - **403** - deleting a session's chat when you're not the host.
 - **404** - it doesn't exist, or you're not in it. The two aren't told apart.
-- **409** - the session's ended, so its chat is read only. Or that message `id` is someone else's.
+- **409** - the session's ended, so its chat is read only. Or that message `id` is someone else's, or
+  was already sent with something else in it.
 - **413** - the attachment's more than Postgres can hold in one value, 256MB. It says
-  how big it was. Over 512MB the request isn't read at all.
+  how big it was. Over 512MB it's turned down before it's all read.
+- **503** - too many big things being sent at once. One over 8MB is done at a time, and ten more can wait.
 - **503** - session chat only, when annotation-store can't be asked whether you're in the session. Direct messages carry on.
 
 ## Live updates

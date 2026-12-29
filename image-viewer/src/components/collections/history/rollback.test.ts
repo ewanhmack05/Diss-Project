@@ -5,10 +5,10 @@ const none = { back: 0, changed: 0, gone: 0 };
 const nothing = { annotations: none, groups: none, cellCounts: none };
 
 describe("paths", () => {
-	it("sends the newest entry you saw, when there is one", () => {
+	it("sends what you saw, so an autosave since is noticed", () => {
 		expect(previewPath("a b")).toBe("/changesets/a%20b/rollback");
-		expect(rollbackPath("c1", 12)).toBe("/changesets/c1/rollback?latest=12");
-		expect(rollbackPath("c1", null)).toBe("/changesets/c1/rollback");
+		expect(rollbackPath("c1", { latest: 12, seen: "AB" })).toBe("/changesets/c1/rollback?latest=12&seen=AB");
+		expect(rollbackPath("c1", { latest: null, seen: "AB" })).toBe("/changesets/c1/rollback?seen=AB");
 	});
 });
 

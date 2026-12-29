@@ -121,9 +121,13 @@ def as_3x3(m):
 
 def to_full_res(m, downsample):
     """A transform found on the 1/downsample copies, for the full-size sections.
-    x_small = x_full / d, so x_full -> d * (A x_full / d + t) = A x_full + d t."""
+    Coordinates are pixel centres, and a small pixel's centre is the middle of the
+    d x d it was made from: x_full = d x_small + c, with c = (d - 1) / 2. So
+    x_full -> A x_full + d t + (I - A) c. Without the last part, two sections turned
+    differently end up apart, by up to d pixels."""
     full = as_3x3(m).copy()
-    full[:2, 2] *= downsample
+    centre = np.full(2, (downsample - 1) / 2)
+    full[:2, 2] = full[:2, 2] * downsample + centre - full[:2, :2] @ centre
     return full
 
 
@@ -512,6 +516,12 @@ def check_written(out, sections, links, downsample):
     return result
 
 
+def save_result(path, result):
+    part = path.with_suffix(".part")
+    part.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    os.replace(part, path)
+
+
 def main(argv=None):
     args = parse_args(argv)
     cv2.setRNGSeed(0)
@@ -556,20 +566,23 @@ def main(argv=None):
                       "transform": [[round(float(v), 9) for v in row] for row in t[:2]]}
                      for s, t, bg in zip(manifest, full, backgrounds)],
     }
-    (args.out / RESULT).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    # Gone until everything it describes is there, so a run that fails part way
+    # doesn't leave one that doesn't match the pictures.
+    (args.out / RESULT).unlink(missing_ok=True)
     save_previews(images, on_canvas, size, backgrounds, args.out)
     print(f"summary: {json.dumps(result['summary'])}", flush=True)
-    print(f"wrote {args.out / RESULT} and preview_before.gif / preview_after.gif", flush=True)
 
+    worst = 0.0
     if args.write:
         write_sections(manifest, args.sections, args.out, full, full_size, backgrounds, args.vips, args.quality)
         checks = check_written(args.out, manifest, links, downsample)
         worst = max(abs(c["predicted"] - c["measured"]) for c in checks)
         result["written_check"] = {"max_dice_difference": round(worst, 3), "links": checks}
-        (args.out / RESULT).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
         print(f"written sections re-measured: largest overlap difference from prediction {worst:.3f}", flush=True)
-        if worst > WRITTEN_TOLERANCE:
-            sys.exit(f"written sections don't line up the way registration said (off by {worst:.3f} Dice)")
+    save_result(args.out / RESULT, result)
+    print(f"wrote {args.out / RESULT} and preview_before.gif / preview_after.gif", flush=True)
+    if worst > WRITTEN_TOLERANCE:
+        sys.exit(f"written sections don't line up the way registration said (off by {worst:.3f} Dice)")
 
 
 if __name__ == "__main__":

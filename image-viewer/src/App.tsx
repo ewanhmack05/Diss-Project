@@ -25,6 +25,7 @@ import { ComparisonContextProvider } from "./context/ComparisonContext";
 import { SharedCountContextProvider } from "./context/SharedCountContext";
 import { EventContextProvider } from "./context/EventContext";
 import { AuthContextProvider, type AuthOptions } from "./context/AuthContext";
+import ErrorBoundary from "./components/ErrorBoundary";
 import MapNode from "./components/MapNode";
 import AnnotationsPanel from "./components/annotation/AnnotationsPanel";
 import CellCountPanel from "./components/cell-count/CellCountPanel";
@@ -560,7 +561,9 @@ function ViewerShell({ fontSize, tools, storeUrl, docsUrl }: ViewerShellProps) {
 
 	return (
 		<div ref={appRef} className="app" style={shellStyle}>
-			<MapNode storeUrl={storeUrl} />
+			<ErrorBoundary what="The map">
+				<MapNode storeUrl={storeUrl} />
+			</ErrorBoundary>
 			<MoveGuard />
 			<ShortcutWheel tools={tools} />
 

@@ -10,6 +10,7 @@ import { groupNamed } from "../components/annotation/groupNamed";
 import { changeSetHeaders, inBatches, jsonHeaders, newChangeSet } from "../components/annotation/bulk";
 import { useToastContext } from "./ToastContext";
 import { conflictMessage, oneAtATime, readConflict } from "../components/realtime/editPolicy";
+import { useOpenCollection } from "../components/realtime/useOpenCollection";
 
 interface AnnotationGroupContextValue {
 	// The active collection's groups, by name.
@@ -44,7 +45,8 @@ const byName = (a: AnnotationGroup, b: AnnotationGroup) => a.name.localeCompare(
 function AnnotationGroupContextProvider({ baseUrl, children }: { baseUrl: string; children: ReactNode }) {
 	const { authFetch } = useAuthContext();
 	const { collectionId, reopened } = useCollectionContext();
-	const { sendOp, onOp, onCatchUp } = useRealtimeContext();
+	const { onOp, onCatchUp } = useRealtimeContext();
+	const { isOpen, sendOp } = useOpenCollection();
 	const { annotations, markGrouped, forgetGroup } = useAnnotationStoreContext();
 	const emit = useEmitEvent();
 	const [groups, setGroups] = useState<AnnotationGroup[]>([]);
@@ -133,8 +135,10 @@ function AnnotationGroupContextProvider({ baseUrl, children }: { baseUrl: string
 		const response = await send("/annotationgroups", "POST", { collectionId, name, annotationIds: first }, changeSet);
 		const { count: _count, ...group } = (await response.json()) as AnnotationGroup & { count: number };
 		group.notes ??= "";
-		groupsRef.current = [...groupsRef.current, group];
-		setGroups((current) => [...current, group].sort(byName));
+		if (isOpen(collectionId)) {
+			groupsRef.current = [...groupsRef.current, group];
+			setGroups((current) => [...current, group].sort(byName));
+		}
 		sendOp({ kind: "create", entity: "annotationGroup", id: group.id, data: group });
 		markGrouped(first, group.id);
 		// The group's made by now, so a batch that fails after this still
@@ -146,6 +150,14 @@ function AnnotationGroupContextProvider({ baseUrl, children }: { baseUrl: string
 			}),
 		);
 		return group;
+	};
+
+	// Into the ref as well, not left to the next render - your next save to it can
+	// go before that, and would say it started from what's just been replaced.
+	const stored = (groupId: string, now: Partial<AnnotationGroup>) => {
+		const update = (list: AnnotationGroup[]) => list.map((g) => (g.id === groupId ? { ...g, ...now } : g));
+		groupsRef.current = update(groupsRef.current);
+		setGroups((current) => update(current).sort(byName));
 	};
 
 	// Name and notes go with what they were, so in a first change wins session
@@ -168,9 +180,7 @@ function AnnotationGroupContextProvider({ baseUrl, children }: { baseUrl: string
 				const conflict = readConflict(await response.json());
 				if (!conflict) throw new Error("409");
 				const theirs = conflict.current as Partial<AnnotationGroup>;
-				setGroups((current) =>
-					current.map((g) => (g.id === groupId ? { ...g, name: theirs.name ?? g.name, notes: theirs.notes ?? g.notes } : g)).sort(byName),
-				);
+				stored(groupId, { ...(theirs.name != null ? { name: theirs.name } : {}), ...(theirs.notes != null ? { notes: theirs.notes } : {}) });
 				addToast(conflictMessage(conflict, theirs.name ?? "this group"), "error", {
 					duration: null,
 					actions: [
@@ -192,7 +202,7 @@ function AnnotationGroupContextProvider({ baseUrl, children }: { baseUrl: string
 				...(tidy.name !== undefined ? { name: saved.name } : {}),
 				...(tidy.notes !== undefined ? { notes: saved.notes } : {}),
 			};
-			setGroups((current) => current.map((g) => (g.id === groupId ? { ...g, ...data } : g)).sort(byName));
+			stored(groupId, data);
 			sendOp({ kind: "update", entity: "annotationGroup", id: groupId, data });
 		});
 

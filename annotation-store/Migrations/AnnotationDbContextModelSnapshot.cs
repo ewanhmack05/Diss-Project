@@ -403,6 +403,9 @@ namespace AnnotationStore.Migrations
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("LastAdded")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Source")
                         .HasColumnType("jsonb");
 
@@ -490,6 +493,8 @@ namespace AnnotationStore.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ChangeSetId");
+
+                    b.HasIndex("EntityId");
 
                     b.HasIndex("CollectionId", "Entity", "EntityId");
 

@@ -312,6 +312,10 @@ kept only because the landmarks said so (full table in the
 | Liver (47, through the block) | 4 features, 37 guided, 5 gaps | 586 to 43 um (observer 2: 586 to 46) |
 | Prostate (260, neighbour pairs) | 208 features, 51 guided, 0 gaps | 301 to 42 um (observer 2: 263 to 29) |
 
+These are from before a fix to the full-size transforms, which had put the liver's
+neighbouring sections up to 20 um further apart than they'd been matched (median 1.7 um) - see
+the [volume-prep README](../volume-prep/README.md). They haven't been scored again since.
+
 The two liver observers put the same hole 7 um apart, so 43 um is real
 error, not marking noise. Five liver pairs can't be lined up rigidly closer
 than 290-440 um even fitted straight to their own landmarks - the tissue
@@ -388,7 +392,7 @@ Done - see the [tiler README](../tiler/README.md#volumes).
   people on the host's slice and viewport boxes can say "slice 3". In 3D it
   also needs the camera and the clip plane. That's a contract change, so the
   hub and the viewer go together.
-- Sketches are opaque and need nothing. The viewer draws one only on the
+- Sketches need nothing. The viewer draws one only on the
   slice its maker's viewport is on (a presented count says its own). Live ops
   carry the annotation, so its `Z` comes along.
 - Comparison and shared counts: their settings carry the host's `Slice`, so

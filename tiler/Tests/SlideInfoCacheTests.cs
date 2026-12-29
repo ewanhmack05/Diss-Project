@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging;
 using Tiler.Slides;
 
 namespace Tiler.Tests;
@@ -165,6 +166,53 @@ public sealed class SlideInfoCacheTests : IDisposable
         Assert.Equal(4321, catalog.GetInfo("x")!.Width);
         Assert.Equal(1, catalog.InfoHits);
         Assert.Equal(0, catalog.InfoReads);
+    }
+
+    [Fact]
+    public void A_kept_slides_version_goes_with_its_files()
+    {
+        Keep(FakeSlide("x"), Info("x"));
+        Keep(FakeSlide("y"), Info("y"));
+
+        using var catalog = Catalog(_root);
+
+        Assert.NotNull(catalog.GetInfo("x")!.Version);
+        Assert.NotEqual(catalog.GetInfo("x")!.Version, catalog.GetInfo("y")!.Version);
+    }
+
+    [OpenSlideFact]
+    public void A_slide_that_cant_be_read_is_left_out_of_the_list_not_the_end_of_it()
+    {
+        Keep(FakeSlide("good"), Info("good"));
+        FakeSlide("cut-short");
+
+        using var catalog = Catalog(_root);
+
+        Assert.Equal(["good"], catalog.ListInfo().Select(info => info.Id));
+        // Asked for by name it still says what's wrong.
+        Assert.ThrowsAny<Exception>(() => catalog.GetInfo("cut-short"));
+    }
+
+    private sealed class Kept : ILogger<SlideCatalog>
+    {
+        public List<string> Lines { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Lines.Add(formatter(state, exception));
+    }
+
+    [Fact]
+    public void A_name_a_link_cant_carry_is_warned_about()
+    {
+        foreach (var id in new[] { "Case 12", "003", "TCGA-02_x.1", new string('a', 65) }) FakeSlide(id);
+        var log = new Kept();
+
+        using var catalog = new SlideCatalog(new Env(_root), new ConfigurationBuilder().Build(), log);
+
+        Assert.Equal(2, log.Lines.Count);
+        Assert.Contains(log.Lines, line => line.StartsWith("Slide Case 12 "));
+        Assert.Contains("Case 12", catalog.SlideIds);
     }
 
     [OpenSlideFact]

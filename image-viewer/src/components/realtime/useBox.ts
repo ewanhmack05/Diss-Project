@@ -10,6 +10,9 @@ function useBox(saved: string, onPutBack?: () => void) {
 	const { onOp } = useRealtimeContext();
 	const [typed, setTyped] = useState<string | null>(null);
 	const reset = useCallback(() => setTyped(null), []);
+	// That's saved, or someone else's was kept over it - unless you've typed more
+	// since. Not for a save that failed, or what you typed would go with it.
+	const settled = useCallback((text: string) => setTyped((current) => (current === text ? null : current)), []);
 
 	// What you typed is what's saved now, so back to following it.
 	useEffect(() => setTyped((current) => (current === saved ? null : current)), [saved]);
@@ -24,7 +27,7 @@ function useBox(saved: string, onPutBack?: () => void) {
 		[onOp, reset, onPutBack],
 	);
 
-	return { text: typed ?? saved, typed: typed !== null, type: setTyped, reset };
+	return { text: typed ?? saved, typed: typed !== null, type: setTyped, reset, settled };
 }
 
 export { useBox };

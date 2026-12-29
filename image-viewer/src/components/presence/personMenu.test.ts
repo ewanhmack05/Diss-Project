@@ -92,7 +92,14 @@ describe("personMenuItems", () => {
 		const them = member();
 		const takeOut = find(menu({ member: them }), "Take out of the session");
 		expect(takeOut.onSelect).toBeUndefined();
-		expect(takeOut.items).toEqual([{ label: "Take out Ben Okafor", danger: true, onSelect: them.onTakeOut }]);
+		expect(takeOut.items?.map((item) => item.label)).toEqual([
+			"Take out Ben Okafor - the link still lets them back in",
+			"Take out Ben Okafor and stop the link",
+		]);
+		takeOut.items![0].onSelect!();
+		expect(them.onTakeOut).toHaveBeenLastCalledWith(false);
+		takeOut.items![1].onSelect!();
+		expect(them.onTakeOut).toHaveBeenLastCalledWith(true);
 	});
 
 	it("runs the rest", () => {
