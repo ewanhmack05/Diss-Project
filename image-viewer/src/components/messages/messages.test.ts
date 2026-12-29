@@ -6,8 +6,10 @@ import {
 	areaAttachment,
 	addRequest,
 	buildPayload,
+	collectionAttachment,
 	conversationName,
 	deactivatedName,
+	detailOf,
 	draftToSend,
 	formatBytes,
 	mergeMessages,
@@ -16,6 +18,7 @@ import {
 	readSentSlideTag,
 	slideTagAttachment,
 	startsRun,
+	storeProblemText,
 	totalUnread,
 	type Conversation,
 	type Message,
@@ -180,6 +183,7 @@ describe("previewOf", () => {
 		sourceCollectionId: null,
 		inviteCode: null,
 		bytes: 1,
+		inStore: false,
 		lastAddedByMe: null,
 	} as const;
 
@@ -300,28 +304,46 @@ describe("buildPayload", () => {
 		]);
 	});
 
-	it("sends the whole collection with its cell count groups", () => {
-		expect(buildPayload(grouped, { kind: "collection" })!.payload.cellCountGroups).toHaveLength(1);
-	});
-
-	it("sends the whole collection, leaving out groups with nothing in them", () => {
-		const built = buildPayload(full, { kind: "collection" })!;
-		expect(built.name).toBe("Mine");
-		expect(built.payload.annotations).toHaveLength(4);
-		expect(built.payload.cellCounts).toHaveLength(2);
-		expect(built.payload.groups.map((g) => g.name)).toEqual(["Tumour", "Stroma"]);
-	});
-
 	it("is nothing when what was picked has gone or is empty", () => {
 		expect(buildPayload(full, { kind: "group", id: "g3" })).toBeNull();
 		expect(buildPayload(full, { kind: "annotations", ids: ["gone"] })).toBeNull();
 		expect(buildPayload(full, { kind: "cellCount", id: "gone" })).toBeNull();
-		expect(buildPayload({ ...full, annotations: [], cellCounts: [] }, { kind: "collection" })).toBeNull();
 	});
 
 	it("keeps the name within what messaging takes", () => {
-		const long = { ...full, collectionName: "x".repeat(300) };
-		expect(buildPayload(long, { kind: "collection" })!.name).toHaveLength(200);
+		const long = { ...full, groups: [{ ...full.groups![0], name: "x".repeat(300) }] };
+		expect(buildPayload(long, { kind: "group", id: "g1" })!.name).toHaveLength(200);
+	});
+});
+
+describe("collectionAttachment", () => {
+	it("says which collection and how big, without any rows", () => {
+		const sent = { name: "Friday", slideId: "003", bytes: 25_000_000 };
+		expect(collectionAttachment(sent, "c1")).toEqual({
+			kind: "collection",
+			name: "Friday",
+			slideId: "003",
+			sourceCollectionId: "c1",
+			inStore: true,
+			bytes: 25_000_000,
+		});
+	});
+
+	it("keeps the name and the size within what messaging takes", () => {
+		const sent = collectionAttachment({ name: "x".repeat(300), slideId: "003", bytes: 5e9 }, "c1");
+		expect(sent.name).toHaveLength(200);
+		expect(sent.bytes).toBe(2147483647);
+	});
+});
+
+describe("storeProblemText", () => {
+	it("passes on what annotation-store said, and says when it's gone", async () => {
+		const changed = new Response(JSON.stringify("It's changed since"), { status: 409 });
+		expect(storeProblemText(409, await detailOf(changed))).toBe("It's changed since");
+		const busy = new Response(JSON.stringify({ title: "Service Unavailable", detail: "Try again" }), { status: 503 });
+		expect(storeProblemText(503, await detailOf(busy))).toBe("Try again");
+		expect(storeProblemText(404, "")).toBe("That's gone, or you can't open it any more");
+		expect(storeProblemText(500, "stack trace")).toBe("Couldn't do that - try again");
 	});
 });
 

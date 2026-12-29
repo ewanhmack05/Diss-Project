@@ -43,10 +43,11 @@ public class Message
     public Attachment? Attachment { get; set; }
 }
 
-// What was sent with a message, as it was when it was sent. It's a copy, so it
-// stays the same if the original changes or goes, and whoever gets it doesn't
-// need access to the original. The rows are in Payload, which is the viewer's -
-// only annotation-store knows what's valid.
+// What was sent with a message, as it was when it was sent. It stays the same if
+// the original changes or goes, and whoever gets it doesn't need access to the
+// original. The rows are in Payload, which is the viewer's - only annotation-store
+// knows what's valid. A whole collection has none: annotation-store has it, as a
+// point in the collection's history, under the message's id.
 public class Attachment
 {
     public Guid MessageId { get; set; }
@@ -57,6 +58,7 @@ public class Attachment
     public string? InviteCode { get; set; }
     public string? Payload { get; set; }
     public int Bytes { get; set; }
+    public bool InStore { get; set; }
 }
 
 // Someone adding what was sent to a collection of theirs. Per person, since

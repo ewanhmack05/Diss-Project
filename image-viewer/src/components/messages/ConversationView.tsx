@@ -53,7 +53,7 @@ interface ConversationViewProps {
 function ConversationView({ target, conversation, title, readOnlyNote, options, drafts }: ConversationViewProps) {
 	const { user } = useAuthContext();
 	const { loadMessages, send, markRead, lastWaiting, pendingSend, takePendingSend } = useMessagingContext();
-	const { rowsFor, inviteFor, areaFor } = useSentThings();
+	const { attachmentFor, inviteFor, areaFor } = useSentThings();
 	const { addToast } = useToastContext();
 	const { messageMenu, attachmentMenu } = useMessageMenus(target.kind === "session");
 	const top = useRightClickMenu("Conversation options", options);
@@ -178,7 +178,7 @@ function ConversationView({ target, conversation, title, readOnlyNote, options, 
 						? areaFor(staged)
 						: "slideTag" in staged
 							? slideTagAttachment(staged.slideTag)
-							: await rowsFor(staged.pick);
+							: await attachmentFor(staged.pick, sent.id, target);
 			const saved = await send(target, { id: draftId.current, body: body.trim(), attachment });
 			// Its id's used now, and messaging would take anything else sent with it for this again.
 			if (drafts.get(draftKey)?.id === draftId.current) drafts.delete(draftKey);

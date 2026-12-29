@@ -65,6 +65,8 @@ public class NameCatchUp(IServiceScopeFactory scopes, ILogger<NameCatchUp> logge
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.DisplayName, name), cancellationToken);
         await db.ChangeSets.Where(c => c.UserId == userId && c.UserName != name)
             .ExecuteUpdateAsync(s => s.SetProperty(c => c.UserName, name), cancellationToken);
+        await db.SentVersions.Where(v => v.FromUserId == userId && v.FromName != name)
+            .ExecuteUpdateAsync(s => s.SetProperty(v => v.FromName, name), cancellationToken);
 
         if (known is null) db.KnownNames.Add(known = new KnownName { UserId = userId });
         known.Name = name;

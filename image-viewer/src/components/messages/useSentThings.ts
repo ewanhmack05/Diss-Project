@@ -1,24 +1,34 @@
 import { useCallback, useRef } from "react";
+import { useAnnotationGroupContext } from "../../context/AnnotationGroupContext";
 import { useAnnotationStoreContext } from "../../context/AnnotationStoreContext";
 import { useAuthContext } from "../../context/AuthContext";
+import { useCellCountGroupContext } from "../../context/CellCountGroupContext";
+import { useCellCountStoreContext } from "../../context/CellCountStoreContext";
 import { useCollectionContext } from "../../context/CollectionContext";
 import { useEmitEvent } from "../../context/EventContext";
 import { useImageViewerContext } from "../../context/ImageViewerContext";
 import { useMessagingContext } from "../../context/MessagingContext";
 import { useToastContext } from "../../context/ToastContext";
+import { changeSetHeaders, newChangeSet } from "../annotation/bulk";
 import type { FullCollection } from "../collections/collectionGeoJson";
 import { useCollectionFiles } from "../collections/useCollectionFiles";
 import {
 	addRequest,
 	areaAttachment,
 	buildPayload,
+	collectionAttachment,
+	detailOf,
 	readSentSlideTag,
+	storeProblemText,
 	type Attachment,
+	type ChatTarget,
 	type Message,
 	type NewAttachment,
 	type SendPick,
+	type SentVersion,
 	type StagedArea,
 } from "./messages";
+import { useOpenCollection } from "../realtime/useOpenCollection";
 import { readRows, rowsToAdd, shownFromArea, shownFromRows, type ShownArea } from "./sentArea";
 
 // What's sent never changes, so it's only worked out once for each message -
@@ -33,8 +43,12 @@ const NEW_INVITE = { role: "editor", hours: 24 } as const;
 // read, and only add to what you can edit.
 function useSentThings() {
 	const { authFetch } = useAuthContext();
-	const { baseUrl } = useAnnotationStoreContext();
-	const { collectionId: activeId, personalCollectionId, loadInvites, createInvite, session } = useCollectionContext();
+	const { baseUrl, reload: reloadAnnotations } = useAnnotationStoreContext();
+	const { reload: reloadCellCounts } = useCellCountStoreContext();
+	const { reload: reloadGroups } = useAnnotationGroupContext();
+	const { reload: reloadCountGroups } = useCellCountGroupContext();
+	const { collectionId: activeId, personalCollectionId, loadInvites, createInvite, session, refresh } = useCollectionContext();
+	const { isOpen } = useOpenCollection();
 	const { source } = useImageViewerContext();
 	const { loadAttachment, markAdded, showArea } = useMessagingContext();
 	const { importInto } = useCollectionFiles();
@@ -42,10 +56,29 @@ function useSentThings() {
 	const { addToast } = useToastContext();
 
 	// Read when it goes rather than when it's picked, so it's what's there then.
-	const rowsFor = useCallback(
-		async (pick: SendPick): Promise<NewAttachment> => {
+	const askStore = useCallback(
+		async (path: string, init?: RequestInit) => {
+			const response = await authFetch(`${baseUrl}${path}`, init);
+			if (!response.ok) throw new Error(storeProblemText(response.status, await detailOf(response)), { cause: response.status });
+			return response.json() as Promise<unknown>;
+		},
+		[authFetch, baseUrl],
+	);
+
+	// A whole collection isn't read at all: annotation-store marks where it is in
+	// its history, under the message's id, and who can open it.
+	const attachmentFor = useCallback(
+		async (pick: SendPick, messageId: string, target: ChatTarget): Promise<NewAttachment> => {
 			const from = (pick.kind === "collection" && pick.collectionId) || activeId;
 			if (!from) throw new Error("Nothing to send from yet");
+			if (pick.kind === "collection") {
+				const sent = await askStore(`/collections/${from}/send`, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ messageId, ...(target.kind === "session" ? { toSessionId: target.sessionId } : { toUserId: target.userId }) }),
+				});
+				return collectionAttachment(sent as SentVersion, from);
+			}
 			const response = await authFetch(`${baseUrl}/collections/${from}/export`);
 			if (!response.ok) throw new Error("Couldn't read that from your collection");
 			const built = buildPayload((await response.json()) as FullCollection, pick);
@@ -59,7 +92,7 @@ function useSentThings() {
 				payload: built.payload,
 			};
 		},
-		[activeId, authFetch, baseUrl, source.slideId],
+		[activeId, askStore, authFetch, baseUrl, source.slideId],
 	);
 
 	// The working link if there is one - making a new one stops the old one, and
@@ -80,12 +113,12 @@ function useSentThings() {
 		async (message: Message) => {
 			const cached = shownByMessage.get(message.id);
 			if (cached !== undefined) return cached;
-			const { payload } = await loadAttachment(message.id);
+			const payload = message.attachment?.inStore ? await askStore(`/sent/${message.id}`) : (await loadAttachment(message.id)).payload;
 			const shown = message.attachment?.kind === "area" ? shownFromArea(message.id, payload) : shownFromRows(message.id, payload);
 			shownByMessage.set(message.id, shown);
 			return shown;
 		},
-		[loadAttachment],
+		[askStore, loadAttachment],
 	);
 
 	// The slides go with it, so it can still be shown or sent on if the tag's gone.
@@ -124,6 +157,31 @@ function useSentThings() {
 		[authFetch, baseUrl, personalCollectionId, source.slideId],
 	);
 
+	// annotation-store copies it across itself. The change set's the same one again
+	// if the last go had no answer, as it could have got in.
+	const changeSetRef = useRef(new Map<string, string>());
+	const addFromStore = useCallback(
+		async (message: Message, target: string) => {
+			const key = `${message.id} ${target}`;
+			const changeSet = changeSetRef.current.get(key) ?? newChangeSet();
+			changeSetRef.current.set(key, changeSet);
+			await askStore(`/sent/${message.id}/add`, {
+				method: "POST",
+				headers: changeSetHeaders(changeSet),
+				body: JSON.stringify({ collectionId: target }),
+			});
+			changeSetRef.current.delete(key);
+			if (isOpen(target)) {
+				reloadGroups();
+				reloadCountGroups();
+				reloadAnnotations();
+				reloadCellCounts();
+			}
+			await refresh();
+		},
+		[askStore, isOpen, reloadGroups, reloadCountGroups, reloadAnnotations, reloadCellCounts, refresh],
+	);
+
 	// Into your collection as new rows, with a note of where they came from.
 	// Answers the card as it now is - the same as before if only saying it was
 	// added failed, since the rows are in by then and that's what matters.
@@ -132,6 +190,11 @@ function useSentThings() {
 		async (message: Message): Promise<Attachment> => {
 			const attachment = message.attachment;
 			if (!attachment) throw new Error("Nothing to add");
+			if (attachment.inStore) {
+				await addFromStore(message, await collectionFor(attachment.slideId));
+				emit("message:added", { messageId: message.id, kind: attachment.kind });
+				return markAdded(message.id).catch(() => attachment);
+			}
 			const sent = readRows((await loadAttachment(message.id)).payload);
 			if (!sent) throw new Error("There's nothing in that to add");
 			const { rows, left } = rowsToAdd(sent);
@@ -146,10 +209,10 @@ function useSentThings() {
 			if (left > 0) addToast(`${left} in that couldn't be read, so ${left === 1 ? "it wasn't" : "they weren't"} added`, "info");
 			return markAdded(message.id).catch(() => attachment);
 		},
-		[loadAttachment, collectionFor, importInto, emit, markAdded, addToast],
+		[loadAttachment, collectionFor, addFromStore, importInto, emit, markAdded, addToast],
 	);
 
-	return { rowsFor, inviteFor, areaFor, shownFor, tagFor, viewOnMap, addToMine };
+	return { attachmentFor, inviteFor, areaFor, shownFor, tagFor, viewOnMap, addToMine };
 }
 
 export { useSentThings };

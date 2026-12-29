@@ -26,6 +26,7 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
     public DbSet<ChangeSet> ChangeSets => Set<ChangeSet>();
     public DbSet<HistoryEntry> HistoryEntries => Set<HistoryEntry>();
     public DbSet<CollectionSnapshot> Snapshots => Set<CollectionSnapshot>();
+    public DbSet<SentVersion> SentVersions => Set<SentVersion>();
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
     public DbSet<ViewedArea> ViewedAreas => Set<ViewedArea>();
     public DbSet<Auth.KnownName> KnownNames => Set<Auth.KnownName>();
@@ -278,6 +279,14 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
             .HasOne<Collections.Collections>()
             .WithMany()
             .HasForeignKey(s => s.CollectionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<SentVersion>().ToTable("SentVersions", "history");
+        modelBuilder.Entity<SentVersion>().HasIndex(v => new { v.CollectionId, v.UpToEntry });
+        modelBuilder.Entity<SentVersion>()
+            .HasOne<Collections.Collections>()
+            .WithMany()
+            .HasForeignKey(v => v.CollectionId)
             .OnDelete(DeleteBehavior.Cascade);
 
         if (Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL")

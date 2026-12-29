@@ -48,6 +48,10 @@ deployed site, from the same laptop over home broadband.
    locally it took 7. At first 10,000 failed on the store's 30-second database timeout;
    with a longer limit both sizes go through, and with the store at 1Gi rather than
    512MiB it stays up afterwards.
+9. **History can stand in for a copy.** Sending someone a whole collection as a point in its
+   history takes 75ms and 1KB at 27,000 annotations, against 1.5 seconds and 68MB for a
+   copy. 84 were sent while up to 25 people were editing, and every one was a single
+   moment that never changed afterwards.
 
 ## Two people changing the same thing
 
@@ -239,6 +243,59 @@ Actually doing one, 5 runs of each, from [time_rollback.py](../scripts/time_roll
 
 **How far to trust this:** one collection, and Postgres wasn't tuned or vacuumed between runs. The rollbacks leave
 dead rows behind, so times could drift over a much longer run.
+
+## Sending a whole collection
+
+Someone can be sent a whole collection in a message. It was a copy of every row, and it's now
+[a point in the collection's history](breakdown/version-control.md#sending-a-version). Both
+were run on the same services on 29 December 2026, with
+[eval_send_collection.py](../scripts/eval_send_collection.py). Median of 5, with 40-point lines
+and 3 counts of 2,000 dots:
+
+| Annotations | Sent as    | Send    | Open  | Add to theirs | Sending moves | All three move |
+| ----------- | ---------- | ------- | ----- | ------------- | ------------- | -------------- |
+| 1,000       | A copy     | 86ms    | 24ms  | 341ms         | 2.9MB         | 8.6MB          |
+| 1,000       | A point    | 25ms    | 44ms  | 275ms         | 1KB           | 1.4MB          |
+| 10,000      | A copy     | 553ms   | 168ms | 1,337ms       | 24.4MB        | 73.4MB         |
+| 10,000      | A point    | 37ms    | 215ms | 1,024ms       | 1KB           | 12.2MB         |
+| 27,000      | A copy     | 1,525ms | 528ms | 3,722ms       | 67.9MB        | 203.8MB        |
+| 27,000      | A point    | 75ms    | 575ms | 2,750ms       | 1KB           | 33.9MB         |
+
+And sending it over and over while people edit it, each about twice a second for 30 seconds.
+Every edit changes two annotations at once, so a version with only one of them changed would be
+two moments mixed together:
+
+| People editing | Sent as | Edits | Median edit | 95%  | Sent | Two moments in one | Changed afterwards |
+| -------------- | ------- | ----- | ----------- | ---- | ---- | ------------------ | ------------------ |
+| 6              | Nothing | 330   | 20ms        | 55ms | 0    | -                  | -                  |
+| 6              | A copy  | 342   | 15ms        | 25ms | 15   | 0                  | 0                  |
+| 6              | A point | 342   | 15ms        | 28ms | 41   | 0                  | 0                  |
+| 25             | Nothing | 1,475 | 15ms        | 18ms | 0    | -                  | -                  |
+| 25             | A copy  | 1,450 | 21ms        | 37ms | 15   | 0                  | 0                  |
+| 25             | A point | 1,427 | 23ms        | 46ms | 43   | 0                  | 0                  |
+
+- **Sending hardly depends on the size any more**, as nothing's read out of the store. 20 times
+  quicker at 27,000, and 1KB rather than 68MB.
+- **Opening is a little slower**, 575ms against 528ms, since it's worked out from the history
+  rather than read back. Nothing is saved there: whoever opens it needs the rows.
+- **Adding is about a quarter quicker**, as the rows never leave the store.
+- **messaging hardly notices.** Its memory peaked at 144MB over three sends of 27,000, against
+  523MB for copies. annotation-store's peaked at 583MB against 773MB, nearly all of it adding.
+- **People editing don't notice either.** With 25 of them the median went from 15ms to 23ms while
+  it was being sent and opened non-stop, about the same as with copies.
+- **It can have to wait if nobody ever stops.** Sending needs a moment with no save part way
+  through. With 25 people saving with no pause at all, about 600 saves a second, only 2 got
+  through in 20 seconds, and the longest wait was 10. People don't work like that, but it's
+  where this gives out.
+- **An earlier result was wrong.** The first runs had edits slowing to 136ms while it was sent.
+  It was the script: the simulated people shared a process with the part reading whole
+  collections back. They've one of their own now.
+
+**How far to trust this:** one laptop with no network, so the data it doesn't send isn't in the
+times. The sizes are before the store's gzip, which would shrink what's opened. The versions
+were opened soon after they were sent. An older one has more to undo, up to the next snapshot,
+which is what [rolling back](#rolling-back) measures. The memory and non-stop runs were separate
+ones and aren't in the data file.
 
 ## Canvas against WebGL
 
@@ -677,6 +734,12 @@ python scripts/eval_latency.py --store http://localhost:5253 --hub http://localh
 
 ```bash
 python scripts/time_rollback.py --store http://localhost:5253 --rows 20000 --sizes 1 1000 20000 --repeats 5 --json rollback.json
+```
+
+This one needs messaging too:
+
+```bash
+python scripts/eval_send_collection.py --store http://localhost:5253 --messaging http://localhost:5261 --json send-collection.json
 ```
 
 The two renderer comparisons need the viewer's dev server (`npm run dev:http`) with alice's annotations on slide 003.

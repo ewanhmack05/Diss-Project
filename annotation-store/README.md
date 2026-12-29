@@ -503,6 +503,31 @@ anything else is a 404, so it can't be used to keep anything at all.
 `theme` is `"dark"`, `"light"` or `"system"`, and `smoothEdges` is `"off"` or
 `"on"`. Whose it is always comes from the token, never the request.
 
+## Sending a collection
+
+A whole collection goes in a [message](../messaging/README.md) as a point in its history, not
+a copy of its rows. The viewer does this first, then sends the message saying it's in the
+store.
+
+- `POST /collections/{id}/send` - `{ messageId, toUserId }` or `{ messageId, toSessionId }`.
+  Anyone who can read the collection can send it. To a session, you have to be in it. Answers
+  `{ id, name, slideId, upToEntry, annotations, cellCounts, bytes }`, 201. The same again is a
+  200 with the same version, or a 409 if the collection's changed since, or the id was used for
+  something else. 400 if there's nothing in it, 503 if saves held it up for 30
+  seconds.
+- `GET /sent/{id}` - `{ annotations, cellCounts }`, exactly as it was when it was sent. For
+  whoever sent it, whoever it's to, or anyone in the session it's to for as long as they're in
+  it. A 404 for anyone else. It gets them into nothing else in the collection.
+- `POST /sent/{id}/add` - `{ collectionId }`. Copies it into a collection you can edit, as new
+  rows of yours in groups of the same names, all of it or none, in one `add from message`
+  change. The same people as above. Answers `{ annotations, cellCounts }`, how many. Sent again
+  with the same `Change-Set-Id`, it answers with what the first one did. 400 if that collection's
+  for another slide.
+
+None of it's for guests. How it's worked out is in
+[version-control.md](../docs/breakdown/version-control.md#sending-a-version), and
+`annotation_store.sent_version_duration` times sending and adding.
+
 ## Where a change came from
 
 Adding something sent in a [message](../messaging/README.md) is an import with a `source`:
@@ -519,6 +544,10 @@ interface ImportSource {
 	rows?: { entity: "annotation" | "cellCount"; from: string; to: string }[];
 }
 ```
+
+That's for annotations, groups and counts, which are copied into the message. A whole
+collection is sent as a version of it, and the store writes the same thing itself - see
+[Sending a collection](#sending-a-collection).
 
 Its change set's `what` is then `add from message`, and it counts as an `add` in the History
 filter. The rows are new, with new ids and you as their author, and the original author is in
@@ -680,6 +709,22 @@ erDiagram
         Before jsonb "null"
     }
 
+    "history.SentVersions" {
+        Id uuid PK "not null"
+        CollectionId uuid FK "not null"
+        Bytes bigint "not null"
+        UpToEntry bigint "not null"
+        Annotations integer "not null"
+        CellCounts integer "not null"
+        FromName text "not null"
+        FromUserId text "not null"
+        Name text "not null"
+        SlideId text "not null"
+        Created timestamp_with_time_zone "not null"
+        ToUserId text "null"
+        ToSessionId uuid "null"
+    }
+
     "history.Snapshots" {
         Id bigint PK "not null"
         CollectionId uuid FK "not null"
@@ -758,6 +803,7 @@ erDiagram
     Collections ||--o{ CollectionInvites : "CollectionInvites(CollectionId) -> Collections(CollectionId)"
     Collections ||--o{ CollectionMembers : "CollectionMembers(CollectionId) -> Collections(CollectionId)"
     Collections ||--o{ "history.ChangeSets" : "history.ChangeSets(CollectionId) -> Collections(CollectionId)"
+    Collections ||--o{ "history.SentVersions" : "history.SentVersions(CollectionId) -> Collections(CollectionId)"
     Collections ||--o{ "history.Snapshots" : "history.Snapshots(CollectionId) -> Collections(CollectionId)"
     Collections ||--o{ ImageAdjustments : "ImageAdjustments(CollectionId) -> Collections(CollectionId)"
     "history.ChangeSets" ||--o{ "history.Entries" : "history.Entries(ChangeSetId) -> history.ChangeSets(Id)"
@@ -1124,6 +1170,31 @@ What can change in a whole collection at one moment, so putting it back doesn't 
 | `UpToEntry` | bigint |  | server | The last entry that's in it. Not a foreign key |
 | `Rows` | jsonb |  | server | Kind of row to row id to column to value |
 | `Created` | timestamp with time zone |  | server |  |
+
+- Index on `CollectionId, UpToEntry`
+- `CollectionId` points at `Collections.CollectionId`. Deleted with it
+
+### history.SentVersions
+
+A whole collection sent in a message: a point in its history and who may open it, not a copy. It opens as it was then whatever's done to the collection after, deleting it included, and nothing's folded into an entry at or before it. Who it's to can open this and nothing else in the collection.
+
+**To make one:** `POST /collections/{id}/send`, just before the message itself.
+
+| Column | Type | Key | Set by | Notes |
+|---|---|---|---|---|
+| `Id` | uuid | PK | client | The message's id, so sending again after a dropped connection is the same one |
+| `CollectionId` | uuid | FK | client | The collection it's a version of |
+| `Bytes` | bigint |  | server | About how much there is to open, for the card |
+| `UpToEntry` | bigint |  | server | The last entry that's in it. 0 for a collection with nothing in its history. Not a foreign key |
+| `Annotations` | integer |  | server | How many are in it |
+| `CellCounts` | integer |  | server | How many are in it |
+| `FromName` | text |  | server | Their name, from their token. Kept up to date - see `KnownNames` |
+| `FromUserId` | text |  | server | Who sent it, from their token |
+| `Name` | text |  | server | What the collection was called then |
+| `SlideId` | text |  | server | Which slide it's for |
+| `Created` | timestamp with time zone |  | server |  |
+| `ToUserId` | text, null |  | client | Who it's to. Null if it's to a session |
+| `ToSessionId` | uuid, null |  | client | The session it's to, for whoever's in it at the time. Null if it's to one person. Not a foreign key |
 
 - Index on `CollectionId, UpToEntry`
 - `CollectionId` points at `Collections.CollectionId`. Deleted with it

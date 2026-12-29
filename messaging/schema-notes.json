@@ -46,17 +46,18 @@
 		}
 	},
 	"Attachments": {
-		"summary": "What was sent with a message, as it was when it was sent. It's a copy, so it stays the same if the original changes or goes, and whoever gets it doesn't need access to the original. messaging doesn't read the rows - the viewer sends them, and annotation-store checks them when they're added.",
+		"summary": "What was sent with a message, as it was when it was sent. It stays the same if the original changes or goes, and whoever gets it doesn't need access to the original. A whole collection is kept by annotation-store, as a point in its history under the message's id. Everything else is a copy. messaging doesn't read the rows - the viewer sends them, and annotation-store checks them when they're added.",
 		"make": "Sent inside the message, as `attachment`.",
 		"columns": {
 			"MessageId": ["client", "The message it came with"],
-			"Bytes": ["server", "The size of `Payload`"],
+			"Bytes": ["server", "The size of `Payload`. For what's in the store, about how much there is to open, as annotation-store said when it was sent"],
+			"InStore": ["client", "Whether annotation-store has it instead of `Payload`. Whole collections only. Open it with its `GET /sent/{id}`"],
 			"Kind": ["client", "`Annotations`, `Group`, `CellCount`, `Collection`, `Invite`, `Area` or `SlideTag`"],
 			"Name": ["client", "What to call it on the card. Up to 200 characters"],
 			"InviteCode": ["client", "Invites only. Opened with annotation-store's invite preview, as a link would be"],
 			"Payload": [
 				"client",
-				"Everything but invites: the rows, or for an area where it is, as a JSON object. Only sent by `GET /messages/{id}/attachment`, since it can be megabytes"
+				"Everything but invites and what's in the store: the rows, or for an area where it is, as a JSON object. Only sent by `GET /messages/{id}/attachment`, since it can be megabytes"
 			],
 			"SlideId": ["client", "Which slide it's from. Not a foreign key"],
 			"SourceCollectionId": ["client", "Which collection it was copied from, for where it came from. Not a foreign key"]

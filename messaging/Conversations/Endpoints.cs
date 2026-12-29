@@ -13,13 +13,13 @@ using Npgsql;
 
 namespace Messaging.Conversations;
 
-public record AttachmentRequest(AttachmentKind Kind, string Name, string? SlideId = null, Guid? SourceCollectionId = null, string? InviteCode = null, JsonElement? Payload = null);
+public record AttachmentRequest(AttachmentKind Kind, string Name, string? SlideId = null, Guid? SourceCollectionId = null, string? InviteCode = null, JsonElement? Payload = null, bool InStore = false, int Bytes = 0);
 
 public record SendRequest(Guid Id, string? ToUserId, Guid? SessionId, string? Body, AttachmentRequest? Attachment = null);
 
-public record AttachmentView(AttachmentKind Kind, string Name, string? SlideId, Guid? SourceCollectionId, string? InviteCode, int Bytes, DateTimeOffset? LastAddedByMe);
+public record AttachmentView(AttachmentKind Kind, string Name, string? SlideId, Guid? SourceCollectionId, string? InviteCode, int Bytes, bool InStore, DateTimeOffset? LastAddedByMe);
 
-public record AttachmentWithPayload(AttachmentKind Kind, string Name, string? SlideId, Guid? SourceCollectionId, string? InviteCode, int Bytes, DateTimeOffset? LastAddedByMe, JsonElement? Payload);
+public record AttachmentWithPayload(AttachmentKind Kind, string Name, string? SlideId, Guid? SourceCollectionId, string? InviteCode, int Bytes, bool InStore, DateTimeOffset? LastAddedByMe, JsonElement? Payload);
 
 public record MessageView(Guid Id, Guid ConversationId, string FromUserId, string FromName, string Body, DateTimeOffset Sent, AttachmentView? Attachment);
 
@@ -222,7 +222,8 @@ public static partial class Endpoints
                     SourceCollectionId = sent.SourceCollectionId,
                     InviteCode = sent.InviteCode,
                     Payload = payload,
-                    Bytes = Encoding.UTF8.GetByteCount(payload ?? ""),
+                    Bytes = sent.InStore ? sent.Bytes : Encoding.UTF8.GetByteCount(payload ?? ""),
+                    InStore = sent.InStore,
                 }
                 : null,
         };
@@ -267,7 +268,7 @@ public static partial class Endpoints
         if (sent.FromUserId != me) return Results.Conflict("That message id is someone else's");
         var (was, now) = (sent.Attachment, again.Attachment);
         var same = sent.Body == (again.Body ?? "") && was?.Kind == now?.Kind && was?.Name == now?.Name.Trim() && was?.SlideId == now?.SlideId
-            && was?.SourceCollectionId == now?.SourceCollectionId && was?.InviteCode == now?.InviteCode;
+            && was?.SourceCollectionId == now?.SourceCollectionId && was?.InviteCode == now?.InviteCode && was?.InStore == now?.InStore;
         if (same && now?.Payload is { } rows)
         {
             // Not as text, since Postgres lays it out its own way.
@@ -295,6 +296,12 @@ public static partial class Endpoints
                 return "That isn't an invite code";
             return attachment.Payload is null ? null : "An invite doesn't carry rows";
         }
+        if (attachment.InStore)
+        {
+            if (attachment.Kind != AttachmentKind.Collection || attachment.SourceCollectionId is null || attachment.SlideId is null) return "Only a whole collection can be in the store, and it needs its slide";
+            if (attachment.Bytes < 0) return "bytes can't be less than nothing";
+            return attachment.Payload is null && attachment.InviteCode is null ? null : "What's in the store doesn't come with rows or a code";
+        }
         if (attachment.Payload is not { ValueKind: JsonValueKind.Object }) return "An attachment needs its rows, as a JSON object";
         return attachment.InviteCode is null ? null : "Only an invite has a code";
     }
@@ -309,8 +316,8 @@ public static partial class Endpoints
         var added = await db.AttachmentAdds.Where(a => a.MessageId == id && a.UserId == me).Select(a => (DateTimeOffset?)a.LastAdded).FirstOrDefaultAsync(cancellationToken);
         var attachment = message.Attachment;
         var json = JsonSerializer.Serialize(
-            new AttachmentWithPayload(attachment.Kind, attachment.Name, attachment.SlideId, attachment.SourceCollectionId, attachment.InviteCode, attachment.Bytes, added, null), options.Value.SerializerOptions);
-        if (attachment.Bytes == 0) return Results.Text(json, "application/json");
+            new AttachmentWithPayload(attachment.Kind, attachment.Name, attachment.SlideId, attachment.SourceCollectionId, attachment.InviteCode, attachment.Bytes, attachment.InStore, added, null), options.Value.SerializerOptions);
+        if (attachment.InStore || attachment.Bytes == 0) return Results.Text(json, "application/json");
         // The rows go straight from the database to the browser a piece at a time,
         // as holding them whole took several times their size.
         return Results.Stream(async body =>
@@ -451,6 +458,7 @@ public static partial class Endpoints
             SourceCollectionId = m.Attachment.SourceCollectionId,
             InviteCode = m.Attachment.InviteCode,
             Bytes = m.Attachment.Bytes,
+            InStore = m.Attachment.InStore,
         },
     };
 
@@ -465,5 +473,5 @@ public static partial class Endpoints
 
     private static MessageView View(Message message, DateTimeOffset? lastAddedByMe) =>
         new(message.Id, message.ConversationId, message.FromUserId, message.FromName, message.Body, message.Sent,
-            message.Attachment is { } a ? new AttachmentView(a.Kind, a.Name, a.SlideId, a.SourceCollectionId, a.InviteCode, a.Bytes, lastAddedByMe) : null);
+            message.Attachment is { } a ? new AttachmentView(a.Kind, a.Name, a.SlideId, a.SourceCollectionId, a.InviteCode, a.Bytes, a.InStore, lastAddedByMe) : null);
 }

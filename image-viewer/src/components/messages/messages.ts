@@ -15,6 +15,8 @@ interface Attachment {
 	sourceCollectionId: string | null;
 	inviteCode: string | null;
 	bytes: number;
+	// A whole collection, which annotation-store has under the message's id.
+	inStore: boolean;
 	lastAddedByMe: string | null;
 }
 
@@ -53,8 +55,18 @@ interface NewAttachment {
 	slideId?: string;
 	sourceCollectionId?: string;
 	inviteCode?: string;
-	// The rows, for an area where it is, or for a tag which slides had it.
+	// The rows, for an area where it is, or for a tag which slides had it. Not for
+	// a whole collection, which is a point in its history instead.
 	payload?: SentRows | Viewport | SentSlideTag;
+	inStore?: boolean;
+	bytes?: number;
+}
+
+// What annotation-store answers when a collection's sent.
+interface SentVersion {
+	name: string;
+	slideId: string;
+	bytes: number;
 }
 
 interface SendMessage {
@@ -63,8 +75,8 @@ interface SendMessage {
 	attachment?: NewAttachment;
 }
 
-// What's being sent, from a Send button where it's saved. The rows are read when
-// it goes. A collection is the one you're in unless it says otherwise.
+// What's being sent, from a Send button where it's saved. It's read when it goes.
+// A collection is the one you're in unless it says otherwise.
 type SendPick =
 	| { kind: "annotations"; ids: string[] }
 	| { kind: "group"; id: string }
@@ -191,7 +203,7 @@ function countGroupsFor(full: FullCollection, cellCounts: CellCount[]): NonNulla
 
 // The rows for what was picked, from the whole collection, and what to call
 // it. Null if there's nothing there to send, like a group that's been emptied.
-function buildPayload(full: FullCollection, pick: SendPick): { name: string; payload: SentRows } | null {
+function buildPayload(full: FullCollection, pick: Exclude<SendPick, { kind: "collection" }>): { name: string; payload: SentRows } | null {
 	let annotations: Annotation[] = [];
 	let cellCounts: CellCount[] = [];
 	let name: string;
@@ -205,18 +217,28 @@ function buildPayload(full: FullCollection, pick: SendPick): { name: string; pay
 	} else if (pick.kind === "cellCount") {
 		cellCounts = full.cellCounts.filter((c) => c.id === pick.id);
 		name = cellCounts[0]?.label || "Cell count";
-	} else if (pick.kind === "cellCountGroup") {
+	} else {
 		cellCounts = full.cellCounts.filter((c) => c.groupId === pick.id);
 		name = full.cellCountGroups?.find((g) => g.id === pick.id)?.name ?? "A group";
-	} else {
-		annotations = full.annotations;
-		cellCounts = full.cellCounts;
-		name = full.collectionName;
 	}
 	if (annotations.length === 0 && cellCounts.length === 0) return null;
 	return {
 		name: name.slice(0, MAX_NAME),
 		payload: { annotations, cellCounts, groups: groupsFor(full, annotations), cellCountGroups: countGroupsFor(full, cellCounts) },
+	};
+}
+
+// messaging keeps the size as a 32 bit number, and it's only for the card.
+const MAX_BYTES = 2 ** 31 - 1;
+
+function collectionAttachment(sent: SentVersion, collectionId: string): NewAttachment {
+	return {
+		kind: "collection",
+		name: sent.name.slice(0, MAX_NAME),
+		slideId: sent.slideId,
+		sourceCollectionId: collectionId,
+		inStore: true,
+		bytes: Math.min(sent.bytes, MAX_BYTES),
 	};
 }
 
@@ -327,6 +349,24 @@ function startsRun(before: Message | undefined, message: Message): boolean {
 	return !(gap >= 0 && gap <= RUN_WITHIN_MS);
 }
 
+// The services answer with a JSON string or a plain one, depending on the error.
+async function detailOf(response: Response): Promise<string> {
+	const text = await response.text().catch(() => "");
+	try {
+		const parsed = JSON.parse(text);
+		return typeof parsed === "string" ? parsed : (parsed?.detail ?? parsed?.title ?? "");
+	} catch {
+		return text;
+	}
+}
+
+// What to tell someone when annotation-store turns down a sent collection.
+function storeProblemText(status: number, detail: string): string {
+	if (status === 404) return "That's gone, or you can't open it any more";
+	if ([400, 409, 503].includes(status) && detail) return detail;
+	return "Couldn't do that - try again";
+}
+
 // What to tell someone when a call to messaging fails.
 function problemText(status: number, detail: string): string {
 	if (status === 0) return "Can't reach messaging - try again";
@@ -346,8 +386,10 @@ export {
 	areaAttachment,
 	attachmentNoun,
 	buildPayload,
+	collectionAttachment,
 	conversationName,
 	deactivatedName,
+	detailOf,
 	formatBytes,
 	mergeMessages,
 	previewOf,
@@ -355,6 +397,7 @@ export {
 	readSentSlideTag,
 	slideTagAttachment,
 	startsRun,
+	storeProblemText,
 	totalUnread,
 };
 export type {
@@ -370,6 +413,7 @@ export type {
 	SendPick,
 	SentRows,
 	SentSlideTag,
+	SentVersion,
 	Staged,
 	StagedArea,
 };

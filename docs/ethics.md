@@ -65,13 +65,17 @@ told it's there and what it's for.
 
 ## Sent copies
 
-Sending copies the rows into the message, however many there are, so what's sent still works when
-the original changes. See [messaging.md](messaging.md#decisions). That's a deliberate
+Sending copies the rows into the message, so what's sent still works when the original
+changes. A whole collection isn't copied: it's a point in the collection's history that
+whoever it's to can open, whatever's done to it after. See [messaging.md](messaging.md#decisions). That's a deliberate
 choice, and it has a cost:
 
 - A sent copy outlives losing access to the original. Someone taken off a collection
   still has what they were sent
-- Deleting the original doesn't touch the copy
+- Deleting the original doesn't touch the copy. Deleting a whole collection doesn't
+  stop a version of it that was sent being opened
+- Deleting the conversation deletes the copies in it, but a sent version stays in
+  annotation-store with the rest of the history
 - Notes and shapes may describe patient slides, so this could be patient data sitting
   outside the collection that was meant to control who sees it
 

@@ -180,6 +180,43 @@ public static class CollectionEndpoints
             await db.CellCountGroups.AsNoTracking().Where(g => countGroups.Contains(g.Id) || db.CellCounts.Any(c => c.GroupId == g.Id && counts.Contains(c.Id))).ToListAsync());
     }
 
+    // The collection's group of that name, made if there isn't one, for something
+    // being added to it. Its notes get these the first time it's used. Null if it
+    // can't be a name.
+    public static async Task<AnnotationGroup?> GroupNamedAsync(AnnotationDbContext db, Guid collectionId, string name, string? notes, List<AnnotationGroup> used, DateTimeOffset now)
+    {
+        name = name.Trim();
+        if (name.Length is 0 or > AnnotationGroupEndpoints.MaxNameLength) return null;
+        var group = db.AnnotationGroups.Local.FirstOrDefault(g => g.CollectionId == collectionId && g.Name == name)
+            ?? await db.AnnotationGroups.FirstOrDefaultAsync(g => g.CollectionId == collectionId && g.Name == name);
+        if (group is null)
+        {
+            group = new AnnotationGroup { Id = Guid.NewGuid(), CollectionId = collectionId, Name = name, Created = now };
+            db.AnnotationGroups.Add(group);
+        }
+        if (used.Contains(group)) return group;
+        used.Add(group);
+        if (notes is not null && !group.Notes.Contains(notes.Trim())) group.Notes = AnnotationGroupEndpoints.JoinNotes(group.Notes, notes);
+        return group;
+    }
+
+    public static async Task<CellCountGroup?> CellCountGroupNamedAsync(AnnotationDbContext db, Guid collectionId, string name, string? notes, List<CellCountGroup> used, DateTimeOffset now)
+    {
+        name = name.Trim();
+        if (name.Length is 0 or > AnnotationGroupEndpoints.MaxNameLength) return null;
+        var group = db.CellCountGroups.Local.FirstOrDefault(g => g.CollectionId == collectionId && g.Name == name)
+            ?? await db.CellCountGroups.FirstOrDefaultAsync(g => g.CollectionId == collectionId && g.Name == name);
+        if (group is null)
+        {
+            group = new CellCountGroup { Id = Guid.NewGuid(), CollectionId = collectionId, Name = name, Created = now };
+            db.CellCountGroups.Add(group);
+        }
+        if (used.Contains(group)) return group;
+        used.Add(group);
+        if (notes is not null && !group.Notes.Contains(notes.Trim())) group.Notes = AnnotationGroupEndpoints.JoinNotes(group.Notes, notes);
+        return group;
+    }
+
     // As much as messaging takes in one message, so whatever's sent can be added.
     // It takes about 12 times its size in memory while it's saved.
     public const long MaxImportBytes = 512L * 1024 * 1024;
@@ -464,21 +501,7 @@ public static class CollectionEndpoints
             var used = new List<AnnotationGroup>();
             foreach (var wanted in request.Groups ?? [])
             {
-                var name = wanted.Name.Trim();
-                if (name.Length is 0 or > AnnotationGroupEndpoints.MaxNameLength) continue;
-                var group = db.AnnotationGroups.Local.FirstOrDefault(g => g.CollectionId == id && g.Name == name)
-                    ?? await db.AnnotationGroups.FirstOrDefaultAsync(g => g.CollectionId == id && g.Name == name);
-                if (group is null)
-                {
-                    group = new AnnotationGroup { Id = Guid.NewGuid(), CollectionId = id, Name = name, Created = now };
-                    db.AnnotationGroups.Add(group);
-                }
-                if (!used.Contains(group))
-                {
-                    used.Add(group);
-                    if (wanted.Notes is { } notes && !group.Notes.Contains(notes.Trim()))
-                        group.Notes = AnnotationGroupEndpoints.JoinNotes(group.Notes, notes);
-                }
+                if (await GroupNamedAsync(db, id, wanted.Name, wanted.Notes, used, now) is not { } group) continue;
                 foreach (var annotationId in wanted.AnnotationIds)
                     if (byId.TryGetValue(annotationId, out var annotation)) annotation.GroupId = group.Id;
             }
@@ -487,21 +510,7 @@ public static class CollectionEndpoints
             var usedCountGroups = new List<CellCountGroup>();
             foreach (var wanted in request.CellCountGroups ?? [])
             {
-                var name = wanted.Name.Trim();
-                if (name.Length is 0 or > AnnotationGroupEndpoints.MaxNameLength) continue;
-                var group = db.CellCountGroups.Local.FirstOrDefault(g => g.CollectionId == id && g.Name == name)
-                    ?? await db.CellCountGroups.FirstOrDefaultAsync(g => g.CollectionId == id && g.Name == name);
-                if (group is null)
-                {
-                    group = new CellCountGroup { Id = Guid.NewGuid(), CollectionId = id, Name = name, Created = now };
-                    db.CellCountGroups.Add(group);
-                }
-                if (!usedCountGroups.Contains(group))
-                {
-                    usedCountGroups.Add(group);
-                    if (wanted.Notes is { } notes && !group.Notes.Contains(notes.Trim()))
-                        group.Notes = AnnotationGroupEndpoints.JoinNotes(group.Notes, notes);
-                }
+                if (await CellCountGroupNamedAsync(db, id, wanted.Name, wanted.Notes, usedCountGroups, now) is not { } group) continue;
                 foreach (var countId in wanted.CellCountIds)
                     if (countsById.TryGetValue(countId, out var count)) count.GroupId = group.Id;
             }

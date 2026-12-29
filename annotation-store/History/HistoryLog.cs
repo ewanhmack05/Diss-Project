@@ -213,7 +213,8 @@ public static class HistoryLog
     // update. Nothing folds across a create or delete, or across someone
     // else's change - the entry would span it, and say you'd made it.
     // Nor into one a snapshot was taken after: the snapshot has the row as that
-    // entry left it, and going back from it undoes the entries that follow.
+    // entry left it, and going back from it undoes the entries that follow. Nor
+    // one that's in a version someone was sent, which can't change.
     // Two saves of the same row can't fold at once: each has already updated
     // the live row in this transaction, and Postgres holds that row until
     // the first commits.
@@ -231,7 +232,8 @@ public static class HistoryLog
                 .Where(e => e.ChangeSetId == changeSetId && ids.Contains(e.EntityId) && e.Op == HistoryOp.Update
                     && !db.HistoryEntries.Any(l => l.CollectionId == e.CollectionId && l.Entity == e.Entity
                         && l.EntityId == e.EntityId && l.Id > e.Id)
-                    && !db.Snapshots.Any(s => s.CollectionId == e.CollectionId && s.UpToEntry >= e.Id))
+                    && !db.Snapshots.Any(s => s.CollectionId == e.CollectionId && s.UpToEntry >= e.Id)
+                    && !db.SentVersions.Any(v => v.CollectionId == e.CollectionId && v.UpToEntry >= e.Id))
                 .ToListAsync(cancellationToken))
             .ToDictionary(e => (e.Entity, e.EntityId));
         if (earlier.Count == 0) return entries;

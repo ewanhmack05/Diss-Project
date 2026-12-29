@@ -251,5 +251,24 @@
 			"Rows": ["server", "Kind of row to row id to column to value"],
 			"UpToEntry": ["server", "The last entry that's in it. Not a foreign key"]
 		}
+	},
+	"history.SentVersions": {
+		"summary": "A whole collection sent in a message: a point in its history and who may open it, not a copy. It opens as it was then whatever's done to the collection after, deleting it included, and nothing's folded into an entry at or before it. Who it's to can open this and nothing else in the collection.",
+		"make": "`POST /collections/{id}/send`, just before the message itself.",
+		"columns": {
+			"Id": ["client", "The message's id, so sending again after a dropped connection is the same one"],
+			"CollectionId": ["client", "The collection it's a version of"],
+			"UpToEntry": ["server", "The last entry that's in it. 0 for a collection with nothing in its history. Not a foreign key"],
+			"Name": ["server", "What the collection was called then"],
+			"SlideId": ["server", "Which slide it's for"],
+			"FromUserId": ["server", "Who sent it, from their token"],
+			"FromName": ["server", "Their name, from their token. Kept up to date - see `KnownNames`"],
+			"ToUserId": ["client", "Who it's to. Null if it's to a session"],
+			"ToSessionId": ["client", "The session it's to, for whoever's in it at the time. Null if it's to one person. Not a foreign key"],
+			"Created": ["server", ""],
+			"Annotations": ["server", "How many are in it"],
+			"CellCounts": ["server", "How many are in it"],
+			"Bytes": ["server", "About how much there is to open, for the card"]
+		}
 	}
 }

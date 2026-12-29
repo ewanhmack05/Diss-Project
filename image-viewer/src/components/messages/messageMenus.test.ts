@@ -138,6 +138,7 @@ describe("attachmentItems", () => {
 		sourceCollectionId: null,
 		inviteCode: null,
 		bytes: 10,
+		inStore: false,
 		lastAddedByMe: null,
 		...over,
 	});

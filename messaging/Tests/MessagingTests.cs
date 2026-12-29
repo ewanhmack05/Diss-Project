@@ -290,6 +290,30 @@ public class MessagingTests(MessagingApiFactory factory) : IClassFixture<Messagi
         Assert.Equal(HttpStatusCode.NotFound, (await alice.PostAsync($"/messages/{sent.Id}/added", null)).StatusCode);
     }
 
+    // A whole collection: annotation-store has it, so all that's here is which one.
+    [Fact]
+    public async Task ACollectionInTheStore_IsSentWithoutItsRows_AndCanBeSentAgainAndAdded()
+    {
+        var bobId = NewUser("bob");
+        var (alice, bob) = (factory.As(NewUser("alice")), factory.As(bobId));
+        var (id, source) = (Guid.NewGuid(), Guid.NewGuid());
+        object Request(bool inStore = true) => new
+        {
+            id, toUserId = bobId, body = "",
+            attachment = new { kind = "collection", name = "Friday", slideId = "003", sourceCollectionId = source, inStore, bytes = 25_000_000, payload = inStore ? null : new { a = 1 } },
+        };
+
+        var sent = (await (await SendAsync(alice, Request())).Content.ReadFromJsonAsync<MessageView>(Json))!;
+
+        Assert.Equal((true, 25_000_000), (sent.Attachment!.InStore, sent.Attachment.Bytes));
+        Assert.True((await PageAsync(bob, sent.ConversationId)).Messages.Single().Attachment!.InStore);
+        var full = (await bob.GetFromJsonAsync<AttachmentWithPayload>($"/messages/{id}/attachment", Json))!;
+        Assert.Equal((true, source, null), (full.InStore, full.SourceCollectionId!.Value, full.Payload));
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(alice, Request())).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(alice, Request(inStore: false))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await bob.PostAsync($"/messages/{id}/added", null)).StatusCode);
+    }
+
     // Bigger than a whole session of 20,000 annotations.
     [Fact]
     public async Task ABigAttachment_GoesThrough_AndComesBackWhole()
@@ -336,6 +360,12 @@ public class MessagingTests(MessagingApiFactory factory) : IClassFixture<Messagi
         new { kind = "annotations", name = "Code too", inviteCode = "abc", payload = new { a = 1 } },
         new { kind = "annotations", name = "Not an object", payload = new[] { 1, 2 } },
         new { kind = "annotations", name = "  ", payload = new { a = 1 } },
+        new { kind = "annotations", name = "Not a collection", slideId = "003", sourceCollectionId = Guid.NewGuid(), inStore = true },
+        new { kind = "collection", name = "Which one", slideId = "003", inStore = true },
+        new { kind = "collection", name = "Which slide", sourceCollectionId = Guid.NewGuid(), inStore = true },
+        new { kind = "collection", name = "Rows too", slideId = "003", sourceCollectionId = Guid.NewGuid(), inStore = true, payload = new { a = 1 } },
+        new { kind = "collection", name = "Code too", slideId = "003", sourceCollectionId = Guid.NewGuid(), inStore = true, inviteCode = "abc" },
+        new { kind = "collection", name = "Less than nothing", slideId = "003", sourceCollectionId = Guid.NewGuid(), inStore = true, bytes = -1 },
         new { kind = "annotations", name = new string('a', 201), payload = new { a = 1 } },
     };
 

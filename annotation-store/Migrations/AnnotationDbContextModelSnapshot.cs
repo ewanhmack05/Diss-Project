@@ -501,6 +501,59 @@ namespace AnnotationStore.Migrations
                     b.ToTable("Entries", "history");
                 });
 
+            modelBuilder.Entity("AnnotationStore.History.SentVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Annotations")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Bytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("CellCounts")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("CollectionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FromName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("FromUserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SlideId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("ToSessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ToUserId")
+                        .HasColumnType("text");
+
+                    b.Property<long>("UpToEntry")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CollectionId", "UpToEntry");
+
+                    b.ToTable("SentVersions", "history");
+                });
+
             modelBuilder.Entity("AnnotationStore.ImageAdjustments.ImageAdjustments", b =>
                 {
                     b.Property<Guid>("ImageAdjustmentId")
@@ -758,6 +811,15 @@ namespace AnnotationStore.Migrations
                     b.HasOne("AnnotationStore.History.ChangeSet", null)
                         .WithMany()
                         .HasForeignKey("ChangeSetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AnnotationStore.History.SentVersion", b =>
+                {
+                    b.HasOne("AnnotationStore.Collections.Collections", null)
+                        .WithMany()
+                        .HasForeignKey("CollectionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

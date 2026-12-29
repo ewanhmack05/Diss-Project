@@ -148,6 +148,7 @@ app.MapAnnotationGroupEndpoints();
 app.MapCellCountGroupEndpoints();
 app.MapSlideTagEndpoints();
 app.MapChangeSetEndpoints();
+app.MapSentVersions();
 app.MapPreferenceEndpoints();
 app.MapViewedAreaEndpoints();
 app.MapUserPresetEndpoints();

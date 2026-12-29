@@ -69,15 +69,21 @@ sequenceDiagram
   participant H as realtime-hub
   participant B as Bob's viewer
   participant S as annotation-store
-  A->>S: read what's being sent
-  S-->>A: the rows, with her access
-  A->>M: POST /messages - text and a copy of the rows
+  alt A whole collection
+    A->>S: POST /collections/{id}/send - the message's id and who it's to
+    S-->>A: a point in its history, with her access
+    A->>M: POST /messages - text and which collection, no rows
+  else Anything smaller
+    A->>S: read what's being sent
+    S-->>A: the rows, with her access
+    A->>M: POST /messages - text and a copy of the rows
+  end
   M-->>A: saved
   A->>H: NotifyUser(Bob, message id)
   H->>B: MessageWaiting(message id)
   B->>M: GET the message
   Note over B: Bob presses Add to my collection
-  B->>S: POST /collections/ensure, then import with where it came from
+  B->>S: POST /collections/ensure, then POST /sent/{id}/add, or import with where it came from
   B->>M: POST /messages/{id}/added
 ```
 
@@ -106,7 +112,8 @@ A chat per session, with everyone in it, as well as one to one.
 - **Live through the session's room.** `NotifySession(messageId)` on the slide hub tells
   everyone else in the room something's waiting. Anyone not in the room finds it next
   time they open the session.
-- **Sending things in it works the same**, as a copy with Add to my collection.
+- **Sending things in it works the same**, with Add to my collection. A whole collection
+  sent there can be opened by whoever's in the session at the time.
 - **It isn't in the collection's history.** A chat isn't the data being versioned, so it
   doesn't appear in the History tab, and putting a collection back leaves it alone.
 
@@ -118,12 +125,39 @@ A chat per session, with everyone in it, as well as one to one.
 | Annotations or a group | A copy is kept in the message. They press **Add to my collection**                       | It's what you meant when you sent it, even if you change or delete it later, and they don't need access to yours |
 | A cell count           | The same, dots included                                                                  | Fetched whole first                                                                                              |
 | A session              | The invite code, from its working link. The preview shows what it's for before they join | Host only, the same as today. Anyone else gets told to ask the host                                              |
-| A whole collection     | A copy, however big                                                                      | A personal collection can't be joined, so it's the only way to give someone one                                  |
+| A whole collection     | A point in its history, however big. They press **Add to my collection** - see [below](#a-whole-collection-is-a-point-in-its-history) | It's all in the history already, so nothing's copied until someone adds it |
 | An area of the slide   | Where you're looking. They press **View** and their map goes there, with a dashed box    | Pointing someone at something shouldn't mean copying anything, and it works with nothing in common but the slide |
 | A tag on slides        | The tag and its slides. They press **Open in gallery** - see [slide-tags.md](slide-tags.md#sending-a-tag) | Slides are files, so there's nothing to copy. It opens as it is now, or as sent if no slide has it any more     |
-| Too big to copy        | Turned down, saying how big                                                              | Over 256MB, which is the most Postgres holds in one `jsonb` value                                                |
+| Too big to copy        | Turned down, saying how big                                                              | Over 256MB, which is the most Postgres holds in one `jsonb` value. Never a whole collection, which isn't copied |
 
-**There's no limit of our own.** It was 5MB, about 5,000 annotations, which turned out
+### A whole collection is a point in its history
+
+A personal collection can't be joined, so sending is the only way to give someone one. It
+used to be a copy of every row. But the store already keeps everything that's ever been in
+it, so all a message needs is which moment. It's the same idea as sending someone a commit
+rather than the files.
+
+- **It's `history.SentVersions` in annotation-store**: the collection, the last history
+  entry that's in it (`UpToEntry`), and who it's to. Its id is the message's, so messaging
+  only keeps that it's there (`Attachments.InStore`).
+- **It never changes.** Opening it works out the collection as it was at that entry, the
+  way [going back](breakdown/version-control.md#sending-a-version) does. Edits, deletes, a
+  rollback and deleting the collection all leave it alone.
+- **It isn't a link to the collection.** Whoever it's to can open that version and nothing
+  else: not what came before, and not what's there now. That's why it was a copy to begin
+  with, as a link to the collection would change under them.
+- **Adding it never leaves the store.** The rows are copied inside annotation-store, so it
+  writes `Source` and `SourceRows` itself. For a whole collection that makes them proof,
+  not what the viewer says.
+- **Sent again after a failed try**, it's the same version if nothing's changed. If something
+  has, it's a 409 and sending again sends it as it is now.
+- **Messages from before this** still have their copies, and open and add as they did.
+
+How much it saves is in [evaluation.md](evaluation.md#sending-a-whole-collection).
+
+### How big a copy can be
+
+This is for annotations, groups and counts, which are still copies. **There's no limit of our own.** It was 5MB, about 5,000 annotations, which turned out
 too small for a real session: 27,000 annotations is 25MB, and a count can be 80MB. What's
 left is Postgres' 256MB. Both requests, sending here and adding through annotation-store's
 import, stop at 512MB, since JSON can be up to twice what it's stored as. Both do one over
@@ -133,8 +167,8 @@ either didn't. It's a 500, nothing's saved, and everyone else carries on. Six 30
 a row were fine, so send it in parts there. Azure's only for testing, so it's left. Two
 costs:
 
-- **Every send is a whole copy**, kept until the conversation's deleted, so sending a big
-  session to five people stores it five times.
+- **Every one is another copy**, kept until the conversation's deleted, so sending a big
+  group to five people stores it five times.
 - **It's all held in memory** while it's sent or added, several times its size. Opened, it
   goes straight from the database to the browser.
 
@@ -147,9 +181,10 @@ in the usual way, and says where it came from:
   collection, what it was called and how many of each it added. **`SourceRows`** beside it
   has which row each new one was copied from. Apart, since that's two ids a row and the
   History list reads `Source` for every line.
-- **annotation-store can't check it**, since messages are another service's. It's what the
-  adder's viewer read from the message, held only to the rows being in that import. So it's
-  a record of where something came from, not proof.
+- **For a copy, annotation-store can't check it**, since messages are another service's.
+  It's what the adder's viewer read from the message, held only to the rows being in that
+  import. So it's a record of where something came from, not proof. For a whole collection
+  the store has the version it came from, and writes it itself.
 - **Rows get new ids and the adder as `CreatedBy`**, as an import does. The original
   author is in `Source`.
 - **`What` is `add from message`**, so the History tab says "Added 12 annotations from
@@ -200,6 +235,7 @@ erDiagram
         InviteCode text "null"
         Payload jsonb "null"
         Bytes integer "not null"
+        InStore boolean "not null"
     }
 
     AttachmentAdds {
@@ -222,6 +258,7 @@ erDiagram
   both have. A host deleting a session's chat removes it for everyone.
 - **`Messages.Id`** comes from the viewer, so sending again after a dropped connection
   doesn't send twice.
+- **`Attachments.InStore`** is a whole collection, which has no `Payload`.
 - **User ids are Keycloak's**, not foreign keys, the same as annotation-store.
 
 ## API
@@ -233,7 +270,7 @@ erDiagram
 | `DELETE /conversations/{id}`                   | Hides a direct one for you, or removes a session's if you're the host                                                                                        |
 | `GET /conversations/{id}/messages?skip=&take=` | A page of messages, newest first, without attachments' payloads                                                                                              |
 | `POST /messages`                               | `{ id, toUserId or sessionId, body, attachment? }`. Finds or makes the conversation. 413 past what Postgres can hold, 403 if you're not in the session, 409 if it's ended                   |
-| `GET /messages/{id}/attachment`                | The copy, only if you're in the conversation                                                                                                                 |
+| `GET /messages/{id}/attachment`                | The copy, only if you're in the conversation. Nothing but which one for a whole collection, which annotation-store has                                       |
 | `POST /messages/{id}/added`                    | Records that it was added                                                                                                                                    |
 | `POST /conversations/{id}/read`                | Marks it read up to `?messageId=`, the last one they've been shown, or up to now without it                                                                  |
 
@@ -302,7 +339,8 @@ part in them.
 | Sent twice after a dropped connection           | The same id, so one message                                                        |
 | A link's stopped or run out before they open it | The invite preview already says so                                                 |
 | The session ended                               | The same                                                                           |
-| They've lost access to what was sent            | They still have the copy. That's a choice - see [ethics.md](ethics.md#sent-copies) |
+| They've lost access to what was sent            | They can still open it. That's a choice - see [ethics.md](ethics.md#sent-copies)   |
+| The collection's changed or deleted since       | It opens as it was when it was sent                                                |
 | A row sent from another slide                   | Adds to their collection for that slide, and says they can't see it from here      |
 | Someone's deleted in Keycloak                   | Their messages stay, under the name they had then                                  |
 
@@ -319,6 +357,7 @@ Each is its own piece, and useful without the next. All built.
 4. **Where it came from** - `Source`, migration, the History tab showing it. A day or two.
 5. **Session chat** - the membership check, `NotifySession`, the Chat tab. A few days.
 6. **Cell counts and whole collections** - mostly the size limit. A day.
+7. **Whole collections as a point in their history** - `SentVersions`, instead of the copy.
 
 Tests with each: access (only the two people can read a direct conversation, and only people
 in a session can read its chat, including straight after being taken out), a big attachment, sending
@@ -330,7 +369,7 @@ and `Source` surviving a rollback.
 | Decision                                | Picked                                          | Why                                                                                                                                                                                                                                    |
 | --------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Its own service, or in annotation-store | Its own, under `messaging/`                     | A separate concern that shares no data, and the reasons a history service was [ruled out](breakdown/version-control.md#why-not-a-separate-service) don't apply. It's a fifth service to run, deploy and cost in [azure.md](azure.md)   |
-| A copy, or a live link                  | A copy                                          | A link would need per row access annotation-store doesn't have, and it would change under them. A copy also gives a recorded parent for the write-up                                                                                   |
+| A copy, or a live link                  | A copy, or for a whole collection a point in its history | A live link would need per row access annotation-store doesn't have, and it would change under them. A point in the history doesn't change either, without copying anything. Both give a recorded parent for the write-up |
 | One to one, or session chat too         | Both                                            | One to one comes first, since session chat builds on it                                                                                                                                                                                |
 | How long things are kept                | Until someone deletes the conversation, for now | Test data only until there's a retention rule. Notes and shapes may describe patient slides, and a sent copy outlives losing access to the original, so it needs sorting before any real data - see [ethics.md](ethics.md#sent-copies) |
 

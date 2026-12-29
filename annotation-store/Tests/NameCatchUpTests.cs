@@ -52,6 +52,7 @@ public class NameCatchUpTests : IClassFixture<CellCountApiFactory>
         var collectionId = await TestJson.EnsureCollectionAsync(client, Guid.NewGuid().ToString());
         (await client.PostAsJsonAsync("/annotations", NewAnnotation(collectionId))).EnsureSuccessStatusCode();
         (await client.PostAsJsonAsync("/cellcounts", NewCellCount(collectionId))).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync($"/collections/{collectionId}/send", new SendVersionRequest(Guid.NewGuid(), NewUser("someone")))).EnsureSuccessStatusCode();
         return collectionId;
     }
 
@@ -68,6 +69,7 @@ public class NameCatchUpTests : IClassFixture<CellCountApiFactory>
         names.AddRange(await db.CellCounts.Where(c => c.CreatedById == userId).Select(c => c.CreatedByName).ToListAsync());
         names.AddRange(await db.CollectionMembers.Where(m => m.UserId == userId).Select(m => m.DisplayName).ToListAsync());
         names.AddRange(await db.ChangeSets.Where(c => c.UserId == userId).Select(c => c.UserName).ToListAsync());
+        names.AddRange(await db.SentVersions.Where(v => v.FromUserId == userId).Select(v => v.FromName).ToListAsync());
         return names;
     });
 

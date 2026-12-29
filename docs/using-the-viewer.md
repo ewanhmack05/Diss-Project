@@ -592,7 +592,8 @@ you're looking at, any of the above, or an invite to a session you're hosting.
 
 **When someone sends you something**, **View** shows it on the slide without
 adding it to anything. **Add to my collection** gives you your own copy, so
-later changes to theirs don't change yours. **Have a look** opens an invite,
+later changes to theirs don't change yours. What you're sent stays as it was when
+they sent it. **Have a look** opens an invite,
 and **Open in gallery** shows the slides with a tag.
 
 **Right-click** for the rest:

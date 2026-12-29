@@ -47,6 +47,9 @@ namespace Messaging.Migrations
                     b.Property<int>("Bytes")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("InStore")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("InviteCode")
                         .HasColumnType("text");
 

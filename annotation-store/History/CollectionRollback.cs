@@ -134,25 +134,9 @@ public static class CollectionRollback
     // comparing the two ways - they have to land on the same answer.
     public static async Task<Plan> PlanAsync(AnnotationDbContext db, Guid collectionId, long point, bool useSnapshots = true)
     {
-        var snapshot = useSnapshots ? await Snapshots.NearestAsync(db, collectionId, point) : null;
         var nowJson = await Snapshots.StateJsonAsync(db, collectionId);
         var now = ParseState(nowJson);
-        var target = ParseState(snapshot?.Rows ?? nowJson);
-
-        var entries = await EntriesAsync(db, collectionId, point, snapshot?.UpToEntry);
-        WalkBack(target, entries.Select(e => (e.Entity, e.EntityId, Enum.Parse<HistoryOp>(e.Op), e.Before)));
-
-        // A group that isn't there at the point can't hold anything. Going
-        // back through history it always is - this is for older rows that only
-        // have part of their story recorded.
-        foreach (var ((entity, _), row) in target)
-            if (entity == HistoryLog.Annotation && row.TryGetValue(nameof(Annotation.GroupId), out var group)
-                && group.ValueKind == JsonValueKind.String && !target.ContainsKey((HistoryLog.Group, group.GetGuid())))
-                row[nameof(Annotation.GroupId)] = JsonSerializer.SerializeToElement<Guid?>(null);
-        foreach (var ((entity, _), row) in target)
-            if (entity == HistoryLog.CellCount && row.TryGetValue(nameof(CellCount.GroupId), out var group)
-                && group.ValueKind == JsonValueKind.String && !target.ContainsKey((HistoryLog.CellCountGroup, group.GetGuid())))
-                row[nameof(CellCount.GroupId)] = JsonSerializer.SerializeToElement<Guid?>(null);
+        var (target, walked, fromSnapshot) = await StateAtAsync(db, collectionId, point, nowJson, useSnapshots);
 
         var add = new Dictionary<(string, Guid), RowState>();
         var change = new Dictionary<(string, Guid), RowState>();
@@ -168,7 +152,32 @@ public static class CollectionRollback
             if (different.Count > 0) change[key] = different;
         }
         var remove = now.Keys.Where(key => !target.ContainsKey(key)).ToList();
-        return new Plan(add, change, remove, entries.Count, snapshot is not null, StateHash.Of(now));
+        return new Plan(add, change, remove, walked, fromSnapshot, StateHash.Of(now));
+    }
+
+    // The collection as it was just after point. nowJson is how it is now, for a
+    // caller that's read it already.
+    public static async Task<(Dictionary<(string Entity, Guid Id), RowState> State, int Walked, bool FromSnapshot)> StateAtAsync(
+        AnnotationDbContext db, Guid collectionId, long point, string? nowJson = null, bool useSnapshots = true)
+    {
+        var snapshot = useSnapshots ? await Snapshots.NearestAsync(db, collectionId, point) : null;
+        var target = ParseState(snapshot?.Rows ?? nowJson ?? await Snapshots.StateJsonAsync(db, collectionId));
+
+        var entries = await EntriesAsync(db, collectionId, point, snapshot?.UpToEntry);
+        WalkBack(target, entries.Select(e => (e.Entity, e.EntityId, Enum.Parse<HistoryOp>(e.Op), e.Before)));
+
+        // A group that isn't there at the point can't hold anything. Going
+        // back through history it always is - this is for older rows that only
+        // have part of their story recorded.
+        foreach (var ((entity, _), row) in target)
+            if (entity == HistoryLog.Annotation && row.TryGetValue(nameof(Annotation.GroupId), out var group)
+                && group.ValueKind == JsonValueKind.String && !target.ContainsKey((HistoryLog.Group, group.GetGuid())))
+                row[nameof(Annotation.GroupId)] = JsonSerializer.SerializeToElement<Guid?>(null);
+        foreach (var ((entity, _), row) in target)
+            if (entity == HistoryLog.CellCount && row.TryGetValue(nameof(CellCount.GroupId), out var group)
+                && group.ValueKind == JsonValueKind.String && !target.ContainsKey((HistoryLog.CellCountGroup, group.GetGuid())))
+                row[nameof(CellCount.GroupId)] = JsonSerializer.SerializeToElement<Guid?>(null);
+        return (target, entries.Count, snapshot is not null);
     }
 
     // On Postgres the shapes and dots are left out in the database - a delete's

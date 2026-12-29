@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+	detailOf,
 	problemText,
 	totalUnread,
 	type Attachment,
@@ -85,17 +86,6 @@ interface MessagingContextValue {
 }
 
 const MessagingContext = createContext<MessagingContextValue | null>(null);
-
-// messaging answers with a JSON string or a plain one, depending on the error.
-async function detailOf(response: Response): Promise<string> {
-	const text = await response.text().catch(() => "");
-	try {
-		const parsed = JSON.parse(text);
-		return typeof parsed === "string" ? parsed : (parsed?.detail ?? parsed?.title ?? "");
-	} catch {
-		return text;
-	}
-}
 
 // Conversations and messages from messaging, and who's told what's new. It only
 // holds messages - what's sent is read from annotation-store and what's received

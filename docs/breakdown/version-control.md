@@ -127,7 +127,8 @@ changelist. It's a row in `history.ChangeSets`
   started drops out, and an edit that undid itself leaves no entry. It only
   folds into the row's latest entry from anyone, and only if that's an
   update. An entry a snapshot covers is left alone too, or going back from the
-  snapshot would bring back half-typed text. So nothing folds across a delete, or across someone else's change -
+  snapshot would bring back half-typed text. So is one in a version someone was
+  [sent](#sending-a-version). So nothing folds across a delete, or across someone else's change -
   that entry would span theirs, and say you'd made it. Two people taking turns
   in the same box are an entry a turn. Two saves of one row can't fold at the same
   moment - each has already updated the live row, and Postgres holds that
@@ -397,6 +398,42 @@ flowchart LR
   about 7 seconds to bring back all 20,000. Most of the cost for small changes is
   working it out, which reads the whole collection however little changed. Full numbers
   in [evaluation.md](../evaluation.md#rolling-back).
+
+### Sending a version
+
+Sending someone a whole collection sends a point in its history
+([SentVersions.cs](../../annotation-store/History/SentVersions.cs)). This is where the
+version control does something you'd otherwise need a copy for: people can carry on
+changing the collection, and what was sent is still exactly what it was.
+
+```mermaid
+flowchart LR
+  P["People editing"] --> E["history.Entries"]
+  E -- "holding the collection<br/>for a moment" --> V["history.SentVersions<br/>the last entry that's in it,<br/>and who it's to"]
+  V --> O["Opened or added:<br/>worked out as it was<br/>at that entry"]
+```
+
+- **The latest entry isn't enough on its own.** An open form saves into the same entry
+  again and again, so what's at the latest entry now could be something else in a second.
+  So `FoldRepeatsAsync` leaves alone any entry that's in a sent version. If someone's half
+  way through typing "tumour", "tum" is what's sent, and the rest is a new entry.
+- **It holds the collection alone while it notes the entry**, as a rollback does, but
+  only for that. Saves part way through already have their entry's number, so they finish
+  first and they're in it. Everything after gets a higher one.
+- **Nothing's copied to send it**, not even a snapshot. The first version took one each
+  time, but it isn't needed: the history can always say how it was, and the snapshots
+  taken in the background keep how much there is to undo from growing. So sending to five
+  people is five small rows. A test opens the same version with a snapshot and without.
+- **Opening it** is the same working out as a rollback
+  (`CollectionRollback.StateAtAsync`), for what can change. Shapes and dots never do, so
+  they come from the live row, or from its delete's copy if it's gone. They're read 500
+  annotations at a time, or one count, and sent as they're read.
+- **Adding it** copies those rows inside the store, in one transaction, with new ids. It
+  counts them against what the version should have, and saves nothing if any are missing.
+- **How it's checked.** Up to 25 people edit while it's sent over and over. They always change
+  two annotations in one save, so a version with only one of the two changed would be two
+  moments at once. None were, and none changed afterwards - see
+  [evaluation.md](../evaluation.md#sending-a-whole-collection).
 
 ## 6. In the viewer
 
@@ -684,6 +721,7 @@ the store's database. See the
 | annotation-store `HistoryTests`            | 81             | A delete leaves the live table and keeps the whole row, an edit keeps only what changed, a create copies nothing, nothing versioned changes outside a change set, no history columns on the live tables. Batches in one change set (and at the same moment, Postgres only). Restore - its own change set only, editors only, collections by their owner, answers with the rows, a group back with what was in it, a recolour undone but never a later edit, a slice move back as one range or not at all if either end's moved since (through deletes too, and the rest of its change still going back), a count back with its dots and ROI, an annotation following a merged group, ten restores at once putting it back once (Postgres only). What a change did, from and to. A row deleted again later belonging to the later delete. Narrowing by person, kind and date, oldest first, the facets. Who and what on every write, header rules, the list and total. One edit saved many times as one entry - columns back where they started dropping out, separate edits staying separate, nothing folding across a delete, a folded edit putting back to before it, saves at the same moment (Postgres only), and the fold itself. Renames, sharing, ending, joining, leaving, roles and links, never a link's code and nothing for saving what's there, not put back or rolled back. Everything a change deleted, a page at a time and searched. Nothing folding across someone else's change. What the text was before a put back |
 | annotation-store `ItemHistoryTests`        | 31             | The walk back through edits, a delete and the create that put it back. A timeline for that row only, newest first, with who and what, paged, groups by name, never a deleted copy. Going back undoing everything since whoever did it, as its own change, which can itself be gone back on. A later change not seen turned down with nothing changed and no change set, an autosave that folded into the newest entry included. Already how it was not being a change. The preview changing nothing. A deleted annotation coming back at that point, and its change set then having nothing left to put back. A delete entry meaning how it was when deleted, going back past a delete that was put back, a count with its dots and region, a gone group coming back as none and a merged one as where it went. Every point of slices moving going back to exactly those slices, deleted or from before slices included, and a flat slide's preview saying nothing about them. Every column being one that goes back or one that's fixed. Who can look and who can go back, an entry from another row, the History filter counting it as put back. Bringing back and going back at the same moment (Postgres only)                                                                                                                                                                                                                                                                                                                                                                              |
 | annotation-store `CollectionRollbackTests` | 34             | Every point in a story of 20 changes, slices moving included, going back to exactly what was recorded there, shapes, dots and regions included, and forward to the end again. From a snapshot landing on the same as from what's there now, undoing fewer entries. The preview changing nothing, a later change not seen turned down, a folded autosave included, already how it was not being a change, its own change set counted as put back. Image adjustments left alone, who can look and who can go back. A slice move going back, after a delete too, and a snapshot from before slices passed over. A snapshot holding exactly what can change and no shapes, none for an empty collection, which collections are due. Snapshots taken during saves still agreeing, and rollbacks at the same moment with only one through (Postgres only). Settings left alone, and one changing not counting as a change you hadn't seen                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| annotation-store `SentVersionsTests` | 12 | A sent collection opening exactly as it was after edits, deletes, a rollback and the collection being deleted, with a snapshot and without. Sent halfway through typing it stays halfway. Who can open it, and nothing else. Added as new rows in groups of the same names, with where they came from, whole or not at all. Sent again. Sent over and over while three people edit (Postgres only) |
 | annotation-store `HistoryMigrationTests`   | 1              | Postgres only: soft-deleted rows become delete entries that rebuild exactly, and go back on the way down                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | annotation-store `CollectionsTests`        | 1 of 19        | 20 ensures at the same moment all get the one collection (Postgres only)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | annotation-store `PostgresPoolTests`       | 1              | Every test class's connections fit in a stock Postgres                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -748,6 +786,13 @@ for the write-up have [their own list](../todo.md#games-parallels-to-write-up).
   other, Postgres stops one and whoever sent it is asked to try again.
 - **Snapshots are never purged**, and an old one is rarely the nearest to anything.
   At this size it doesn't matter yet.
+- **Sent versions are never purged either.** Deleting the conversation leaves them,
+  as messaging doesn't tell the store. They're a row each. Purging the history would
+  have to keep everything after the oldest one that's still wanted.
+- **Sending waits for a gap between saves.** Postgres doesn't queue it ahead of new
+  ones, so with people saving non-stop it can be seconds - see
+  [evaluation.md](../evaluation.md#sending-a-whole-collection). Past 30 it's a 503 and
+  nothing's sent.
 - **Group and image adjustment rows have no timeline.** Their entries are kept,
   and shown in the History tab. Annotations and counts are what people work on.
 - **Timelines aren't told about other people's edits.** Ops for an update don't
@@ -794,6 +839,8 @@ for the write-up have [their own list](../todo.md#games-parallels-to-write-up).
 | [annotation-store/History/ItemHistory.cs](../../annotation-store/History/ItemHistory.cs)                                     | One row's timeline, what going back would do, going back, `WalkBack`                                                                                                                                                                  |
 | [annotation-store/History/CollectionRollback.cs](../../annotation-store/History/CollectionRollback.cs)                       | A whole collection back to a change - working it out, what it would do, doing it                                                                                                                                                      |
 | [annotation-store/History/Snapshots.cs](../../annotation-store/History/Snapshots.cs)                                         | `CollectionSnapshot`, taking one, the nearest to a point, the background check                                                                                                                                                        |
+| [annotation-store/History/SentVersions.cs](../../annotation-store/History/SentVersions.cs) | `SentVersion`, sending a collection as a point in its history, opening one and adding one |
+| [annotation-store/Migrations/20261229125309_SentVersions.cs](../../annotation-store/Migrations/20261229125309_SentVersions.cs) | The `history.SentVersions` table |
 | [annotation-store/Migrations/20261104110526_Snapshots.cs](../../annotation-store/Migrations/20261104110526_Snapshots.cs)     | The `history.Snapshots` table                                                                                                                                                                                                         |
 | [scripts/time_rollback.py](../../scripts/time_rollback.py)                                                                   | Times working a rollback out both ways, and rollbacks of different sizes                                                                                                                                                              |
 | [annotation-store/Annotations/AnnotationDbContext.cs](../../annotation-store/Annotations/AnnotationDbContext.cs)             | The `history` schema, and the save that writes history with every change                                                                                                                                                              |
@@ -804,6 +851,7 @@ for the write-up have [their own list](../todo.md#games-parallels-to-write-up).
 | [image-viewer/src/components/realtime/storedText.ts](../../image-viewer/src/components/realtime/storedText.ts)               | What's stored for each row and when, whatever order it's heard in                                                                                                                                                                     |
 | [image-viewer/src/components/realtime/putText.ts](../../image-viewer/src/components/realtime/putText.ts)                     | Old text into forms that are open                                                                                                                                                                                                     |
 | [image-viewer/src/components/realtime/editPolicy.ts](../../image-viewer/src/components/realtime/editPolicy.ts)               | The policy choices, reading a 409, the card's wording, saves one at a time                                                                                                                                                            |
+| [scripts/eval_send_collection.py](../../scripts/eval_send_collection.py) | Sending a collection as a copy against a point in its history, and while people edit it |
 | [scripts/simulate_conflicts.py](../../scripts/simulate_conflicts.py)                                                         | Simulated people changing the same things, and the tally                                                                                                                                                                              |
 | [image-viewer/src/components/annotation/bulk.ts](../../image-viewer/src/components/annotation/bulk.ts)                       | Batches, one change set per bulk change, Undo                                                                                                                                                                                         |
 | [image-viewer/src/components/collections/history/](../../image-viewer/src/components/collections/history)                    | History list, detail, icons, one row's timeline (`ItemHistory.tsx`), a whole collection back (`CollectionRollbackPanel.tsx`), the restore and go back hooks, and the plain logic in `history.ts`, `itemVersions.ts` and `rollback.ts` |
@@ -822,6 +870,8 @@ for the write-up have [their own list](../todo.md#games-parallels-to-write-up).
   says "put back".
 - **Snapshot** - what can change in a whole collection, saved with the last entry
   that's in it, every 5,000 entries. A shortcut only - going back works without one.
+- **Sent version** - a point in a collection's history that someone else has been
+  sent, and can open. Like a commit you've been given the hash of.
 - **Going back** - putting one row how it was at a point on its timeline,
   undoing everything since. The other way round from a restore, which leaves
   later edits alone.

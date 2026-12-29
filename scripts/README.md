@@ -132,6 +132,7 @@ layers for annotations and cell-count dots.
 | `eval_text_merge.mjs`     | Simulated typing through real Yjs and a plain last-save-wins box                                                                                                                  |
 | `eval_typing.mjs`         | Two people typing in one box at once in the real viewer, and how often it all comes out right. Uses playback's two people                                                         |
 | `eval_latency.py`         | How long an op takes to reach everyone, at several room sizes, using `eval_latency.mjs`                                                                                           |
+| `eval_send_collection.py` | Sending a whole collection as a copy against as a point in its history, and sending it while people are editing - see [below](#sending-a-collection) |
 | `time_rollback.py`        | Times putting a whole collection back, with a snapshot and without - see [below](#timing-rollback)                                                                                |
 | `seed_history.py`         | A session with a few days of made-up changes, for the History tab - see [below](#history-test-data)                                                                               |
 | `teardown_users.py`       | Disables test users in Keycloak, or removes them for good - see [below](#removing-test-users)                                                                                     |
@@ -438,6 +439,24 @@ python scripts/time_rollback.py --store http://localhost:5253 --rows 20000 --siz
 ```
 
 Results for the write-up are in [docs/evaluation.md](../docs/evaluation.md#rolling-back).
+
+## Sending a collection
+
+`eval_send_collection.py` makes collections of a few sizes as alice, and sends, opens and
+adds each one to bob both ways: as a copy of its rows, and as a point in its history. Then it
+has six people edit one while it's sent over and over. They always change two annotations
+in one save, so it can tell if a version is ever two moments at once, and it opens every
+version again at the end to check none have changed. It fails if any have.
+
+It needs annotation-store, messaging and Keycloak, and leaves everything there, so point it
+at throwaway databases:
+
+```bash
+python scripts/eval_send_collection.py --store http://localhost:5253 --messaging http://localhost:5261 --json send-collection.json
+```
+
+Results for the write-up are in
+[docs/evaluation.md](../docs/evaluation.md#sending-a-whole-collection).
 
 ## History test data
 
