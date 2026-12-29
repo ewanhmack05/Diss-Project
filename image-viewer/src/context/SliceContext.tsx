@@ -58,8 +58,12 @@ interface SliceContextValue {
 	slices: Slice[];
 	// The one it opens on, and comes back to.
 	defaultSlice: number;
-	// The one showing.
+	// The one the slice slider's on.
 	current: number;
+	// The one that shows. The same in 2D, but in 3D a solid block only shows
+	// its face, which the 3D view says (null when it's not open).
+	shownSlice: number;
+	setFaceSlice: (slice: number | null) => void;
 	volume: boolean;
 	// How thick the sections were cut, if the volume says. Null means the 3D
 	// view assumes (see ASSUMED_SECTION_MICRONS).
@@ -120,6 +124,7 @@ function SliceContextProvider({ children }: { children: ReactNode }) {
 	const [slices, setSlicesState] = useState<Slice[]>(FLAT);
 	const [defaultSlice, setDefaultSlice] = useState(0);
 	const [current, setCurrent] = useState(0);
+	const [faceSlice, setFaceSlice] = useState<number | null>(null);
 	const [sectionMicrons, setSectionMicrons] = useState<number | null>(null);
 	const [view, setViewState] = useState<DepthView>("2d");
 	const [settings, setSettings] = useState(() => defaultSettings(1));
@@ -209,6 +214,8 @@ function SliceContextProvider({ children }: { children: ReactNode }) {
 			slices,
 			defaultSlice,
 			current,
+			shownSlice: faceSlice ?? current,
+			setFaceSlice,
 			volume: isVolume(slices),
 			sectionMicrons,
 			setSlices,
@@ -237,6 +244,7 @@ function SliceContextProvider({ children }: { children: ReactNode }) {
 			slices,
 			defaultSlice,
 			current,
+			faceSlice,
 			sectionMicrons,
 			setSlices,
 			showSlice,

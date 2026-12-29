@@ -461,23 +461,24 @@ Which parts of a slide you've viewed, for the shroud on the viewer's overview
 not in any change set. A guest gets a 401. It's yours only, unless you join a
 session started with `hostSeesViewed` - the invite's preview says so first.
 
-- `GET /viewedareas?slideId=&rule=` - `{ slideId, rule, columns, rows, runs,
-  started, updated }`. `runs` is start, length pairs of the cells viewed,
-  counted row by row from the top left. Empty, with null dates, when nothing's
-  saved
-- `POST /viewedareas` - `{ slideId, rule, columns, rows, runs }`, adding those
+- `GET /viewedareas?slideId=&rule=&slice=` - `{ slideId, rule, columns, rows, runs,
+  started, updated, slice }`. `slice` is from 0, and 0 when it's left out. `runs`
+  is start, length pairs of the cells viewed, counted row by row from the top
+  left. Empty, with null dates, when nothing's saved
+- `POST /viewedareas` - `{ slideId, rule, columns, rows, runs, slice }`, adding those
   cells to what's there. 204. Nothing's ever taken away, so sending the same
   thing twice is fine and two tabs can't undo each other. A run off the slide,
   or a grid that isn't the size of the one saved, is a 400. So are runs out of
   order or over each other, and a new row for someone with 5,000 already
 - `GET /collections/{id}/viewedareas?rule=` - `[{ userId, columns, rows, runs,
-  started, updated }]`, for the host of a session with `hostSeesViewed`. Everyone
-  in it who's viewed any of its slide, from before they joined too. 403 for
+  started, updated, slice }]`, for the host of a session with `hostSeesViewed`. Everyone
+  in it who's viewed any of its slide, from before they joined too, with one for
+  each slice of a z-stack they've viewed. 403 for
   anyone else in it, or if it wasn't started that way - it can't be turned on
   later. Still there once it's ended, but not for anyone who's left
 
 `rule` is what the viewer counted as viewed (`x8 for 250ms, 1024 cells`). Each has its own
-record.
+record, and so does each slice.
 
 ### Preferences
 
@@ -739,6 +740,7 @@ erDiagram
         UserId text PK "not null"
         SlideId text PK "not null"
         Rule text PK "not null"
+        Slice integer PK "not null"
         Cells bytea "not null"
         Columns integer "not null"
         Rows integer "not null"
@@ -1050,7 +1052,7 @@ One of a person's own adjustment presets, there on every slide, or on one image 
 
 ### ViewedAreas
 
-Which parts of a slide one person has viewed, for the shroud on the viewer's overview. The slide is a grid of cells, row by row from the top. Not in any collection and has no history, as it only ever grows and changes every few seconds. Only its owner can read it, and guests don't have any. See `docs/viewed-areas.md`.
+Which parts of a slide one person has viewed, for the shroud on the viewer's overview, a row for each slice of a z-stack. The slide is a grid of cells, row by row from the top. Not in any collection and has no history, as it only ever grows and changes every few seconds. Only its owner can read it, and guests don't have any. See `docs/viewed-areas.md`.
 
 **To make one:** `POST /viewedareas` with the cells newly viewed, for yourself. It adds to the row, or makes it. Nothing takes cells away.
 
@@ -1059,6 +1061,7 @@ Which parts of a slide one person has viewed, for the shroud on the viewer's ove
 | `UserId` | text | PK | server | Whose it is, from their token - never sent by the client |
 | `SlideId` | text | PK | client | The tiler's id for the slide. Not a foreign key - slides are files, not rows |
 | `Rule` | text | PK | client | What the viewer counted as viewed, such as `x8 for 250ms, 1024 cells`. Each rule has a row of its own, since they can't be compared |
+| `Slice` | integer | PK | client | Which slice of a z-stack, from 0. A flat slide only has 0 |
 | `Cells` | bytea |  | server | A bit per cell, 1 once it's been viewed, lowest bit of each byte first. Sent and read as runs of cells, not bits |
 | `Columns` | integer |  | client | Cells across the slide. Fixed once the row's made |
 | `Rows` | integer |  | client | Cells down the slide. Fixed once the row's made |

@@ -105,7 +105,7 @@ slide, to see what's left, and back to following you. On a brightfield slide it
 also says how much of the tissue you've viewed. It's found by colour, so it's a
 guide, not proof. It's only
 yours, and it's saved, so it carries on next time. A guest's is kept until they
-reload the page. It isn't there on a z-stack. Right-click how much you've viewed
+reload the page. On a z-stack each slice has its own. Right-click how much you've viewed
 to copy it.
 
 The scale bar at the bottom right is in µm or mm. It's in px on a slide that
@@ -149,7 +149,14 @@ you're on. Right-click the slider to type a slice number, or go to either end.
 
 **To see it as a block**, press **3D** in the Depth panel.
 
-- Drag to turn it, scroll to zoom, right-drag to move it.
+- Drag to turn it, scroll to zoom, right-drag to move it. The slice facing you gets
+  sharper as you get closer, up to full detail. The **Navigation** panel moves it
+  too.
+- The **overview** shows that slice, with an outline round the part you can see. It's
+  a dot once that's very small. Click or drag on it to go somewhere.
+- The **eye** works here as well. An area counts once you're close enough, so closer
+  if it's at a slant, and nothing's in front of it. With a gap between slices, start
+  **Slices drawn** at the one you're looking at, or the others are in the way.
 - Click the tissue to open that spot in 2D.
 - **Slices drawn** leaves off slices from either end.
 - **Cut** slices through it: **X**, **Y** or **Diagonal**, with **Where**
@@ -385,6 +392,10 @@ Open **Navigation** to zoom, turn and move about the slide.
   overlap
 - **Reset all** - back to the whole slide, the right way up
 
+In 3D it moves the block instead. **Rotation** goes round it, and its reset faces it
+straight on. The arrows move along the slice facing you, and **Reset all** goes back
+to how 3D opens. The magnification is of the slice, on the same scale as in 2D.
+
 One screen is the part of the slide you can see, so the toolbar and any docked
 panels don't count and nothing goes past behind them. Floating panels, the overview
 and the scale bar can still cover some of it.
@@ -475,6 +486,7 @@ from before they joined, and leaves out guests.
 - Press the **eye** by a name to dim everything they haven't viewed, on the slide
   and the overview
 - The eye by **Everyone** dims what nobody has viewed
+- On a z-stack it's all for the slice you're on
 - **Stop showing** at the top of the slide takes it off. Right-click the note beside
   it to go to someone else's
 - Right-click the overview to pick someone without opening the panel

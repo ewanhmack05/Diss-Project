@@ -637,6 +637,9 @@ namespace AnnotationStore.Migrations
                     b.Property<string>("Rule")
                         .HasColumnType("text");
 
+                    b.Property<int>("Slice")
+                        .HasColumnType("integer");
+
                     b.Property<byte[]>("Cells")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -654,7 +657,7 @@ namespace AnnotationStore.Migrations
                     b.Property<DateTimeOffset>("Updated")
                         .HasColumnType("timestamp with time zone");
 
-                    b.HasKey("UserId", "SlideId", "Rule");
+                    b.HasKey("UserId", "SlideId", "Rule", "Slice");
 
                     b.ToTable("ViewedAreas");
                 });

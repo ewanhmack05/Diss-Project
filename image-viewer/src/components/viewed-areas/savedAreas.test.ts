@@ -14,7 +14,7 @@ function setup(before: object = NOTHING) {
 	});
 	const onLoaded = vi.fn();
 	const onError = vi.fn();
-	const areas = savedAreas({ authFetch, baseUrl: "/store", slideId: "a b", mask, onLoaded, onError });
+	const areas = savedAreas({ authFetch, baseUrl: "/store", slideId: "a b", slice: 7, mask, onLoaded, onError });
 	const posts = () => authFetch.mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => ({ ...JSON.parse(String(init?.body)), keepalive: init?.keepalive }));
 	return { mask, store, authFetch, onLoaded, onError, areas, posts };
 }
@@ -23,7 +23,7 @@ describe("savedAreas", () => {
 	it("carries on from what was saved, without sending it back", async () => {
 		const { mask, authFetch, onLoaded, areas, posts } = setup({ columns: 1024, rows: 1024, runs: [5, 3] });
 		await areas.sync();
-		expect(authFetch.mock.calls[0][0]).toBe(`/store/viewedareas?slideId=a%20b&rule=${encodeURIComponent(VIEWED_RULE)}`);
+		expect(authFetch.mock.calls[0][0]).toBe(`/store/viewedareas?slideId=a%20b&rule=${encodeURIComponent(VIEWED_RULE)}&slice=7`);
 		expect([...mask.seen.slice(4, 9)]).toEqual([0, 1, 1, 1, 0]);
 		expect(onLoaded).toHaveBeenCalledOnce();
 		expect(posts()).toEqual([]);
@@ -38,8 +38,8 @@ describe("savedAreas", () => {
 		await areas.sync();
 		await areas.sync();
 		expect(posts()).toEqual([
-			{ slideId: "a b", rule: VIEWED_RULE, columns: 1024, rows: 1024, runs: [8, 2], keepalive: false },
-			{ slideId: "a b", rule: VIEWED_RULE, columns: 1024, rows: 1024, runs: [20, 1], keepalive: false },
+			{ slideId: "a b", rule: VIEWED_RULE, columns: 1024, rows: 1024, runs: [8, 2], slice: 7, keepalive: false },
+			{ slideId: "a b", rule: VIEWED_RULE, columns: 1024, rows: 1024, runs: [20, 1], slice: 7, keepalive: false },
 		]);
 		expect(authFetch).toHaveBeenCalledTimes(3);
 	});

@@ -13,7 +13,9 @@ import { useCollectionContext } from "../../context/CollectionContext";
 import { useEmitEvent } from "../../context/EventContext";
 import { useImageViewerContext } from "../../context/ImageViewerContext";
 import { useReviewContext } from "../../context/ReviewContext";
-import type { Overview } from "../open-layers/OpenLayers";
+import { useSliceContext } from "../../context/SliceContext";
+import { useSlideMapContext } from "../../context/SlideMapContext";
+import { formatMagnification, magnificationAt, type Overview } from "../open-layers/OpenLayers";
 import { useRightClickMenu, useRightClickMenuOn } from "../panel/RightClickMenu";
 import { useCopyText } from "../panel/useCopyText";
 import { viewportFrom } from "../realtime/realtime";
@@ -21,7 +23,7 @@ import { EVERYONE, seenBy } from "./review";
 import { savedAreas, SYNC_EVERY_MS, type SavedAreas } from "./savedAreas";
 import { tissueCells, viewedTissuePercent } from "./tissue";
 import { overviewItems, reviewItems } from "./viewedAreasMenus";
-import { emptyMask, LOOK_EVERY_MS, LOOKS, reveal, shade, shadeBlock, viewedResolution, VIEWED_MAGNIFICATION, type Look, type ViewedMask } from "./viewedMask";
+import { emptyMask, LOOK_EVERY_MS, LOOKS, mapLook, reveal, shade, shadeBlock, viewedResolution, type Look, type Uncovered, type ViewedMask } from "./viewedMask";
 
 interface SlideDetails {
 	id: string;
@@ -48,7 +50,9 @@ interface ViewedAreasProps {
 	slideRef: RefObject<SlideDetails | null>;
 	// Goes up when the map's built and on every change of slide.
 	mapVersion: number;
-	// Off for a volume - which slice was viewed isn't tracked.
+	// The slice that shows - each has its own viewed areas. 0 on a flat slide.
+	slice: number;
+	// Off while there's no slide to view.
 	active: boolean;
 }
 
@@ -61,10 +65,12 @@ const REVIEW_OPACITY = 0.45;
 // one costs about 10µs, eight times a second, so closer together drops frames.
 const COVER_STEP = 64;
 
-// Whether the slide is what shows at each point of a grid over the map - not
-// a panel, a dialog or the overview.
-function uncoveredNow(map: Map, [width, height]: number[]): Look["uncovered"] {
-	const viewport = map.getViewport();
+// Passing through a slice this quickly doesn't ask for what's saved on it.
+const SETTLE_MS = LOOKS * LOOK_EVERY_MS;
+
+// Whether the slide is what shows at each point of a grid over the map, or the
+// block in 3D - not a panel, a dialog or the overview.
+function uncoveredNow(viewport: HTMLElement, [width, height]: number[]): Uncovered {
 	const { left, top } = viewport.getBoundingClientRect();
 	const columns = Math.ceil(width / COVER_STEP);
 	const rows = Math.ceil(height / COVER_STEP);
@@ -119,8 +125,8 @@ function addShroud(map: Map, slide: SlideDetails, mask: ViewedMask, opacity: num
 	};
 }
 
-function areasKey(userId: string, slide: SlideDetails): string {
-	return `${userId} ${slide.url}`;
+function areasKey(userId: string, slide: SlideDetails, slice: number): string {
+	return `${userId} ${slide.url} ${slice}`;
 }
 
 function painted(mask: ViewedMask, block: number): HTMLCanvasElement {
@@ -143,8 +149,8 @@ function painted(mask: ViewedMask, block: number): HTMLCanvasElement {
 }
 
 // The slide drawn small, one pixel to a cell of its mask, to find the tissue.
-async function loadTissue(slide: SlideDetails, mask: ViewedMask): Promise<Uint8Array> {
-	const response = await fetch(`${slide.url}/thumbnail.jpg?width=${mask.columns}`);
+async function loadTissue(slide: SlideDetails, mask: ViewedMask, slice: number | null): Promise<Uint8Array> {
+	const response = await fetch(`${slide.url}/thumbnail.jpg?width=${mask.columns}${slice === null ? "" : `&slice=${slice}`}`);
 	if (!response.ok) throw new Error(`${response.status} for the thumbnail of ${slide.url}`);
 	const bitmap = await createImageBitmap(await response.blob());
 	const canvas = document.createElement("canvas");
@@ -164,7 +170,10 @@ async function loadTissue(slide: SlideDetails, mask: ViewedMask): Promise<Uint8A
 // you go. Your own, and saved so it carries on next time. It keeps track
 // whether it's showing or not. Shows someone else's instead while a session's
 // host has them picked. See docs/viewed-areas.md.
-function ViewedAreas({ storeUrl, mapRef, overviewRef, slideRef, mapVersion, active }: ViewedAreasProps) {
+function ViewedAreas({ storeUrl, mapRef, overviewRef, slideRef, mapVersion, slice, active }: ViewedAreasProps) {
+	const { volume, view } = useSliceContext();
+	const { block } = useSlideMapContext();
+	const threeD = view === "3d";
 	const [on, setOn] = useState(false);
 	const [whole, setWhole] = useState(false);
 	const [overview, setOverview] = useState<Overview | null>(null);
@@ -177,10 +186,12 @@ function ViewedAreas({ storeUrl, mapRef, overviewRef, slideRef, mapVersion, acti
 	const emit = useEmitEvent();
 	const emitRef = useRef(emit);
 	const userIdRef = useRef(user.id);
+	const blockRef = useRef(block);
 	// In a layout effect so it's changed before the last person's cleanup below runs.
 	useLayoutEffect(() => {
 		emitRef.current = emit;
 		userIdRef.current = user.id;
+		blockRef.current = block;
 	});
 	// By person and slide.
 	const areasRef = useRef(new globalThis.Map<string, Areas>());
@@ -188,14 +199,45 @@ function ViewedAreas({ storeUrl, mapRef, overviewRef, slideRef, mapVersion, acti
 	const redrawRef = useRef<(() => void) | null>(null);
 	const showing = on && active;
 
-	useEffect(() => setOverview(overviewRef.current), [overviewRef, mapVersion]);
+	// What counts as close enough, as the magnification above the overview has
+	// it - on a slide that doesn't give its own, that's from the whole slide.
+	const [closeEnough, setCloseEnough] = useState("");
+	useEffect(() => {
+		setOverview(overviewRef.current);
+		const details = slideRef.current;
+		const furthest = mapRef.current?.getView().getMaxResolution();
+		if (!details || furthest === undefined) return;
+		setCloseEnough(formatMagnification(magnificationAt(viewedResolution(details.objectivePower, details.mppX), [furthest], details.objectivePower)));
+	}, [overviewRef, slideRef, mapRef, mapVersion]);
 
+	// Blurry tiles on their way in aren't the slide yet. Apart from the looks
+	// below, which start again on each slice, often with tiles still coming.
+	const loadingRef = useRef(false);
+	useEffect(() => {
+		const map = mapRef.current;
+		if (!map) return;
+		loadingRef.current = false;
+		const onLoadStart = () => {
+			loadingRef.current = true;
+		};
+		const onLoadEnd = () => {
+			loadingRef.current = false;
+		};
+		map.on("loadstart", onLoadStart);
+		map.on("loadend", onLoadEnd);
+		return () => {
+			map.un("loadstart", onLoadStart);
+			map.un("loadend", onLoadEnd);
+		};
+	}, [mapRef, mapVersion]);
+
+	// shortcut: a slice's cells stay in memory once it's been opened, 2 MB each - fine for tens of slices, let old ones go if a volume has hundreds.
 	useEffect(() => {
 		const map = mapRef.current;
 		const details = slideRef.current;
 		if (!map || !details || !active) return;
 
-		const key = areasKey(user.id, details);
+		const key = areasKey(user.id, details, slice);
 		const areas = areasRef.current.get(key) ?? startAreas();
 		areasRef.current.set(key, areas);
 		const { mask, saved } = areas;
@@ -209,6 +251,7 @@ function ViewedAreas({ storeUrl, mapRef, overviewRef, slideRef, mapVersion, acti
 					authFetch,
 					baseUrl: storeUrl,
 					slideId: details!.id,
+					slice,
 					mask,
 					onLoaded: () => redrawRef.current?.(),
 					onError: () => emitRef.current("viewed-areas:save-error", { slideId: details!.id }),
@@ -217,31 +260,31 @@ function ViewedAreas({ storeUrl, mapRef, overviewRef, slideRef, mapVersion, acti
 		}
 		const furthestOut = viewedResolution(details.objectivePower, details.mppX);
 		let looks: Look[] = [];
-		// Blurry tiles on their way in aren't the slide yet.
-		let loading = false;
-		const onLoadStart = () => {
-			loading = true;
-		};
-		const onLoadEnd = () => {
-			loading = false;
-		};
-		map.on("loadstart", onLoadStart);
-		map.on("loadend", onLoadEnd);
 
 		const timer = setInterval(() => {
+			const block = blockRef.current;
+			if (block) {
+				const { element } = block;
+				look(document.hidden ? null : block.look(furthestOut, () => uncoveredNow(element, [element.clientWidth, element.clientHeight])));
+				return;
+			}
 			const view = map.getView();
 			const center = view.getCenter();
 			const resolution = view.getResolution();
 			const size = map.getSize();
 			if (document.hidden || !center || !size || resolution === undefined || resolution > furthestOut) {
-				looks = [];
+				look(null);
 				return;
 			}
-			if (loading) return;
+			if (loadingRef.current) return;
 			const viewport = viewportFrom([center[0], center[1]], resolution, view.getRotation(), [size[0], size[1]]);
-			looks = [...looks, { viewport, uncovered: uncoveredNow(map, size) }].slice(-LOOKS);
-			if (looks.length === LOOKS && reveal(mask, looks)) redrawRef.current?.();
+			look(mapLook(viewport, uncoveredNow(map.getViewport(), size)));
 		}, LOOK_EVERY_MS);
+		// Null for nothing to see, so what's before and after isn't joined up.
+		function look(next: Look | null) {
+			looks = next ? [...looks, next].slice(-LOOKS) : [];
+			if (looks.length === LOOKS && reveal(mask, looks)) redrawRef.current?.();
+		}
 
 		// Someone else could be signed in by the time these run, and it isn't theirs.
 		const stillMe = () => userIdRef.current === user.id;
@@ -251,43 +294,45 @@ function ViewedAreas({ storeUrl, mapRef, overviewRef, slideRef, mapVersion, acti
 		const flush = () => {
 			if (stillMe()) saved?.flush();
 		};
-		sync();
+		const firstSync = setTimeout(sync, volume ? SETTLE_MS : 0);
 		const syncTimer = setInterval(sync, SYNC_EVERY_MS);
 		window.addEventListener("pagehide", flush);
 
 		return () => {
+			clearTimeout(firstSync);
 			clearInterval(syncTimer);
 			window.removeEventListener("pagehide", flush);
 			flush();
 			clearInterval(timer);
-			map.un("loadstart", onLoadStart);
-			map.un("loadend", onLoadEnd);
 		};
-	}, [mapRef, slideRef, mapVersion, active, user.id, user.guest, authFetch, storeUrl]);
+	}, [mapRef, slideRef, mapVersion, slice, volume, active, user.id, user.guest, authFetch, storeUrl]);
 
-	// Fluorescence is bright on black, so this can't tell its tissue. The
-	// shroud's still right without a number, so a failed load just has none.
+	// Fluorescence is bright on black, so this can't tell its tissue. A volume
+	// doesn't say what it is, but it's only ever stained sections - the 3D view
+	// goes by their colour too (see tissueAlpha in volume.ts). The shroud's still
+	// right without a number, so a failed load just has none.
 	const wantsTissue = active && (showing || watching);
 	useEffect(() => {
 		const details = slideRef.current;
-		if (!wantsTissue || !details || details.kind !== "brightfield") return;
+		if (!wantsTissue || !details || (details.kind ?? (volume ? "brightfield" : null)) !== "brightfield") return;
 		const { id: slideId, url } = details;
-		const found = tissueRef.current.get(url);
+		const key = `${url} ${slice}`;
+		const found = tissueRef.current.get(key);
 		if (found) {
-			setTissue({ slideId, cells: found });
+			setTissue({ slideId, slice, cells: found });
 			return;
 		}
 		let stopped = false;
-		loadTissue(details, emptyMask(details.width, details.height))
+		loadTissue(details, emptyMask(details.width, details.height), volume ? slice : null)
 			.then((cells) => {
-				tissueRef.current.set(url, cells);
-				if (!stopped) setTissue({ slideId, cells });
+				tissueRef.current.set(key, cells);
+				if (!stopped) setTissue({ slideId, slice, cells });
 			})
 			.catch((error: unknown) => console.warn("Couldn't find the tissue on this slide", error));
 		return () => {
 			stopped = true;
 		};
-	}, [slideRef, mapVersion, wantsTissue, setTissue]);
+	}, [slideRef, mapVersion, slice, volume, wantsTissue, setTissue]);
 
 	// Yours, or whoever's is being reviewed - theirs is on the slide as well, to
 	// look closer at what they missed.
@@ -298,7 +343,7 @@ function ViewedAreas({ storeUrl, mapRef, overviewRef, slideRef, mapVersion, acti
 		if (!overview || !map || !details || !active || !(showing || reviewing)) return;
 		// Still loading the slide the session's on.
 		if (reviewing && details.id !== source.slideId) return;
-		const own = areasRef.current.get(areasKey(user.id, details))?.mask;
+		const own = areasRef.current.get(areasKey(user.id, details, slice))?.mask;
 		let mask = own;
 		if (reviewing) {
 			if (!areas) return;
@@ -323,7 +368,7 @@ function ViewedAreas({ storeUrl, mapRef, overviewRef, slideRef, mapVersion, acti
 			redrawRef.current = null;
 			for (const shroud of shrouds) shroud.remove();
 		};
-	}, [mapRef, overviewRef, slideRef, mapVersion, active, showing, reviewing, areas, tissue, source.slideId, user.id]);
+	}, [mapRef, overviewRef, slideRef, mapVersion, slice, active, showing, reviewing, areas, tissue, source.slideId, user.id]);
 
 	const shroudOn = showing || !!reviewing;
 	// Its button goes with them, so the overview goes back to following you.
@@ -332,19 +377,20 @@ function ViewedAreas({ storeUrl, mapRef, overviewRef, slideRef, mapVersion, acti
 		setShroudBefore(shroudOn);
 		if (!shroudOn) setWhole(false);
 	}
-	useEffect(() => overviewRef.current?.showWholeSlide(whole), [overviewRef, mapVersion, whole]);
+	// It follows the 2D map, so in 3D it's always the whole slide.
+	useEffect(() => overviewRef.current?.showWholeSlide(whole || threeD), [overviewRef, mapVersion, whole, threeD]);
 
 	const member = session?.members.find((m) => m.userId === reviewing);
 	const who = reviewing === EVERYONE ? "Everyone" : reviewing === user.id ? "You" : member?.displayName || reviewing;
 	const missed = reviewing === EVERYONE ? "nobody has viewed it" : reviewing === user.id ? "you haven't viewed it" : `${who} hasn't viewed it`;
-	const tissueText = `${reviewing ? `${who}: ` : ""}${percent} of tissue viewed`;
+	const tissueText = `${reviewing ? `${who}: ` : ""}${percent} of tissue viewed${volume ? ` on slice ${slice + 1}` : ""}`;
 
 	const copyText = useCopyText();
 	const review = canReview && session ? reviewItems({ members: session.members, myId: user.id, picked: reviewing, onPick: pick }) : [];
 	const overviewPopup = useRightClickMenuOn(
 		overview?.element?.querySelector<HTMLElement>(".ol-overviewmap-map") ?? null,
 		"Options for the overview",
-		overviewItems({ whole: shroudOn ? null : whole, onWhole: setWhole, review }),
+		overviewItems({ whole: shroudOn || threeD ? null : whole, onWhole: setWhole, review }),
 	);
 	const reviewMenu = useRightClickMenu("Options for viewed areas", (target) => (target.closest("button") ? [] : review));
 	const tissueMenu = useRightClickMenu("Options for tissue viewed", [{ label: "Copy", onSelect: () => copyText(tissueText, "the tissue viewed") }]);
@@ -353,7 +399,7 @@ function ViewedAreas({ storeUrl, mapRef, overviewRef, slideRef, mapVersion, acti
 	const label = showing ? "Hide viewed areas" : "Show viewed areas";
 	const buttons = createPortal(
 		<>
-			{shroudOn && (
+			{shroudOn && !threeD && (
 				<button
 					type="button"
 					className="viewed-areas-button"
@@ -372,7 +418,7 @@ function ViewedAreas({ storeUrl, mapRef, overviewRef, slideRef, mapVersion, acti
 					className="viewed-areas-button"
 					aria-label="Viewed areas"
 					aria-pressed={showing}
-					title={`${label} - what's been on screen at x${VIEWED_MAGNIFICATION} or closer`}
+					title={`${label} - what's been on screen at ${closeEnough} or closer`}
 					onClick={() => setOn(!on)}
 				>
 					<Icon svg={eyeSvg} size={16} />
@@ -388,7 +434,7 @@ function ViewedAreas({ storeUrl, mapRef, overviewRef, slideRef, mapVersion, acti
 			{reviewMenu.popup}
 			{tissueMenu.popup}
 			{reviewing && (
-				<div className="viewed-areas-review" onContextMenu={reviewMenu.onContextMenu}>
+				<div className={`viewed-areas-review${volume ? " viewed-areas-review--volume" : ""}`} onContextMenu={reviewMenu.onContextMenu}>
 					<span role="status">{areas ? `Dimmed: ${missed}` : "Loading what's been viewed…"}</span>
 					<button type="button" onClick={() => pick(null)}>
 						Stop showing

@@ -27,12 +27,12 @@ public class ViewedAreasTests : IClassFixture<CellCountApiFactory>
 
     private HttpClient Someone() => As($"ann-{Guid.NewGuid():N}");
 
-    private static async Task<ViewedAreaView> GetAsync(HttpClient client, string slide = Slide, string rule = Rule) =>
-        (await client.GetFromJsonAsync<ViewedAreaView>($"/viewedareas?slideId={Uri.EscapeDataString(slide)}&rule={Uri.EscapeDataString(rule)}", Json))!;
+    private static async Task<ViewedAreaView> GetAsync(HttpClient client, string slide = Slide, string rule = Rule, int slice = 0) =>
+        (await client.GetFromJsonAsync<ViewedAreaView>($"/viewedareas?slideId={Uri.EscapeDataString(slide)}&rule={Uri.EscapeDataString(rule)}&slice={slice}", Json))!;
 
     // A 10 x 5 grid.
-    private static Task<HttpResponseMessage> AddAsync(HttpClient client, int[] runs, string slide = Slide, string rule = Rule, int columns = 10, int rows = 5) =>
-        client.PostAsJsonAsync("/viewedareas", new ViewedAreaAdd(slide, rule, columns, rows, runs), Json);
+    private static Task<HttpResponseMessage> AddAsync(HttpClient client, int[] runs, string slide = Slide, string rule = Rule, int columns = 10, int rows = 5, int slice = 0) =>
+        client.PostAsJsonAsync("/viewedareas", new ViewedAreaAdd(slide, rule, columns, rows, runs, slice), Json);
 
     [Fact]
     public async Task Nothing_viewed_comes_back_empty()
@@ -85,6 +85,32 @@ public class ViewedAreasTests : IClassFixture<CellCountApiFactory>
         Assert.Empty((await GetAsync(Someone())).Runs);
     }
 
+    [Fact]
+    public async Task Each_slice_is_kept_apart()
+    {
+        var ann = Someone();
+        (await AddAsync(ann, [0, 1])).EnsureSuccessStatusCode();
+        (await AddAsync(ann, [5, 2], slice: 23)).EnsureSuccessStatusCode();
+        (await AddAsync(ann, [7, 1], slice: 23)).EnsureSuccessStatusCode();
+
+        Assert.Equal([0, 1], (await GetAsync(ann)).Runs);
+        var deeper = await GetAsync(ann, slice: 23);
+        Assert.Equal([5, 3], deeper.Runs);
+        Assert.Equal(23, deeper.Slice);
+        Assert.Empty((await GetAsync(ann, slice: 24)).Runs);
+    }
+
+    // What a viewer from before slices sends and asks for.
+    [Fact]
+    public async Task No_slice_is_the_first()
+    {
+        var ann = Someone();
+        (await ann.PostAsJsonAsync("/viewedareas", new { slideId = Slide, rule = Rule, columns = 10, rows = 5, runs = new[] { 3, 1 } }, Json)).EnsureSuccessStatusCode();
+        Assert.Equal([3, 1], (await GetAsync(ann, slice: 0)).Runs);
+        var view = await ann.GetFromJsonAsync<ViewedAreaView>($"/viewedareas?slideId={Slide}&rule={Uri.EscapeDataString(Rule)}", Json);
+        Assert.Equal([3, 1], view!.Runs);
+    }
+
     [Theory]
     [InlineData(new int[0])]
     [InlineData(new[] { 1 })]
@@ -106,6 +132,8 @@ public class ViewedAreasTests : IClassFixture<CellCountApiFactory>
         var ann = Someone();
         Assert.Equal(HttpStatusCode.BadRequest, (await AddAsync(ann, [0, 1], columns: 0)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await AddAsync(ann, [0, 1], rows: ViewedAreaEndpoints.MaxSide + 1)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await AddAsync(ann, [0, 1], slice: -1)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await AddAsync(ann, [0, 1], slice: ViewedAreaEndpoints.MaxSlice + 1)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await AddAsync(ann, [0, 1], slide: " ")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await AddAsync(ann, [0, 1], slide: new string('s', ViewedAreaEndpoints.MaxSlideIdLength + 1))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await AddAsync(ann, [0, 1], rule: "")).StatusCode);
@@ -176,6 +204,23 @@ public class ViewedAreasTests : IClassFixture<CellCountApiFactory>
         Assert.Equal([0, 3, 20, 2], hers.Runs);
         Assert.Equal((10, 5), (hers.Columns, hers.Rows));
         Assert.Equal([40, 1], Assert.Single(await ViewedAsync(host, session.CollectionId, "x20 for 1s")).Runs);
+    }
+
+    [Fact]
+    public async Task The_host_sees_each_slice_someone_viewed()
+    {
+        var (annId, slide) = (New("ann"), New("slide"));
+        var (host, ann) = (As(New("host")), As(annId));
+        var session = await SessionAsync(host, slide);
+        await JoinAsync(ann, await InviteAsync(host, session.CollectionId));
+        (await AddAsync(ann, [4, 1], slide, slice: 12)).EnsureSuccessStatusCode();
+        (await AddAsync(ann, [0, 3], slide, slice: 2)).EnsureSuccessStatusCode();
+
+        var viewed = await ViewedAsync(host, session.CollectionId);
+        Assert.All(viewed, v => Assert.Equal(annId, v.UserId));
+        Assert.Equal([2, 12], viewed.Select(v => v.Slice));
+        Assert.Equal([0, 3], viewed[0].Runs);
+        Assert.Equal([4, 1], viewed[1].Runs);
     }
 
     [Fact]

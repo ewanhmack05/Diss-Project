@@ -19,6 +19,11 @@
 // way to pick a level itself, so it's worked out from how far the ray's
 // gone: how many of the picture's pixels one screen pixel covers there.
 //
+// Zoomed in, part of one layer can have a closer picture still (uClose - see
+// closeUpFor in blockView.ts). It's only the colours: what's tissue and what's
+// glass stays as the sharp slice has it, or up close every pale gap in a cell
+// would be a hole with the next slice showing through.
+//
 // An X or Y cut's face can be sharp too (uFace - see faceTier): one row per
 // layer, the line of each slice the cut goes through. The first samples
 // past the cut are within a step of it, so they read the face instead of
@@ -65,6 +70,13 @@ uniform sampler2D uDetail;
 // The layer uDetail shows, or -1 for none, and how wide it is in pixels.
 uniform float uDetailLayer;
 uniform float uDetailWidth;
+uniform sampler2D uClose;
+// The layer uClose is part of, or -1 for none. Where it goes across and down
+// the slide (left, top, width, height, 0-1), and how wide the whole slide would
+// be in its pixels.
+uniform float uCloseLayer;
+uniform vec4 uCloseBox;
+uniform float uCloseWidth;
 // How wide one screen pixel is in the scene, one unit from the camera.
 uniform float uPixelAngle;
 uniform sampler2D uFace;
@@ -164,6 +176,13 @@ void main() {
 					float row = (drawn + 0.5) / uLayers;
 					if (weight > 0.0) weight *= texture(uFaceReady, vec2(0.5, row)).a;
 					if (weight > 0.0) voxel = mix(voxel, texture(uFace, vec2(x ? p.y : p.x, row)), weight);
+				}
+			}
+			if (drawn == uCloseLayer) {
+				vec2 at = (p.xy - uCloseBox.xy) / uCloseBox.zw;
+				if (all(greaterThanEqual(at, vec2(0.0))) && all(lessThanEqual(at, vec2(1.0)))) {
+					vec4 close = textureLod(uClose, at, log2(max(away * uPixelAngle * uCloseWidth, 1.0)));
+					if (close.a > 0.0) voxel.rgb = mix(voxel.rgb, close.rgb / close.a * voxel.a, close.a);
 				}
 			}
 			if (voxel.a >= 0.004) {

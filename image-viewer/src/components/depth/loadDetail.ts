@@ -1,4 +1,4 @@
-import { tilesAt, tileUrl, type SlideInfo } from "../messages/previewTiles";
+import { tilesAt, tileUrl, type PreviewTile, type SlideInfo } from "../messages/previewTiles";
 import { keepRecent } from "./keepRecent";
 import { detailTier, writeTissue } from "./volume";
 
@@ -28,6 +28,21 @@ async function tileImage(url: string, signal: AbortSignal): Promise<ImageBitmap>
 	return createImageBitmap(await response.blob());
 }
 
+// Draws a slice's tiles onto a canvas, with its top left at the first one's.
+async function drawTiles(context: CanvasRenderingContext2D, tilerUrl: string, slideId: string, slice: number, tiles: readonly PreviewTile[], tileSize: number, signal: AbortSignal): Promise<void> {
+	const [{ x: firstX, y: firstY }] = tiles;
+	let next = 0;
+	const worker = async () => {
+		while (next < tiles.length) {
+			const tile = tiles[next++];
+			const bitmap = await tileImage(tileUrl(tilerUrl, slideId, tile, slice), signal);
+			context.drawImage(bitmap, (tile.x - firstX) * tileSize, (tile.y - firstY) * tileSize);
+			bitmap.close();
+		}
+	};
+	await Promise.all(Array.from({ length: Math.min(PARALLEL, tiles.length) }, worker));
+}
+
 async function build(tilerUrl: string, slideId: string, slice: number, slide: SlideInfo, maxSide: number, signal: AbortSignal): Promise<Detail> {
 	const tier = detailTier(slide, maxSide);
 	const tiles = tilesAt(tier, slide.tileSize, { left: 0, top: 0, right: slide.width - 1, bottom: slide.height - 1 });
@@ -36,16 +51,7 @@ async function build(tilerUrl: string, slideId: string, slice: number, slide: Sl
 	canvas.height = tier.height;
 	const context = canvas.getContext("2d", { willReadFrequently: true });
 	if (!context) throw new Error("no 2D canvas");
-	let next = 0;
-	const worker = async () => {
-		while (next < tiles.length) {
-			const tile = tiles[next++];
-			const bitmap = await tileImage(tileUrl(tilerUrl, slideId, tile, slice), signal);
-			context.drawImage(bitmap, tile.x * slide.tileSize, tile.y * slide.tileSize);
-			bitmap.close();
-		}
-	};
-	await Promise.all(Array.from({ length: Math.min(PARALLEL, tiles.length) }, worker));
+	await drawTiles(context, tilerUrl, slideId, slice, tiles, slide.tileSize, signal);
 	const { data } = context.getImageData(0, 0, tier.width, tier.height);
 	const rgba = new Uint8Array(data.length);
 	writeTissue(data, rgba);
@@ -87,5 +93,5 @@ function loadDetail(tilerUrl: string, slideId: string, slice: number, slide: Sli
 	};
 }
 
-export { loadDetail };
+export { drawTiles, loadDetail };
 export type { Detail };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EVERYONE, seenBy, type MemberArea } from "./review";
 
-const area = (userId: string, runs: number[], columns = 4): MemberArea => ({ userId, columns, rows: 2, runs, started: "", updated: "" });
+const area = (userId: string, runs: number[], columns = 4): MemberArea => ({ userId, slice: 0, columns, rows: 2, runs, started: "", updated: "" });
 
 describe("seenBy", () => {
 	const areas = [area("ann", [0, 2]), area("ben", [1, 1, 6, 2])];

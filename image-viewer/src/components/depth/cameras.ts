@@ -180,6 +180,12 @@ function isStill(movedAt: number | undefined, now: number, still = STILL_MS): bo
 }
 
 export {
+	sub,
+	add,
+	scale,
+	cross,
+	length,
+	unit,
 	EASE_HALF_LIFE_MS,
 	easeCamera,
 	easeTime,

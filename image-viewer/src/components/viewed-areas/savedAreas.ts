@@ -19,6 +19,8 @@ interface SavedAreasOptions {
 	authFetch: AuthFetch;
 	baseUrl: string;
 	slideId: string;
+	// Which slice of a z-stack, 0 on a flat slide.
+	slice: number;
 	mask: ViewedMask;
 	// The mask has more in it, from last time.
 	onLoaded: () => void;
@@ -26,7 +28,7 @@ interface SavedAreasOptions {
 	onError: () => void;
 }
 
-function savedAreas({ authFetch, baseUrl, slideId, mask, onLoaded, onError }: SavedAreasOptions): SavedAreas {
+function savedAreas({ authFetch, baseUrl, slideId, slice, mask, onLoaded, onError }: SavedAreasOptions): SavedAreas {
 	const { columns, rows } = mask;
 	const saved = new Uint8Array(mask.seen.length);
 	let loaded = false;
@@ -34,7 +36,7 @@ function savedAreas({ authFetch, baseUrl, slideId, mask, onLoaded, onError }: Sa
 	let failing = false;
 
 	const load = async () => {
-		const response = await authFetch(`${baseUrl}/viewedareas?slideId=${encodeURIComponent(slideId)}&rule=${encodeURIComponent(VIEWED_RULE)}`);
+		const response = await authFetch(`${baseUrl}/viewedareas?slideId=${encodeURIComponent(slideId)}&rule=${encodeURIComponent(VIEWED_RULE)}&slice=${slice}`);
 		if (!response.ok) throw new Error(String(response.status));
 		const before = (await response.json()) as { columns: number; rows: number; runs: number[] };
 		loaded = true;
@@ -50,7 +52,7 @@ function savedAreas({ authFetch, baseUrl, slideId, mask, onLoaded, onError }: Sa
 		const response = await authFetch(`${baseUrl}/viewedareas`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ slideId, rule: VIEWED_RULE, columns, rows, runs }),
+			body: JSON.stringify({ slideId, rule: VIEWED_RULE, columns, rows, runs, slice }),
 			keepalive,
 		});
 		if (!response.ok) throw new Error(String(response.status));

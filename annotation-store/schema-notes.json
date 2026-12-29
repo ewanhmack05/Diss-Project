@@ -189,11 +189,12 @@
 		}
 	},
 	"ViewedAreas": {
-		"summary": "Which parts of a slide one person has viewed, for the shroud on the viewer's overview. The slide is a grid of cells, row by row from the top. Not in any collection and has no history, as it only ever grows and changes every few seconds. Only its owner can read it, and guests don't have any. See `docs/viewed-areas.md`.",
+		"summary": "Which parts of a slide one person has viewed, for the shroud on the viewer's overview, a row for each slice of a z-stack. The slide is a grid of cells, row by row from the top. Not in any collection and has no history, as it only ever grows and changes every few seconds. Only its owner can read it, and guests don't have any. See `docs/viewed-areas.md`.",
 		"make": "`POST /viewedareas` with the cells newly viewed, for yourself. It adds to the row, or makes it. Nothing takes cells away.",
 		"columns": {
 			"UserId": ["server", "Whose it is, from their token - never sent by the client"],
 			"SlideId": ["client", "The tiler's id for the slide. Not a foreign key - slides are files, not rows"],
+			"Slice": ["client", "Which slice of a z-stack, from 0. A flat slide only has 0"],
 			"Rule": ["client", "What the viewer counted as viewed, such as `x8 for 250ms, 1024 cells`. Each rule has a row of its own, since they can't be compared"],
 			"Columns": ["client", "Cells across the slide. Fixed once the row's made"],
 			"Rows": ["client", "Cells down the slide. Fixed once the row's made"],

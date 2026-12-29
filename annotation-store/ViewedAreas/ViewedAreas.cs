@@ -15,6 +15,8 @@ public class ViewedArea
 {
     public string UserId { get; set; } = "";
     public string SlideId { get; set; } = "";
+    // Which slice of a z-stack, from 0. A flat slide only has 0.
+    public int Slice { get; set; }
     // What the viewer counted as viewed, "x8 for 250ms, 1024 cells" say. Part of the key, as
     // records made under different rules can't be added together or compared.
     public string Rule { get; set; } = "";
@@ -27,12 +29,12 @@ public class ViewedArea
 }
 
 // Runs is start, length, start, length... of the cells newly viewed, in order.
-public record ViewedAreaAdd(string SlideId, string Rule, int Columns, int Rows, int[] Runs);
+public record ViewedAreaAdd(string SlideId, string Rule, int Columns, int Rows, int[] Runs, int Slice = 0);
 
 // Started and Updated are null when there's nothing saved.
-public record ViewedAreaView(string SlideId, string Rule, int Columns, int Rows, IReadOnlyList<int> Runs, DateTimeOffset? Started, DateTimeOffset? Updated);
+public record ViewedAreaView(string SlideId, string Rule, int Columns, int Rows, IReadOnlyList<int> Runs, DateTimeOffset? Started, DateTimeOffset? Updated, int Slice = 0);
 
-public record MemberViewedArea(string UserId, int Columns, int Rows, IReadOnlyList<int> Runs, DateTimeOffset Started, DateTimeOffset Updated);
+public record MemberViewedArea(string UserId, int Columns, int Rows, IReadOnlyList<int> Runs, DateTimeOffset Started, DateTimeOffset Updated, int Slice = 0);
 
 public static class ViewedAreaEndpoints
 {
@@ -40,6 +42,8 @@ public static class ViewedAreaEndpoints
     public const int MaxRuleLength = 64;
     // Cells along a side. The viewer uses 1024 on the longer one.
     public const int MaxSide = 4096;
+    // Far more slices than any z-stack has.
+    public const int MaxSlice = 9999;
     public const int MaxBodyBytes = 4 * 1024 * 1024;
     // A row for each slice of each slide, under each rule. The biggest block here has 260 slices.
     public const int MaxRowsEach = 5000;
@@ -50,7 +54,7 @@ public static class ViewedAreaEndpoints
     public static void MapViewedAreaEndpoints(this WebApplication app)
     {
         // What everyone in a session has viewed on its slide, before they joined
-        // it too. The host's only, and only if it was started that way. Anyone
+        // it too, a row for each slice. The host's only, and only if it was started that way. Anyone
         // who's viewed nothing isn't in it, nor is anyone who's left.
         app.MapGet("/collections/{id:guid}/viewedareas", async (Guid id, string rule, ClaimsPrincipal user, AnnotationDbContext db) =>
         {
@@ -62,19 +66,19 @@ public static class ViewedAreaEndpoints
             if (!session.HostSeesViewed) return Results.Forbid();
             var viewed = await db.ViewedAreas.AsNoTracking()
                 .Where(v => v.SlideId == session.SlideId && v.Rule == rule && session.People.Contains(v.UserId))
-                .OrderBy(v => v.UserId)
+                .OrderBy(v => v.UserId).ThenBy(v => v.Slice)
                 .ToListAsync();
-            return Results.Ok(viewed.Select(v => new MemberViewedArea(v.UserId, v.Columns, v.Rows, RunsOf(v.Cells, v.Columns * v.Rows), v.Started, v.Updated)));
+            return Results.Ok(viewed.Select(v => new MemberViewedArea(v.UserId, v.Columns, v.Rows, RunsOf(v.Cells, v.Columns * v.Rows), v.Started, v.Updated, v.Slice)));
         });
 
         // Yours only. Keycloak only too - a guest has no account to keep it on.
-        app.MapGet("/viewedareas", async (string slideId, string rule, ClaimsPrincipal user, AnnotationDbContext db) =>
+        app.MapGet("/viewedareas", async (string slideId, string rule, ClaimsPrincipal user, AnnotationDbContext db, int slice = 0) =>
         {
             var me = user.UserId();
-            var saved = await db.ViewedAreas.AsNoTracking().FirstOrDefaultAsync(v => v.UserId == me && v.SlideId == slideId && v.Rule == rule);
+            var saved = await db.ViewedAreas.AsNoTracking().FirstOrDefaultAsync(v => v.UserId == me && v.SlideId == slideId && v.Slice == slice && v.Rule == rule);
             return Results.Ok(saved is null
-                ? new ViewedAreaView(slideId, rule, 0, 0, [], null, null)
-                : new ViewedAreaView(slideId, rule, saved.Columns, saved.Rows, RunsOf(saved.Cells, saved.Columns * saved.Rows), saved.Started, saved.Updated));
+                ? new ViewedAreaView(slideId, rule, 0, 0, [], null, null, slice)
+                : new ViewedAreaView(slideId, rule, saved.Columns, saved.Rows, RunsOf(saved.Cells, saved.Columns * saved.Rows), saved.Started, saved.Updated, slice));
         });
 
         // Adds to what's there and never takes anything away, so an old tab
@@ -85,7 +89,7 @@ public static class ViewedAreaEndpoints
             var me = user.UserId();
             for (var attempt = 1; ; attempt++)
             {
-                var saved = await db.ViewedAreas.FirstOrDefaultAsync(v => v.UserId == me && v.SlideId == add.SlideId && v.Rule == add.Rule);
+                var saved = await db.ViewedAreas.FirstOrDefaultAsync(v => v.UserId == me && v.SlideId == add.SlideId && v.Slice == add.Slice && v.Rule == add.Rule);
                 var now = DateTimeOffset.UtcNow;
                 if (saved is null)
                 {
@@ -94,6 +98,7 @@ public static class ViewedAreaEndpoints
                     {
                         UserId = me,
                         SlideId = add.SlideId,
+                        Slice = add.Slice,
                         Rule = add.Rule,
                         Columns = add.Columns,
                         Rows = add.Rows,
@@ -127,6 +132,7 @@ public static class ViewedAreaEndpoints
     {
         if (string.IsNullOrWhiteSpace(add.SlideId) || add.SlideId.Length > MaxSlideIdLength) return $"slideId is needed, up to {MaxSlideIdLength} characters";
         if (string.IsNullOrWhiteSpace(add.Rule) || add.Rule.Length > MaxRuleLength) return $"rule is needed, up to {MaxRuleLength} characters";
+        if (add.Slice is < 0 or > MaxSlice) return $"slice is 0 to {MaxSlice}";
         if (add.Columns is < 1 or > MaxSide || add.Rows is < 1 or > MaxSide) return $"columns and rows are 1 to {MaxSide}";
         if (add.Runs is null || add.Runs.Length == 0 || add.Runs.Length % 2 != 0) return "runs is start, length pairs";
         var cells = add.Columns * add.Rows;

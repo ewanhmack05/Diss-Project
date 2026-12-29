@@ -7,6 +7,7 @@ import type Feature from "ol/Feature";
 import type { FeatureLike } from "ol/Feature";
 import type { FlatStyle, Rule } from "ol/style/flat";
 import { asArray } from "ol/color";
+import { getCenter, getHeight, getWidth } from "ol/extent";
 import { DefaultColour, ShapeTools, type LineStyleName, type ShapeTool } from "../annotation/Tools";
 import { pixelDistance, physicalDistanceMicrons, formatDistanceMicrons, formatDistancePixels } from "../ruler/ruler";
 import type { ViewportDisplay } from "../realtime/realtime";
@@ -540,6 +541,22 @@ function remoteViewportOverviewStyle(feature: FeatureLike, overviewWidth: number
 	return labelledViewportStyle(feature, 1.5, 11, overviewWidth >= OVERVIEW_LABEL_MIN_PX);
 }
 
+// The part of a slice the 3D camera can see, on the overview. Zoomed in on a big
+// slide that's less than a pixel, so there's a dot as well once it's small.
+const SMALL_FOOTPRINT_PX = 6;
+
+function blockFootprintStyle(colour: string): (feature: FeatureLike, resolution: number) => Style[] {
+	const outline = new Style({ stroke: new Stroke({ color: colour, width: 2 }) });
+	const dot = new Style({
+		image: new CircleStyle({ radius: SMALL_FOOTPRINT_PX / 2, stroke: new Stroke({ color: colour, width: 2 }) }),
+		geometry: (feature) => new Point(getCenter((feature.getGeometry() as Polygon).getExtent())),
+	});
+	return (feature, resolution) => {
+		const extent = (feature.getGeometry() as Polygon).getExtent();
+		return Math.max(getWidth(extent), getHeight(extent)) / resolution < SMALL_FOOTPRINT_PX ? [dot] : [outline];
+	};
+}
+
 // Something sent in a message, being looked at - drawn as what it is, in its
 // own colours. Only a sent area has none, so it gets a box - just an edge, since
 // it's as big as the screen and a fill would change how the tissue looks.
@@ -562,6 +579,7 @@ function sentAreaStyle(feature: FeatureLike, resolution: number): Style | Style[
 }
 
 export {
+	blockFootprintStyle,
 	sentAreaStyle,
 	annotationStyle,
 	annotationFlatStyle,

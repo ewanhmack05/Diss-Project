@@ -38,7 +38,35 @@ What it gets wrong or leaves out:
   it, or go back to following
 - A tile that fails to load still counts, as the map says it's finished
 - What's on your screen while following someone counts as yours
-- Volumes have no button. Nothing's tracked on them
+
+### On a z-stack
+
+Each slice has its own viewed areas, percentage and record, and the minimap shows
+the slice you're on. Stepping through quickly doesn't count, or ask the store for
+every slice on the way.
+
+In 3D the same rule is worked out for each place on the slice, as the near side of a
+turned block is closer than the far side
+([blockView.ts](../image-viewer/src/components/depth/blockView.ts), `blockLook`):
+
+- It's for the slice that shows: the front one of a solid block, or the back one
+  from behind. With a gap between slices it's the slice you're on
+- Seen at a slant it counts by its narrow side, so you have to be closer. Edge on it
+  never counts
+- The picture there has to be as sharp as x8. The block isn't, and nor is the sharp
+  slice on a big slide, so the part on screen is loaded from finer tiles once you're
+  close (`closeUpFor`)
+- Nothing that's cut away, not drawn, or fainter than half solid counts, or has
+  another slice's tissue in front of it, to within about 64 screen pixels
+
+What it gets wrong or leaves out in 3D:
+
+- The rest of the block doesn't count, such as a cut face or the other slices with a
+  gap between them. You can see them, but not as sharply
+- With a gap between slices, the ones in front are in the way close up. Start
+  **Slices drawn** at the slice you want
+- The slice numbers are the order of the files. Adding or removing a section moves
+  what's saved onto the wrong slices
 
 ## Who it's for
 
@@ -98,7 +126,7 @@ in the viewer should say "viewed" and never "checked" or "reviewed".
 
 Built. Only you can read yours, unless you join a session whose host can - see
 [The reviewer's view](#the-reviewers-view). There's one record per person per
-slide in annotation-store's `ViewedAreas` table, with when it was started and last
+slide, or per slice of a z-stack, in annotation-store's `ViewedAreas` table, with when it was started and last
 added to. The endpoints are in its
 [README](../annotation-store/README.md#viewed-areas).
 
@@ -133,6 +161,7 @@ showing. The code is in
 [ReviewContext.tsx](../image-viewer/src/context/ReviewContext.tsx) and
 [review.ts](../image-viewer/src/components/viewed-areas/review.ts).
 
+- **In 3D it's only on the minimap** - the block itself isn't dimmed
 - **Off unless the host turns it on** - **Show me what people viewed**, when they
   start the session. It can't be changed after, so nobody joins and finds out later.
   Sessions from before this are off
@@ -145,6 +174,8 @@ showing. The code is in
   been taken out
 - **Looking isn't viewing for them** - what the host looks at counts as the host's
 - **Guests aren't in it** - nothing's saved for them
+- **One slice at a time** - on a z-stack it's all for the slice the host is on, so
+  the numbers change as they step through
 - **Changing the rule empties it** - only records made under the viewer's current
   rule show, so settle viewedMask.ts first
 
@@ -172,13 +203,14 @@ the pale tissue on slide 003, so the cut-off here is 8 rather than 20:
   before anyone relies on the number
 - Dust and specks count as tissue, so it can stick just short of 100%. It never
   rounds up to 100%
-- There's no number on fluorescence, which is bright on black, or on a slide that
-  doesn't say which kind it is
+- There's no number on fluorescence, which is bright on black, or on a flat slide that
+  doesn't say which kind it is. A z-stack doesn't say either, but it's taken to be
+  stained tissue, as the 3D view does. Tried by eye on Kartasalo's liver only
 - The shroud covers glass and tissue alike, so it doesn't depend on any of this
 
 ## Order to build it
 
-1. ~~**Live shroud**~~ - built. Your own, on a flat slide
+1. ~~**Live shroud**~~ - built. Your own, on a flat slide and on each slice of a z-stack, in 2D and 3D
 2. ~~**Saved**~~ - built. Carries on where you left off
 3. ~~**Reviewer's view**~~ - built. A session's host picks a person, or everyone
 4. **Tissue** - ~~how much of it was viewed~~ (built), and jump to the next bit
@@ -193,4 +225,5 @@ the pale tissue on slide 003, so the cut-off here is 8 rather than 20:
   people clear the map instead of reading the slide
 - How long is a record kept? A host can see one now, and it's a record of a
   person's work, so it belongs with the questions in [ethics.md](ethics.md)
-- On a z-stack, is each slice tracked separately?
+- On a z-stack each slice is separate, so there's no number for all of it. Would a
+  reviewer want one, or is being on every 5th slice enough?

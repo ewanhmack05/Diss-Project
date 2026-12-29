@@ -62,7 +62,10 @@ function tiersOf({ width, height, tileSize }: SlideInfo): Tier[] {
 
 // What's on screen at that view, turned, as the box round it.
 function boundsOf(viewport: Viewport): Bounds {
-	const ring = viewportRing(viewport);
+	return boundsOfRing(viewportRing(viewport));
+}
+
+function boundsOfRing(ring: readonly (readonly [number, number])[]): Bounds {
 	const xs = ring.map(([x]) => x);
 	const ys = ring.map(([, y]) => -y);
 	return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
@@ -172,5 +175,5 @@ function shapesOf(features: Feature<Geometry>[]): PreviewShapes {
 	return shapes;
 }
 
-export { boundsOf, previewScale, previewSize, previewTiles, shapesOf, tiersOf, tilesAt, tileUrl };
+export { boundsOf, boundsOfRing, previewScale, previewSize, previewTiles, shapesOf, tiersOf, tilesAt, tileUrl };
 export type { Bounds, PreviewShapes, PreviewTile, SlideInfo, Tier };

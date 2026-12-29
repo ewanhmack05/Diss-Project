@@ -103,6 +103,7 @@ import { useToastContext } from "../context/ToastContext";
 import ErrorBoundary from "./ErrorBoundary";
 import { ShapeTools, straightLine } from "./annotation/Tools";
 import ZoomLabelMenu from "./navigation/ZoomLabelMenu";
+import BlockOverview from "./depth/BlockOverview";
 import ViewedAreas from "./viewed-areas/ViewedAreas";
 import "./MapNode.css";
 import { newId } from "../newId";
@@ -174,6 +175,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 	const {
 		slices,
 		current: currentSlice,
+		shownSlice,
 		setSlices,
 		step: stepSlice,
 		showSlice,
@@ -1132,6 +1134,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 		if (!isVolume(slices)) tiles.show(null, [null]);
 		else tiles.show(currentSlice, sliceWindow(currentSlice, slices.length));
 	}, [slices, currentSlice, mapVersion]);
+	useEffect(() => overviewRef.current?.showSlice(isVolume(slices) ? shownSlice : null), [slices, shownSlice, mapVersion]);
 
 	useEffect(() => {
 		smoothEdgesRef.current = smoothEdges;
@@ -1896,7 +1899,7 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 
 	return (
 		<>
-			<div ref={mapElement} className="map-node" />
+			<div ref={mapElement} className={`map-node${inThreeD ? " map-node--under" : ""}`} />
 			<AnnotationHover
 				mapRef={mapRef}
 				mapVersion={mapVersion}
@@ -1905,7 +1908,8 @@ function MapNode({ storeUrl }: { storeUrl: string }) {
 				mppX={slideSize?.mppX ?? null}
 				mppY={slideSize?.mppY ?? null}
 			/>
-			<ViewedAreas storeUrl={storeUrl} mapRef={mapRef} overviewRef={overviewRef} slideRef={slideMetadataRef} mapVersion={mapVersion} active={!volume && !error} />
+			<ViewedAreas storeUrl={storeUrl} mapRef={mapRef} overviewRef={overviewRef} slideRef={slideMetadataRef} mapVersion={mapVersion} slice={shownSlice} active={!error} />
+			{inThreeD && <BlockOverview overviewRef={overviewRef} />}
 			<ZoomLabelMenu />
 			{volume && depthView === "3d" && slideSize && slideReady && !error && (
 				<ErrorBoundary key={source.slideId} what="The 3D view">

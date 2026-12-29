@@ -218,9 +218,9 @@ public class AnnotationDbContext(DbContextOptions<AnnotationDbContext> options) 
         // One row per person per setting.
         modelBuilder.Entity<UserPreference>().HasKey(p => new { p.UserId, p.Key });
 
-        // One row per person per slide, for each rule it's been recorded under.
+        // One row per person per slice of a slide, for each rule it's been recorded under.
         // Two saves at once: the second sees Cells has changed and goes again.
-        modelBuilder.Entity<ViewedArea>().HasKey(v => new { v.UserId, v.SlideId, v.Rule });
+        modelBuilder.Entity<ViewedArea>().HasKey(v => new { v.UserId, v.SlideId, v.Rule, v.Slice });
         modelBuilder.Entity<ViewedArea>().Property(v => v.Cells).IsConcurrencyToken();
 
         modelBuilder.Entity<UserPreset>().HasKey(p => p.ImageAdjustmentId);

@@ -99,7 +99,7 @@ src/
     users/           Users tab, presence state, join with a code
     presence/        who's here, top left
     viewed-areas/    the overview's shroud - what you've viewed on this slide
-    navigation/      zoom, one-screen arrows, and the panel rotation/ goes in
+    navigation/      zoom, one-screen arrows, and the panel rotation/ goes in - moves the map or the 3D camera
     rotation/ ruler/ adjustments/   one panel or section each, plus their maths
     toolbar/         toolbar, draggable panels, docking
     panel/           the parts every panel is built from - layout by dock state, header buttons, more and right-click menus, the grouped list, panel.css
@@ -159,7 +159,7 @@ flowchart TD
 | `CellCountStore`                   | Counts loaded so far (not all - see [section 11](#11-the-saved-lists))                                                                                                                                  |
 | `Draw`                             | Selected shape tool, colour, thickness, line style, the shape waiting to be named, quick draw                                                                                                           |
 | `CellCountDraw`                    | Whether you're counting, the tally, dot size, colour, ROI settings, the count waiting to be saved                                                                                                       |
-| `SlideMap` | The map and the slide on it, for the Navigation panel to move |
+| `SlideMap` | The map and the slide on it, and the 3D block while it's open (`block`), for the Navigation panel, the overview and viewed areas |
 | `Rotation`, `Ruler`, `Adjustments` | Each tool's state. Adjustments also loads and saves presets                                                                                                                                             |
 | `Toolbar`                          | Which panels are open and which tab each is on                                                                                                                                                          |
 | `Navigation`                       | Follow and Present - whether your map should follow the host                                                                                                                                            |
@@ -484,7 +484,10 @@ builds the map once the slide's size has come back from the tiler:
   few pixels, and a status bar showing magnification (x1, x40). The bar's
   above the map so its buttons stay put when the map grows on hover. The eye
   button puts a shroud over what you haven't viewed - see
-  [viewed-areas.md](../viewed-areas.md).
+  [viewed-areas.md](../viewed-areas.md). On a volume it shows the slice you're
+  on. In 3D the map is still there under the block, and only its overview comes out on
+  top (`map-node--under`). `depth/BlockOverview.tsx` draws what the camera can see on
+  it, and moves the camera when it's pressed.
 - **Scale bar** bottom right, in µm or mm (or pixels on slides with no
   microns per pixel), always a round number.
 - `preload: Infinity` on the tile layer, so blurry lower-res tiles fill in
@@ -760,7 +763,7 @@ far go on the save form as an ordinary count.
 
 | Tool                  | How it works                                                                                                                                                                                                                |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Navigation**        | Zoom, rotation, and arrows that pan exactly one screen (`screenStep`), less the toolbar and docked panels (`visibleSize`). Quick presses count from where the last was going. It gets the map from `SlideMapContext`. Rotation is a dial and buttons, plus OpenLayers' own Alt+Shift+drag and pinch. Map and panel stay in sync both ways, compared with a small tolerance so they don't fight over rounding.                                    |
+| **Navigation**        | Zoom, rotation, and arrows that pan exactly one screen (`screenStep`), less the toolbar and docked panels (`visibleSize`). Quick presses count from where the last was going. It moves whichever `useNavigator` gives it: the map in 2D, or the block's camera in 3D, both as a `Navigator`. The sums for the camera are in `depth/blockView.ts`, checked against three.js's own camera. Rotation is a dial and buttons, plus OpenLayers' own Alt+Shift+drag and pinch. Map and panel stay in sync both ways, compared with a small tolerance so they don't fight over rounding.                                    |
 | **Ruler**             | A two-point line `Draw`. Distance in µm using the slide's microns per pixel, or pixels without. One line on the map at a time; the panel keeps the last 10 on this slide under Recent, and any of them can be put back on the map. Right-click one to zoom to it, copy it or convert it to an annotation. Closing the panel takes the line off; moving slide clears the list. |
 | **Image adjustments** | Brightness, contrast, gamma and red/green/blue gain. Sliders update WebGL style variables on the tile layer - no shader rebuild, so dragging is smooth. Settings can be saved as named presets, yours on every slide, and an editor can share a copy with the session (`AdjustmentsContext`). Right-click a slider to put back just that one or its group, or a preset to copy, rename, update or delete it. Everyone else hears through a `collection` op and loads the list again. |
 | **Fullscreen**        | The browser's Fullscreen API.                                                                                                                                                                                               |
@@ -1219,7 +1222,7 @@ same list of `MenuItem`s, so neither can fall behind the other.
 | The rotation dial or slider | Turn to 90°, 180° or 270° |
 | A screening arrow | Half a screen this way |
 | The magnification above the overview | Zoom out to the whole slide, the slider's jumps, Copy magnification |
-| The overview | Show the whole slide or Follow where I am, while viewed areas are off. For a host who can see what people viewed, Show what someone viewed or Show someone else's |
+| The overview | Show the whole slide or Follow where I am, in 2D while viewed areas are off. For a host who can see what people viewed, Show what someone viewed or Show someone else's |
 | How much tissue has been viewed | Copy |
 | The note saying whose viewed areas are showing | Show someone else's |
 | The slice number, slider or marks | Go to a typed slice, First slice, Last slice, Copy slice number |

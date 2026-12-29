@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { viewportFrom } from "../realtime/realtime";
-import { applyRuns, CELLS_LONG_SIDE, emptyMask, reveal, runsOf, SHADE_BLOCK, shade, shadeBlock, VIEWED_MAGNIFICATION, viewedResolution, type Look, type ViewedMask } from "./viewedMask";
+import { applyRuns, CELLS_LONG_SIDE, emptyMask, mapLook, reveal, runsOf, SHADE_BLOCK, shade, shadeBlock, VIEWED_MAGNIFICATION, viewedResolution, type Look, type Uncovered, type ViewedMask } from "./viewedMask";
 
 // 10 slide pixels to a cell.
 const SIZE = 10 * CELLS_LONG_SIDE;
 const everywhere = () => true;
 
-function look(center: [number, number], screen: [number, number], resolution = 1, rotation = 0, uncovered: Look["uncovered"] = everywhere): Look {
-	return { viewport: viewportFrom(center, resolution, rotation, screen), uncovered };
+function look(center: [number, number], screen: [number, number], resolution = 1, rotation = 0, uncovered: Uncovered = everywhere): Look {
+	return mapLook(viewportFrom(center, resolution, rotation, screen), uncovered);
 }
 
 // Whether the cell at this slide pixel (y down) has been viewed.

@@ -10,13 +10,15 @@ import { VIEWED_RULE } from "../components/viewed-areas/viewedMask";
 // Which cells of a slide are tissue - see components/viewed-areas/tissue.ts.
 interface SlideTissue {
 	slideId: string;
+	slice: number;
 	cells: Uint8Array;
 }
 
 interface ReviewContextValue {
 	// You host this session and it was started so you can see what everyone's viewed.
 	canReview: boolean;
-	// Null until they've loaded. Someone who's viewed nothing isn't in it.
+	// On the slice that shows. Null until they've loaded. Someone who's viewed
+	// nothing isn't in it.
 	areas: MemberArea[] | null;
 	failed: boolean;
 	// Whose is showing on the slide - a user id, EVERYONE or null.
@@ -43,9 +45,9 @@ interface Loaded {
 function ReviewContextProvider({ baseUrl, children }: { baseUrl: string; children: ReactNode }) {
 	const { session } = useCollectionContext();
 	const { source } = useImageViewerContext();
-	const { volume } = useSliceContext();
+	const { shownSlice } = useSliceContext();
 	const { authFetch } = useAuthContext();
-	const canReview = !!session?.hostSeesViewed && session.myRole === "owner" && session.slideId === source.slideId && !volume;
+	const canReview = !!session?.hostSeesViewed && session.myRole === "owner" && session.slideId === source.slideId;
 	const id = canReview ? session.collectionId : null;
 
 	const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -94,19 +96,20 @@ function ReviewContextProvider({ baseUrl, children }: { baseUrl: string; childre
 		return () => setWatchers((n) => n - 1);
 	}, []);
 
+	const areas = useMemo(() => (loaded && loaded.id === id ? loaded.areas.filter((area) => area.slice === shownSlice) : null), [loaded, id, shownSlice]);
 	const value = useMemo(
 		() => ({
 			canReview,
-			areas: loaded && loaded.id === id ? loaded.areas : null,
+			areas,
 			failed,
 			picked,
 			pick,
 			watch,
 			watching,
-			tissue: tissue?.slideId === source.slideId ? tissue.cells : null,
+			tissue: tissue?.slideId === source.slideId && tissue.slice === shownSlice ? tissue.cells : null,
 			setTissue,
 		}),
-		[canReview, loaded, id, failed, picked, pick, watch, watching, tissue, source.slideId],
+		[canReview, areas, failed, picked, pick, watch, watching, tissue, source.slideId, shownSlice],
 	);
 	return <ReviewContext.Provider value={value}>{children}</ReviewContext.Provider>;
 }

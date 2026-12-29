@@ -245,7 +245,7 @@ interface BaseLayerSpec {
 }
 
 // Each slice's tiles, for one slide. Null is the slide's own route - its
-// default slice, all a flat slide has, and what the overview shows. A volume's
+// default slice, and all a flat slide has. A volume's
 // slices have no gaps to smooth, so they keep the address 3D shares with them.
 function sliceSources(spec: BaseLayerSpec, geometry: SlideGeometry, size: ImageSize): (slice: number | null) => TileLayerSource {
 	return (slice) =>
@@ -289,7 +289,7 @@ function formatMagnification(value: number): string {
 //
 // The view is the slide's (see OpenLayerMap), so what comes back is called
 // with each slide's own - it reads the zoom off that one from then on.
-function attachOverviewStatusBar(overview: OverviewMap, container: HTMLElement): { watchZoom: WatchZoom; slot: HTMLElement; zoomLabel: HTMLElement } {
+function attachOverviewStatusBar(overview: OverviewMap, container: HTMLElement): { watchZoom: WatchZoom; slot: HTMLElement; zoomLabel: HTMLElement; showMagnification: (value: number | null) => void } {
 	const bar = document.createElement("div");
 	bar.className = "ol-overviewmap-statusbar";
 
@@ -321,14 +321,24 @@ function attachOverviewStatusBar(overview: OverviewMap, container: HTMLElement):
 	bar.appendChild(toggleButton);
 	container.prepend(bar);
 
-	const watchZoom: WatchZoom = (view, resolutions, objectivePower) => {
-		const updateZoomLabel = () => {
-			zoomLabel.textContent = formatMagnification(magnificationAt(view.getResolution() ?? 1, resolutions, objectivePower));
-		};
-		updateZoomLabel();
-		return view.on("change:resolution", updateZoomLabel);
+	let ofView = 1;
+	let instead: number | null = null;
+	const updateZoomLabel = () => {
+		zoomLabel.textContent = formatMagnification(instead ?? ofView);
 	};
-	return { watchZoom, slot, zoomLabel };
+	const watchZoom: WatchZoom = (view, resolutions, objectivePower) => {
+		const read = () => {
+			ofView = magnificationAt(view.getResolution() ?? 1, resolutions, objectivePower);
+			updateZoomLabel();
+		};
+		read();
+		return view.on("change:resolution", read);
+	};
+	const showMagnification = (value: number | null) => {
+		instead = value;
+		updateZoomLabel();
+	};
+	return { watchZoom, slot, zoomLabel, showMagnification };
 }
 
 // Largest "nice" value (a 1-2-5 progression scaled by a power of ten) that
@@ -447,6 +457,11 @@ interface Overview {
 	element: HTMLElement | null;
 	// Shows the whole slide rather than following the main view, or goes back.
 	showWholeSlide: (whole: boolean) => void;
+	// Which slice's picture it is. Null is the slide's own, the default slice.
+	showSlice: (slice: number | null) => void;
+	// The magnification above it, when it isn't the main view's - in 3D. Null
+	// puts that back.
+	showMagnification: (value: number | null) => void;
 }
 
 export function OpenLayerMap(
@@ -459,7 +474,7 @@ export function OpenLayerMap(
 ): { map: Map; tiles: SliceLayers<TileLayerSource>; overview: Overview; showSlide: ShowSlide; setSmoothEdges: (smooth: boolean) => void } {
 	const first = slideGeometry(size, spec.tileSize, objectivePower);
 	// Layers can't be shared between two Map instances, so the overview has
-	// its own copy - always the default slice.
+	// its own copy, on the default slice until it's told which.
 	const overviewLayer = tileLayer();
 	overviewLayer.setSource(sliceSources(spec, first, size)(null));
 
@@ -499,6 +514,7 @@ export function OpenLayerMap(
 	const overviewMap = overview.getOverviewMap();
 	let wholeSlide = false;
 	let shown = { spec, geometry: first, size };
+	let overviewSlice: number | null = null;
 	const follow = () => {
 		if (!wholeSlide) followMainView(overviewMap.getView(), map.getView(), map.getSize());
 	};
@@ -573,6 +589,7 @@ export function OpenLayerMap(
 		shown = { spec: nextSpec, geometry: next, size: nextSize };
 		const sources = sliceSources(nextSpec, next, nextSize);
 		tiles.reset(sources);
+		overviewSlice = null;
 		overviewLayer.setSource(sources(null));
 		// The overview's first, so it's already the new slide's when the main
 		// map tells the control its view changed.
@@ -587,13 +604,27 @@ export function OpenLayerMap(
 		shown = { ...shown, spec: { ...shown.spec, smoothEdges } };
 		const sources = sliceSources(shown.spec, shown.geometry, shown.size);
 		tiles.reload(sources);
-		overviewLayer.setSource(sources(null));
+		overviewLayer.setSource(sources(overviewSlice));
+	};
+
+	const showSlice = (slice: number | null) => {
+		if (slice === overviewSlice) return;
+		overviewSlice = slice;
+		overviewLayer.setSource(sliceSources(shown.spec, shown.geometry, shown.size)(slice));
 	};
 
 	return {
 		map,
 		tiles,
-		overview: { map: overviewMap, slot: statusBar?.slot ?? null, zoomLabel: statusBar?.zoomLabel ?? null, element: overviewContainer, showWholeSlide },
+		overview: {
+			map: overviewMap,
+			slot: statusBar?.slot ?? null,
+			zoomLabel: statusBar?.zoomLabel ?? null,
+			element: overviewContainer,
+			showWholeSlide,
+			showSlice,
+			showMagnification: (value) => statusBar?.showMagnification(value),
+		},
 		showSlide,
 		setSmoothEdges,
 	};
@@ -607,6 +638,7 @@ export {
 	OVERVIEW_CONTEXT,
 	computeResolutionLadder,
 	capResolutionsAtNativeScale,
+	formatMagnification,
 	magnificationAt,
 	roundMagnification,
 	slideGeometry,

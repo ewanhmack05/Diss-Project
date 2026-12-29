@@ -10,6 +10,22 @@ type Step = readonly [across: number, up: number];
 
 const GLIDE_MS = 250;
 
+// What the Navigation panel moves: the 2D map, or the camera in 3D. A
+// resolution is slide pixels to a screen pixel, in both.
+interface Navigator {
+	resolution: () => number | undefined;
+	// As far out and as close in as the panel goes.
+	furthest: number;
+	closest: number;
+	// Calls back whenever the resolution might have changed, until stopped.
+	onZoom: (listener: () => void) => () => void;
+	zoomTo: (resolution: number) => void;
+	pan: (step: Step) => void;
+	// The middle of the slide, and all of it.
+	centre: () => void;
+	showWhole: () => void;
+}
+
 // The middle of the view a number of whole screens away, whatever the zoom.
 // Up is up the screen, not the slide, so it holds on a turned slide.
 function screenStep(center: readonly number[], resolution: number, rotation: number, size: readonly number[], [across, up]: Step): Coord {
@@ -50,6 +66,28 @@ function showWholeSlide({ map, extent }: Pick<SlideMap, "map" | "extent">): void
 	view.fit(extent, { duration: GLIDE_MS });
 }
 
+// The 2D map's.
+function mapNavigator({ map, extent }: Pick<SlideMap, "map" | "extent">): Navigator {
+	const view = map.getView();
+	return {
+		resolution: () => view.getResolution(),
+		furthest: view.getMaxResolution(),
+		closest: view.getMinResolution(),
+		onZoom: (listener) => {
+			view.on("change:resolution", listener);
+			return () => view.un("change:resolution", listener);
+		},
+		zoomTo: (resolution) => zoomToResolution(map, resolution),
+		pan: (step) => panScreens(map, step),
+		centre: () => {
+			const [left, bottom, right, top] = extent;
+			view.cancelAnimations();
+			view.animate({ center: [(left + right) / 2, (bottom + top) / 2], duration: GLIDE_MS });
+		},
+		showWhole: () => showWholeSlide({ map, extent }),
+	};
+}
+
 const docked = (...sides: string[]) => sides.map((side) => `.dock-edge--${side}:not(.dock-edge--probe)`).join();
 
 // The map's size without what the toolbar and docked panels cover, so a step
@@ -87,5 +125,5 @@ function panScreens(map: Map, step: Step, size = visibleSize(map)): void {
 	});
 }
 
-export { GLIDE_MS, lookAtPoint, panScreens, screenStep, showWholeSlide, zoomToExtent, zoomToResolution };
-export type { Step };
+export { lookAtPoint, mapNavigator, panScreens, screenStep, showWholeSlide, visibleSize, zoomToExtent, zoomToResolution };
+export type { Navigator, Step };

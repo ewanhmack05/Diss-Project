@@ -1,6 +1,8 @@
-import { useEffect, useRef, type ChangeEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { useNavigationContext } from "../../context/NavigationContext";
 import { useRotationContext } from "../../context/RotationContext";
+import { useSliceContext } from "../../context/SliceContext";
+import { useSlideMapContext } from "../../context/SlideMapContext";
 import { rotationItems } from "../navigation/navigationMenus";
 import { useRightClickMenu } from "../panel/RightClickMenu";
 import { normalizeDegrees, degreesToRadians, stepRotation, shortestRotationDelta } from "./rotation";
@@ -30,9 +32,33 @@ function handlePosition(rotationDegrees: number): { x: number; y: number } {
 	};
 }
 
+interface Turning {
+	rotationDegrees: number;
+	// How far above the block the camera is, in 3D. The map only turns one way.
+	tilt: number;
+	turnTo: (degrees: number, tilt: number) => void;
+}
+
+// The map's rotation, or in 3D how far round the block the camera is.
+function useTurning(): Turning {
+	const { rotationDegrees, setRotationDegrees } = useRotationContext();
+	const { block } = useSlideMapContext();
+	const { view } = useSliceContext();
+	const [angles, setAngles] = useState({ degrees: 0, tilt: 0 });
+	useEffect(() => {
+		if (!block) return;
+		const read = () => setAngles(block.angles());
+		read();
+		return block.onZoom(read);
+	}, [block]);
+	if (view !== "3d") return { rotationDegrees, tilt: 0, turnTo: setRotationDegrees };
+	return { rotationDegrees: normalizeDegrees(angles.degrees), tilt: angles.tilt, turnTo: (degrees, tilt) => block?.turnTo(degrees, tilt) };
+}
+
 // A section of the Navigation panel.
 function RotationPanel() {
-	const { rotationDegrees, setRotationDegrees } = useRotationContext();
+	const { rotationDegrees, tilt, turnTo } = useTurning();
+	const setRotationDegrees = (degrees: number) => turnTo(degrees, tilt);
 	const { presenting } = useNavigationContext();
 	const svgRef = useRef<SVGSVGElement | null>(null);
 	const draggingRef = useRef(false);
@@ -52,7 +78,8 @@ function RotationPanel() {
 	// and the right-click menu.
 	// Live dial dragging never goes through this; it sets rotation directly
 	// per pointer move instead, so it isn't fighting an animation loop.
-	const animateTo = (target: number) => {
+	// level brings the camera down to face the block as well.
+	const animateTo = (target: number, level = false) => {
 		cancelAnimation();
 		const from = rotationDegrees;
 		const delta = shortestRotationDelta(from, target);
@@ -60,13 +87,13 @@ function RotationPanel() {
 
 		const step = (now: number) => {
 			const t = Math.min(1, (now - start) / ANIMATE_DURATION_MS);
-			setRotationDegrees(from + delta * t);
+			turnTo(from + delta * t, level ? tilt * (1 - t) : tilt);
 			animationFrameRef.current = t < 1 ? requestAnimationFrame(step) : null;
 		};
 		animationFrameRef.current = requestAnimationFrame(step);
 	};
 
-	const { onContextMenu, popup } = useRightClickMenu("Options for rotation", () => rotationItems(presenting, animateTo));
+	const { onContextMenu, popup } = useRightClickMenu("Options for rotation", () => rotationItems(presenting, (degrees) => animateTo(degrees)));
 
 	const angleFromEvent = (event: ReactPointerEvent<SVGSVGElement>) => {
 		const rect = svgRef.current!.getBoundingClientRect();
@@ -113,8 +140,8 @@ function RotationPanel() {
 					className="pn-ib rotation-reset"
 					aria-label="Reset rotation"
 					title="Reset"
-					disabled={degrees === 0}
-					onClick={() => animateTo(0)}
+					disabled={degrees === 0 && Math.round(tilt) === 0}
+					onClick={() => animateTo(0, true)}
 				>
 					<Icon svg={resetSvg} size={16} />
 				</button>

@@ -7,6 +7,11 @@ afternoon, medium a few days, large a week or more.
 
 ## Done
 
+- **Navigation, the overview and viewed areas in 3D** - the Navigation panel moves
+  the camera instead of the map hidden under it, the overview shows the slice facing
+  you with an outline round what's on screen, and zooming in goes down to full detail.
+  Viewed areas are kept for each slice of a z-stack, in 2D and 3D. See
+  [viewed-areas.md](viewed-areas.md#on-a-z-stack)
 - **Viewing a big count no longer freezes the page** - 450k dots blocked it for
   over 4s on View and again on Hide, now about 0.25s and nothing. Someone
   else's edit doesn't draw a viewed count again or move the map back to it

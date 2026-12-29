@@ -21,6 +21,29 @@
 	outline-offset: -2px;
 }
 
+/* Under the 3D view, which covers it - all but the overview, which comes out on
+   top. The rest of it is about the 2D map, so it's hidden, and lets presses
+   through to the block. */
+.map-node--under {
+	position: relative;
+	z-index: 1;
+	background: none;
+	pointer-events: none;
+}
+
+.map-node--under .ol-layers,
+.map-node--under .ol-overlaycontainer,
+.map-node--under .ol-zoom,
+.map-node--under .ol-scalebar,
+.map-node--under .ol-overviewmap-box {
+	visibility: hidden;
+}
+
+/* The overview has layers of its own. */
+.map-node--under .ol-overviewmap .ol-layers {
+	visibility: visible;
+}
+
 /* Over the map rather than instead of it - see MapNode. */
 .map-node--cover {
 	position: absolute;
@@ -56,10 +79,11 @@
 	transition: top 200ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Whose viewed areas are on the slide, and the way out of it. Where the
-   slice is on a volume - this is never on one. */
+/* Whose viewed areas are on the slide, and the way out of it. Above the 3D
+   view as well. */
 .viewed-areas-review {
 	position: absolute;
+	z-index: 1;
 	top: calc(1em + var(--dock-top-inset, 0em));
 	left: 50%;
 	transform: translateX(-50%);
@@ -75,6 +99,11 @@
 	background: var(--chrome-bg);
 	border-radius: 0.4em;
 	box-shadow: 0 0 0 1px var(--chrome-edge);
+}
+
+/* Below the slice, on a volume. */
+.viewed-areas-review--volume {
+	top: calc(3.75em + var(--dock-top-inset, 0em));
 }
 
 .viewed-areas-review button {
@@ -209,6 +238,9 @@
 }
 
 .map-node .viewed-areas-tissue {
+	/* Wraps rather than making the overview wider. */
+	width: 0;
+	min-width: 100%;
 	margin: 0.4em 0 0;
 	font-family: var(--sans);
 	font-size: 0.75em;

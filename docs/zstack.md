@@ -447,6 +447,14 @@ to look.
   to compare: three.js (has 3D textures and clipping planes, and is games
   tooling, which helps the games tie-in) and vtk.js (built for medical
   volumes). Neither is checked against this data yet.
+- **Up close.** The slice facing the camera is drawn from its own tiles, and the
+  part on screen from finer ones still as you zoom in, up to full detail
+  (`closeUpFor` in `depth/blockView.ts`, 160 tiles at most). Only the colours: what's
+  tissue and what's a gap stays as the sharp slice has it.
+- **Moving about.** The Navigation panel and the overview move the camera, going by
+  the slice that shows. Turned right round up close it goes on to the block's other
+  face, or it would end up inside. [Viewed areas](viewed-areas.md#on-a-z-stack) are
+  kept for each slice.
 - **Linked to 2D.** Clicking a point in 3D opens that slice at that place in
   2D, through the Depth tab's switch. The 2D view's current slice and
   viewport show as a plane and a box in 3D.
@@ -596,3 +604,7 @@ round trip.
 | 1024 px thumbnails tripled tiler memory, and the fix | 47 liver thumbnails on a fresh tiler: peak 842 MB at 1024 against 306 at 512, from reading the 2024 px level for the last 1%. Reading the 1012 px level instead: peak 311 MB, thumbnails still 1024 x 1008 | Checked |
 | Tiler memory stays flat on a 260-slice volume | After all 260 3D thumbnails and 60 slice steps in 2D: 226 MB working set, 265 MB peak | Checked |
 | The tiler serves a set numbered from 1 | Kartasalo liver refused before ("numbered 0 to 46"), served after: 47 slices, gaps before 4, 5, 11, 12, 13 | Checked |
+| Zoomed right in, 3D shows the slide's own pixels | Kartasalo liver at x128 (one slide pixel to a screen pixel), slice 1 from the front and slice 47 from behind: nuclei sharp in both | Checked by eye |
+| The overview's outline is what the camera sees | `blockView.eval.test.ts`: 150 views from all round, 400 places each, against where three.js draws them. More than 99.99% agree | Checked |
+| Viewed areas in 3D leave out what's hidden | Liver, gap 4x, X cut: slices in front of slice 23 kept it at 0% at x50. It first counted a column of cells along the cut's edge, as only the middle of each 64 px square was tried. Now all four corners are | Checked |
+| Keeping track in 3D doesn't slow it down | 4 s close up on the liver with a gap and a cut: no task over 50 ms | Checked - one desktop GPU, camera still |

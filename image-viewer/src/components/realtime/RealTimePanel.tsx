@@ -73,13 +73,14 @@ function Dot({ here, label }: { here: boolean; label: string }) {
 // everyone else, so nothing about it shows.
 function useReview() {
 	const { canReview, areas, failed, picked, pick, watch, tissue } = useReviewContext();
+	const { volume } = useSliceContext();
 	useEffect(() => (canReview ? watch() : undefined), [canReview, watch]);
 	if (!canReview) return null;
 
 	const viewed = (who: string): string => {
 		if (!areas) return failed ? "" : "Loading…";
 		const theirs = who === EVERYONE ? areas : areas.filter((a) => a.userId === who);
-		if (theirs.length === 0) return "Nothing viewed yet";
+		if (theirs.length === 0) return volume ? "Nothing viewed on this slice" : "Nothing viewed yet";
 		const percent = tissue && viewedTissuePercent(seenBy(theirs, who, theirs[0].columns, theirs[0].rows), tissue);
 		// Never split over two lines.
 		return percent ? `${percent}\u00a0viewed` : "Has viewed some";
@@ -379,7 +380,7 @@ function ViewedNote() {
 	return (
 		<p>
 			On, you can see which parts of the slide each person has viewed, from before they joined too. They're told before they join. Guests aren't
-			included. Fixed once the session starts.
+			included. On a z-stack it's for the slice that shows. Fixed once the session starts.
 		</p>
 	);
 }

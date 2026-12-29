@@ -4,6 +4,8 @@ import { applyRuns } from "./viewedMask";
 // GET /collections/{id}/viewedareas in annotation-store's README.
 interface MemberArea {
 	userId: string;
+	// Which slice of a z-stack, 0 on a flat slide.
+	slice: number;
 	columns: number;
 	rows: number;
 	runs: number[];

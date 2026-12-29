@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { useSliceContext } from "../../context/SliceContext";
-import { loadDetail, type Detail } from "./loadDetail";
+import { drawTiles, loadDetail, type Detail } from "./loadDetail";
 import { loadFace, type Face } from "./loadFace";
 import { loadVolume } from "./loadVolume";
 import {
@@ -13,6 +13,7 @@ import {
 	defaultStretch,
 	depthStretch,
 	detailSlice,
+	detailTier,
 	faceAxis,
 	facePixel,
 	faceTier,
@@ -24,6 +25,31 @@ import {
 	type Volume,
 } from "./volume";
 import { fragmentShader, vertexShader } from "./volumeShader";
+import {
+	anglesOf,
+	atDistance,
+	blockLook,
+	bySquares,
+	closeUpFor,
+	distanceFor,
+	distanceOf,
+	faceZ,
+	focused,
+	footprint,
+	FURTHEST,
+	layerSolidity,
+	movedTo,
+	onItsSide,
+	panned,
+	resolutionAt,
+	toWorld,
+	turnedTo,
+	type CloseUp,
+	type Face as SliceFace,
+	type Lens,
+} from "./blockView";
+import { useSlideMapContext } from "../../context/SlideMapContext";
+import { visibleSize } from "../navigation/navigation";
 import { useRealtimeContext } from "../../context/RealtimeContext";
 import { useNavigationContext } from "../../context/NavigationContext";
 import { useAnnotationStoreContext } from "../../context/AnnotationStoreContext";
@@ -81,6 +107,10 @@ const START_POSITION = new THREE.Vector3(1.3, 1.05, 2.2);
 // How long the cut has to stay put before its face is sharpened, so dragging
 // the slider doesn't start and drop a fetch for every step.
 const FACE_SETTLE_MS = 250;
+// And how long the camera has to, before what it's on is loaded closer.
+const CLOSE_UP_SETTLE_MS = 150;
+// How finely what's in front of a slice is checked, in screen pixels.
+const BLOCKED_STEP = 64;
 
 function cssColour(name: string, fallback: string): THREE.Color {
 	const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -135,11 +165,19 @@ interface Scene {
 	detail: THREE.DataTexture | null;
 	// The sharp cut face's picture and which of its layers are in.
 	face: { picture: THREE.DataTexture; ready: THREE.DataTexture } | null;
+	// The part of a slice that's been loaded closer than the sharp slice.
+	closeUp: { picture: THREE.CanvasTexture; slice: number; part: CloseUp } | null;
 	render: () => void;
+	// Keeps a turned camera out of the block - see onItsSide.
+	outside: (pose: Pose) => Pose;
 	// Tells the map where your camera is, in block units.
 	report: () => void;
 	// Eases the camera to goalRef's, a frame at a time, while there is one.
 	ease: () => void;
+}
+
+function poseOf({ camera, controls }: Scene): Pose {
+	return { position: camera.position.toArray(), target: controls.target.toArray() };
 }
 
 // Throws away what's in a group, GPU buffers and all.
@@ -201,7 +239,10 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 		doneCamera,
 		marking,
 		setMarking,
+		setFaceSlice,
+		onCamera,
 	} = useSliceContext();
+	const { slideMap, setBlock } = useSlideMapContext();
 	const { me, others, askToLook, sendSketch, clearSketch } = useRealtimeContext();
 	const { annotations } = useAnnotationStoreContext();
 	const { canEdit } = useCollectionContext();
@@ -287,6 +328,46 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 		sizeRef.current = size;
 	}, [size]);
 
+	// Which slice is drawn sharp - see detailSlice.
+	const wantedDetail = useMemo(() => {
+		if (!volume) return null;
+		const firstLayer = volume.layerSlice.indexOf(settings.firstSlice);
+		const lastLayer = volume.layerSlice.indexOf(settings.lastSlice);
+		return detailSlice({
+			layerSlice: volume.layerSlice,
+			current,
+			firstLayer: Math.max(0, firstLayer),
+			lastLayer: lastLayer < 0 ? volume.depth - 1 : lastLayer,
+			spacing: settings.spacing,
+			cut: settings.cut,
+			cutPosition: settings.cutPosition,
+			cameraInFront,
+		});
+	}, [volume, current, settings.firstSlice, settings.lastSlice, settings.spacing, settings.cut, settings.cutPosition, cameraInFront]);
+
+	// The slice that shows, and its side towards the camera. What moving about,
+	// the minimap and viewed areas all go by. A slice that isn't drawn has no
+	// tissue to show, but it's still somewhere to go by.
+	const shown = useMemo(() => {
+		if (!volume) return null;
+		const slice = wantedDetail ?? current;
+		const layer = Math.max(0, volume.layerSlice.indexOf(slice));
+		const face: SliceFace = { z: faceZ(layer, volume.depth, size[2], settings.spacing, cameraInFront), size, slide: { width: slideWidth, height: slideHeight } };
+		return { slice, layer, face };
+	}, [volume, wantedDetail, current, size, settings.spacing, cameraInFront, slideWidth, slideHeight]);
+	// Set before the effects below run, like sizeRef.
+	const shownRef = useRef(shown);
+	const settingsRef = useRef(settings);
+	useEffect(() => {
+		shownRef.current = shown;
+		settingsRef.current = settings;
+	}, [shown, settings]);
+	const shownSlice = shown?.slice ?? null;
+	useEffect(() => {
+		setFaceSlice(shownSlice);
+		return () => setFaceSlice(null);
+	}, [shownSlice, setFaceSlice]);
+
 	// The scene, once the volume's in. Thrown away with the view, GL context and all.
 	useEffect(() => {
 		const host = hostRef.current;
@@ -298,7 +379,7 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 		host.appendChild(renderer.domElement);
 
 		const scene = new THREE.Scene();
-		const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 50);
+		const camera = new THREE.PerspectiveCamera(40, 1, 0.001, 50);
 		camera.position.copy(START_POSITION);
 		const controls = new OrbitControls(camera, renderer.domElement);
 		controls.target.set(0, 0, 0);
@@ -338,6 +419,10 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 				uDetailLayer: { value: -1 },
 				uDetailWidth: { value: 1 },
 				uPixelAngle: { value: 0.001 },
+				uClose: { value: blank },
+				uCloseLayer: { value: -1 },
+				uCloseBox: { value: new THREE.Vector4(0, 0, 1, 1) },
+				uCloseWidth: { value: 1 },
 				uFace: { value: blank },
 				uFaceReady: { value: blank },
 				uFaceAxis: { value: -1 },
@@ -390,6 +475,14 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 				label.style.transform = `translate(${((point.x + 1) / 2) * clientWidth}px, ${((1 - point.y) / 2) * clientHeight}px)`;
 			}
 		};
+		// Spaced out there are gaps to be in, so it's left where it is.
+		const outside = (pose: Pose): Pose => {
+			const { spacing } = settingsRef.current;
+			if (spacing > 0) return pose;
+			const { uFirstLayer, uLastLayer } = material.uniforms;
+			const depth = sizeRef.current[2];
+			return onItsSide(pose, faceZ(uFirstLayer.value, volume.depth, depth, 0, true), faceZ(uLastLayer.value, volume.depth, depth, 0, false));
+		};
 		const render = () => {
 			// The shader wants the camera in the block's own space - it's at the
 			// origin, unrotated, so that's the scene's.
@@ -401,17 +494,31 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 			reportCamera(
 				cameraToBlock([camera.position.x, camera.position.y, camera.position.z], [controls.target.x, controls.target.y, controls.target.z], camera.fov, sizeRef.current),
 			);
+		// First, so the rest of these go by where it ends up.
+		let byHand = false;
+		controls.addEventListener("change", () => {
+			if (!byHand) return;
+			const { position, target } = outside({ position: camera.position.toArray(), target: controls.target.toArray() });
+			camera.position.set(...position);
+			controls.target.set(...target);
+		});
 		controls.addEventListener("change", () => setCameraInFront(camera.position.z >= 0));
 		controls.addEventListener("change", render);
 		controls.addEventListener("change", report);
 		// Turning or zooming it yourself - only a person does that, never the
 		// easing below - breaks Follow, like panning does in 2D.
 		controls.addEventListener("start", () => {
+			byHand = true;
+			goalRef.current = null;
 			const { following: on, mode: now, breakAway: leave } = followRef.current;
-			if (on && now === "follow") {
-				goalRef.current = null;
-				leave();
-			}
+			if (on && now === "follow") leave();
+		});
+		// Only while it's being zoomed (see below) - following someone goes
+		// wherever they are.
+		controls.addEventListener("end", () => {
+			byHand = false;
+			controls.minDistance = 0;
+			controls.maxDistance = Infinity;
 		});
 
 		let frame = 0;
@@ -436,7 +543,10 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 			// Fires change, which draws it and reports it.
 			controls.update();
 			frame = next.done ? 0 : requestAnimationFrame(step);
-			if (next.done) last = 0;
+			if (next.done) {
+				last = 0;
+				goalRef.current = null;
+			}
 		};
 		const ease = () => {
 			if (frame) return;
@@ -471,7 +581,9 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 			texture,
 			detail: null,
 			face: null,
+			closeUp: null,
 			render,
+			outside,
 			report,
 			ease,
 		};
@@ -490,6 +602,7 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 			sceneRef.current?.detail?.dispose();
 			sceneRef.current?.face?.picture.dispose();
 			sceneRef.current?.face?.ready.dispose();
+			sceneRef.current?.closeUp?.picture.dispose();
 			outline.geometry.dispose();
 			(outline.material as THREE.Material).dispose();
 			grid.geometry.dispose();
@@ -594,12 +707,14 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 	const leaderCamera = following && leader && inThreeD(leader) ? (leader.viewport?.camera ?? null) : null;
 	useEffect(() => {
 		const scene = sceneRef.current;
-		if (!scene || !leaderCamera) {
-			goalRef.current = null;
-			return;
-		}
-		goalRef.current = cameraFromBlock(leaderCamera, size);
+		if (!scene || !leaderCamera) return;
+		const goal = cameraFromBlock(leaderCamera, size);
+		goalRef.current = goal;
 		scene.ease();
+		return () => {
+			// Not if you've since gone somewhere yourself.
+			if (goalRef.current === goal) goalRef.current = null;
+		};
 	}, [leaderCamera, size, volume]);
 
 	// Someone's "look here": a pulse at the spot for PULSE_MS from when it came.
@@ -665,23 +780,6 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 			.then(() => emit("request:sent"))
 			.catch(() => emit("request:error"));
 
-	// Which slice is drawn sharp - see detailSlice.
-	const wantedDetail = useMemo(() => {
-		if (!volume) return null;
-		const firstLayer = volume.layerSlice.indexOf(settings.firstSlice);
-		const lastLayer = volume.layerSlice.indexOf(settings.lastSlice);
-		return detailSlice({
-			layerSlice: volume.layerSlice,
-			current,
-			firstLayer: Math.max(0, firstLayer),
-			lastLayer: lastLayer < 0 ? volume.depth - 1 : lastLayer,
-			spacing: settings.spacing,
-			cut: settings.cut,
-			cutPosition: settings.cutPosition,
-			cameraInFront,
-		});
-	}, [volume, current, settings.firstSlice, settings.lastSlice, settings.spacing, settings.cut, settings.cutPosition, cameraInFront]);
-
 	// Fetches it and swaps it in. Until it's there, the last one stays on its
 	// own layer - still right there - and the rest is the block.
 	useEffect(() => {
@@ -722,6 +820,76 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 			job.cancel();
 		};
 	}, [volume, wantedDetail, tilerUrl, slideId, slideWidth, slideHeight, tileSize]);
+
+	// What the camera can see of the slice, loaded as sharp as the screen can show
+	// once it's closer than the sharp slice is good for. The last one stays until
+	// the next is in - it's still right where it is.
+	useEffect(() => {
+		const scene = sceneRef.current;
+		const host = hostRef.current;
+		if (!scene || !host || !volume || !shown || maxSide === null) return;
+		const { slice, layer, face } = shown;
+		const slide = { width: slideWidth, height: slideHeight, tileSize };
+		const already = detailTier(slide, maxSide).downsample;
+		let job: AbortController | null = null;
+		let asked = "";
+
+		const load = async (part: CloseUp, signal: AbortSignal) => {
+			const canvas = document.createElement("canvas");
+			canvas.width = part.width;
+			canvas.height = part.height;
+			const context = canvas.getContext("2d");
+			if (!context) throw new Error("no 2D canvas");
+			await drawTiles(context, tilerUrl, slideId, slice, part.tiles, tileSize, signal);
+			if (signal.aborted) return;
+			const picture = new THREE.CanvasTexture(canvas);
+			picture.flipY = false;
+			picture.generateMipmaps = true;
+			picture.minFilter = THREE.LinearMipmapLinearFilter;
+			picture.magFilter = THREE.LinearFilter;
+			const uniforms = scene.block.material.uniforms;
+			uniforms.uClose.value = picture;
+			uniforms.uCloseLayer.value = layer;
+			uniforms.uCloseBox.value.set(
+				part.left / slideWidth,
+				part.top / slideHeight,
+				(part.width * part.downsample) / slideWidth,
+				(part.height * part.downsample) / slideHeight,
+			);
+			uniforms.uCloseWidth.value = slideWidth / part.downsample;
+			scene.closeUp?.picture.dispose();
+			scene.closeUp = { picture, slice, part };
+			scene.render();
+		};
+		const check = () => {
+			const lens: Lens = { fov: scene.camera.fov, width: host.clientWidth, height: host.clientHeight };
+			const pose = focused(poseOf(scene), face);
+			const part = closeUpFor(slide, footprint(pose, lens, face), resolutionAt(distanceOf(pose), lens, face), already, maxSide);
+			if (!part) return;
+			const key = [part.downsample, part.left, part.top, part.width, part.height].join();
+			if (key === asked) return;
+			asked = key;
+			job?.abort();
+			job = new AbortController();
+			const { signal } = job;
+			load(part, signal).catch((reason: unknown) => {
+				if (signal.aborted) return;
+				// Asked for again the next time the camera moves.
+				asked = "";
+				console.warn("close up", reason);
+			});
+		};
+		let timer = window.setTimeout(check, CLOSE_UP_SETTLE_MS);
+		const stop = onCamera(() => {
+			window.clearTimeout(timer);
+			timer = window.setTimeout(check, CLOSE_UP_SETTLE_MS);
+		});
+		return () => {
+			stop();
+			window.clearTimeout(timer);
+			job?.abort();
+		};
+	}, [volume, shown, maxSide, onCamera, tilerUrl, slideId, slideWidth, slideHeight, tileSize]);
 
 	// The sharp cut face - see faceTier. Which tier depends on the cut and the
 	// volume; which line of it on where the cut is, so the slider only starts
@@ -801,11 +969,153 @@ function VolumeView({ tilerUrl, slideId, slideWidth, slideHeight, micronsPerPixe
 	useEffect(() => {
 		const scene = sceneRef.current;
 		if (!scene || cameraReset === 0) return;
+		goalRef.current = null;
 		scene.camera.position.copy(START_POSITION);
 		scene.controls.target.set(0, 0, 0);
 		scene.controls.update();
 		scene.render();
 	}, [cameraReset]);
+
+	// Zooming goes towards the slice you're looking at, and stops at full detail
+	// like the map does. Left to the controls it's towards the middle of the
+	// block, so the face you're looking at goes past before it's close. Capture,
+	// so it's set before the controls zoom.
+	useEffect(() => {
+		const host = hostRef.current;
+		if (!host || !volume) return;
+		const aim = () => {
+			const scene = sceneRef.current;
+			const face = shownRef.current?.face;
+			if (!scene?.controls.enabled || !face) return;
+			const pose = focused(poseOf(scene), face);
+			const distance = distanceOf(pose);
+			scene.controls.target.set(...pose.target);
+			const closest = distanceFor(1, { fov: scene.camera.fov, width: host.clientWidth, height: host.clientHeight }, face);
+			scene.controls.minDistance = Math.min(closest, distance);
+			scene.controls.maxDistance = Math.max(FURTHEST, distance);
+		};
+		// The second finger of a pinch.
+		const onDown = (event: PointerEvent) => {
+			if (!event.isPrimary) aim();
+		};
+		host.addEventListener("wheel", aim, { capture: true, passive: true });
+		host.addEventListener("pointerdown", onDown, true);
+		return () => {
+			host.removeEventListener("wheel", aim, { capture: true });
+			host.removeEventListener("pointerdown", onDown, true);
+		};
+	}, [volume]);
+
+	// For the Navigation panel, the minimap and viewed areas.
+	const { onResetView } = drawnBlock;
+	const resetRef = useRef(onResetView);
+	useEffect(() => {
+		resetRef.current = onResetView;
+	});
+	const map = slideMap?.map;
+	useEffect(() => {
+		const scene = sceneRef.current;
+		const host = hostRef.current;
+		if (!scene || !host || !volume || !map) return;
+		const { camera, controls, block } = scene;
+		const lens = (): Lens => ({ fov: camera.fov, width: host.clientWidth, height: host.clientHeight });
+		const face = () => shownRef.current!.face;
+		// Where it's going if it's on the way, so quick presses all count.
+		const aimed = () => focused(goalRef.current ?? poseOf(scene), face());
+		// Moving it yourself breaks Follow, and there's no moving it in Present.
+		const mayMove = () => {
+			const { following: on, mode: now, breakAway: leave } = followRef.current;
+			if (on && now === "present") return false;
+			if (on) leave();
+			return true;
+		};
+		const glide = (to: Pose) => {
+			if (!mayMove()) return;
+			goalRef.current = to;
+			scene.ease();
+		};
+		const jump = (to: Pose) => {
+			if (!mayMove()) return;
+			goalRef.current = null;
+			camera.position.set(...to.position);
+			controls.target.set(...to.target);
+			controls.update();
+		};
+		// Tissue in front of the slice, when there are gaps to see it through.
+		const blockedNow = (): ((x: number, y: number) => boolean) => {
+			const { cut, cutPosition, spacing } = settingsRef.current;
+			const { layer, face: at } = shownRef.current!;
+			const inFront = camera.position.z >= 0;
+			const { uFirstLayer, uLastLayer } = block.material.uniforms;
+			const [firstLayer, lastLayer] = inFront ? [uFirstLayer.value as number, layer - 1] : [layer + 1, uLastLayer.value as number];
+			if (spacing <= 0 || firstLayer > lastLayer) return () => false;
+			const clip = { ...cutPlane(cut, cutPosition), firstLayer, lastLayer, spacing };
+			const { width, height } = lens();
+			// Asked about a moment later, when the camera could have moved.
+			const eye = camera.clone();
+			eye.updateMatrixWorld();
+			const raycaster = new THREE.Raycaster();
+			return bySquares(BLOCKED_STEP, (x, y) => {
+				raycaster.setFromCamera(new THREE.Vector2((Math.min(width, x) / width) * 2 - 1, 1 - (Math.min(height, y) / height) * 2), eye);
+				const ray = textureRay(raycaster.ray.origin.toArray(), raycaster.ray.direction.toArray(), at.size);
+				return firstHit(volume, ray.origin, ray.direction, clip) !== null;
+			});
+		};
+		setBlock({
+			element: host,
+			resolution: () => resolutionAt(distanceOf(focused(poseOf(scene), face())), lens(), face()),
+			// Goes by the window's height, which can change.
+			get furthest() {
+				return resolutionAt(FURTHEST, lens(), face());
+			},
+			closest: 1,
+			onZoom: onCamera,
+			zoomTo: (resolution) => jump(atDistance(aimed(), Math.min(FURTHEST, distanceFor(Math.max(1, resolution), lens(), face())))),
+			pan: (step) => glide(panned(aimed(), step, visibleSize(map) ?? [host.clientWidth, host.clientHeight], lens())),
+			centre: () => glide(movedTo(aimed(), [0, 0, face().z])),
+			showWhole: () => glide(movedTo(atDistance(aimed(), START_POSITION.length()), [0, 0, 0])),
+			angles: () => anglesOf(poseOf(scene)),
+			turnTo: (degrees, tilt) => jump(scene.outside(turnedTo(goalRef.current ?? poseOf(scene), degrees, tilt))),
+			reset: () => {
+				if (mayMove()) resetRef.current();
+			},
+			centreOn: (x, y) => jump(movedTo(aimed(), toWorld([x, y], face()))),
+			footprint: () => footprint(poseOf(scene), lens(), face()),
+			look: (furthest, uncovered) => {
+				const { slice, layer, face: at } = shownRef.current!;
+				const { cut, cutPosition, spacing, opacity } = settingsRef.current;
+				const { uDetailLayer, uDetailWidth, uVoxel } = block.material.uniforms;
+				const { normal, offset } = cutPlane(cut, cutPosition);
+				const depth = (layer + 0.5) / volume.depth;
+				const drawn = layer >= block.material.uniforms.uFirstLayer.value && layer <= block.material.uniforms.uLastLayer.value;
+				// Faint enough to see through isn't being looked at.
+				const solid = drawn && layerSolidity(at.size[2], volume.depth, spacing, uVoxel.value as number, opacity) >= 0.5;
+				const sharpAllOver = uDetailLayer.value === layer && slideWidth / uDetailWidth.value <= furthest * 1.01;
+				const part = scene.closeUp?.slice === slice && scene.closeUp.part.downsample <= furthest ? scene.closeUp.part : null;
+				return blockLook({
+					pose: poseOf(scene),
+					lens: lens(),
+					face: at,
+					furthest,
+					fromFront: camera.position.z >= 0,
+					shows: (x, y) => {
+						if (!solid || normal[0] * (x / slideWidth) + normal[1] * (-y / slideHeight) + normal[2] * depth > offset) return false;
+						if (sharpAllOver) return true;
+						if (!part) return false;
+						const across = x - part.left;
+						const down = -y - part.top;
+						return across >= 0 && down >= 0 && across <= part.width * part.downsample && down <= part.height * part.downsample;
+					},
+					uncovered: () => {
+						const clear = uncovered();
+						const blocked = blockedNow();
+						return (x, y) => clear(x, y) && !blocked(x, y);
+					},
+				});
+			},
+		});
+		return () => setBlock(null);
+	}, [volume, map, setBlock, onCamera, slideWidth, slideHeight]);
 
 	// The host in a session with others in it can point everyone at a spot.
 	const pointing = !!me?.host && others.length > 0;

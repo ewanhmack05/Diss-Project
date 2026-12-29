@@ -30,3 +30,13 @@ describe("the ray march", () => {
 		expect(constant("MAX_STEPS")).toBeGreaterThanOrEqual(constant("MAX_SAMPLES") + 2 * 260);
 	});
 });
+
+describe("the close-up", () => {
+	// Pale gaps in a cell would be holes through to the next slice.
+	it("only changes the colours, never what's tissue", () => {
+		const start = fragmentShader.indexOf("if (drawn == uCloseLayer)");
+		const part = fragmentShader.slice(start, fragmentShader.indexOf("if (voxel.a >= 0.004)", start));
+		expect(part).toContain("voxel.rgb = ");
+		expect(part).not.toMatch(/voxel(\.a)? = /);
+	});
+});

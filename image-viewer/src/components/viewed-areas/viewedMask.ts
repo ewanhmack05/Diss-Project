@@ -11,12 +11,15 @@ interface ViewedMask {
 	seen: Uint8Array;
 }
 
-// One look at the screen. uncovered says whether the slide shows at a screen
-// pixel, or a panel is over it.
+// One look at the screen, in the map's coordinates (slide pixels, y going up).
 interface Look {
-	viewport: Viewport;
-	uncovered: (x: number, y: number) => boolean;
+	// Round everything that could be on screen.
+	ring: readonly (readonly [number, number])[];
+	sees: (x: number, y: number) => boolean;
 }
+
+// Whether the slide shows at a screen pixel, or a panel is over it.
+type Uncovered = (x: number, y: number) => boolean;
 
 // Along the slide's longer side. On the biggest test slide (003) a cell is 215
 // slide pixels, so a screen at full zoom still covers several.
@@ -53,7 +56,7 @@ function viewedResolution(objectivePower: number | null, mppX: number | null): n
 	return Math.max(1, native / VIEWED_MAGNIFICATION);
 }
 
-function inLook({ viewport, uncovered }: Look, x: number, y: number): boolean {
+function onScreen(viewport: Viewport, uncovered: Uncovered, x: number, y: number): boolean {
 	const { center, resolution, rotation, extent } = viewport;
 	const dx = x - center[0];
 	const dy = y - center[1];
@@ -65,11 +68,17 @@ function inLook({ viewport, uncovered }: Look, x: number, y: number): boolean {
 	return uncovered((across - extent[0]) / resolution, (extent[3] - up) / resolution);
 }
 
+// A look at the 2D map. The 3D view's are blockLook, in depth/blockView.ts.
+function mapLook(viewport: Viewport, uncovered: Uncovered): Look {
+	return { ring: viewportRing(viewport), sees: (x, y) => onScreen(viewport, uncovered, x, y) };
+}
+
 // Marks every cell whose middle is in all of the looks. True if any were new.
 function reveal(mask: ViewedMask, looks: readonly Look[]): boolean {
 	if (looks.length === 0) return false;
 	const { columns, rows, cell, seen } = mask;
-	const ring = viewportRing(looks[looks.length - 1].viewport);
+	const { ring } = looks[looks.length - 1];
+	if (ring.length === 0) return false;
 	const xs = ring.map(([x]) => x);
 	const ys = ring.map(([, y]) => -y);
 	const left = Math.max(0, Math.floor(Math.min(...xs) / cell));
@@ -83,7 +92,7 @@ function reveal(mask: ViewedMask, looks: readonly Look[]): boolean {
 			if (seen[at]) continue;
 			const x = (column + 0.5) * cell;
 			const y = -(row + 0.5) * cell;
-			if (!looks.every((look) => inLook(look, x, y))) continue;
+			if (!looks.every((look) => look.sees(x, y))) continue;
 			seen[at] = 1;
 			changed = true;
 		}
@@ -136,5 +145,5 @@ function shade({ columns, rows, seen }: ViewedMask, block = SHADE_BLOCK): { widt
 	return { width, height, cover };
 }
 
-export { CELLS_LONG_SIDE, SHADE_BLOCK, LOOK_EVERY_MS, LOOKS, VIEWED_MAGNIFICATION, VIEWED_RULE, emptyMask, runsOf, applyRuns, viewedResolution, reveal, shade, shadeBlock };
-export type { ViewedMask, Look };
+export { CELLS_LONG_SIDE, SHADE_BLOCK, LOOK_EVERY_MS, LOOKS, VIEWED_MAGNIFICATION, VIEWED_RULE, emptyMask, runsOf, applyRuns, viewedResolution, mapLook, reveal, shade, shadeBlock };
+export type { ViewedMask, Look, Uncovered };
