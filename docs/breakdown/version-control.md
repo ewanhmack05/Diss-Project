@@ -38,7 +38,7 @@ the one before:
 | 3   | Periodic snapshots                    | Done - what can change in a collection, every 5,000 entries, so a whole collection can go back without undoing everything since                                                                                                                                                |
 | 4   | Viewing history                       | Done - the collection's timeline is the History tab, opening a change shows what it changed, from and to, and every annotation and count has a timeline of its own                                                                                                             |
 | 5   | Rollback                              | Done for a change set and for one row - putting a change set back brings back what it deleted and undoes what it changed, unless someone's changed it since. Going back on one row puts it how it was at any point on its timeline. A whole collection goes back to any change |
-| 6   | Policy for two people editing at once | Done - picked per session, last change wins or first change wins, for colour, group and a group's name and notes. Labels and notes are merged live with Yjs. See [section 8](#8-two-people-changing-the-same-thing)                                                            |
+| 6   | Policy for two people editing at once | Done - picked per session, last change wins or first change wins, for colour, group, slices and a group's name and notes. Labels and notes are merged live with Yjs. See [section 8](#8-two-people-changing-the-same-thing)                                                    |
 | 7   | Evaluate it                           | Measured - see [evaluation.md](../evaluation.md). Everything's simulated, so real people are still to come                                                                                                                                                                     |
 
 What works today, end to end: delete 21,000 annotations in one go, see it in
@@ -390,7 +390,7 @@ flowchart LR
   collection that's different from the one the preview read, which catches an
   autosave that folded into an entry they had.
 - **It's a change of its own** (`restore collection`), and can be gone back on from
-  the change before it. A test goes back to every point in a story of 14 changes in
+  the change before it. A test goes back to every point in a story of 20 changes in
   turn, checks it matches what was recorded there at the time, shapes and dots
   included, then goes forward to the end again and checks that too.
 - **How long.** On a collection of 20,000 annotations, about 300ms for one row, up to
@@ -500,12 +500,12 @@ always last change wins. The code is in
 [Conflicts/EditConflicts.cs](../../annotation-store/Conflicts/EditConflicts.cs)
 and [editPolicy.ts](../../image-viewer/src/components/realtime/editPolicy.ts).
 
-| Kind of field                                              | Policy                                             | Why                                                                                          |
-| ---------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Labels and notes on annotations and cell counts            | Merged live (Yjs), each saving only their own      | Two people can type in the same box at once and nothing's lost, so there's nothing to choose |
-| An annotation's colour and group, a group's name and notes | Last change wins or first change wins, per session | One value - only one person's can stay                                                       |
-| Deletes                                                    | Not checked                                        | Anything deleted can be put back from History                                                |
-| Cell counts' other fields, image adjustment presets        | Not checked                                        | Fixed once saved, or rarely changed                                                          |
+| Kind of field                                                                            | Policy                                             | Why                                                                                          |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Labels and notes on annotations and cell counts                                          | Merged live (Yjs), each saving only their own      | Two people can type in the same box at once and nothing's lost, so there's nothing to choose |
+| An annotation's colour, group and slices, a cell count's group, a group's name and notes | Last change wins or first change wins, per session | One value - only one person's can stay                                                       |
+| Deletes                                                                                  | Not checked                                        | Anything deleted can be put back from History                                                |
+| Cell counts' other fields, image adjustment presets                                      | Not checked                                        | Fixed once saved, or rarely changed                                                          |
 
 ```mermaid
 sequenceDiagram

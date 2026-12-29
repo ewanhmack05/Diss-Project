@@ -1,8 +1,9 @@
 # Evaluation
 
 Measurements of the version control and collaboration work, for the write-up. Every
-table here comes from the result files in [evaluation-data](evaluation-data), and how to
-run them again is at the end.
+table here comes from the result files in [evaluation-data](evaluation-data), except the
+[history sizes](#what-keeping-the-history-costs), which were read from Postgres and have no
+file. How to run them again is at the end.
 
 Measured on 5 November 2026 on a Lenovo laptop (Intel Core Ultra 7 155H, 31GB, Intel
 integrated graphics) with everything local: annotation-store and realtime-hub as Release
