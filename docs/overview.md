@@ -296,8 +296,9 @@ More in [annotation-store](breakdown/annotation-store.md#3-the-data-model),
   annotation-store, realtime-hub, messaging and Keycloak are Container Apps.
   The three databases share one Postgres server, and slides are on an Azure
   Files share. There's no Grafana - traces and logs go to Application
-  Insights. `python infra/deploy.py` deploys all of it. The deploy jobs in
-  the GitHub workflows are commented out.
+  Insights. `python infra/deploy.py` deploys all of it. The `deploy`
+  GitHub workflow does one service or all of them, run by hand, once its
+  Azure permissions are set up.
 
 Only one copy of each service runs on Azure. The hub keeps its rooms in
 memory, so people on two copies wouldn't see each other, and the two .NET

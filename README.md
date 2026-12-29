@@ -42,9 +42,10 @@ The three .NET workflows share their steps through
 never runs on its own, so it has no badge. The Docker build in
 the test jobs is build only.
 
-Nothing deploys from GitHub yet. Each service's workflow has a deploy job,
-commented out until the Azure permissions are set up. Everything goes out
-with `python infra/deploy.py` - see [infra/README.md](infra/README.md).
+Nothing deploys on a push. [deploy](.github/workflows/deploy.yml) is run by hand
+from the Actions tab, for one service or all of them, once the Azure
+permissions are set up. Until then everything goes out with
+`python infra/deploy.py` - see [infra/README.md](infra/README.md).
 
 [![image-viewer](https://github.com/ewanhmack05/Diss-Project/actions/workflows/image-viewer.yml/badge.svg)](https://github.com/ewanhmack05/Diss-Project/actions/workflows/image-viewer.yml)
 [![tiler](https://github.com/ewanhmack05/Diss-Project/actions/workflows/tiler.yml/badge.svg)](https://github.com/ewanhmack05/Diss-Project/actions/workflows/tiler.yml)

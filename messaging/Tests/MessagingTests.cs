@@ -299,7 +299,9 @@ public class MessagingTests(MessagingApiFactory factory) : IClassFixture<Messagi
         var (id, source) = (Guid.NewGuid(), Guid.NewGuid());
         object Request(bool inStore = true) => new
         {
-            id, toUserId = bobId, body = "",
+            id,
+            toUserId = bobId,
+            body = "",
             attachment = new { kind = "collection", name = "Friday", slideId = "003", sourceCollectionId = source, inStore, bytes = 25_000_000, payload = inStore ? null : new { a = 1 } },
         };
 

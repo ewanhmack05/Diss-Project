@@ -59,7 +59,10 @@ public class SlideHubTests : IClassFixture<HubFactory>
     private static Sketch LineSketch(double x) =>
         new("annotation", JsonSerializer.SerializeToElement(new
         {
-            shape = "line", colour = "#ff0000", lineThickness = 2, lineStyle = "solid",
+            shape = "line",
+            colour = "#ff0000",
+            lineThickness = 2,
+            lineStyle = "solid",
             geoJson = $"{{\"type\":\"LineString\",\"coordinates\":[[0,0],[{x},{x}]]}}",
         }));
 

@@ -9,21 +9,30 @@ network diagram there, in an existing resource group.
 | ---------------------------------- | ---------------------------------------------------------------------------------- |
 | [main.tf](main.tf)                 | VNet, Postgres, registry, slides' share, logs, Container Apps environment, Static Web App         |
 | [apps.tf](apps.tf)                 | The five container apps, their settings and secrets, and the realm Keycloak starts with |
-| [deploy.py](deploy.py)             | Uploads new slides, builds and pushes the images, runs terraform, builds and uploads the viewer        |
+| [deploy.py](deploy.py)             | Uploads new slides, builds and pushes the images, runs terraform, builds and uploads the viewer, checks it's live |
 | [tests/](tests)                    | What goes out, checked without touching Azure                                      |
 
 ## Deploying
 
 Needs `az` (signed in with `az login`, on the right subscription), `terraform`,
-Docker running, `npm install` done in `image-viewer/`, and the slides pulled (`git lfs pull`).
+Docker running, `npm`, and the slides pulled (`git lfs pull`).
 
 ```powershell
 python infra/deploy.py
 ```
 
 Run it again for every deploy. Terraform lists what it'll change and waits for
-`yes`, twice. The first run is the slow one: Postgres and the environment each
-take several minutes to make, and the slides are ~7 GB to upload.
+`yes`, twice on the first run and usually once after. The first run is the slow
+one: Postgres and the environment each take several minutes to make, and the
+slides are ~7 GB to upload.
+
+It finishes with `Deployed` once all four services and the viewer are really on
+the new version. Azure keeps the old one running if a new one won't start, so if
+it gives up waiting, see why with:
+
+```powershell
+az containerapp logs show -g rg-uni-project-emk -n diss-annotation-store --tail 100
+```
 
 ### Slides
 
@@ -78,27 +87,35 @@ Contributor on the resource group is enough for all of this, but it can't
 assign roles. So:
 
 - The apps pull images with the registry's admin login, not a managed identity
-- The deploy jobs can't sign in until an owner gives their identity roles -
+- The deploy workflow can't sign in until an owner gives their identity roles -
   see below
 
 ## Deploying from GitHub
 
-Not switched on yet: the deploy jobs are commented out in the workflows until the
-permissions below are set up. Once they're uncommented, each service's workflow
-deploys it on a push to master once its tests pass.
-annotation-store, realtime-hub, messaging and tiler push an image tagged
-with the commit and point their Container App at it. image-viewer builds
-with the services' addresses and uploads to Static Web Apps. Terraform
-still owns everything else, Keycloak included.
+[deploy.yml](../.github/workflows/deploy.yml) only runs by hand: Actions >
+deploy > Run workflow, leave the branch on master, and pick one service or
+`all`. It won't work until the permissions below are set up.
+
+It stops if the last run of a service's own workflow on master didn't pass, or
+hasn't finished. annotation-store, realtime-hub, messaging and tiler push an
+image tagged with the commit and point their Container App at it. image-viewer
+builds with the services' addresses and uploads to Static Web Apps, after the
+others if it's `all`, and not if one of them failed. Terraform still owns
+everything else, Keycloak and new slides included.
+
+Deploying one service leaves the rest as they are, so if a change needs two of
+them, do both or `all`.
 
 It signs in as a managed identity, with no stored password:
 
-1. Make `id-diss-github` in the resource group, with a federated credential
-   for `repo:<owner>/<repo>:environment:production`
+1. `id-diss-github` in the resource group, with a federated credential for
+   `repo:ewanhmack05@218631011/Diss-Project@1364227843:environment:production` -
+   both made. GitHub puts the account and repo IDs in for this repo, so names
+   alone don't match
 2. An owner gives it **Container Apps Contributor** on the resource group and
    **AcrPush** on the registry (or Contributor on the group for both)
-3. Make a `production` environment in the repo's settings, with these
-   variables:
+3. The `production` environment in the repo's settings, limited to the master
+   branch, with these variables:
 
 | Variable | Value |
 |---|---|

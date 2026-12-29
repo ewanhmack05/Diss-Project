@@ -39,7 +39,13 @@ public class SentVersionsTests(CellCountApiFactory factory) : IClassFixture<Cell
     {
         var response = await client.PostAsJsonAsync("/annotations", new Annotation
         {
-            CollectionId = collectionId, Label = label, Colour = "#FF0000", Shape = "rectangle", GroupId = groupId, SliceFrom = 1, SliceTo = 4,
+            CollectionId = collectionId,
+            Label = label,
+            Colour = "#FF0000",
+            Shape = "rectangle",
+            GroupId = groupId,
+            SliceFrom = 1,
+            SliceTo = 4,
             GeoJson = $"{{\"type\":\"Polygon\",\"coordinates\":[[[0,0]]],\"of\":\"{label}\"}}",
         });
         response.EnsureSuccessStatusCode();
@@ -57,7 +63,12 @@ public class SentVersionsTests(CellCountApiFactory factory) : IClassFixture<Cell
     {
         var response = await client.PostAsJsonAsync("/cellcounts", new CellCount
         {
-            CollectionId = collectionId, Label = label, Dots = "[{\"x\":1,\"y\":2,\"colour\":\"#ff0000\"}]", Count = 1, DotSize = 6, WithRoi = true,
+            CollectionId = collectionId,
+            Label = label,
+            Dots = "[{\"x\":1,\"y\":2,\"colour\":\"#ff0000\"}]",
+            Count = 1,
+            DotSize = 6,
+            WithRoi = true,
             RegionOfInterest = new RegionOfInterest { GeoJson = "{\"type\":\"Polygon\",\"coordinates\":[[[0,0]]]}" },
         });
         response.EnsureSuccessStatusCode();

@@ -1,18 +1,21 @@
 """Deploys everything to Azure: uploads any slides that aren't there yet, builds
 the service images and pushes them, runs terraform, then builds the viewer
-against the new addresses and uploads it. Terraform shows what it'll change and
-waits for a yes, twice on the first run (the registry and the slides' share
-have to exist before there's anywhere to send them). Standard library
-only. Needs az (signed in), terraform, docker and npm - see README.md.
+against the new addresses, uploads it and waits until it's all live. Terraform
+shows what it'll change and waits for a yes, twice on the first run (the
+registry and the slides' share have to exist before there's anywhere to send
+them). Standard library only. Needs az (signed in), terraform, docker and npm - see README.md.
 
     python infra/deploy.py
 """
 import json
 import os
+import re
 import shutil
 import subprocess
+import time
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.request import urlopen
 
 INFRA = Path(__file__).resolve().parent
 ROOT = INFRA.parent
@@ -72,10 +75,45 @@ def viewer_env(urls):
     }
 
 
+def not_live(apps, images):
+    """The images that aren't running yet, from `az containerapp list`."""
+    live = {
+        app["properties"]["template"]["containers"][0]["image"] for app in apps
+        if app["properties"]["latestRevisionName"] == app["properties"]["latestReadyRevisionName"]
+    }
+    return sorted(set(images) - live)
+
+
+def built_files(html):
+    # Named after what's in them, so the same names are the same build.
+    return set(re.findall(r"/assets/[^\"]+", html))
+
+
+def wait_until_live(images, viewer_url, built):
+    """A service that won't start leaves the old one serving, and terraform still says it worked."""
+    for attempt in range(30):
+        if attempt:
+            time.sleep(10)
+        waiting = not_live(json.loads(run("az", "containerapp", "list", "-o", "json", capture=True)), images)
+        try:
+            with urlopen(viewer_url, timeout=30) as page:
+                if built_files(page.read().decode()) != built:
+                    waiting.append("the viewer")
+        except OSError as problem:
+            waiting.append(f"the viewer ({problem})")
+        if not waiting:
+            return
+        print(f"Waiting for {', '.join(waiting)}")
+    raise SystemExit("Still not live after 5 minutes, so what was there before may still be running")
+
+
 def main():
     os.environ.setdefault("ARM_SUBSCRIPTION_ID", run("az", "account", "show", "--query", "id", "-o", "tsv", capture=True).strip())
     tag = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
+    viewer = ROOT / "image-viewer"
 
+    # First, so it fails before anything's changed.
+    run("npm", "install", "--no-audit", "--no-fund", cwd=viewer)
     run("terraform", "init", "-input=false")
     run("terraform", "apply", "-target=azurerm_container_registry.main", "-target=azurerm_storage_share.slides", f"-var=image_tag={tag}")
     made = outputs()
@@ -83,8 +121,8 @@ def main():
     upload_slides(made["slides_account"], made["slides_key"])
 
     run("az", "acr", "login", "--name", made["registry"])
-    for service in SERVICES:
-        image = f"{made['registry_server']}/diss-{service}:{tag}"
+    images = {service: f"{made['registry_server']}/diss-{service}:{tag}" for service in SERVICES}
+    for service, image in images.items():
         # Container Apps only runs amd64.
         run("docker", "build", "--platform", "linux/amd64", "-t", image, service, cwd=ROOT)
         run("docker", "push", image, cwd=ROOT)
@@ -94,10 +132,10 @@ def main():
     run("terraform", "apply")
     made = outputs()
 
-    viewer = ROOT / "image-viewer"
     run("npm", "run", "build", cwd=viewer, env=viewer_env(made["service_urls"]))
     run("npx", "--yes", "@azure/static-web-apps-cli", "deploy", "dist", "--env", "production", cwd=viewer,
         env={"SWA_CLI_DEPLOYMENT_TOKEN": made["viewer_deploy_token"]})
+    wait_until_live(images.values(), made["viewer_url"], built_files((viewer / "dist/index.html").read_text(encoding="utf-8")))
     print(f"\nDeployed {tag}: {made['viewer_url']}")
 
 
