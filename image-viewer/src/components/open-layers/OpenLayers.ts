@@ -163,9 +163,24 @@ function zoomifySource(baseUrl: string, tileSize: number, size: ImageSize, proje
 	return source as unknown as TileLayerSource;
 }
 
+// OpenLayers preloads in a setTimeout after each frame. Taking the layer off
+// the map in between, as every change of slide does, deletes the renderer's
+// WebGL helper and the timer throws - so it's skipped. OpenLayers' own
+// check, in its 10.11.1 dev build, only covers a layer that's been disposed.
+class SlideTileLayer extends WebGLTileLayer {
+	createRenderer() {
+		const renderer = super.createRenderer();
+		const enqueueTiles = renderer.enqueueTiles.bind(renderer);
+		renderer.enqueueTiles = (...args) => {
+			if (renderer["helper"]) enqueueTiles(...args);
+		};
+		return renderer;
+	}
+}
+
 // A tile layer with nothing in it yet - SliceLayers gives it its source.
 function tileLayer(): WebGLTileLayer {
-	return new WebGLTileLayer({
+	return new SlideTileLayer({
 		style: adjustmentsStyle(DEFAULT_ADJUSTMENTS),
 		// Loads every lower-res level under the view too, so a tile that isn't in
 		// yet shows a blurry preview instead of a white gap. Each level down is a
@@ -643,6 +658,7 @@ export {
 	roundMagnification,
 	slideGeometry,
 	sliceSources,
+	tileLayer,
 	clampOverviewBoxSize,
 	niceScaleValue,
 	chooseScaleBarLength,

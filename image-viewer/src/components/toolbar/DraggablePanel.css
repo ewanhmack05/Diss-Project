@@ -20,21 +20,58 @@
 }
 
 /* Dropped onto one of the dock zones (see DockZone.tsx) - instead of
-   floating at an arbitrary x/y, it becomes a flex child of a DockEdge
-   container pinned to that screen edge (see DockEdge.css), which sizes it:
-   alone it fills the whole edge, alongside a sibling it gets an even split.
-   Still draggable by its header (see DraggablePanel.tsx) so pulling it away
-   undocks it again. */
+   floating at an arbitrary x/y, it sits over the DockEdge strip along that
+   screen edge: alone it fills the whole edge, sharing it gets an even split
+   (--dock-index of --dock-count, set in DraggablePanel.tsx). The insets and
+   the toolbar's 3.69em must match DockEdge.css. Still draggable by its
+   header (see DraggablePanel.tsx) so pulling it away undocks it again. */
 .draggable-panel--docked {
-	position: relative;
 	display: flex;
 	flex-direction: column;
-	flex: 1 1 0;
-	min-width: 0;
-	min-height: 0;
-	width: auto;
 	border-radius: 0;
 	box-shadow: none;
+}
+
+.draggable-panel--docked-left,
+.draggable-panel--docked-right {
+	--dock-length: calc(100% - var(--dock-top-inset, 0em) - var(--dock-bottom-inset, 0em) - 3.69em);
+	top: calc(var(--dock-top-inset, 0em) + var(--dock-length) * var(--dock-index) / var(--dock-count));
+	width: var(--dock-size);
+	height: calc(var(--dock-length) / var(--dock-count));
+}
+
+.draggable-panel--docked-top,
+.draggable-panel--docked-bottom {
+	left: calc(100% * var(--dock-index) / var(--dock-count));
+	width: calc(100% / var(--dock-count));
+	height: var(--dock-size);
+}
+
+.draggable-panel--docked-left {
+	left: 0;
+}
+
+.draggable-panel--docked-right {
+	right: 0;
+}
+
+.draggable-panel--docked-top {
+	top: 0;
+}
+
+.draggable-panel--docked-bottom {
+	bottom: 3.69em;
+}
+
+/* The line between two panels sharing an edge. */
+.draggable-panel--docked-left.draggable-panel--divided,
+.draggable-panel--docked-right.draggable-panel--divided {
+	border-top: 1px solid var(--white-08);
+}
+
+.draggable-panel--docked-top.draggable-panel--divided,
+.draggable-panel--docked-bottom.draggable-panel--divided {
+	border-left: 1px solid var(--white-08);
 }
 
 .draggable-panel-header {
@@ -112,7 +149,7 @@
 
 .draggable-panel-body {
 	/* Caps a floating panel's overall height ("the panel's max") - a docked
-     panel gets a real height from its DockEdge instead (see below), which
+     panel gets a real height from its edge instead (see below), which
      is usually taller than this. Scrolling itself now happens one level
      deeper (see AnnotationsPanel.css/CellCountPanel.css's *-content and the
      Saved lists) so the tabs, a flex sibling of that scrolling area rather

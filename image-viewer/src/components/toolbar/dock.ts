@@ -9,10 +9,9 @@ function dockZoneId(side: DockSide): string {
 }
 
 // Which panel (if any) is docked to each edge, ordered start-to-end - top to
-// bottom for left/right, left to right for top/bottom. Rendered inside a
-// flex container (see DockEdge.tsx) so one panel alone fills the whole edge
-// and two panels split it evenly - the array only needs to track order, not
-// size.
+// bottom for left/right, left to right for top/bottom. One panel alone
+// fills the whole edge and two split it evenly (see DraggablePanel.css) - the
+// array only needs to track order, not size.
 type DockAssignments = Record<DockSide, string[]>;
 
 function emptyDockAssignments(): DockAssignments {

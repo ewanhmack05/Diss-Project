@@ -1136,6 +1136,10 @@ that can float anywhere or dock to an edge. Dragging uses dnd-kit.
   changes (a top dock spans the screen, a floating panel is 20em). A ghost
   stands in for it during the drag, because dnd-kit would otherwise undo the
   position change.
+- **Docking never remakes a panel.** Every open panel is drawn from one list in
+  `App.tsx`, floating or docked, and a docked one is placed over its edge in
+  CSS. So it keeps its tab, search and anything half typed. It's only closing
+  a panel that starts it again. `DockEdge` is just the strip behind.
 - **Stacking** - the last one clicked is in front (`focusOrder.ts`). Something that
   opens another panel for you, like Message or Invite on the Users tab, uses
   `raiseTool` so it comes in front of the panel you just clicked in.

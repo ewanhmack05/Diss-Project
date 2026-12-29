@@ -15,4 +15,12 @@ describe("panels", () => {
 		// Formatting takes the quotes off a key that doesn't need them.
 		expect(app).toMatch(new RegExp(`\\s["']?${id}["']?: createRef<HTMLDivElement>\\(\\)`));
 	});
+
+	// Docked ones used to be drawn inside their edge and floating ones outside
+	// it, so docking remade the panel and put it back on its first tab. The
+	// browser check is in playback's tab-docking scene.
+	it("are drawn in one place, floating or docked", () => {
+		expect(app.match(/<DraggablePanel\b/g)).toHaveLength(1);
+		expect(app).toMatch(/<DockEdge\b[^\n]*\/>/);
+	});
 });

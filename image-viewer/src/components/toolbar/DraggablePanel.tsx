@@ -11,19 +11,25 @@ import { panelLayout } from "../panel/panelLayout";
 import "../panel/panel.css";
 import "./DraggablePanel.css";
 
+// Its place on an edge. Two or more open panels sharing one lay themselves out
+// compact (see panelLayout.ts).
+interface DockSlot {
+	side: DockSide;
+	index: number;
+	count: number;
+	// How deep the edge is - see dock.ts's edgeSizeEm.
+	sizeEm: number;
+}
+
 interface DraggablePanelProps {
 	id: string;
 	title: string;
 	x: number;
 	y: number;
-	dockedSide?: DockSide | null;
-	// How many open panels share its edge, itself included - two or more and
-	// it lays itself out compact (see panelLayout.ts).
-	panelsOnEdge?: number;
-	// Only meaningful while floating (see App.tsx) - a docked panel is a
-	// plain flex child of its DockEdge, which is the thing that actually
-	// competes for stacking order against other fixed-position elements.
-	zIndex?: number;
+	// null while floating.
+	dock: DockSlot | null;
+	// Docked, it's the whole edge's (see App.tsx).
+	zIndex: number;
 	// Lets the caller measure the panel's real on-screen position directly
 	// (see App.tsx's handleDragStart) rather than trusting dnd-kit's own
 	// cached rect for it, which doesn't get remeasured just because our own
@@ -49,8 +55,7 @@ function DraggablePanel({
 	title,
 	x,
 	y,
-	dockedSide = null,
-	panelsOnEdge = 1,
+	dock,
 	zIndex,
 	panelRef,
 	onActivate,
@@ -76,26 +81,26 @@ function DraggablePanel({
 		[listeners],
 	);
 	const { onContextMenu, popup } = useRightClickMenu(`Options for ${title}`, menu);
-	const layout = panelLayout(dockedSide, panelsOnEdge);
+	const layout = panelLayout(dock?.side ?? null, dock?.count ?? 1);
 
 	const setRefs = (node: HTMLDivElement | null) => {
 		setNodeRef(node);
 		if (panelRef) panelRef.current = node;
 	};
 
-	// Docked position/size comes from the parent DockEdge's flex layout, not
-	// x/y - but the drag transform still applies on top of it, so grabbing the
-	// header and pulling away from the dock tracks the cursor immediately
-	// rather than waiting for the drop to take effect.
+	// Docked position/size comes from DraggablePanel.css, not x/y - but the
+	// drag transform still applies on top of it, so grabbing the header and
+	// pulling away from the dock tracks the cursor immediately rather than
+	// waiting for the drop to take effect.
+	const place = dock ? { "--dock-index": dock.index, "--dock-count": dock.count, "--dock-size": `${dock.sizeEm}em` } : { left: x, top: y };
 	const style: CSSProperties = {
-		left: dockedSide ? undefined : x,
-		top: dockedSide ? undefined : y,
+		...place,
 		zIndex,
 		visibility: hidden ? "hidden" : undefined,
 		transform: transform ? CSS.Translate.toString(transform) : undefined,
 	};
 
-	const dockedClasses = dockedSide ? ` draggable-panel--docked draggable-panel--docked-${dockedSide}` : "";
+	const dockedClasses = dock ? ` draggable-panel--docked draggable-panel--docked-${dock.side}${dock.index > 0 ? " draggable-panel--divided" : ""}` : "";
 
 	return (
 		<div ref={setRefs} className={`draggable-panel${dockedClasses}`} style={style} onPointerDown={onActivate} data-layout={layout}>
@@ -111,7 +116,7 @@ function DraggablePanel({
 			</div>
 			{popup}
 			<div className="draggable-panel-body themed-scroll">
-				<PanelContext.Provider value={{ layout, docked: dockedSide !== null, actions, lead }}>{children}</PanelContext.Provider>
+				<PanelContext.Provider value={{ layout, docked: dock !== null, actions, lead }}>{children}</PanelContext.Provider>
 			</div>
 		</div>
 	);

@@ -112,7 +112,7 @@ const PANEL_Z_BASE = 15;
 
 // The stacking unit a docked edge counts as - clicking either half of a
 // split edge should bring the whole edge forward together, not just the
-// one panel that happened to be clicked (see DockEdge's onActivate).
+// one panel that happened to be clicked.
 function dockEdgeStackKey(side: DockSide): string {
 	return `dock-${side}`;
 }
@@ -332,16 +332,6 @@ function ViewerShell({ fontSize, tools, storeUrl, docsUrl }: ViewerShellProps) {
 	// redock somewhere you never dragged it near. A plain floating-panel
 	// drag never resizes mid-drag, so it's unaffected either way.
 	const [activeDragId, setActiveDragId] = useState<string | null>(null);
-	// A constant (per-drag) pixel correction applied to the ghost - see
-	// handleDragStart for the derivation. dnd-kit's DragOverlay always starts
-	// its own wrapper at the *original* node's measured corner (here, the
-	// docked panel's, e.g. x=0 for a top/bottom dock) plus raw pointer delta,
-	// with no way to tell it to start somewhere else - so the ghost needs its
-	// own offset on top to actually track wherever we intend the panel to
-	// land, computed once at drag-start since the cursor-dependent part of
-	// that gap cancels out algebraically (it's the same "+ raw pointer delta"
-	// on both sides), leaving only this fixed remainder.
-	const [ghostOffsetX, setGhostOffsetX] = useState(0);
 
 	// Picking up a docked panel undocks it immediately, computing where it
 	// should land once dropped - not just on drop - so a plain floating drag
@@ -372,15 +362,11 @@ function ViewerShell({ fontSize, tools, storeUrl, docsUrl }: ViewerShellProps) {
 			const grabFraction = (pointer.x - rect.left) / rect.width;
 			const targetX = pointer.x - grabFraction * floatingWidth;
 			setPositions((prev) => ({ ...prev, [id]: { x: targetX, y: rect.top } }));
-			// dnd-kit's ghost wrapper starts at rect.left (+ raw pointer delta,
-			// which cancels out against ours below); this constant shifts it the
-			// rest of the way to targetX instead.
-			setGhostOffsetX(targetX - rect.left);
 		} else if (rect) {
 			setPositions((prev) => ({ ...prev, [id]: { x: rect.left, y: rect.top } }));
-			setGhostOffsetX(0);
 		}
 		setDockAssignments((prev) => undockPanel(prev, id));
+		handleActivate(id);
 	};
 
 	// Resolves an in-progress or finishing drag down to "which zone is it
@@ -445,10 +431,6 @@ function ViewerShell({ fontSize, tools, storeUrl, docsUrl }: ViewerShellProps) {
 		activePanelDefs.map((panel) => panel.id),
 	);
 	const floatingPanelDefs = activePanelDefs.filter((panel) => !sideOfPanel(dockAssignments, panel.id));
-	const dockedGroups = DOCK_SIDES.map((side) => ({
-		side,
-		panels: dockAssignments[side].map((id) => activePanelDefs.find((panel) => panel.id === id)).filter((panel): panel is PanelDef => Boolean(panel)),
-	})).filter((group) => group.panels.length > 0);
 
 	// Floating panels only get a position once they've been measured - the
 	// first render of a newly opened one is hidden at PANEL_ORIGIN, then this
@@ -554,6 +536,9 @@ function ViewerShell({ fontSize, tools, storeUrl, docsUrl }: ViewerShellProps) {
 			raiseTool(tool);
 		},
 	};
+	// One never clicked goes behind the docked edges, whichever order they're in.
+	const floatingZ = (id: string) => (focusOrder.includes(id) ? PANEL_Z_BASE + stackIndex(focusOrder, id) : PANEL_Z_BASE - 1);
+	const edgeZ = (side: DockSide) => PANEL_Z_BASE + stackIndex(focusOrder, dockEdgeStackKey(side));
 	const panelMenu = ({ tool }: PanelDef) => {
 		const others = activeTools.filter((open) => open !== tool);
 		return panelMenuItems({ tool, docking, onCloseOthers: others.length > 0 ? () => others.forEach(closeTool) : null });
@@ -580,49 +565,33 @@ function ViewerShell({ fontSize, tools, storeUrl, docsUrl }: ViewerShellProps) {
 				))}
 				<DockPreview rect={previewRect} />
 
-				{floatingPanelDefs.map((panel) => (
-					<DraggablePanel
-						key={panel.id}
-						id={panel.id}
-						title={panel.title}
-						x={positions[panel.id]?.x ?? PANEL_ORIGIN.x}
-						y={positions[panel.id]?.y ?? PANEL_ORIGIN.y}
-						zIndex={PANEL_Z_BASE + stackIndex(focusOrder, panel.id)}
-						panelRef={panelRefs[panel.id]}
-						onActivate={() => handleActivate(panel.id)}
-						onClose={() => toggleTool(panel.tool)}
-						menu={panelMenu(panel)}
-						hidden={activeDragId === panel.id || !positions[panel.id]}
-					>
-						{panel.content}
-					</DraggablePanel>
+				{DOCK_SIDES.filter((side) => openDocks[side].length > 0).map((side) => (
+					<DockEdge key={side} side={side} sizeEm={edgeSizeEm(side, openDocks[side], galleryStrip)} zIndex={edgeZ(side)} />
 				))}
-				{dockedGroups.map(({ side, panels }) => (
-					<DockEdge
-						key={side}
-						side={side}
-						sizeEm={edgeSizeEm(side, openDocks[side], galleryStrip)}
-						zIndex={PANEL_Z_BASE + stackIndex(focusOrder, dockEdgeStackKey(side))}
-						onActivate={() => handleActivate(dockEdgeStackKey(side))}
-					>
-						{panels.map((panel) => (
-							<DraggablePanel
-								key={panel.id}
-								id={panel.id}
-								title={panel.title}
-								x={positions[panel.id]?.x ?? PANEL_ORIGIN.x}
-								y={positions[panel.id]?.y ?? PANEL_ORIGIN.y}
-								dockedSide={side}
-								panelsOnEdge={panels.length}
-								panelRef={panelRefs[panel.id]}
-								onClose={() => toggleTool(panel.tool)}
-								menu={panelMenu(panel)}
-							>
-								{panel.content}
-							</DraggablePanel>
-						))}
-					</DockEdge>
-				))}
+				{/* Floating or docked, a panel is always drawn from this one list. Under
+            a different parent React would make it again from scratch, losing
+            its tab and anything half typed in it. */}
+				{activePanelDefs.map((panel) => {
+					const side = sideOfPanel(dockAssignments, panel.id);
+					return (
+						<DraggablePanel
+							key={panel.id}
+							id={panel.id}
+							title={panel.title}
+							x={positions[panel.id]?.x ?? PANEL_ORIGIN.x}
+							y={positions[panel.id]?.y ?? PANEL_ORIGIN.y}
+							dock={side && { side, index: openDocks[side].indexOf(panel.id), count: openDocks[side].length, sizeEm: edgeSizeEm(side, openDocks[side], galleryStrip) }}
+							zIndex={side ? edgeZ(side) : floatingZ(panel.id)}
+							panelRef={panelRefs[panel.id]}
+							onActivate={() => handleActivate(side ? dockEdgeStackKey(side) : panel.id)}
+							onClose={() => toggleTool(panel.tool)}
+							menu={panelMenu(panel)}
+							hidden={!side && (activeDragId === panel.id || !positions[panel.id])}
+						>
+							{panel.content}
+						</DraggablePanel>
+					);
+				})}
 
 				{/* Stands in for the real panel only while dragging one that
             started out docked (see activeDragId above) - the real panel
@@ -631,7 +600,7 @@ function ViewerShell({ fontSize, tools, storeUrl, docsUrl }: ViewerShellProps) {
             correctly positioned, the instant this disappears on drop. */}
 				<DragOverlay dropAnimation={null}>
 					{activeDragId && (
-						<div className="draggable-panel draggable-panel--ghost" style={{ transform: `translateX(${ghostOffsetX}px)` }}>
+						<div className="draggable-panel draggable-panel--ghost">
 							<div className="draggable-panel-header">
 								<div className="draggable-panel-handle">
 									<span className="draggable-panel-title">{panelDefs.find((panel) => panel.id === activeDragId)?.title}</span>

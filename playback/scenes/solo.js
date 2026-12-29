@@ -250,6 +250,36 @@ export async function tabDocking({ sam }) {
 	sam.did("panel-close");
 	await sam.pause(700);
 
+	await sam.caption("Docking leaves a panel as it was - same tab, same half-typed search", 500);
+	await sam.tool("Collections");
+	await sam.click(sam.panel("Collections").getByRole("button", { name: "History", exact: true }));
+	await sam.tool("Gallery");
+	const gallerySearch = sam.panel("Gallery").getByRole("searchbox");
+	await sam.type(gallerySearch, "liver");
+	const stillThere = async () => {
+		await expect(sam.panel("Collections").getByRole("button", { name: "History", exact: true })).toHaveAttribute("aria-pressed", "true");
+		await expect(gallerySearch).toHaveValue("liver");
+	};
+	// Each edge and back to floating, then one sharing with the other.
+	for (const to of [
+		{ x: 8, y: height / 2 },
+		{ x: width / 2, y: 6 },
+		{ x: width - 8, y: height / 2 },
+		{ x: width / 2, y: height - 60 },
+		{ x: width / 2, y: height / 2 },
+	]) {
+		await dragPanel(sam, "Collections", to);
+		await stillThere();
+	}
+	await dragPanel(sam, "Collections", { x: width - 8, y: height / 2 });
+	await dragPanel(sam, "Gallery", { x: width - 8, y: height - 200 });
+	await expect(page.locator(".draggable-panel--docked-right")).toHaveCount(2);
+	await stillThere();
+	sam.did("dock-keeps-place");
+	await sam.pause(800);
+	await closePanel(sam, "Collections");
+	await closePanel(sam, "Gallery");
+
 	// A top dock is wide and short, so each panel has to lay itself out sideways.
 	// Gallery and Depth do it in their own videos.
 	for (const [tool, title] of [

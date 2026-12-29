@@ -198,6 +198,9 @@ to close it.
   in decides which comes first.
 - **Undock** it by dragging it off the edge.
 
+Docking or undocking leaves a panel on the tab you were on, with anything you'd
+typed. Closing it doesn't.
+
 A panel lays itself out to suit where it is, so in a small space some
 sections start folded. Click a section's heading to open it.
 

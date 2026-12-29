@@ -1,7 +1,6 @@
 .dock-edge {
 	position: fixed;
 	z-index: 15;
-	display: flex;
 }
 
 .dock-edge--left,
@@ -13,7 +12,6 @@
 	bottom: calc(3.69em + var(--dock-bottom-inset, 0em));
 	/* Must match dock.ts's EDGE_SIZE_EM. */
 	width: 20em;
-	flex-direction: column;
 }
 
 .dock-edge--top,
@@ -23,7 +21,6 @@
 	/* Must match dock.ts's EDGE_SIZE_EM. An edge with only the gallery on it
      is slimmer, set on the element (see DockEdge.tsx). */
 	height: 21em;
-	flex-direction: row;
 }
 
 .dock-edge--left {
@@ -53,16 +50,4 @@
 	visibility: hidden;
 	pointer-events: none;
 	box-shadow: none;
-}
-
-/* Divider between two panels sharing an edge - column split (left/right)
-   gets a horizontal line, row split (top/bottom) gets a vertical one. */
-.dock-edge--left > .draggable-panel--docked + .draggable-panel--docked,
-.dock-edge--right > .draggable-panel--docked + .draggable-panel--docked {
-	border-top: 1px solid var(--white-08);
-}
-
-.dock-edge--top > .draggable-panel--docked + .draggable-panel--docked,
-.dock-edge--bottom > .draggable-panel--docked + .draggable-panel--docked {
-	border-left: 1px solid var(--white-08);
 }

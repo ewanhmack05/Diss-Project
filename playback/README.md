@@ -59,7 +59,7 @@ And what isn't one tab:
 | Video                   | Shows |
 | ----------------------- | ----- |
 | `map-navigation.mp4`    | Pan, scroll, the zoom buttons, double click, shift-drag, Alt+Shift rotate, the scale bar, the overview map and its menu, viewed areas, fullscreen |
-| `tab-docking.mp4`       | Floating, bringing to the front, docking to all four edges, sharing an edge, undocking, a closed panel reopening where it was, then every tab across the top |
+| `tab-docking.mp4`       | Floating, bringing to the front, docking to all four edges, sharing an edge, undocking, a closed panel reopening where it was, keeping its tab as it docks, then every tab across the top |
 | `counting-together.mp4` | A comparison - invite, counting blind, waiting, results with rings, saving, declining - and a shared count - one tally, cells counted twice, undo, leaving, saving |
 | `guests.mp4`            | Joining with just a name, what a guest can't do, being listed for the host, being asked to edit, leaving |
 | `gallery-together.mp4`  | Who's on each slide live, an invite to a session on another slide, moving out of a live session and still being in it, going after someone from the Users tab |

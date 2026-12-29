@@ -173,6 +173,7 @@ export const FEATURES = {
 	"dock-bottom": "Docking bottom",
 	"dock-share": "Two panels sharing an edge",
 	"dock-undock": "Pulling a panel off again",
+	"dock-keeps-place": "A panel staying on its tab, with what's typed, as it docks and undocks",
 	"dock-close-fills": "Closing a docked panel giving its space back",
 	"dock-reopen": "A closed panel reopening where it was docked",
 	"dock-top-every-tab": "Every tab laid out across the top",
