@@ -5,6 +5,7 @@ import { deactivateAccount as deactivateThrough, passwordOutcome } from "../comp
 import { Renewal } from "../components/auth/renewal";
 import { askedFrom, withoutAnswer } from "../components/auth/signInAddress";
 import { redirectToSignIn } from "../components/auth/signInRedirect";
+import { STUDY_PASSWORD, startPageLink } from "../start/study";
 import { useToastContext } from "./ToastContext";
 import { forgetGuestPass, readGuestPass, storeGuestPass, type GuestPass } from "../components/guest/guestPass";
 import "../components/auth/SignIn.css";
@@ -159,6 +160,13 @@ function AuthContextProvider({ auth, storeUrl, hubUrl, children }: AuthContextPr
 			const pass = readGuestPass();
 			if (pass) return { kind: "guest", pass };
 			const code = params.get("invite");
+			// While the feedback study's on - see docs/study.md.
+			if (code && STUDY_PASSWORD) {
+				const testName = params.get("as");
+				if (testName) await redirectToSignIn(manager, `?invite=${encodeURIComponent(code)}`, testName);
+				else window.location.replace(startPageLink(code, import.meta.env.BASE_URL));
+				return null;
+			}
 			if (code) return { kind: "choosing", code };
 			await redirectToSignIn(manager, window.location.search);
 			return null;

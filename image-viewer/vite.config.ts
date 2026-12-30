@@ -43,8 +43,8 @@ if (traffic) for (const [prefix, options] of Object.entries(proxy)) options.conf
 export default defineConfig(({ mode }) => ({
 	plugins: [react(), mode !== "http" && basicSsl(), traffic && trafficPlugin(traffic)],
 	server: { proxy },
-	// The viewer, and the documentation page - apart, so neither loads the other's code.
-	build: { rolldownOptions: { input: ["index.html", "docs.html"] } },
+	// The viewer, the documentation page and the study's start page - apart, so none loads another's code.
+	build: { rolldownOptions: { input: ["index.html", "docs.html", "start.html"] } },
 	// The same address as the dev server, so links and bookmarks work on both.
 	preview: { proxy, port: 5173, strictPort: true },
 	// Vitest hands back an empty string for CSS it isn't told to process, ?raw

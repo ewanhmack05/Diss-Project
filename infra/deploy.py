@@ -6,7 +6,12 @@ registry and the slides' share have to exist before there's anywhere to send
 them). Standard library only. Needs az (signed in), terraform, docker and npm - see README.md.
 
     python infra/deploy.py
+    python infra/deploy.py --viewer    # only the viewer, services left as they are
+
+VITE_STUDY_PASSWORD, set in the terminal, turns the feedback study on in the
+viewer - see docs/study.md.
 """
+import argparse
 import json
 import os
 import re
@@ -107,13 +112,31 @@ def wait_until_live(images, viewer_url, built):
     raise SystemExit("Still not live after 5 minutes, so what was there before may still be running")
 
 
+def deploy_viewer(made, images=()):
+    viewer = ROOT / "image-viewer"
+    print(f"The feedback study is {'on' if os.environ.get('VITE_STUDY_PASSWORD') else 'off'} in this build")
+    run("npm", "run", "build", cwd=viewer, env=viewer_env(made["service_urls"]))
+    run("npx", "--yes", "@azure/static-web-apps-cli", "deploy", "dist", "--env", "production", cwd=viewer,
+        env={"SWA_CLI_DEPLOYMENT_TOKEN": made["viewer_deploy_token"]})
+    wait_until_live(images, made["viewer_url"], built_files((viewer / "dist/index.html").read_text(encoding="utf-8")))
+
+
 def main():
+    parser = argparse.ArgumentParser(description="Deploys everything to Azure")
+    parser.add_argument("--viewer", action="store_true", help="only the viewer, services left as they are")
+    viewer_only = parser.parse_args().viewer
+
     os.environ.setdefault("ARM_SUBSCRIPTION_ID", run("az", "account", "show", "--query", "id", "-o", "tsv", capture=True).strip())
     tag = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
-    viewer = ROOT / "image-viewer"
 
     # First, so it fails before anything's changed.
-    run("npm", "install", "--no-audit", "--no-fund", cwd=viewer)
+    run("npm", "install", "--no-audit", "--no-fund", cwd=ROOT / "image-viewer")
+    if viewer_only:
+        made = outputs()
+        deploy_viewer(made)
+        print(f"\nDeployed the viewer: {made['viewer_url']}")
+        return
+
     run("terraform", "init", "-input=false")
     run("terraform", "apply", "-target=azurerm_container_registry.main", "-target=azurerm_storage_share.slides", f"-var=image_tag={tag}")
     made = outputs()
@@ -132,10 +155,7 @@ def main():
     run("terraform", "apply")
     made = outputs()
 
-    run("npm", "run", "build", cwd=viewer, env=viewer_env(made["service_urls"]))
-    run("npx", "--yes", "@azure/static-web-apps-cli", "deploy", "dist", "--env", "production", cwd=viewer,
-        env={"SWA_CLI_DEPLOYMENT_TOKEN": made["viewer_deploy_token"]})
-    wait_until_live(images.values(), made["viewer_url"], built_files((viewer / "dist/index.html").read_text(encoding="utf-8")))
+    deploy_viewer(made, images.values())
     print(f"\nDeployed {tag}: {made['viewer_url']}")
 
 

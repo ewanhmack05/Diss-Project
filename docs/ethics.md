@@ -9,15 +9,33 @@ NHS or data protection rules, so nothing here says what the rules require.
 
 ## Where it stands today
 
-No real data and no real people, so none of this applies yet.
+Nobody's been recruited to try it, and every slide is one published for anyone to use. The
+four from OpenSlide have no patient's name in their details file (`Slidedat.ini`). I haven't
+found anything that says how they were de-identified, only that they're free to use. Being
+fine with public slides doesn't make the system ready for private ones.
 
 | What            | What's used now                                                                    |
 | --------------- | ---------------------------------------------------------------------------------- |
-| Slides          | [OpenSlide's public test data](../tiler/README.md#data)                            |
-| Accounts        | Made up people on `example.test` addresses, in the [Keycloak realm](../auth/realm) |
+| Slides          | Public ones only: [OpenSlide's test data](../tiler/README.md#data), two sets of mouse liver sections, and a [200-slide set from TCIA](#the-tcia-slides) for trying the gallery |
+| Accounts        | Made up people on `example.test` addresses, in the [Keycloak realm](../auth/realm). On Azure, accounts are made by hand and nobody can sign themselves up |
 | Playback videos | Made up people. Labels are made up and the dots don't mark real cells              |
 | Evaluation      | Simulated, every number in [evaluation.md](evaluation.md)                          |
-| Where it runs   | Locally. Nothing's deployed - see [azure.md](azure.md)                             |
+| Where it runs   | Locally, and on Azure in UK South with OpenSlide's slides and the mouse liver - see [azure.md](azure.md) |
+
+It being on Azure changes one thing: it's a site on the internet now, not one machine. What
+people make there is kept until it's deleted, and the [history](#keeping-history) after
+that. It's for the demo and the evaluation. No real case should go on it before everything
+in [the list at the end](#before-any-real-data) is settled.
+
+### The TCIA slides
+
+The gallery was tried on 200 slides from TCIA's
+[Hungarian-Colorectal-Screening](https://www.cancerimagingarchive.net/collection/hungarian-colorectal-screening/)
+set (CC BY 4.0). They're from real patients, published with ids in place of names. They
+aren't in the repo or on Azure. The set comes with details like patient id and diagnosis
+too, which aren't used here. If they ever are, [grouping slides by
+patient](todo.md#13-grouping-slides-in-the-gallery---tags-built) would put those facts next
+to each slide, which makes someone easier to recognise even with no name.
 
 ## Ethical approval
 
@@ -81,6 +99,23 @@ choice, and it has a cost:
 
 It's fine on test data. Real data would need either a way to pull a copy back, or an
 agreement that sending something is the same as sharing it for good.
+
+## Where people are looking, live
+
+In a session, everyone's viewer sends where they're looking as they move: the part of the
+slide on their screen, which slice they're on, and in 3D where their camera is and what
+it's pointed at. Everyone else in the session gets it, with the person's name on it.
+
+- **Guests are included.** They can't change anything, but their box and their camera show
+  to everyone under the name they typed, and they see everyone else's
+- **It isn't saved.** It's in the hub's memory while they're connected and gone when they
+  leave. [What someone viewed](#what-could-be-personal-data) is separate, and that is saved
+- **Turning a box off only hides it for you.** Nobody can stop sending their own
+- **It says more than it looks like.** Where someone lingers, and how fast they move, says
+  something about how they work. For a student in front of a class, that could matter
+
+It's what makes Follow and Present work, so it can't just go. For real use I'd tell people
+before they join, guests as well, and think about a way to stop sending your own.
 
 ## Guests' names
 
@@ -190,5 +225,15 @@ In the order I'd do them:
 4. Decide what happens to sent copies when someone loses access
 5. Add a way to take someone out of the names and messages
 6. Tell people what's recorded about them, and for what
-7. Work through "Before anything is public" in [azure.md](azure.md). Keycloak's realm
-   also lets anyone register at the moment, which would have to be turned off
+7. Work through what's left of "Before anything is public" in [azure.md](azure.md).
+   Signing yourself up is already off there. The realm for local use still allows it
+8. Tell people their view is shared live in a session, and decide if they can stop it
+
+## Cell detection
+
+A [proof of concept](todo.md#9-proofs-of-concept) ran a cell detection model on the slides.
+It isn't in the viewer. If it ever were, with real slides:
+
+- The model ran on my own machine, so slides would be leaving the hosted system for it
+- What it marks looks like a finding. It'd have to be plain that a model drew it, which one,
+  and that nobody's checked it. It isn't a medical device and hasn't been tested as one

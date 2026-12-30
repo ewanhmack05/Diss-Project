@@ -1,0 +1,178 @@
+@import "../components/panel/panel.css";
+
+.start {
+	height: 100dvh;
+	padding: 2.4em 1.2em 2.8em;
+	overflow-y: auto;
+	font-size: 17px;
+	line-height: 1.5;
+	color: var(--panel-text);
+	background: var(--panel-bg);
+}
+
+.start :focus-visible {
+	outline: 2px solid var(--panel-accent);
+	outline-offset: 2px;
+}
+
+.start :is(h1, h2, p, ul) {
+	margin: 0;
+}
+
+.start h1 {
+	font-size: 2.1em;
+	line-height: 1.15;
+}
+
+.start h2 {
+	font-size: 1.25em;
+	line-height: 1.25;
+}
+
+.start :is(p, footer, li span) {
+	color: var(--panel-text-2);
+}
+
+.start strong {
+	font-weight: 600;
+	color: var(--panel-text);
+}
+
+.start .pn-btn {
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.start-column {
+	display: flex;
+	flex-direction: column;
+	gap: 2em;
+	max-width: 61em;
+	margin: 0 auto;
+}
+
+/* Side by side when there's room for both, one above the other when there isn't. */
+.start-top,
+.start-steps {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1.5em;
+}
+
+.start-top {
+	align-items: center;
+	column-gap: 3em;
+}
+
+.start-intro,
+.start-sign-in,
+.start-tasks {
+	flex: 1 1 19em;
+	min-width: 0;
+}
+
+.start-intro,
+.start-tasks,
+.start-card section {
+	display: flex;
+	flex-direction: column;
+	gap: 0.7em;
+}
+
+.start-picture {
+	flex: 0 1 400px;
+	min-width: 0;
+	font-family: var(--sans);
+	background: #f6eef1;
+	border-radius: 0.75em;
+}
+
+.start-card {
+	padding: 1.6em;
+	background: var(--panel-raised);
+	border: 1px solid var(--panel-line);
+	border-radius: 0.75em;
+}
+
+.start-sign-in {
+	display: flex;
+	flex-direction: column;
+	gap: 1.8em;
+}
+
+.start-name {
+	display: flex;
+	flex-direction: column;
+	gap: 0.7em;
+	padding: 0.9em 1em;
+	background: var(--panel-accent-soft);
+	border-radius: 0.5em;
+}
+
+.start-sign-in-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.4em 0.7em;
+	overflow-wrap: anywhere;
+}
+
+.start-name-shown {
+	font-size: 1.6em;
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+.start-link {
+	align-self: flex-start;
+	padding: 0.5em 0;
+	font: inherit;
+	font-weight: 600;
+	color: var(--panel-accent);
+	text-decoration: underline;
+	cursor: pointer;
+	background: none;
+	border: none;
+}
+
+.start-tasks {
+	padding: 1.6em 0.2em;
+}
+
+.start-tasks ul {
+	padding: 0;
+	list-style: none;
+	border-bottom: 1px solid var(--panel-line);
+}
+
+.start-tasks li {
+	display: flex;
+	flex-direction: column;
+	padding: 0.75em 0;
+	border-top: 1px solid var(--panel-line);
+}
+
+.start-no-code {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5em;
+	border-color: var(--panel-warn);
+}
+
+.start-questionnaire {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1em 2em;
+}
+
+.start-questionnaire > div {
+	flex: 1 1 17em;
+	max-width: 36em;
+}
+
+.start-questionnaire h2 {
+	margin-bottom: 0.4em;
+}

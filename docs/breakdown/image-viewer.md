@@ -84,6 +84,7 @@ src/
   index.tsx          entry - the slide it starts on, service URLs, which tools show
   App.tsx            the provider tree, then the shell: map, panels, docking, toolbar
   docs/              the documentation page (docs.html) - apart from the viewer, no sign-in
+  start/             the study's start page (start.html) - the same, see docs/study.md
   newId.ts           UUIDs that work over plain http too
   interfaces/        Annotation, CellCount, ImageAdjustment, ImageSource
   context/           22 providers, one per concern (section 3)

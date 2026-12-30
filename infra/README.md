@@ -21,7 +21,8 @@ Docker running, `npm`, and the slides pulled (`git lfs pull`).
 python infra/deploy.py
 ```
 
-Run it again for every deploy. Terraform lists what it'll change and waits for
+Run it again for every deploy, or with `--viewer` if only the viewer's changed, which
+leaves the services and terraform alone. Terraform lists what it'll change and waits for
 `yes`, twice on the first run and usually once after. The first run is the slow
 one: Postgres and the environment each take several minutes to make, and the
 slides are ~7 GB to upload.
@@ -126,10 +127,11 @@ It signs in as a managed identity, with no stored password:
 | `AZURE_REGISTRY` | `terraform output -raw registry` |
 | `VITE_TILER_URL`, `VITE_ANNOTATION_STORE_URL`, `VITE_REALTIME_HUB_URL`, `VITE_MESSAGING_URL` | each one's address from `terraform output service_urls` |
 | `VITE_KEYCLOAK_URL` | Keycloak's address from `service_urls`, with `/auth` on the end |
+| `VITE_STUDY_PASSWORD` | only while the feedback study runs, and turns it on - see [docs/study.md](../docs/study.md#the-switch) |
 
 And one secret, `AZURE_STATIC_WEB_APPS_API_TOKEN`, from
 `terraform output -raw viewer_deploy_token`. The viewer job needs only
-these, not the identity. It stops if any are missing, since the viewer would
+these, not the identity. It stops if any but the study's are missing, since the viewer would
 otherwise ship pointing at nothing. The addresses only change if the
 Container Apps environment is made again.
 

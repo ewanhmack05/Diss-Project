@@ -33,7 +33,7 @@ const GROUPS: { title: string; pages: string[] | RegExp }[] = [
 	{ title: "Performance and hosting", pages: ["docs/rendering.md", "docs/timing.md", "docs/multiple-tilers.md", "docs/azure.md"] },
 	{
 		title: "The project",
-		pages: ["docs/background.md", "docs/comparison.md", "docs/thought-process.md", "docs/libraries.md", "docs/ethics.md", "docs/evaluation.md", "docs/accessibility.md", "docs/todo.md"],
+		pages: ["docs/background.md", "docs/comparison.md", "docs/thought-process.md", "docs/libraries.md", "docs/ethics.md", "docs/study.md", "docs/evaluation.md", "docs/accessibility.md", "docs/todo.md"],
 	},
 ];
 

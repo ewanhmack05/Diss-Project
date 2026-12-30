@@ -5,7 +5,17 @@
 import json
 import unittest
 
-from eval_send_collection import COUNTS, as_added, as_text, collection_rows, parse_args, percentile, report, summary, torn
+from eval_send_collection import (
+    COUNTS,
+    as_added,
+    as_text,
+    collection_rows,
+    parse_args,
+    percentile,
+    report,
+    summary,
+    torn,
+)
 
 
 def row(row_id, colour="#000000", group=None):

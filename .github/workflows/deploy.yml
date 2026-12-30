@@ -127,6 +127,8 @@ jobs:
       VITE_REALTIME_HUB_URL: ${{ vars.VITE_REALTIME_HUB_URL }}
       VITE_MESSAGING_URL: ${{ vars.VITE_MESSAGING_URL }}
       VITE_KEYCLOAK_URL: ${{ vars.VITE_KEYCLOAK_URL }}
+      # Only set while the feedback study runs, and what turns it on - see docs/study.md.
+      VITE_STUDY_PASSWORD: ${{ vars.VITE_STUDY_PASSWORD }}
       SWA_CLI_DEPLOYMENT_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
     defaults:
       run:

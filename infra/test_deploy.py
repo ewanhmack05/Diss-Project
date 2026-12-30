@@ -1,6 +1,7 @@
 """python -m unittest discover -s infra"""
 import re
 import unittest
+from unittest import mock
 
 import deploy
 
@@ -39,6 +40,19 @@ class Live(unittest.TestCase):
         page = '<script src="/assets/index-{}.js"></script><link href="/assets/index-x.css">'
         self.assertEqual(deploy.built_files(page.format("a")), {"/assets/index-a.js", "/assets/index-x.css"})
         self.assertNotEqual(deploy.built_files(page.format("a")), deploy.built_files(page.format("b")))
+
+
+
+class ViewerOnly(unittest.TestCase):
+    def test_it_leaves_the_services_and_terraform_alone(self):
+        made = {"service_urls": {name: f"https://{name}.test" for name in [*deploy.SERVICES, "keycloak"]},
+                "viewer_deploy_token": "token", "viewer_url": "https://viewer.test"}
+        with (mock.patch("sys.argv", ["deploy.py", "--viewer"]), mock.patch.object(deploy, "outputs", return_value=made),
+              mock.patch.object(deploy, "run", return_value="id") as run, mock.patch.object(deploy, "wait_until_live"),
+              mock.patch.object(deploy.Path, "read_text", return_value=""), mock.patch("builtins.print")):
+            deploy.main()
+        self.assertEqual([call.args[:2] for call in run.call_args_list],
+                         [("az", "account"), ("npm", "install"), ("npm", "run"), ("npx", "--yes")])
 
 
 if __name__ == "__main__":

@@ -136,8 +136,9 @@ layers for annotations and cell-count dots.
 | `time_rollback.py`        | Times putting a whole collection back, with a snapshot and without - see [below](#timing-rollback)                                                                                |
 | `seed_history.py`         | A session with a few days of made-up changes, for the History tab - see [below](#history-test-data)                                                                               |
 | `teardown_users.py`       | Disables test users in Keycloak, or removes them for good - see [below](#removing-test-users)                                                                                     |
+| `study_accounts.py`       | Makes the feedback study's test accounts, or removes them - see [below](#accounts-for-the-study)                                                                                  |
 | `keycloak_login.py`       | Signs the Python scripts in - not run on its own                                                                                                                                  |
-| `keycloak_admin.py`       | Keycloak's admin API for `simulate_session.py` and `teardown_users.py` - not run on its own                                                                                       |
+| `keycloak_admin.py`       | Keycloak's admin API for `simulate_session.py`, `study_accounts.py` and `teardown_users.py` - not run on its own                                                                  |
 
 `seed_stress.py` and `clean_stress.py` need `annotation-store` and Keycloak (`auth/`) running.
 `seed_stress.py` also needs `tiler`, to look up the slide's size so shapes
@@ -527,6 +528,22 @@ sessions. Collections and sessions they own are left alone and listed, since
 other people's work can be in them; `--delete-owned` deletes those too.
 `--keycloak-only` skips the sessions and just removes the accounts. Deleting
 needs annotation-store and tiler as well as Keycloak.
+
+## Accounts for the study
+
+`study_accounts.py` makes one account for each of the 200 names the viewer's
+start page can give out, all with the same password. It asks for the password, or
+reads `STUDY_PASSWORD`. What it's for is in [docs/study.md](../docs/study.md).
+
+```bash
+python scripts/study_accounts.py                  # what it would make - changes nothing
+python scripts/study_accounts.py --yes            # make them
+python scripts/study_accounts.py --remove --yes   # remove them for good
+```
+
+An account that's already there is left as it is, password included. `--remove`
+only takes out those 200, and what they made stays. `teardown_users.py` turns
+them off too, as it covers everyone but the protected ones.
 
 ## SQL
 

@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App.tsx";
+import { STUDY_MAX_EDITORS } from "./start/study";
 
 // The backends are proxied through the page's own server (see
 // vite.config.ts), so this works from localhost, the LAN or the VPN without
@@ -28,7 +29,7 @@ createRoot(document.getElementById("root")!).render(
 			auth={{ authority: `${env.VITE_KEYCLOAK_URL ?? `${backend}/auth`}/realms/diss`, clientId: "image-viewer" }}
 			options={{
 				fontSize: "11px",
-				maxEditors: 6,
+				maxEditors: STUDY_MAX_EDITORS ?? 6,
 				editPolicy: "lastWriteWins",
 				tools: ["fullscreen", "gallery", "annotations", "cellcount", "rotate", "depth", "ruler", "adjustments", "realtime", "collections", "messages"],
 			}}

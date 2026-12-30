@@ -333,12 +333,31 @@ Design work from along the way, running in the page. The files are in
   `docs/demos/`, and add the page to **Interactive demos** in
   `src/docs/contents.ts`. The tests fail on a demo that no page shows
 
+## Study start page
+
+`start.html` is where people taking part in the feedback study begin: a made-up
+name to sign in with, the way into the session, things to try, and the
+questionnaire. While the study's on, opening an invite link signed out goes here
+instead of to the guest card. It needs no sign-in or running services. It's a third page in `vite.config.ts`, for the same reasons as
+the documentation. How the study runs is in [docs/study.md](../docs/study.md).
+
+- `src/start/testNames.json` is the names, which `scripts/study_accounts.py` makes
+  the accounts from
+- `QUESTIONNAIRE_URL` in `src/start/study.ts` is the Microsoft Form. Empty, the page
+  says the link is in the message people were sent
+- `VITE_STUDY_PASSWORD` is the accounts' password, shown beside the username. Setting it
+  for a build or the dev server is what turns the study on, and starts sessions at 50
+  editors rather than the 6 in `src/index.tsx`. Without it, invite links work as usual and
+  `start.html` goes to the viewer
+
 ## Layout
 
 ```
 docs.html                 the documentation page's own entry
+start.html                the study start page's own entry
 src/
   docs/                   the documentation page - contents, links, search
+  start/                  the study start page - test names, tasks, questionnaire link
   index.tsx               entry point - slide id, backend paths, enabled tools
   App.tsx                 composes the providers + map, panels, toolbar
   newId.ts                v4 ids that still work over plain http (LAN, VPN)
