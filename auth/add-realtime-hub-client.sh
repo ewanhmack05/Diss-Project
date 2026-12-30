@@ -27,7 +27,7 @@ else
   kcadm create clients -r "$realm" \
     -s clientId="$client" \
     -s name="Realtime hub" \
-    -s 'description=Reads the user list for the viewer'"'"'s Users tab. Its service account can only view users.' \
+    -s 'description=Reads the user list for the viewer'"'"'s Users tab. Its service account can only view users and events.' \
     -s enabled=true \
     -s publicClient=false \
     -s clientAuthenticatorType=client-secret \
@@ -39,5 +39,12 @@ else
 fi
 
 # Adding a role it already has is a no-op.
-kcadm add-roles -r "$realm" --uusername "service-account-$client" --cclientid realm-management --rolename view-users
-echo "service-account-$client can view users"
+kcadm add-roles -r "$realm" --uusername "service-account-$client" --cclientid realm-management --rolename view-users --rolename view-events
+echo "service-account-$client can view users and events"
+
+# When people were last online comes from these. Same as realm/diss-realm.json.
+kcadm update events/config -r "$realm" \
+  -s eventsEnabled=true \
+  -s eventsExpiration=7776000 \
+  -s 'enabledEventTypes=["LOGIN","LOGOUT","REFRESH_TOKEN"]'
+echo "Sign-ins, sign-outs and token renewals are kept for 90 days"

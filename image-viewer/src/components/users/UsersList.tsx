@@ -5,6 +5,7 @@ import { useMessagingContext } from "../../context/MessagingContext";
 import { useInvitePerson } from "../messages/useInvitePerson";
 import Person from "../presence/Person";
 import { describeUser, whyCantInvite, type ListedUser } from "./presence";
+import { formatFullDate } from "../saved/savedDates";
 import Icon from "../../icons/Icon";
 import arrowRightSvg from "../../icons/arrow-right.svg?raw";
 import messagesSvg from "../../icons/messages.svg?raw";
@@ -54,7 +55,9 @@ function UsersList() {
 				<span className={`us-dot${person.online ? " here" : ""}`} role="img" aria-label={person.online ? "Online" : "Offline"} />
 				<span className="us-about">
 					<span className={`us-name${person.online ? "" : " away"}`}>{person.displayName || person.userId}</span>
-					<span className="pn-meta us-where">{describeUser(person.online, me)}</span>
+					<span className="pn-meta us-where" title={person.lastOnline ? formatFullDate(person.lastOnline) : undefined}>
+						{describeUser(person, me)}
+					</span>
 				</span>
 				{elsewhere && (
 					<button

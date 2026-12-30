@@ -90,7 +90,7 @@ A **client** is an app Keycloak knows about.
 | Client                 | Type               | Used by                                               | Notes                                                                                                                                           |
 | ---------------------- | ------------------ | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `image-viewer`         | Public (no secret) | The viewer, to sign people in                         | PKCE (S256). Redirect `/*` and web origin `+`, so it works from any address the viewer is opened on. Adds the `diss-api` audience to its tokens |
-| `realtime-hub`         | Confidential       | realtime-hub, to list users                           | No sign-in flows. Service account with `view-users` only. Dev secret `realtime-hub-dev-secret`                                                  |
+| `realtime-hub`         | Confidential       | realtime-hub, to list users                           | No sign-in flows. Service account with `view-users` and `view-events` only. Dev secret `realtime-hub-dev-secret`                                                  |
 | `account-deactivation` | Confidential       | realtime-hub, to turn off the account of whoever asks | No sign-in flows. Service account with `manage-users`, so nothing else uses it. Dev secret `account-deactivation-dev-secret`                    |
 
 A browser app can't keep a secret, so `image-viewer` is public and uses
@@ -217,12 +217,19 @@ sequenceDiagram
   K-->>H: service account token
   H->>K: GET /admin/realms/diss/users (pages of 500)
   K-->>H: users
+  H->>K: GET /admin/realms/diss/events (newest per person, once)
+  K-->>H: when each was last online
   Note over H: kept for a minute<br/>last list reused if Keycloak is down
   H-->>V: directory + who's online
 ```
 
-- The service account can **only view users** - nothing else in
+- The service account can **only view users and events** - nothing else in
   `realm-management`.
+- **Last online** is when the hub saw someone's last tab close. It forgets
+  that when it restarts, so it starts from each person's newest sign-in,
+  sign-out or token renewal in Keycloak. The viewer renews every 15 minutes
+  or so, so that can be about that much early. Keycloak saves them for 90
+  days - after that, or if they've never signed in, it just says Offline.
 - The hub only keeps each user's id, username and name - no emails.
 - If Keycloak can't be reached the hub uses the last list it had, and if it
   never had one the viewer shows just who's online.

@@ -21,11 +21,12 @@ public record OnlineUser(
     DateTimeOffset Since,
     long Version);
 
-public record UserOffline(string UserId, long Version);
+public record UserOffline(string UserId, DateTimeOffset LastOnline, long Version);
 
 // Everyone online as of Version.
 public record OnlineSnapshot(IReadOnlyList<OnlineUser> Users, long Version);
 
 // Someone with an account in Keycloak, online or not. DisplayName is made
 // the same way as the token's name claim, so it matches what OnlineUser says.
-public record DirectoryUser(string UserId, string Username, string DisplayName);
+// LastOnline is null if nobody knows - never signed in, or too long ago.
+public record DirectoryUser(string UserId, string Username, string DisplayName, DateTimeOffset? LastOnline = null);

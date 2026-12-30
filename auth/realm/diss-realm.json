@@ -8,6 +8,9 @@
 	"resetPasswordAllowed": false,
 	"accessTokenLifespan": 900,
 	"ssoSessionIdleTimeout": 28800,
+	"eventsEnabled": true,
+	"eventsExpiration": 7776000,
+	"enabledEventTypes": ["LOGIN", "LOGOUT", "REFRESH_TOKEN"],
 	"clients": [
 		{
 			"clientId": "image-viewer",
@@ -41,7 +44,7 @@
 		{
 			"clientId": "realtime-hub",
 			"name": "Realtime hub",
-			"description": "Reads the user list for the viewer's Users tab. Its service account can only view users.",
+			"description": "Reads the user list for the viewer's Users tab. Its service account can only view users and events.",
 			"enabled": true,
 			"publicClient": false,
 			"clientAuthenticatorType": "client-secret",
@@ -102,7 +105,7 @@
 			"username": "service-account-realtime-hub",
 			"enabled": true,
 			"serviceAccountClientId": "realtime-hub",
-			"clientRoles": { "realm-management": ["view-users"] }
+			"clientRoles": { "realm-management": ["view-users", "view-events"] }
 		},
 		{
 			"username": "service-account-account-deactivation",

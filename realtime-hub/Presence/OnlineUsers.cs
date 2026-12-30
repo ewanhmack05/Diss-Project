@@ -18,6 +18,7 @@ public class OnlineUsers
     private readonly Lock _lock = new();
     private readonly Dictionary<string, Connection> _connections = [];
     private readonly Dictionary<string, OnlineUser> _users = [];
+    private readonly Dictionary<string, DateTimeOffset> _lastOnline = [];
     private long _version;
 
     // The user as they are now, if that's changed - always for their first tab.
@@ -52,7 +53,18 @@ public class OnlineUsers
             if (_connections.Values.Any(c => c.UserId == connection.UserId))
                 return (Restamp(connection.UserId), null);
             _users.Remove(connection.UserId);
-            return (null, new UserOffline(connection.UserId, ++_version));
+            var now = DateTimeOffset.UtcNow;
+            _lastOnline[connection.UserId] = now;
+            return (null, new UserOffline(connection.UserId, now, ++_version));
+        }
+    }
+
+    // When their last tab went. Null if that hasn't happened since the hub started.
+    public DateTimeOffset? LastOnline(string userId)
+    {
+        lock (_lock)
+        {
+            return _lastOnline.TryGetValue(userId, out var at) ? at : null;
         }
     }
 

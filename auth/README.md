@@ -59,8 +59,9 @@ start it again.
   without listing each address. Access tokens carry the audience `diss-api`,
   which annotation-store and the realtime hub check for.
 - **Client:** `realtime-hub` - confidential, no sign-in of its own. Its
-  service account only has `view-users`, which realtime-hub uses to list
-  everyone for the viewer's Users tab. The secret is a dev one,
+  service account only has `view-users` and `view-events`, which
+  realtime-hub uses to list everyone for the viewer's Users tab, and say
+  when they were last online. The secret is a dev one,
   `realtime-hub-dev-secret`, also in realtime-hub's
   `appsettings.Development.json`.
   An older Keycloak won't have it - see
@@ -69,10 +70,15 @@ start it again.
   Its service account has `manage-users`, which realtime-hub uses for one
   thing only: turning off the account of whoever asks, from the User
   panel (`POST /me/deactivate`). It's kept apart from `realtime-hub` so the
-  token the Users tab uses can only ever view users. The secret is a dev
+  token the Users tab uses can only ever view users and events. The secret is a dev
   one, `account-deactivation-dev-secret`, also in realtime-hub's
   `appsettings.Development.json`. An older Keycloak won't have it - see
   [Adding the account-deactivation client](#adding-the-account-deactivation-client).
+- **Events:** sign-ins, sign-outs and token renewals are saved for 90 days
+  (`eventsExpiration`, in seconds). Keycloak has no last online time of its
+  own, and forgets a session when it ends, so the Users tab gets it from
+  these. Each one also has the person's IP address. An older Keycloak doesn't
+  save them - the same script turns them on.
 - **Test users** (password `password` for all three):
 
 | Username | Name        |
@@ -90,6 +96,10 @@ import is skipped while the realm exists, so it never picks the client up.
 Without it, realtime-hub can't read the user list and the viewer's Users
 tab only shows who's online.
 
+It's also needed once on a Keycloak that has the client but was started
+before events were in the realm. Without them, people the hub hasn't seen
+leave since it started just say Offline.
+
 Run it from the repo root while Keycloak is running - Git Bash
 on Windows is fine:
 
@@ -102,8 +112,9 @@ as `admin` / `admin`, then:
 
 - adds the `realtime-hub` client (confidential, service account on, no
   sign-in flows, secret `realtime-hub-dev-secret`) if it isn't there
-- gives its service account `view-users` from `realm-management`, and
-  nothing else
+- gives its service account `view-users` and `view-events` from
+  `realm-management`, and nothing else
+- turns on saving sign-ins, sign-outs and token renewals, for 90 days
 
 Safe to run again - it skips the client if it's there, and adding a role
 it already has does nothing. Both `docker compose` setups (this folder's

@@ -23,6 +23,9 @@ public class UserDirectoryTests
         public HttpStatusCode TokenStatus { get; set; } = HttpStatusCode.OK;
         public bool Down { get; set; }
         public int TokenExpiresIn { get; set; } = 300;
+        // User id to when their newest event was.
+        public Dictionary<string, DateTimeOffset> Events { get; } = [];
+        public HttpStatusCode EventsStatus { get; set; } = HttpStatusCode.OK;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -41,6 +44,12 @@ public class UserDirectoryTests
                 var max = int.Parse(query["max"]!);
                 return Json(UsersStatus, Users.Skip(first).Take(max));
             }
+            if (path == "/auth/admin/realms/diss/events")
+            {
+                var user = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["user"]!;
+                object[] events = Events.TryGetValue(user, out var at) ? [new { time = at.ToUnixTimeMilliseconds(), type = "LOGIN", userId = user }] : [];
+                return Json(EventsStatus, events);
+            }
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         }
 
@@ -48,6 +57,7 @@ public class UserDirectoryTests
             new(status) { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") };
 
         public int UserCalls => Requests.Count(r => r.RequestUri!.AbsolutePath.EndsWith("/users"));
+        public int EventCalls => Requests.Count(r => r.RequestUri!.AbsolutePath.EndsWith("/events"));
     }
 
     private sealed class Clients(HttpMessageHandler handler) : IHttpClientFactory
@@ -125,6 +135,45 @@ public class UserDirectoryTests
         Assert.Equal(["u3", "u4"], off.Select(u => u.UserId));
         // One trip to Keycloak for both lists.
         Assert.Equal(1, keycloak.UserCalls);
+    }
+
+    [Fact]
+    public async Task LastOnline_IsTheirNewestEvent_AskedForOnce()
+    {
+        var keycloak = new FakeKeycloak { Users = [KcUser("u1", "alice"), KcUser("u2", "bob")] };
+        var clock = new Clock();
+        var seen = clock.Now - TimeSpan.FromHours(3);
+        keycloak.Events["u1"] = seen;
+        var directory = Directory(keycloak, clock);
+
+        var users = await directory.AllAsync(CancellationToken.None);
+        Assert.Equal([seen, null], users.Select(u => u.LastOnline));
+
+        clock.Now += TimeSpan.FromMinutes(2);
+        users = await directory.AllAsync(CancellationToken.None);
+        Assert.Equal([seen, null], users.Select(u => u.LastOnline));
+        Assert.Equal(2, keycloak.UserCalls);
+        Assert.Equal(2, keycloak.EventCalls);
+    }
+
+    [Fact]
+    public async Task StillListsEveryone_WithoutTheEvents_AndTriesThemAgain()
+    {
+        // A Keycloak whose realtime-hub client hasn't been given view-events.
+        var keycloak = new FakeKeycloak { Users = [KcUser("u1", "alice"), KcUser("u2", "bob")], EventsStatus = HttpStatusCode.Forbidden };
+        var clock = new Clock();
+        keycloak.Events["u1"] = clock.Now;
+        var directory = Directory(keycloak, clock);
+
+        var users = await directory.AllAsync(CancellationToken.None);
+        Assert.Equal(["alice", "bob"], users.Select(u => u.DisplayName));
+        Assert.All(users, u => Assert.Null(u.LastOnline));
+        Assert.Equal(1, keycloak.EventCalls);
+
+        keycloak.EventsStatus = HttpStatusCode.OK;
+        clock.Now += TimeSpan.FromMinutes(2);
+        users = await directory.AllAsync(CancellationToken.None);
+        Assert.NotNull(users[0].LastOnline);
     }
 
     [Fact]

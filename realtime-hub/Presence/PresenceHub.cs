@@ -29,12 +29,15 @@ public class PresenceHub(OnlineUsers online, IUserDirectory directory, ILogger<P
     // Everyone online right now, you included - the client leaves itself out.
     public OnlineSnapshot Online() => online.Snapshot();
 
-    // Everyone with an account in Keycloak, online or not, you included.
+    // Everyone with an account in Keycloak, online or not, you included. The
+    // hub saw them leave, so its time beats Keycloak's, which is up to a
+    // token renewal behind.
     public async Task<IReadOnlyList<DirectoryUser>> Users()
     {
         try
         {
-            return await directory.AllAsync(Context.ConnectionAborted);
+            var everyone = await directory.AllAsync(Context.ConnectionAborted);
+            return [.. everyone.Select(u => u with { LastOnline = online.LastOnline(u.UserId) ?? u.LastOnline })];
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

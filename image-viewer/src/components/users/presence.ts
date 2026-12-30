@@ -1,3 +1,5 @@
+import { timeAgo } from "../saved/savedDates";
+
 // Who's online, and everyone with an account, as realtime-hub's presence
 // hub gives them - see its Presence/PresenceMessages.cs.
 
@@ -20,6 +22,7 @@ interface OnlineUser {
 
 interface UserOffline {
 	userId: string;
+	lastOnline: string;
 	version: number;
 }
 
@@ -28,24 +31,28 @@ interface OnlineSnapshot {
 	version: number;
 }
 
-// Someone with an account in Keycloak, online or not.
+// Someone with an account in Keycloak, online or not. lastOnline is null if
+// nobody knows - never signed in, or too long ago.
 interface DirectoryUser {
 	userId: string;
 	username: string;
 	displayName: string;
+	lastOnline: string | null;
 }
 
-// A row in the Users tab. online is null when they're not.
+// A row in the Users tab. online is null when they're not, and lastOnline is
+// null when they are.
 interface ListedUser {
 	userId: string;
 	displayName: string;
 	online: OnlineUser | null;
+	lastOnline: string | null;
 }
 
 // What we last heard about each person, by user id. user is null once
 // they've gone offline - kept so an older "online" that turns up late
 // can't bring them back.
-type PresenceState = Record<string, { version: number; user: OnlineUser | null }>;
+type PresenceState = Record<string, { version: number; user: OnlineUser | null; lastOnline?: string }>;
 
 // Messages can overtake each other (another tab's change lands while the
 // snapshot is on its way), so only something newer than what we have counts.
@@ -58,7 +65,7 @@ function applyOnline(state: PresenceState, user: OnlineUser): PresenceState {
 function applyOffline(state: PresenceState, offline: UserOffline): PresenceState {
 	const known = state[offline.userId];
 	if (known && known.version >= offline.version) return state;
-	return { ...state, [offline.userId]: { version: offline.version, user: null } };
+	return { ...state, [offline.userId]: { version: offline.version, user: null, lastOnline: offline.lastOnline } };
 }
 
 // Everyone in the snapshot, unless we've heard something newer. Anyone we
@@ -92,9 +99,14 @@ function listUsers(directory: DirectoryUser[] | null, state: PresenceState, myUs
 	const onlineIds = new Set(online.map((u) => u.userId));
 	const offline = (directory ?? [])
 		.filter((u) => u.userId !== myUserId && !onlineIds.has(u.userId))
-		.map((u) => ({ userId: u.userId, displayName: u.displayName || u.username, online: null }))
+		.map((u) => ({
+			userId: u.userId,
+			displayName: u.displayName || u.username,
+			online: null,
+			lastOnline: state[u.userId]?.lastOnline ?? u.lastOnline,
+		}))
 		.sort(byName);
-	return [...online.map((u) => ({ userId: u.userId, displayName: u.displayName, online: u })), ...offline];
+	return [...online.map((u) => ({ userId: u.userId, displayName: u.displayName, online: u, lastOnline: null })), ...offline];
 }
 
 // Same shape annotation-store makes them (url-safe base64).
@@ -114,9 +126,10 @@ function inviteCodeFrom(text: string): string | null {
 	}
 }
 
-// What someone's doing, in a few words, from where you are.
-function describeUser(user: OnlineUser | null, me: { slideId: string; sessionId: string | null }): string {
-	if (!user) return "Offline";
+// What someone's doing, in a few words, from where you are - or when they
+// were last online.
+function describeUser({ online: user, lastOnline }: Pick<ListedUser, "online" | "lastOnline">, me: { slideId: string; sessionId: string | null }): string {
+	if (!user) return lastOnline ? `Last online ${timeAgo(lastOnline).toLowerCase()}` : "Offline";
 	if (!user.slideId) return "Just signed in";
 	if (me.sessionId && user.sessionId === me.sessionId) return "In your session";
 	const what = user.hosting ? "Hosting a session" : user.sessionId ? "In a session" : "Working alone";

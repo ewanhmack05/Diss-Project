@@ -18,8 +18,8 @@ public interface IUserDirectory
 }
 
 // Reads the realm's users from Keycloak's admin API, signed in as the
-// realtime-hub client's service account, which can only view users (see
-// auth/README.md). Kept for a minute - accounts don't change often, and
+// realtime-hub client's service account, which can only view users and events
+// (see auth/README.md). Kept for a minute - accounts don't change often, and
 // every viewer asks when it connects. If Keycloak goes away, the last list
 // is used until it's back.
 public class KeycloakUserDirectory(IHttpClientFactory httpClients, IConfiguration config, TimeProvider clock, ILogger<KeycloakUserDirectory> logger)
@@ -32,6 +32,7 @@ public class KeycloakUserDirectory(IHttpClientFactory httpClients, IConfiguratio
     private readonly SemaphoreSlim _refreshing = new(1, 1);
     private Lists? _users;
     private DateTimeOffset _usersExpire;
+    private Dictionary<string, DateTimeOffset>? _lastOnline;
     private string? _token;
     private DateTimeOffset _tokenExpires;
 
@@ -87,12 +88,48 @@ public class KeycloakUserDirectory(IHttpClientFactory httpClients, IConfiguratio
             if (page.Count < PageSize) break;
         }
 
+        // Once is enough - after this OnlineUsers sees everyone come and go.
+        try
+        {
+            _lastOnline ??= await LastOnlineAsync(http, $"{baseUrl}/admin/realms/{Uri.EscapeDataString(realm)}", token, users, cancellationToken);
+        }
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(e, "Couldn't get when people were last online from Keycloak");
+        }
+
         IReadOnlyList<DirectoryUser> Sorted(bool enabled) =>
-            [.. users.Where(u => u.Enabled == enabled).Select(ToDirectoryUser).OrderBy(u => u.DisplayName, StringComparer.OrdinalIgnoreCase)];
+            [.. users.Where(u => u.Enabled == enabled)
+                .Select(u => ToDirectoryUser(u) with { LastOnline = _lastOnline is not null && _lastOnline.TryGetValue(u.Id, out var at) ? at : null })
+                .OrderBy(u => u.DisplayName, StringComparer.OrdinalIgnoreCase)];
         var lists = new Lists(Sorted(true), Sorted(false));
         logger.LogInformation("Loaded {Count} users from Keycloak, {Disabled} of them deactivated", users.Count, lists.Disabled.Count);
         return lists;
     }
+
+    // Each account's newest sign-in, sign-out or token renewal. Keycloak doesn't
+    // keep a last online time, and drops a session once it ends, so its events
+    // are the only record.
+    // shortcut: a request per account, page through all the events instead if there are thousands of accounts
+    private static async Task<Dictionary<string, DateTimeOffset>> LastOnlineAsync(
+        HttpClient http, string realmUrl, string token, List<KeycloakUser> users, CancellationToken cancellationToken)
+    {
+        var lastOnline = new Dictionary<string, DateTimeOffset>();
+        foreach (var user in users)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get,
+                $"{realmUrl}/events?type=LOGIN&type=LOGOUT&type=REFRESH_TOKEN&user={Uri.EscapeDataString(user.Id)}&max=1");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var response = await http.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+                throw new HttpRequestException($"Keycloak said {(int)response.StatusCode} to its events - does the realtime-hub client have view-events?");
+            var events = await response.Content.ReadFromJsonAsync<List<KeycloakEvent>>(cancellationToken);
+            if (events is [var newest, ..]) lastOnline[user.Id] = DateTimeOffset.FromUnixTimeMilliseconds(newest.Time);
+        }
+        return lastOnline;
+    }
+
+    private record KeycloakEvent(long Time);
 
     private record Lists(IReadOnlyList<DirectoryUser> Enabled, IReadOnlyList<DirectoryUser> Disabled);
 

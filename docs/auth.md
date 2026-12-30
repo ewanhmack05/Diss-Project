@@ -89,9 +89,9 @@ Keycloak is in, locally, and everything needs signing in.
 ### Invites
 
 - Users list
-  - The Collaboration tab has a Users tab listing everyone with an account in Keycloak - who's online first, with what they're doing, then everyone offline
+  - The Collaboration tab has a Users tab listing everyone with an account in Keycloak - who's online first, with what they're doing, then everyone offline, with when they were last online
   - The host can invite anyone online on the same slide straight from it - they get a popup and see the invite before joining
-  - The list comes from Keycloak's admin API, read by realtime-hub as the `realtime-hub` client, whose service account can only view users (see [auth/README.md](../auth/README.md#adding-the-realtime-hub-client))
+  - The list comes from Keycloak's admin API, read by realtime-hub as the `realtime-hub` client, whose service account can only view users and events (see [auth/README.md](../auth/README.md#adding-the-realtime-hub-client))
 - Generated link
   - The host makes a link in the Collaboration tab, e.g. https://localhost:5173/?invite=juyhsUFHC4gB
 - Invite codes

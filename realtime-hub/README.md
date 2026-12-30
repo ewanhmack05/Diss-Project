@@ -390,9 +390,9 @@ type OnlineUser = {
 	since: string;
 	version: number;
 };
-type UserOffline = { userId: string; version: number };
+type UserOffline = { userId: string; lastOnline: string; version: number };
 type OnlineSnapshot = { users: OnlineUser[]; version: number };
-type DirectoryUser = { userId: string; username: string; displayName: string };
+type DirectoryUser = { userId: string; username: string; displayName: string; lastOnline: string | null };
 type MessageWaiting = { conversationId: string; messageId: string };
 ```
 
@@ -411,7 +411,7 @@ type MessageWaiting = { conversationId: string; messageId: string };
   can't pass itself off as the sender's.
 - **Everyone with an account** comes from Keycloak's admin API
   (`GET /admin/realms/diss/users`), signed in as the `realtime-hub`
-  client's service account, which only has `view-users` - see
+  client's service account, which only has `view-users` and `view-events` - see
   [auth/README.md](../auth/README.md). Its secret is
   `Auth:AdminClientSecret` (a dev one in `appsettings.Development.json`; set
   `Auth__AdminClientSecret` anywhere real). Keycloak's address comes from
@@ -419,6 +419,12 @@ type MessageWaiting = { conversationId: string; messageId: string };
   goes away the last one is used until it's back. Disabled accounts aren't
   in it - `Deactivated` lists those - and nor are service accounts. `displayName` is first and last name, or
   the username - the same as the token's `name`.
+- **`lastOnline`** is when the hub saw someone's last tab go. Until it has,
+  since it started, it's their newest sign-in, sign-out or token renewal from
+  Keycloak's events (`GET /admin/realms/diss/events`), read once - a request
+  per account. That can be about 15 minutes early, as that's how often the
+  viewer renews. Null if there's neither. If the events can't be read the list
+  still works without them, and they're tried again with the next one.
 - **`sessionId` is shown to everyone** - it's only a collection id;
   getting into the room still needs annotation-store to say yes.
 
@@ -448,7 +454,7 @@ it made is touched. 204 when done, 404 if there's no such account, 503 if
 Keycloak can't be reached or says no. The secret is
 `Auth:DeactivationClientSecret` (a dev one in `appsettings.Development.json`; set
 `Auth__DeactivationClientSecret` anywhere real). It's a separate client
-from `realtime-hub` so the token the Users tab uses can only ever view users.
+from `realtime-hub` so the token the Users tab uses can only ever view users and events.
 An older Keycloak needs it added - see [auth/README.md](../auth/README.md).
 
 ## Notes

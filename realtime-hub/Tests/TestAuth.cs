@@ -189,11 +189,13 @@ public class TestAccountDeactivation : IAccountDeactivation
 // being down with nothing fetched yet.
 public class TestUserDirectory : IUserDirectory
 {
+    public static readonly DateTimeOffset KeycloakSaw = new(2026, 10, 1, 9, 0, 0, TimeSpan.Zero);
+
     public static readonly IReadOnlyList<DirectoryUser> Everyone =
     [
         new("alice", "alice", "User alice"),
-        new("bob", "bob", "User bob"),
-        new("carol", "carol", "User carol"),
+        new("bob", "bob", "User bob", KeycloakSaw),
+        new("carol", "carol", "User carol", KeycloakSaw),
     ];
 
     public static readonly IReadOnlyList<DirectoryUser> Off = [new("dave", "dave", "User dave")];

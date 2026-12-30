@@ -71,6 +71,11 @@ certificate.
 ready, so give it a minute and press **Try again**. If it never comes up, check
 Docker is running.
 
+**Everyone offline on the Users tab says Offline, not when they were last
+online.** This Keycloak was made before it saved sign-ins. Run
+`./auth/add-realtime-hub-client.sh` from Git Bash. It only counts from then on, so
+people show up as they next sign in.
+
 **A change to `auth/realm/diss-realm.json` does nothing.** It's only read the
 first time Keycloak starts. See [auth/README.md](../auth/README.md#realm).
 

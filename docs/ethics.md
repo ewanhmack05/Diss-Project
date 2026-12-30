@@ -107,6 +107,13 @@ still decides that. But on a real system it says what somebody's working on, and
 people with no reason to know. It'd need either showing only to people you share a
 session with, or telling everyone it's there. Guests don't see it.
 
+It also shows when everyone else was last online, and that part is saved. Keycloak
+keeps each sign-in, sign-out and token renewal for 90 days, with the IP address it came
+from. The viewer renews every 15 minutes or so while it's open, so together they're a
+record of when somebody was working. The hub only reads the time of the newest one, and
+other people only see that. On a real system it'd need the same choice as above, and
+telling people it's kept.
+
 ## Keeping history
 
 There's no purge rule. Nothing's purged, so the log grows forever, and deleting

@@ -13,6 +13,7 @@ describe("personItems", () => {
 		userId: "ana",
 		displayName: "Ana Ruiz",
 		online: online && { userId: "ana", displayName: "Ana Ruiz", slideId: "012", sessionId: null, hosting: false, since: "", version: 1, ...online },
+		lastOnline: null,
 	});
 	const menu = (over: Partial<Parameters<typeof personItems>[1]> = {}) => ({
 		me: { slideId: "012", sessionId: "s1", hosting: true },

@@ -48,6 +48,23 @@ public class OnlineUsersTests
     }
 
     [Fact]
+    public void LastOnline_IsWhenTheirLastTabWent()
+    {
+        var online = new OnlineUsers();
+        online.Connect("c1", "alice", "Alice");
+        online.Connect("c2", "alice", "Alice");
+        online.Disconnect("c1");
+        Assert.Null(online.LastOnline("alice"));
+
+        var before = DateTimeOffset.UtcNow;
+        var (_, offline) = online.Disconnect("c2");
+
+        Assert.InRange(offline!.LastOnline, before, DateTimeOffset.UtcNow);
+        Assert.Equal(offline.LastOnline, online.LastOnline("alice"));
+        Assert.Null(online.LastOnline("bob"));
+    }
+
+    [Fact]
     public void Where_IsWhicheverTabLastSaid()
     {
         var online = new OnlineUsers();
@@ -260,6 +277,20 @@ public class PresenceHubTests : IClassFixture<HubFactory>
 
         Assert.Equal(["alice", "bob", "carol"], users.Select(u => u.UserId));
         Assert.Equal("User bob", users[1].DisplayName);
+    }
+
+    [Fact]
+    public async Task Users_LastOnline_IsTheHubsTime_OrKeycloaksIfItHasntSeenThem()
+    {
+        await using var alice = await ConnectAsync(NewUser("alice"));
+        var gone = Listen<UserOffline>(alice, nameof(IPresenceClient.UserOffline), u => u.UserId == "carol");
+        await (await ConnectAsync("carol")).DisposeAsync();
+        var left = (await gone.Task.WaitAsync(Timeout)).LastOnline;
+
+        var users = await alice.InvokeAsync<List<DirectoryUser>>("Users");
+
+        Assert.NotEqual(TestUserDirectory.KeycloakSaw, left);
+        Assert.Equal([null, TestUserDirectory.KeycloakSaw, left], users.Select(u => u.LastOnline));
     }
 
     [Fact]
