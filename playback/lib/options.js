@@ -17,12 +17,13 @@ const VALUE_FLAGS = {
 };
 
 export function parseArgs(argv) {
-	const options = { ...DEFAULTS, only: [], list: false, clean: false, headed: false, help: false };
+	const options = { ...DEFAULTS, only: [], list: false, clean: false, headed: false, firefox: false, help: false };
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i];
 		if (arg === "--list") options.list = true;
 		else if (arg === "--clean") options.clean = true;
 		else if (arg === "--headed") options.headed = true;
+		else if (arg === "--firefox") options.firefox = true;
 		else if (arg === "--help" || arg === "-h") options.help = true;
 		else if (arg === "--only") {
 			while (argv[i + 1] && !argv[i + 1].startsWith("--")) options.only.push(argv[++i]);

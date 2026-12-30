@@ -502,6 +502,8 @@ export function OpenLayerMap(
 	// OL only hears arrow keys and +/- on its target while focus is inside it,
 	// and a plain div can't take focus.
 	target.tabIndex = 0;
+	// Its zoom buttons are read out as "+" and a dash otherwise.
+	for (const button of target.querySelectorAll<HTMLButtonElement>(".ol-zoom button")) button.setAttribute("aria-label", button.title);
 
 	// Overview panel: a close-up around the current viewport (the whole slide
 	// once you're zoomed out far enough), with a box showing the viewport -

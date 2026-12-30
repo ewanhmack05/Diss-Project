@@ -4,6 +4,7 @@ import GuestJoin from "../components/guest/GuestJoin";
 import { deactivateAccount as deactivateThrough, passwordOutcome } from "../components/user-panel/account";
 import { Renewal } from "../components/auth/renewal";
 import { askedFrom, withoutAnswer } from "../components/auth/signInAddress";
+import { redirectToSignIn } from "../components/auth/signInRedirect";
 import { useToastContext } from "./ToastContext";
 import { forgetGuestPass, readGuestPass, storeGuestPass, type GuestPass } from "../components/guest/guestPass";
 import "../components/auth/SignIn.css";
@@ -159,7 +160,7 @@ function AuthContextProvider({ auth, storeUrl, hubUrl, children }: AuthContextPr
 			if (pass) return { kind: "guest", pass };
 			const code = params.get("invite");
 			if (code) return { kind: "choosing", code };
-			await manager.signinRedirect({ state: window.location.search });
+			await redirectToSignIn(manager, window.location.search);
 			return null;
 		};
 

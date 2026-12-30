@@ -7,6 +7,15 @@ afternoon, medium a few days, large a week or more.
 
 ## Done
 
+- **Tried in Firefox** - 17 of the playback scenes, sessions with two people included. It
+  found two bugs, both fixed: signing in failed on the dev server, and clicking the editor limit
+  changed it instead of letting you type. See
+  [accessibility.md](accessibility.md#browsers)
+- **Panel text passes AA for contrast** - three colours changed, and a test keeps them there. The
+  scale bar and slice number were black on dark grey, and follow the theme now. See
+  [accessibility.md](accessibility.md#contrast)
+- **Every Send button's been tried** - what's picked, a group of annotations and a whole
+  collection have a playback scene, `sending`, with someone adding each
 - **Navigation, the overview and viewed areas in 3D** - the Navigation panel moves
   the camera instead of the map hidden under it, the overview shows the slice facing
   you with an outline round what's on screen, and zooming in goes down to full detail.
@@ -427,7 +436,7 @@ The per-person on/off is done (see Done). Still open:
 
 ## 5. Rendering
 
-- Try our own WebGL layer on a desktop graphics card and a Mac - so far
+- Try our own WebGL layer on a desktop graphics card and a Mac (no Mac to hand yet) - so far
   it's only been timed on this laptop's Intel graphics, with a slow-CPU and
   a no-GPU tier projected from it. See
   [evaluation.md](evaluation.md#other-hardware)
@@ -456,10 +465,7 @@ The per-person on/off is done (see Done). Still open:
 
 ## 7. Messaging - what's left
 
-Built (see Done). Still open:
-
-- **Send buttons not tried by hand** - on annotation groups, the Select tab and
-  collections. Same path as the ones that were, but no video or click has been through them
+Built, and every Send button's been tried (see Done).
 
 For the write up: a copy between collections keeps where it came from, which makes
 it close to the merge in
@@ -476,12 +482,29 @@ it close to the merge in
   Phase 5 is the one that touches annotation-store. See
   [layers.md](layers.md#9-phases)
 
-## 9. Maybe - probably cut
+## 9. Proofs of concept
+
+Each is on a branch of its own and isn't planned to be merged. They're worth a paragraph
+each in the write up, and a demo.
+
+- **Cell detection** (`ai-models`) - CellViT++ on my own GPU, its outlines showing on the slide as
+  it finds them, and runs of an area started from the viewer. Not merged as it costs too
+  much to host for what it adds: about £490 a month for the cheapest GPU that fits, always
+  on, or £6-11 if it's only started for work. The branch's `docs/azure.md` has the working
+  - **The way it could go in** - import only, for the demo. Take out the connection to my GPU, put a
+    few finished runs in a storage container and have the AI tab open those. No GPU, and
+    all the runs so far are 1.6 GB, a few pence a month. What's in the way: the hub only keeps runs in
+    memory and only takes them from the live relay, so opening a saved run needs building.
+    The branch is also 119 files, and 26 of them have changed on master since
+- **Hand tracking** (`projection-hand-tracking`) - drawing on a projected slide by
+  pinching, through a webcam. Less likely to be merged than cell detection
+- **Fruit fly** (`fruit-fly-data`) - a fruit fly's connectome standing in for a second
+  pathologist, from before there were sessions. Less likely too, and the branch is only on GitHub
+
+Also probably cut:
 
 - **Language support** - is it worth the effort? Adds nothing to the version
   control argument
-- **ML annotation suggestions** - needs training data, and moves away from
-  the dissertation (could change the spec)
 
 ## 10. Questions to ask (supervisor / work)
 
@@ -656,8 +679,8 @@ Built (see Done). Still open, with the rest in
   your own. Is that right?
 - **How many cameras before it's noise** - past 6, only the host's and recent
   movers show. A guess, and it wants real people
-- **Guests' cameras** go to everyone in the session. Not in
-  [ethics.md](ethics.md) yet
+- **Guests' cameras** go to everyone in the session, and nobody can stop sending their own
+  view. See [ethics.md](ethics.md#where-people-are-looking-live)
 - **Marking in 3D live isn't in a playback video** - the workflow scene has the
   host presenting the block, but nobody marks on it
 - **Frame rates on integrated graphics** - [zstack.md](zstack.md#9-phases)'s are
@@ -676,12 +699,12 @@ the write up, from the [viewer](breakdown/image-viewer.md#16-known-gaps),
 - **The map loads every annotation** in a collection, not just what's in view
 - **The tiler has no sign in** - fine for public slides only
 - **No component tests** in the viewer
-- **Only tried in Chrome** - Firefox, Safari and a screen reader still to do, and
-  a few panel colours are under WCAG AA. See
-  [accessibility.md](accessibility.md#worth-doing-before-the-write-up-claims-anything)
+- **Not tried in Safari or with a screen reader** - Safari needs a Mac, and a screen reader
+  needs a person listening to it. See
+  [accessibility.md](accessibility.md#still-to-do)
 
 ## Suggested order
 
 1. **Reading list** - read and note what's in [background.md](background.md),
    alongside the others
-2. **Writing it up** - version control is finished and measured
+2. **Safari and the WebGL timing**, together, once there's a Mac

@@ -32,6 +32,7 @@ export const SCENES = [
 	},
 	{ name: "counting-together", title: "Comparison counts and shared counts", cast: ["sam", "jo"], run: together.countingTogether },
 	{ name: "messaging", title: "Messages - annotations, counts, an area, an invite and the session's chat", cast: ["sam", "jo"], run: together.messaging },
+	{ name: "sending", title: "Sending what's picked, a group of annotations and a whole collection", cast: ["sam", "jo"], run: together.sending },
 	{ name: "guests", title: "Guests - joining without an account", cast: ["sam", "guest"], run: together.guests },
 	{
 		name: "gallery-together",

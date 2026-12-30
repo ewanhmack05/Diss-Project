@@ -769,6 +769,79 @@ async function writeAndSend(sam, words) {
 	await sam.pause(600);
 }
 
+// Sending more than one thing at once: what's picked, a group of annotations and
+// a whole collection. Each is added by the other person, to check it all arrived.
+export async function sending({ sam, jo }) {
+	const names = ["Edge", "Centre", "Margin"];
+	await both(sam, jo, "saves three annotations", "is on the same slide, not in a session");
+	await sam.zoomAt(TISSUE, 1);
+	await sam.tiles();
+	await sam.tool("Annotations");
+	const annotations = sam.panel("Annotations");
+	await sam.click(shape(annotations, "Rectangle"));
+	for (const [i, name] of names.entries()) {
+		await drawTwoClick(sam, around(MIDDLE, -60, -160 + i * 90), around(MIDDLE, 60, -100 + i * 90));
+		await saveAnnotation(sam, name);
+	}
+	await expect(savedTabButton(annotations, 3)).toBeVisible({ timeout: 10_000 });
+
+	await jo.click(jo.page.locator('[title^="Messages"]'), 700);
+	const joMessages = jo.panel("Messages");
+	await dragPanel(jo, "Messages", { x: 560, y: 70 });
+	await jo.tool("Annotations");
+	const joAnnotations = jo.panel("Annotations");
+
+	// Adds what's just arrived, then checks how many they have saved.
+	const arrives = async (kind, name, total) => {
+		const card = joMessages
+			.locator(".ms-card")
+			.filter({ has: jo.page.locator(".ms-card-kind", { hasText: new RegExp(`^${kind}$`, "i") }) })
+			.filter({ hasText: name });
+		await expect(card).toBeVisible({ timeout: 15_000 });
+		await jo.pause(1200);
+		await jo.press("Add to my collection", card);
+		await expect(card.getByRole("button", { name: "Add again" })).toBeVisible({ timeout: 15_000 });
+		await expect(savedTabButton(joAnnotations, total)).toBeVisible({ timeout: 10_000 });
+		await jo.pause(900);
+	};
+
+	await both(sam, jo, "picks all three, and sends what's picked", "waits");
+	await sam.click(tab(annotations, "Groups"));
+	await sam.press("All", annotations);
+	await more(sam, annotations.locator(".sel-picked"), "More for the picked annotations", "Send 3 annotations");
+	await sendToJo(sam, "These three");
+	await jo.click(joMessages.locator(".ms-list .ms-row").filter({ hasText: "Sam Reid" }));
+	await both(sam, jo, "has sent them", "adds them - all three are there");
+	await arrives("Annotations", "3 annotations", 3);
+	sam.did("message-send-picked");
+
+	await both(sam, jo, "makes them a group, and sends the group", "waits");
+	await sam.type(annotations.locator(".gm-new").getByLabel("New group name"), "Resection");
+	await sam.press("Make from 3 picked", annotations);
+	await expect(groupCount(annotations, "Resection")).toHaveText("3", { timeout: 10_000 });
+	await groupMenu(sam, annotations, "Resection", "Send");
+	await sendToJo(sam, "And as a group");
+	await both(sam, jo, "has sent it", "adds it - it arrives as a group");
+	await arrives("Group", "Resection", 6);
+	await jo.click(savedTabButton(joAnnotations, 6));
+	await expect(groupCount(joAnnotations, "Resection")).toHaveText("3", { timeout: 10_000 });
+	sam.did("message-send-annotation-group");
+
+	await both(sam, jo, "sends the whole collection", "waits");
+	await closePanel(sam, "Annotations");
+	await sam.tool("Collections");
+	const collections = sam.panel("Collections");
+	await sam.press("Switch", collections);
+	const own = collections.getByRole("region", { name: "Your own" });
+	const title = await own.locator(".co-row-title").textContent();
+	await more(sam, own, `More for ${title}`, "Send");
+	await sendToJo(sam, "And everything I have");
+	await both(sam, jo, "has sent it", "adds it - everything in it's there");
+	await arrives("Collection", title, 9);
+	sam.did("message-send-collection");
+	await jo.pause(1500);
+}
+
 // Sending things to someone who isn't there with you: an annotation, a group of
 // cell counts and the area you're looking at. Each arrives live, can be looked at
 // without keeping it, and added as a copy.

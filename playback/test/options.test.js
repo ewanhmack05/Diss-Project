@@ -22,6 +22,11 @@ test("--only with nothing after it is an error", () => {
 	assert.throws(() => parseArgs(["--only", "--headed"]), /at least one/);
 });
 
+test("Chrome unless Firefox is asked for", () => {
+	assert.equal(parseArgs([]).firefox, false);
+	assert.equal(parseArgs(["--firefox", "--only", "a"]).firefox, true);
+});
+
 test("a flag missing its value is an error", () => {
 	assert.throws(() => parseArgs(["--url"]), /needs a value/);
 	assert.throws(() => parseArgs(["--out", "--headed"]), /needs a value/);

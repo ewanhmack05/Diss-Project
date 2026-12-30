@@ -6,7 +6,7 @@ import { connect } from "node:net";
 import { freemem } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { chromium, firefox } from "playwright";
 import { Actor } from "./lib/actor.js";
 import { enoughMemory, mergeManifest, parseArgs, pickScenes } from "./lib/options.js";
 import { installOverlay } from "./lib/overlay.js";
@@ -24,6 +24,7 @@ const HELP = `Records the viewer being used and saves each walkthrough as an MP4
   node record.js --clean             remove the recording users and what they made
   --out DIR                          where the videos go (default videos/)
   --headed                           show the browser while it records
+  --firefox                          run the scenes in your installed Firefox, as checks only - no videos
   --url, --keycloak, --realm, --admin-user, --admin-password
 `;
 
@@ -66,7 +67,8 @@ async function checkServices(options) {
 }
 
 async function signIn(page, options, person) {
-	await page.goto(`${options.url}/`);
+	// Not until it's loaded - it's off to Keycloak before then, which Firefox counts as never loading.
+	await page.goto(`${options.url}/`, { waitUntil: "commit" });
 	await page.locator("#username").waitFor({ timeout: 30_000 });
 	await page.fill("#username", person.username);
 	await page.fill("#password", PASSWORD);
@@ -145,6 +147,15 @@ async function resetPerson(browser, options, person) {
 	}
 }
 
+// Driven like this, Firefox sees a double click as two single ones and never says dblclick.
+function doubleClicksInFirefox(page) {
+	page.mouse.dblclick = async (x, y) => {
+		await page.mouse.click(x, y);
+		await page.mouse.click(x, y);
+		await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, clientX: x, clientY: y, detail: 2 })), [x, y]);
+	};
+}
+
 async function recordScene(browser, scene, options, outDir) {
 	const names = scene.cast;
 	const together = names.length > 1;
@@ -163,13 +174,14 @@ async function recordScene(browser, scene, options, outDir) {
 		const context = await browser.newContext({
 			ignoreHTTPSErrors: true,
 			viewport: sizeOf(name),
-			recordVideo: { dir: rawDir, size: sizeOf(name) },
-			permissions: ["clipboard-read", "clipboard-write"],
+			...(options.firefox ? {} : { recordVideo: { dir: rawDir, size: sizeOf(name) }, permissions: ["clipboard-read", "clipboard-write"] }),
 		});
 		await context.addInitScript(installOverlay);
 		const openedAt = Date.now();
 		const page = await context.newPage();
-		page.on("pageerror", (error) => errors.push(`${name}, ${Math.round((Date.now() - openedAt) / 1000)}s in: ${error.stack || error.message}`));
+		// Firefox reports a font as an error when signing in leaves the page before it's here.
+		page.on("pageerror", (error) => !error.message.startsWith("download failed (font-family") && errors.push(`${name}, ${Math.round((Date.now() - openedAt) / 1000)}s in: ${error.stack || error.message}`));
+		if (options.firefox) doubleClicksInFirefox(page);
 		// A control that's gone should fail fast, not sit there on video.
 		page.setDefaultTimeout(15_000);
 		const actor = new Actor(page, name, shown);
@@ -202,6 +214,7 @@ async function recordScene(browser, scene, options, outDir) {
 	}
 	for (const { context } of cast) await context.close();
 	if (failure) throw failure;
+	if (options.firefox) return null;
 
 	const inputs = await Promise.all(cast.map(({ page }) => page.video().path()));
 	const skips = cast.map(({ openedAt }) => startedAt - openedAt);
@@ -258,11 +271,18 @@ async function main() {
 	const scenes = pickScenes(SCENES, options.only);
 	await checkServices(options);
 
-	const browser = await chromium.launch({
-		channel: "chrome",
-		headless: !options.headed,
-		args: ["--ignore-gpu-blocklist", "--enable-webgl"],
-	});
+	const browser = options.firefox
+		? await firefox.launch({
+				channel: "moz-firefox",
+				headless: !options.headed,
+				// Firefox has no clipboard permission to give, this lets a scene read it back.
+				firefoxUserPrefs: { "dom.events.testing.asyncClipboard": true },
+			})
+		: await chromium.launch({
+				channel: "chrome",
+				headless: !options.headed,
+				args: ["--ignore-gpu-blocklist", "--enable-webgl"],
+			});
 	try {
 		if (options.clean) {
 			await ensurePeople(options);
@@ -271,7 +291,8 @@ async function main() {
 			return 0;
 		}
 
-		await requireTools();
+		if (options.firefox) console.log(`Firefox ${browser.version()}, checking only`);
+		else await requireTools();
 		const made = await ensurePeople(options);
 		if (made) console.log(`Made ${made} recording users`);
 
@@ -281,7 +302,9 @@ async function main() {
 		rmSync(join(outDir, ".raw"), { recursive: true, force: true });
 		const manifestPath = join(outDir, "manifest.json");
 		const order = SCENES.map((scene) => scene.name);
+		// The manifest is what the videos show, and Firefox doesn't make any.
 		const note = (result) => {
+			if (options.firefox) return;
 			const existing = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")) : null;
 			const merged = mergeManifest(existing, result, order, new Date().toISOString());
 			// Written after every scene, so a run that dies keeps what it finished.
@@ -300,7 +323,8 @@ async function main() {
 				const result = await recordScene(browser, scene, options, outDir);
 				note(result);
 				saved++;
-				console.log(`ok - ${result.seconds}s, ${result.sizeMb} MB (took ${Math.round((Date.now() - start) / 1000)}s, ${freeGb} GB free at start)`);
+				const video = result ? `${result.seconds}s, ${result.sizeMb} MB ` : "";
+				console.log(`ok - ${video}(took ${Math.round((Date.now() - start) / 1000)}s, ${freeGb} GB free at start)`);
 			} catch (error) {
 				note({ scene: scene.name, failed: true });
 				failed.push(scene.name);
@@ -311,8 +335,8 @@ async function main() {
 			}
 		}
 		rmSync(join(outDir, ".raw"), { recursive: true, force: true });
-		console.log(`\n${saved} saved to ${outDir}${failed.length ? `, failed: ${failed.join(", ")}` : ""}`);
-		printCoverage(manifestPath);
+		console.log(`\n${saved} ${options.firefox ? "passed" : `saved to ${outDir}`}${failed.length ? `, failed: ${failed.join(", ")}` : ""}`);
+		if (!options.firefox) printCoverage(manifestPath);
 		return failed.length ? 1 : 0;
 	} finally {
 		await browser.close();

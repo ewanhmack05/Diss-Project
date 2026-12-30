@@ -8,6 +8,7 @@ import {
 	expect,
 	openPanel,
 	openRow,
+	retype,
 	rightClick,
 	row,
 	saveAnnotation,
@@ -228,8 +229,9 @@ export async function depthAlone({ sam }) {
 	const label = form.locator('input[type="text"]');
 	await label.fill("");
 	await sam.type(label, "Duct");
-	await form.locator('input[type="number"]').nth(0).fill("4");
-	await form.locator('input[type="number"]').nth(1).fill("9");
+	// Typed, as fill adds to what's in a number box in Firefox.
+	await retype(sam, form.locator('input[type="number"]').nth(0), "4");
+	await retype(sam, form.locator('input[type="number"]').nth(1), "9");
 	await sam.pause(400);
 	await sam.press("Save", form);
 	await expect(form).toHaveCount(0);

@@ -305,6 +305,12 @@
 	border-radius: 0.5em;
 }
 
+/* Firefox's arrows cover the middle of a narrow box, so clicking in to type changed
+   the number instead. The arrow keys still step it. */
+.pn-field[type="number"] {
+	appearance: textfield;
+}
+
 .pn-field:focus {
 	outline: none;
 	border-color: var(--panel-accent);

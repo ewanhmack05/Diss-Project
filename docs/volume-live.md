@@ -537,8 +537,8 @@ all. Scripts: the marker sketch.
   can't be changed after saving, as for every 2D shape.
 - **Guests.** They can view, so they'd see cameras and follow. Their own
   camera, sent to everyone, is new information about them. Fine, as their
-  2D viewport already goes out, but it's worth saying in
-  [ethics.md](ethics.md).
+  2D viewport already goes out. It's in
+  [ethics.md](ethics.md#where-people-are-looking-live).
 
 ## 8. Verification log
 
