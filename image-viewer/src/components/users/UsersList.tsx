@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePresenceContext } from "../../context/PresenceContext";
 import { useImageViewerContext } from "../../context/ImageViewerContext";
 import { useMessagingContext } from "../../context/MessagingContext";
@@ -28,6 +28,13 @@ function UsersList() {
 	const { me, invite: sendInvite, sending } = useInvitePerson();
 	// Who's been asked into which session, so the button says so.
 	const [asked, setAsked] = useState<{ sessionId: string | null; userIds: string[] }>({ sessionId: null, userIds: [] });
+
+	// Redraws once a minute, so "Last online 5 minutes ago" keeps up.
+	const [, tick] = useState(0);
+	useEffect(() => {
+		const timer = setInterval(() => tick((n) => n + 1), 60_000);
+		return () => clearInterval(timer);
+	}, []);
 
 	const askedHere = asked.sessionId === me.sessionId ? asked.userIds : [];
 	const online = users.filter((u) => u.online);
