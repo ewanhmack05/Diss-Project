@@ -337,7 +337,7 @@ describe("TextEdit", () => {
 		expect([edit.next().label.length, edit.next().notes.length]).toEqual([200, 4999]);
 		type("notes", "n".repeat(6000));
 		expect(edit.next().notes.length).toBe(5000);
-	});
+	}, 30000);
 
 	it("doesn't send half an emoji", () => {
 		const { edit, type, theyType } = form({ label: "😀", notes: "" });

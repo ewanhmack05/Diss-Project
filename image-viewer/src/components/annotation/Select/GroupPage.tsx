@@ -21,6 +21,7 @@ import { useCopyText } from "../../panel/useCopyText";
 import { groupPageItems, plural } from "../annotationMenus";
 import { useOnlyOnMap } from "./useOnlyOnMap";
 import { usePickOnMap } from "./usePickOnMap";
+import { censorText } from "../../../textFilter";
 import "./Select.css";
 
 // Group notes save once you pause, like an annotation's.
@@ -210,7 +211,7 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 							}}
 						/>
 					) : (
-						<h2 className="sel-page-title">{group.name}</h2>
+						<h2 className="sel-page-title">{censorText(group.name)}</h2>
 					)}
 					{menu.length > 0 && <MoreMenu label={`More options for ${group.name}`} items={menu} />}
 				</div>
@@ -232,7 +233,7 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 							type="button"
 							className="pn-btn"
 							disabled={members.length === 0}
-							title={members.length === 0 ? "There's nothing in it to send" : `Send ${group.name} to someone`}
+							title={members.length === 0 ? "There's nothing in it to send" : `Send ${censorText(group.name)} to someone`}
 							onClick={() => sendToSomeone({ label: `Group: ${group.name}`, pick: { kind: "group", id: group.id } })}
 						>
 							Send
@@ -268,7 +269,7 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 				) : (
 					<>
 						<p className="pn-note" onContextMenu={notesMenu.onContextMenu}>
-							{group.notes || "No notes."}
+							{censorText(group.notes) || "No notes."}
 						</p>
 						{notesMenu.popup}
 					</>
@@ -293,7 +294,7 @@ function GroupPage({ group, editable, onBack, backLabel = "On the map" }: GroupP
 							<option value="">Into…</option>
 							{others.map((g) => (
 								<option key={g.id} value={g.id}>
-									{g.name}
+									{censorText(g.name)}
 								</option>
 							))}
 						</select>

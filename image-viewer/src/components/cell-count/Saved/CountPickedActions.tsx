@@ -4,6 +4,7 @@ import type { CellCount } from "../../../interfaces/CellCount";
 import MoreMenu from "../../panel/MoreMenu";
 import { pickedGroupItems } from "../../panel/menuItems";
 import { useRightClickMenu } from "../../panel/RightClickMenu";
+import { censorText } from "../../../textFilter";
 
 // The foot of the Groups tab and the Saved list once counts are picked - put
 // them in a new group or one that's there, or take them out. clears gives its
@@ -67,7 +68,7 @@ function CountPickedActions({ picked, onClear, clears = false }: { picked: CellC
 								<option value="">Add to a group…</option>
 								{groups.map((group) => (
 									<option key={group.id} value={group.id}>
-										{group.name}
+										{censorText(group.name)}
 									</option>
 								))}
 							</select>

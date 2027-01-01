@@ -73,4 +73,41 @@ describe("isClean and censorText", () => {
 		expect(out.endsWith(" is this")).toBe(true);
 		expect(out).not.toMatch(/fuck/i);
 	});
+
+	it("hides it the same way every time, so it doesn't flicker as it's drawn again", () => {
+		expect(censorText("what the fuck is this")).toBe("what the **** is this");
+	});
+
+	it.each(["sh1t", "FUCK", "fuuuuck", "b1tch", "a$$hole", "d1ck", "ｆｕｃｋ"])("hides %s", (text) => expect(censorText(text)).toMatch(/\*{3}/));
+
+	it.each([
+		"anal canal, intra-anal margin",
+		"penis, glans",
+		"vaginal intraepithelial neoplasia",
+		"ejaculatory duct",
+		"semen analysis",
+		"sex cord stromal tumour",
+		"ABO group",
+		"analgesia",
+		"Assmann focus",
+		"DKK1 (dickkopf)",
+		"faggot cells",
+		"growth retarded, IUGR retardation",
+		"skin prick test",
+		"cytokeratin cocktail",
+		"scattered lymphocytes",
+		"titre, interstitial, mitotic",
+	])("leaves the clinical text %j alone", (text) => expect(censorText(text)).toBe(text));
+
+	it.each(["length 40 (um)", "length (µm)", "size (um) x (um)", "block A55", "slide 455", "Ki67 20%, CD20+", "pT1a N0 M0", "4/10 HPF"])(
+		"leaves the units and ids in %j alone",
+		(text) => expect(censorText(text)).toBe(text),
+	);
+
+	it("leaves every block id alone", () => {
+		const ids = Array.from({ length: 26 * 100 }, (_, i) => `${String.fromCharCode(65 + Math.floor(i / 100))}${i % 100}`);
+		expect(ids.filter((id) => censorText(id) !== id)).toEqual([]);
+	});
+
+	it.each(["Penis", "Anus", "Vagina"])("still turns down %s as a name", (name) => expect(nameProblem(name)).toBe("Pick a different name"));
 });

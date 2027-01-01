@@ -69,7 +69,7 @@ import {
 	type DockSide,
 } from "./components/toolbar/dock";
 import { bringToFront, stackIndex } from "./components/toolbar/focusOrder";
-import { clampToBounds, placeInColumns, type Bounds, type Rect } from "./components/toolbar/panelPlacement";
+import { boundsBelowDock, clampToBounds, placeInColumns, type Bounds, type Rect } from "./components/toolbar/panelPlacement";
 import ToastStack from "./components/toast/ToastStack";
 import DialogHost from "./components/dialog/DialogHost";
 import PresenceList from "./components/presence/PresenceList";
@@ -453,12 +453,23 @@ function ViewerShell({ fontSize, tools, storeUrl, docsUrl }: ViewerShellProps) {
 		};
 	};
 
+	// The highest a panel can go without being under what's docked to the top.
+	const belowTopDock = () => {
+		const edge = appRef.current?.querySelector(".dock-edge--top:not(.dock-edge--probe)");
+		return edge ? edge.getBoundingClientRect().bottom + PANEL_MARGIN : PANEL_MARGIN;
+	};
+
+	// Floating the last time they were fitted, so anything else has just opened.
+	const fittedRef = useRef<string[]>([]);
+
 	// Clamps panels that already have a spot back on screen and places new
 	// ones into the columns around them. Closed panels keep their spot, so
-	// reopening one puts it back where it was. The panel mid-drag is left
-	// alone - its drop position is already worked out (see handleDragStart).
+	// reopening one puts it back where it was, or just below a top dock. The
+	// panel mid-drag is left alone - its drop position is already worked out
+	// (see handleDragStart).
 	const fitPanels = () => {
 		const bounds = panelBounds();
+		const dockTop = belowTopDock();
 		const next: Record<string, Position> = { ...positions };
 		// Plain object rather than the DOMRect itself - DOMRect's fields are
 		// getters, so spreading one (as placeInColumns does) copies nothing.
@@ -475,15 +486,19 @@ function ViewerShell({ fontSize, tools, storeUrl, docsUrl }: ViewerShellProps) {
 				unplaced.push(id);
 				continue;
 			}
-			if (id !== activeDragId) next[id] = clampToBounds(next[id], size, bounds);
+			if (id !== activeDragId) {
+				const opening = !fittedRef.current.includes(id);
+				next[id] = clampToBounds(next[id], size, boundsBelowDock(bounds, dockTop, { y: next[id].y, opening }));
+			}
 			occupied.push({ ...next[id], width: size.width, height: size.height });
 		}
 		for (const id of unplaced) {
 			const size = sizeOf(id);
 			if (!size) continue;
-			next[id] = placeInColumns(size, occupied, bounds, PANEL_ORIGIN);
+			next[id] = placeInColumns(size, occupied, { ...bounds, top: dockTop }, PANEL_ORIGIN);
 			occupied.push({ ...next[id], width: size.width, height: size.height });
 		}
+		fittedRef.current = floatingPanelDefs.map((panel) => panel.id);
 		if (!samePositions(positions, next)) setPositions(next);
 	};
 
@@ -518,9 +533,9 @@ function ViewerShell({ fontSize, tools, storeUrl, docsUrl }: ViewerShellProps) {
 		...(fontSize ? { fontSize } : undefined),
 		"--dock-top-inset": insetFor("top"),
 		"--dock-bottom-inset": insetFor("bottom"),
-		// Lets the bottom-right scale bar (see MapNode.css's .ol-scalebar) step
-		// out of the way of a right-docked panel, the same way the two insets
-		// above already do for left/right and top/bottom.
+		// What's in the map's corners (minimap, zoom buttons, names, scale bar)
+		// steps out of the way of a docked panel with all four of these.
+		"--dock-left-inset": insetFor("left"),
 		"--dock-right-inset": insetFor("right"),
 	} as CSSProperties;
 

@@ -10,6 +10,7 @@ import { changeItems } from "../collectionMenus";
 import { canRestore, changeKind, changeLabel, initials, lastAddedAt, restoreNote, restoreStatus, shortId, wasPutBack, type ChangeSet } from "./history";
 import type { Item } from "./itemVersions";
 import Icon from "../../../icons/Icon";
+import { censorText } from "../../../textFilter";
 import chevronLeftSvg from "../../../icons/chevron-left.svg?raw";
 
 interface HistoryDetailProps {
@@ -82,7 +83,7 @@ function HistoryDetail({
 
 					<h3 className="co-h-heading" onContextMenu={onContextMenu}>
 						<ChangeIcon kind={kind} className={`co-h-icon${stillDeleted ? " deleted" : ""}`} />
-						{changeLabel(changeSet)}
+						{censorText(changeLabel(changeSet))}
 					</h3>
 
 					<dl className="co-facts" onContextMenu={onContextMenu}>
@@ -107,13 +108,13 @@ function HistoryDetail({
 								<dt>Sent by</dt>
 								<dd>{source.fromName}</dd>
 								<dt>Sent as</dt>
-								<dd>{source.name}</dd>
+								<dd>{censorText(source.name)}</dd>
 								{original && original.collectionId !== changeSet.collectionId && (
 									<>
 										<dt>Copied from</dt>
 										<dd>
 											<button type="button" className="co-link" onClick={() => open(original.collectionId)}>
-												{original.collectionName}
+												{censorText(original.collectionName)}
 											</button>
 										</dd>
 									</>

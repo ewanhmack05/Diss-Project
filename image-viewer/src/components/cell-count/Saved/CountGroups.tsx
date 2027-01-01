@@ -9,6 +9,7 @@ import { countGroupPageItems, countGroupTextItems } from "../countMenus";
 import BackBar from "./BackBar";
 import type { CellCountGroup } from "../../../interfaces/CellCountGroup";
 import { plural, useDeleteGroup, useGroupMapItem, useMergeGroup, useSendGroup } from "./useCountGroups";
+import { censorText } from "../../../textFilter";
 import "./SavedCountList.css";
 
 interface CountGroupPageProps {
@@ -68,7 +69,7 @@ function CountGroupPage({ group, onBack, onShow }: CountGroupPageProps) {
 							/>
 						</label>
 					) : (
-						<h2 className="cc-title" onContextMenu={textMenu.onContextMenu}>{group.name}</h2>
+						<h2 className="cc-title" onContextMenu={textMenu.onContextMenu}>{censorText(group.name)}</h2>
 					)}
 					<div className="cc-row">
 						<span className="pn-meta">{plural(group.count)}</span>
@@ -90,7 +91,7 @@ function CountGroupPage({ group, onBack, onShow }: CountGroupPageProps) {
 						/>
 					) : (
 						<p className="cc-text" onContextMenu={textMenu.onContextMenu}>
-							{group.notes || "No notes"}
+							{censorText(group.notes) || "No notes"}
 						</p>
 					)}
 				</CountSection>
@@ -101,7 +102,7 @@ function CountGroupPage({ group, onBack, onShow }: CountGroupPageProps) {
 								<option value="">Into…</option>
 								{others.map((g) => (
 									<option key={g.id} value={g.id}>
-										{g.name}
+										{censorText(g.name)}
 									</option>
 								))}
 							</select>

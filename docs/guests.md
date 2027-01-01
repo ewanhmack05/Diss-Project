@@ -136,6 +136,8 @@ quotes other than `'` aren't allowed), but not swearing.
   inside one ("Dickhead"). The cost: "Big Dick" gets through too.
 - Real names with a rude word inside (Dickinson, Cumming, Penistone...) are
   let through by `REAL_NAMES`. "Tit" and "Twatt" are still blocked.
+- Labels, notes, and group and session names aren't refused, only starred out
+  where they're shown, and clinical words in them are left alone.
 
 ## Known gaps
 

@@ -116,7 +116,7 @@ function DraggablePanel({
 			</div>
 			{popup}
 			<div className="draggable-panel-body themed-scroll">
-				<PanelContext.Provider value={{ layout, docked: dock !== null, actions, lead }}>{children}</PanelContext.Provider>
+				<PanelContext.Provider value={{ layout, docked: dock !== null, actions, lead, handle: { ...handleListeners, onContextMenu } }}>{children}</PanelContext.Provider>
 			</div>
 		</div>
 	);

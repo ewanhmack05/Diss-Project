@@ -4,6 +4,7 @@ import { formatShortDate } from "../saved/savedDates";
 import MoreMenu, { type MenuItem } from "../panel/MoreMenu";
 import { RightClickRow } from "../panel/RightClickMenu";
 import Icon from "../../icons/Icon";
+import { censorText } from "../../textFilter";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -46,7 +47,7 @@ function CollectionRow({ collection, glyph, about, when, here, go, menu, editor,
 			<span className="co-row-text">
 				{editor ?? (
 					<span className="co-row-name">
-						<span className="co-row-title">{collection.collectionName}</span>
+						<span className="co-row-title">{censorText(collection.collectionName)}</span>
 						{here && <span className="co-badge">Showing</span>}
 					</span>
 				)}

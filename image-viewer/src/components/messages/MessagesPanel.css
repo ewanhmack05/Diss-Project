@@ -10,7 +10,7 @@
 .draggable-panel:not(.draggable-panel--docked) .ms-panel {
 	/* none, or flex-basis 0 wins over the height and it's as short as what's in it. */
 	flex: none;
-	height: min(40em, calc(100vh - 9em));
+	height: min(40em, calc(100vh - var(--dock-top-inset, 0em) - 9em));
 }
 
 /* Expanded (a user panel setting): the list beside the chat, as wide as the
@@ -201,7 +201,7 @@
 	border-top: 1px solid var(--panel-line);
 }
 
-.ms-session-h {
+.pn-sec-h.ms-session-h {
 	margin: 0.2em 0.9em 0.2em;
 }
 
@@ -495,6 +495,18 @@
 [data-layout^="wide"] .pn-menu.ms-attach,
 [data-layout="tall-compact"] .pn-menu.ms-attach {
 	max-height: 12em;
+}
+
+/* Too short for a list, so it goes across. */
+[data-layout="wide-full"] .pn-menu.ms-attach,
+[data-layout="wide-full"] .ms-picker {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(17em, 1fr));
+	align-content: start;
+}
+
+[data-layout="wide-full"] :is(.ms-attach-head, .ms-attach-search, .ms-attach-note, .ms-picker > .pn-empty) {
+	grid-column: 1 / -1;
 }
 
 .pn-menu .ms-attach-item {

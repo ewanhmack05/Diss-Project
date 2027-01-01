@@ -31,6 +31,7 @@ import CountGroupRows from "./CountGroupRows";
 import useGroupCounts from "./useGroupCounts";
 import CountPickedActions from "./CountPickedActions";
 import type { CountPicks } from "./useCountPicks";
+import { censorText } from "../../../textFilter";
 import "./SavedCountList.css";
 
 interface SavedCountRowProps {
@@ -78,7 +79,7 @@ function SavedCountRow({ cellCount, open, onToggle, onHistory, picked, onPick }:
 				<option value="">No group</option>
 				{groups.map((group) => (
 					<option key={group.id} value={group.id}>
-						{group.name}
+						{censorText(group.name)}
 					</option>
 				))}
 			</select>,

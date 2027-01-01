@@ -23,6 +23,7 @@ import ItemHistory from "./ItemHistory";
 import type { Item } from "./itemVersions";
 import { KIND_LABELS, byDay, changeKind, changeLabel, initials, lastAddedAt, wasPutBack, type ChangeKind, type ChangeSet } from "./history";
 import useRestoreChangeSet from "./useRestoreChangeSet";
+import { censorText } from "../../../textFilter";
 import "./HistoryList.css";
 
 // Every change made in the collection you're in, newest first, one line
@@ -169,7 +170,7 @@ function HistoryList({ collection }: { collection: Collection }) {
 	return (
 		<div className="co-body">
 			<div className="co-h-tools">
-				<h3 className="pn-sec-h co-h-title" title={`History of ${collection.collectionName}`}>
+				<h3 className="pn-sec-h co-h-title" title={`History of ${censorText(collection.collectionName)}`}>
 					History <span className="pn-count">{total.toLocaleString("en-GB")}</span>
 				</h3>
 				<SavedFilterMenu
@@ -200,7 +201,7 @@ function HistoryList({ collection }: { collection: Collection }) {
 				byDay(changeSets, (iso) => dayHeading(iso, now)).map((day) => (
 					<section key={day.heading} aria-label={day.heading}>
 						<h4 className="pn-sec-h co-h-day">{day.heading}</h4>
-						<ul className="co-list">
+						<ul className="co-list co-h-list">
 							{day.items.map((changeSet) => {
 								const kind = changeKind(changeSet.what);
 								const stillDeleted = kind === "delete" && !wasPutBack(changeSet);
@@ -237,7 +238,7 @@ function HistoryList({ collection }: { collection: Collection }) {
 												}}
 											>
 												<ChangeIcon kind={kind} className={`co-h-icon${stillDeleted ? " deleted" : ""}`} />
-												<span className="co-h-label">{changeLabel(changeSet)}</span>
+												<span className="co-h-label">{censorText(changeLabel(changeSet))}</span>
 												<span className="co-avatar" aria-label={changeSet.userName || "Someone"}>
 													{initials(changeSet.userName)}
 												</span>

@@ -6,6 +6,7 @@ import { useImageViewerContext } from "../../context/ImageViewerContext";
 import { useAuthContext } from "../../context/AuthContext";
 import "./InviteGate.css";
 import { peopleLine } from "./peopleLine";
+import { censorText } from "../../textFilter";
 
 const ROLE_TEXT = {
 	editor: "Add and change annotations and counts",
@@ -163,7 +164,7 @@ function InviteGate({ children }: { children: ReactNode }) {
 		<div className="invite-card">
 			<span className="invite-eyebrow">Invite</span>
 			<h1 className="invite-title">
-				{preview.hostName || "Someone"} invited you to {preview.collectionName}
+				{preview.hostName || "Someone"} invited you to {censorText(preview.collectionName)}
 			</h1>
 			<dl className="invite-facts">
 				<dt>Slide</dt>

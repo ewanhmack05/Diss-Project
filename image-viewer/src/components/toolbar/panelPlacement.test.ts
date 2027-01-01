@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampToBounds, placeInColumns, PANEL_GAP, CASCADE_STEP } from "./panelPlacement";
+import { boundsBelowDock, clampToBounds, placeInColumns, PANEL_GAP, CASCADE_STEP } from "./panelPlacement";
 
 const bounds = { left: 8, top: 8, right: 1200, bottom: 700 };
 const origin = { x: 256, y: 32 };
@@ -20,6 +20,39 @@ describe("clampToBounds", () => {
 
 	it("keeps the top-left on screen when the panel is bigger than the bounds", () => {
 		expect(clampToBounds({ x: 100, y: 100 }, { width: 2000, height: 2000 }, bounds)).toEqual({ x: 8, y: 8 });
+	});
+});
+
+// A panel opened with another docked along the top came up behind it with its
+// title bar covered, so it couldn't be dragged or closed.
+describe("with something docked along the top", () => {
+	const dockTop = 239;
+	const fit = (position: { x: number; y: number }, opening: boolean, height = 300) =>
+		clampToBounds(position, { width: 320, height }, boundsBelowDock(bounds, dockTop, { y: position.y, opening }));
+
+	it("puts a new panel under it", () => {
+		expect(placeInColumns(size, [], { ...bounds, top: dockTop }, origin)).toEqual({ x: 256, y: dockTop });
+	});
+
+	it("starts the next column under it too", () => {
+		const first = { x: 256, y: dockTop, ...size };
+		expect(placeInColumns(size, [first], { ...bounds, top: dockTop }, origin)).toEqual({ x: 256 + 320 + PANEL_GAP, y: dockTop });
+	});
+
+	it("brings one that's opened again out from under it", () => {
+		expect(fit({ x: 300, y: 32 }, true)).toEqual({ x: 300, y: dockTop });
+	});
+
+	it("keeps one that grows too tall below it", () => {
+		expect(fit({ x: 300, y: 300 }, false, 600)).toEqual({ x: 300, y: dockTop });
+	});
+
+	it("leaves one that's already open where it was put", () => {
+		expect(fit({ x: 300, y: 60 }, false)).toEqual({ x: 300, y: 60 });
+	});
+
+	it("leaves one that's opened again clear of it alone", () => {
+		expect(fit({ x: 300, y: 350 }, true)).toEqual({ x: 300, y: 350 });
 	});
 });
 

@@ -124,8 +124,11 @@
 /* Restyle OpenLayers' default zoom control to match the dark, translucent
    chrome used elsewhere (toolbar, side panel) instead of its stock blue. */
 .map-node .ol-zoom {
-	top: 1em;
-	left: 1em;
+	top: calc(1em + var(--dock-top-inset, 0em));
+	left: calc(1em + var(--dock-left-inset, 0em));
+	transition:
+		top 200ms cubic-bezier(0.4, 0, 0.2, 1),
+		left 200ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .map-node .ol-zoom button {
@@ -149,11 +152,12 @@
 }
 
 /* Overview map: moved to the top-right (clear of the zoom buttons at
-   top-left and the toolbar along the bottom), restyled to match the dark
-   chrome theme instead of OL's default light box + red viewport marker. */
+   top-left, the toolbar along the bottom and anything docked), restyled to
+   match the dark chrome theme instead of OL's default light box + red
+   viewport marker. */
 .map-node .ol-overviewmap {
-	top: 1em;
-	right: 1em;
+	top: calc(1em + var(--dock-top-inset, 0em));
+	right: calc(1em + var(--dock-right-inset, 0em));
 	left: auto;
 	bottom: auto;
 	background: var(--chrome-bg);
@@ -161,6 +165,9 @@
 	border: none;
 	border-radius: 0.25em;
 	padding: 0.25em;
+	transition:
+		top 200ms cubic-bezier(0.4, 0, 0.2, 1),
+		right 200ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* OL's own default collapse button - replaced by the one in our status bar,

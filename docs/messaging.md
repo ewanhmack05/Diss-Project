@@ -326,7 +326,8 @@ part in them.
 - **What's half written** in a chat, and what's attached to it, is still there after looking at
   another or sending something on. Closing the panel clears it.
 - **A toast** says who it's from if a message arrives with the panel shut.
-- **The name filter** (`censorText`) runs over messages and names as they're shown.
+- **The word filter** (`censorText`) runs over messages and names as they're shown. Clinical
+  words are left alone - see the [README](../image-viewer/README.md#text-filter).
 
 ## What can go wrong
 

@@ -201,8 +201,8 @@ to close it.
 Docking or undocking leaves a panel on the tab you were on, with anything you'd
 typed. Closing it doesn't.
 
-A panel lays itself out to suit where it is, so in a small space some
-sections start folded. Click a section's heading to open it.
+A panel lays itself out to suit where it is. Along the top or bottom, lists go
+across as well as down. In a small space some sections start folded. Click a section's heading to open it.
 
 Most lists and rows have a menu, opened by the button at the end of the row or
 by right-clicking it.

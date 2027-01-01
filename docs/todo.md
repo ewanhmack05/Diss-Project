@@ -7,6 +7,13 @@ afternoon, medium a few days, large a week or more.
 
 ## Done
 
+- **Word filter on labels, notes, and group and session names** - stars wherever they're
+  shown. Edit boxes, Copy and exports keep what was typed, and clinical words ("anal canal",
+  "ABO group") are left alone, which Messages got wrong before. See the
+  [README](../image-viewer/README.md#text-filter)
+- **Collaboration, Messages and Collections along the top and bottom** - history, a timeline
+  and the people list go across instead of one thin column, and going back and importing are
+  side by side
 - **Tried in Firefox** - 17 of the playback scenes, sessions with two people included. It
   found two bugs, both fixed: signing in failed on the dev server, and clicking the editor limit
   changed it instead of letting you type. See
@@ -419,8 +426,6 @@ Guests are done (see Done). Still open:
 
 - Letting guests in on one link but not another - every link lets them in
   now. A flag on `CollectionInvites` and a switch in the invite UI
-- Running the name filter over the rest of what people type (labels,
-  notes, group and session names) - `isClean` and `censorText` are there
 - Is the default editor cap right? Hosts pick their own now, starting from
   index.tsx's `maxEditors` (6 at the moment) - what they pick, saved as
   `MaxEditors` on each session, is the data to measure it with
@@ -473,9 +478,6 @@ it close to the merge in
 
 ## 8. Design
 
-- Top and bottom dock layout - docking there works, and most panels lay
-  themselves out for it. Collections, Collaboration and Messages have no styles
-  for it
 - Overhaul designs generally
 - **On the map, phases 4 and 5** - other people's collections over yours, read
   only, then copying from one into yours. Phases 1 to 3 are done (see Done).
@@ -680,7 +682,7 @@ Built (see Done). Still open, with the rest in
 - **How many cameras before it's noise** - past 6, only the host's and recent
   movers show. A guess, and it wants real people
 - **Guests' cameras** go to everyone in the session, and nobody can stop sending their own
-  view. See [ethics.md](ethics.md#where-people-are-looking-live)
+  view. See [ethics.md](ethics.md#whos-looking-at-what)
 - **Marking in 3D live isn't in a playback video** - the workflow scene has the
   host presenting the block, but nobody marks on it
 - **Frame rates on integrated graphics** - [zstack.md](zstack.md#9-phases)'s are

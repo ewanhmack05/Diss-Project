@@ -5,6 +5,7 @@ import MoreMenu, { type MenuItem } from "./MoreMenu";
 import { RightClickRow, useRightClickMenu } from "./RightClickMenu";
 import type { OpenGroups } from "./menuItems";
 import Icon from "../../icons/Icon";
+import { censorText } from "../../textFilter";
 import chevronDownSvg from "../../icons/chevron-down.svg?raw";
 import chevronRightSvg from "../../icons/chevron-right.svg?raw";
 import eyeSvg from "../../icons/eye.svg?raw";
@@ -66,7 +67,7 @@ function Slots({ eye, menu, menuLabel }: { eye?: Eye; menu?: MenuItem[]; menuLab
 				<button
 					type="button"
 					className={`pn-ib${eye.on ? " on" : ""}`}
-					aria-label={eye.label}
+					aria-label={censorText(eye.label)}
 					aria-pressed={eye.on}
 					title={eye.disabledReason}
 					disabled={!!eye.disabledReason}
@@ -102,11 +103,11 @@ function GroupedList({ groups, label, openGroups, onOpenGroups, startOpen }: Gro
 				const open = openGroups.get(group.id) ?? startOpen;
 				return (
 					<li key={group.id ?? ""} className="gl-group">
-						<RightClickRow label={`Options for ${group.name}`} items={group.menu} className="pn-row gl-group-h">
+						<RightClickRow label={`Options for ${censorText(group.name)}`} items={group.menu} className="pn-row gl-group-h">
 							<button type="button" className="pn-row-main" aria-expanded={open} onClick={() => onOpenGroups(new Map(openGroups).set(group.id, !open))}>
 								<Icon svg={open ? chevronDownSvg : chevronRightSvg} size={10} className="gl-chevron" />
 								<span className={`gl-swatch${group.id === null ? " loose" : ""}`} style={group.colour ? { background: group.colour } : undefined} />
-								<span className="gl-group-name">{group.name}</span>
+								<span className="gl-group-name">{censorText(group.name)}</span>
 								<span className="pn-count">{group.count}</span>
 							</button>
 							<Slots eye={group.eye} menu={group.menu} menuLabel={`More options for ${group.name}`} />
@@ -137,7 +138,8 @@ interface ListRowProps {
 	reveal?: object;
 }
 
-function ListRow({ glyph, name, meta, open, onOpen, picked, onPick, eye, menu, children, reveal }: ListRowProps) {
+function ListRow({ glyph, name: typedName, meta, open, onOpen, picked, onPick, eye, menu, children, reveal }: ListRowProps) {
+	const name = censorText(typedName);
 	const rowRef = useRef<HTMLLIElement | null>(null);
 	useEffect(() => {
 		if (reveal) rowRef.current?.scrollIntoView({ block: "nearest" });
@@ -188,7 +190,7 @@ function ListDetails({ facts, actions, menu }: ListDetailsProps) {
 				{facts.map(([term, value]) => (
 					<div key={term} className="gl-fact">
 						<dt>{term}</dt>
-						<dd>{value}</dd>
+						<dd>{typeof value === "string" ? censorText(value) : value}</dd>
 					</div>
 				))}
 			</dl>

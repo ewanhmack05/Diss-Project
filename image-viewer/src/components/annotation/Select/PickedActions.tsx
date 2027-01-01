@@ -8,6 +8,7 @@ import { useRightClickMenu } from "../../panel/RightClickMenu";
 import { DefaultColour } from "../Tools";
 import { plural } from "../annotationMenus";
 import { usePickedMenu } from "./usePickedMenu";
+import { censorText } from "../../../textFilter";
 import "./Select.css";
 
 // What can be done to the picked annotations all at once - recolour, group,
@@ -86,7 +87,7 @@ function PickedActions({ clears = false }: { clears?: boolean }) {
 								<option value="">Add to a group…</option>
 								{groups.map((group) => (
 									<option key={group.id} value={group.id}>
-										{group.name}
+										{censorText(group.name)}
 									</option>
 								))}
 							</select>

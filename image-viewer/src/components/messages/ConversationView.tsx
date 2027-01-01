@@ -284,8 +284,8 @@ function ConversationView({ target, conversation, title, readOnlyNote, options, 
 					{menuOpen && <SendMenu offerInvite={target.kind === "direct"} onPick={setStaged} onClose={() => setMenuOpen(false)} />}
 					{staged && (
 						<span className="ms-staged">
-							<span className="ms-staged-label" title={staged.label}>
-								{staged.label}
+							<span className="ms-staged-label" title={censorText(staged.label)}>
+								{censorText(staged.label)}
 							</span>
 							<button type="button" className="ms-unstage" aria-label="Don't send this" onClick={() => setStaged(null)}>
 								<Icon svg={closeSvg} size={12} />

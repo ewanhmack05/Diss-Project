@@ -8,6 +8,7 @@ import { parseCellCountDots } from "../cell-count/CellCountDots";
 import type { ParsedImport } from "./collectionGeoJson";
 import { skippedItems, skippedLine } from "./collectionMenus";
 import { useCollectionFiles } from "./useCollectionFiles";
+import { censorText } from "../../textFilter";
 
 interface ImportPreviewProps {
 	target: Collection;
@@ -45,20 +46,20 @@ function ImportPreview({ target, fileName, parsed, onDone }: ImportPreviewProps)
 
 	return (
 		<div className="co-panel">
-			<div className="co-body">
-				<section className="pn-sec">
+			<div className="pn-cols co-scroll">
+				<section className="pn-col pn-sec">
 					<h3 className="pn-sec-h">Import GeoJSON</h3>
 					<p className="co-file" title={fileName}>
 						{fileName}
 					</p>
 					<p className="pn-note">
 						<span>
-							Into <strong>{target.collectionName}</strong>
+							Into <strong>{censorText(target.collectionName)}</strong>
 						</span>
 					</p>
 				</section>
 
-				<section className="pn-sec">
+				<section className="pn-col pn-sec">
 					<h3 className="pn-sec-h">Found</h3>
 					<ul className="co-found">
 						<li>
@@ -74,13 +75,13 @@ function ImportPreview({ target, fileName, parsed, onDone }: ImportPreviewProps)
 						{parsed.groups.length > 0 && (
 							<li>
 								{parsed.groups.length} {parsed.groups.length === 1 ? "group" : "groups"}
-								<span className="pn-meta"> ({parsed.groups.map((g) => g.name).join(", ")})</span>
+								<span className="pn-meta"> ({parsed.groups.map((g) => censorText(g.name)).join(", ")})</span>
 							</li>
 						)}
 						{!!parsed.cellCountGroups?.length && (
 							<li>
 								{parsed.cellCountGroups.length} {parsed.cellCountGroups.length === 1 ? "cell count group" : "cell count groups"}
-								<span className="pn-meta"> ({parsed.cellCountGroups.map((g) => g.name).join(", ")})</span>
+								<span className="pn-meta"> ({parsed.cellCountGroups.map((g) => censorText(g.name)).join(", ")})</span>
 							</li>
 						)}
 					</ul>
@@ -90,7 +91,7 @@ function ImportPreview({ target, fileName, parsed, onDone }: ImportPreviewProps)
 				</section>
 
 				{parsed.skipped.length > 0 && (
-					<section className="pn-sec" onContextMenu={onContextMenu}>
+					<section className="pn-col pn-sec" onContextMenu={onContextMenu}>
 						<h3 className="pn-sec-h">
 							Can't be used <span className="pn-count">{parsed.skipped.length}</span>
 						</h3>

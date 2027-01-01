@@ -39,6 +39,7 @@ import eyeSvg from "../../icons/eye.svg?raw";
 import { useReviewContext } from "../../context/ReviewContext";
 import { EVERYONE, seenBy } from "../viewed-areas/review";
 import { viewedTissuePercent } from "../viewed-areas/tissue";
+import { censorText } from "../../textFilter";
 
 const ROLE_TEXT: Record<CollectionRole, string> = {
 	owner: "Host",
@@ -321,7 +322,7 @@ function StartOptions({
 }) {
 	const chosenMax = readMaxEditors(maxText);
 	return (
-		<div className="rt-stack">
+		<div className="rt-stack rt-options">
 			<div className="rt-line">
 				<span className="rt-grow rt-label">
 					Editors through the link
@@ -432,7 +433,7 @@ function WorkingAlone({ compact, optionsOpen, joinOpen, sessions, mine, openColl
 				{mine ? (
 					<p className="pn-note rt-wrap">
 						<span>
-							You already host <strong>{mine.collectionName}</strong> on this slide.
+							You already host <strong>{censorText(mine.collectionName)}</strong> on this slide.
 						</span>
 					</p>
 				) : folded ? (
@@ -508,7 +509,7 @@ function SessionTitle({
 
 	return (
 		<div className="rt-line">
-			<h2 className="rt-title">{session.collectionName}</h2>
+			<h2 className="rt-title">{censorText(session.collectionName)}</h2>
 			{editable && setRenaming && (
 				<button type="button" className="pn-ib" aria-label="Rename session" onClick={() => setRenaming(true)}>
 					<Icon svg={pencilSvg} size={14} />
@@ -691,11 +692,14 @@ function SessionSettings({ session, inv }: { session: Collection; inv: SessionIn
 // they can do, then any guests.
 function ActiveTab({ session }: { session: Collection | null }) {
 	const host = session?.myRole === "owner";
+	// Along the top or bottom there's only the height for one, and that's who's here.
+	const wide = usePanelLayout().startsWith("wide");
 	return (
 		<ViewBody>
-			{host && <AskPeople />}
+			{host && !wide && <AskPeople />}
 			{session && <PeopleList session={session} controls={host} live />}
 			<GuestsList controls={host} />
+			{host && wide && <AskPeople />}
 		</ViewBody>
 	);
 }

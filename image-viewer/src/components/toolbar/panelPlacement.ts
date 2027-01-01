@@ -38,6 +38,13 @@ function clampToBounds(position: Point, size: Size, bounds: Bounds): Point {
 	};
 }
 
+// Docked panels can be in front of floating ones, so a panel that's just opened
+// starts below a top dock, where its title bar shows. One that's below it stays
+// below when it grows. An open one can still be dragged over the dock.
+function boundsBelowDock(bounds: Bounds, dockTop: number, panel: { y: number; opening: boolean }): Bounds {
+	return panel.opening || panel.y >= dockTop ? { ...bounds, top: Math.max(bounds.top, dockTop) } : bounds;
+}
+
 // Stacks panels down from origin, starting a new column to the right when
 // the next one won't fit above the bottom. Picks the first gap that doesn't
 // overlap an already open panel, so closing one frees its spot up again.
@@ -60,5 +67,5 @@ function placeInColumns(size: Size, occupied: Rect[], bounds: Bounds, origin: Po
 	return clampToBounds({ x: start.x + step, y: start.y + step }, size, bounds);
 }
 
-export { clampToBounds, placeInColumns, PANEL_GAP, CASCADE_STEP };
+export { boundsBelowDock, clampToBounds, placeInColumns, PANEL_GAP, CASCADE_STEP };
 export type { Point, Size, Rect, Bounds };

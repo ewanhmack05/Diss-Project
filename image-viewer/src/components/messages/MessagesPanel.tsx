@@ -98,7 +98,7 @@ function MessagesPanel() {
 	if (askingWho) {
 		thread = (
 			<PeoplePicker
-				sending={pendingSend.label}
+				sending={censorText(pendingSend.label)}
 				sessionName={session && !session.ended ? censorText(session.collectionName) : null}
 				onSession={() => {
 					setPlaced(pendingSend);

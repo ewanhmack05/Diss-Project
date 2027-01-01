@@ -5,7 +5,7 @@ import { useCellCountStoreContext } from "../../context/CellCountStoreContext";
 import { useEmitEvent } from "../../context/EventContext";
 import { useToastContext } from "../../context/ToastContext";
 import { usePresenceContext } from "../../context/PresenceContext";
-import { PanelActions, usePanelLayout } from "../panel/PanelContext";
+import { PanelActions, PanelLead, usePanelLayout } from "../panel/PanelContext";
 import Icon from "../../icons/Icon";
 import chevronDownSvg from "../../icons/chevron-down.svg?raw";
 import chevronRightSvg from "../../icons/chevron-right.svg?raw";
@@ -17,6 +17,7 @@ import SharedCollectionList from "./shared-collection/SharedCollectionList";
 import HistoryList from "./history/HistoryList";
 import OnTheMapTab from "./map/OnTheMapTab";
 import { splitSessions } from "./shared-collection/sessions";
+import { censorText } from "../../textFilter";
 import "./CollectionsPanel.css";
 
 type CollectionsTab = "map" | "collections" | "history";
@@ -40,7 +41,7 @@ function ShowingNote({ active }: { active: Collection }) {
 		<div className="co-showing">
 			<p className="pn-note">
 				<span>
-					Showing <strong>{active.collectionName}</strong>
+					Showing <strong>{censorText(active.collectionName)}</strong>
 					{dormant ? (someoneIn ? " - someone's in it." : " - nobody's in it, read-only.") : readOnly ? " - read-only." : ""}
 				</span>
 			</p>
@@ -79,7 +80,8 @@ function CollectionsPanel() {
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const importTargetRef = useRef<Collection | null>(null);
 	// Docked along the top or bottom, the tabs sit in the header to save height.
-	const wide = usePanelLayout().startsWith("wide");
+	const layout = usePanelLayout();
+	const wide = layout.startsWith("wide");
 
 	// Counts are kept up to date while it's open - as things are added or
 	// deleted, and for anyone who's started sharing since.
@@ -185,6 +187,9 @@ function CollectionsPanel() {
 		</div>
 	);
 
+	// On the map says where you are itself, with Switch for the way back.
+	const showing = status === "ready" && tab !== "map" && active && active.collectionId !== personalCollectionId && <ShowingNote active={active} />;
+
 	return (
 		<div className="co-panel">
 			<input
@@ -200,8 +205,7 @@ function CollectionsPanel() {
 				}}
 			/>
 			{wide ? <PanelActions>{tabs}</PanelActions> : tabs}
-			{/* On the map says where you are itself, with Switch for the way back. */}
-			{status === "ready" && tab !== "map" && active && active.collectionId !== personalCollectionId && <ShowingNote active={active} />}
+			{showing && layout === "wide-full" ? <PanelLead>{showing}</PanelLead> : showing}
 			{body}
 		</div>
 	);

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useDialogContext, type DialogAction } from "../../context/DialogContext";
+import { censorText } from "../../textFilter";
 import "./DialogHost.css";
 
 function DialogHost() {
@@ -31,10 +32,10 @@ function DialogHost() {
 		<div className="dialog-backdrop">
 			<div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby={`${current.id}-title`} aria-describedby={`${current.id}-message`}>
 				<h2 id={`${current.id}-title`} className="dialog-title">
-					{current.title}
+					{censorText(current.title)}
 				</h2>
 				<p id={`${current.id}-message`} className="dialog-message">
-					{current.message}
+					{censorText(current.message)}
 				</p>
 				<div className="dialog-actions">
 					{current.actions.map((action, i) => (

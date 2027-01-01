@@ -1127,11 +1127,15 @@ that can float anywhere or dock to an edge. Dragging uses dnd-kit.
 
 - **Floating panels** open in columns from the top left
   (`placeInColumns`), stay clamped on screen and above the toolbar, and
-  come back where they were when reopened.
+  come back where they were when reopened. With something docked along the
+  top they open below it (`boundsBelowDock`), so the title bar always shows.
 - **Docking** - drag a panel to an edge and a preview shows where it'll
   land. Two panels on one edge split it; which half you drop on decides
   the order. Top and bottom take the full width; left and right stop short
   of them.
+- **The map's corners** (minimap, zoom buttons, names, scale bar) step clear of
+  a docked panel, from the `--dock-*-inset` sizes `App.tsx` sets. Anything new
+  in a corner has to use them too.
 - **Undocking** keeps the panel under the cursor even though its width
   changes (a top dock spans the screen, a floating panel is 20em). A ghost
   stands in for it during the drag, because dnd-kit would otherwise undo the

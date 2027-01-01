@@ -11,6 +11,7 @@ import { useInviteGate } from "../realtime/InviteGate";
 import { attachmentMenuLabel } from "./messageMenus";
 import { attachmentNoun, formatBytes, type Attachment, type Message } from "./messages";
 import { useSentThings } from "./useSentThings";
+import { censorText } from "../../textFilter";
 
 // Over this it takes asking, rather than downloading megabytes for a thumbnail
 // on just scrolling past.
@@ -43,6 +44,7 @@ function AttachmentCard({ message, attachment, mine, items, onChanged, onGrew }:
 	const [previewAsked, setPreviewAsked] = useState(false);
 	const { onContextMenu, popup } = useRightClickMenu(attachmentMenuLabel(attachment), items);
 	const cardRef = useRef<HTMLDivElement>(null);
+	const name = censorText(attachment.name);
 
 	const [opening, setOpening] = useState(false);
 	const previewable = attachment.kind !== "invite" && attachment.kind !== "slideTag";
@@ -122,13 +124,13 @@ function AttachmentCard({ message, attachment, mine, items, onChanged, onGrew }:
 				<AreaPreview
 					area={preview}
 					slideId={attachment.slideId ?? source.slideId}
-					label={`Preview of ${attachment.name}`}
+					label={`Preview of ${name}`}
 					onOpen={elsewhere || showing ? undefined : view}
 				/>
 			)}
 			<span className="ms-card-kind">{attachmentNoun(attachment.kind)}</span>
-			<span className="ms-card-name" title={attachment.name}>
-				{attachment.name}
+			<span className="ms-card-name" title={name}>
+				{name}
 			</span>
 			{meta.length > 0 && <span className="pn-meta ms-card-meta">{meta.join(" · ")}</span>}
 			{attachment.kind === "slideTag" ? (

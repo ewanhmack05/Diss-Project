@@ -31,6 +31,7 @@ import {
 	type ItemVersion,
 } from "./itemVersions";
 import useGoBackItem from "./useGoBackItem";
+import { censorText } from "../../../textFilter";
 import "../CollectionsPanel.css";
 import "./HistoryList.css";
 
@@ -104,35 +105,39 @@ function GoBackPage({
 
 	return (
 		<div className="co-view">
-			<section className="co-body pn-sec">
-				<BackButton label="Timeline" onClick={onCancel} />
-				<h3 className="co-h-heading">{preview?.gone ? "Bring it back as it was" : "Go back to how it was"}</h3>
-				<dl className="co-facts">
-					<dt>From</dt>
-					<dd>
-						{formatFullDate(version.created)}
-						<span className="pn-meta co-fact-sub">
-							{timeAgo(version.created)}, {version.userName || "someone"}
-						</span>
-					</dd>
-				</dl>
-				{loaded.status === "loading" && <p className="pn-meta">Working out what would change…</p>}
-				{loaded.status === "error" && <p className="pn-meta history-wrap">History doesn't say how it was then, so it can't go back to this.</p>}
-				{preview && lines.length === 0 && !preview.gone && <p className="pn-meta">It's already how it was then.</p>}
-				{preview && (lines.length > 0 || preview.gone) && (
-					<>
-						<section className="history-changes">
-							<h4 className="pn-sec-h">{preview.gone ? "It comes back as" : "What would change"}</h4>
-							<ul className="history-change-list">
-								{lines.map((line, i) => (
-									<ChangeLineItem key={i} line={line} toOnly={preview.gone} />
-								))}
-							</ul>
-						</section>
-						<p className="pn-meta co-h-note">{goBackNote(item.entity, preview)}</p>
-					</>
-				)}
-			</section>
+			<div className="pn-cols co-scroll">
+				<section className="pn-col pn-sec">
+					<BackButton label="Timeline" onClick={onCancel} />
+					<h3 className="co-h-heading">{preview?.gone ? "Bring it back as it was" : "Go back to how it was"}</h3>
+					<dl className="co-facts">
+						<dt>From</dt>
+						<dd>
+							{formatFullDate(version.created)}
+							<span className="pn-meta co-fact-sub">
+								{timeAgo(version.created)}, {version.userName || "someone"}
+							</span>
+						</dd>
+					</dl>
+				</section>
+				<section className="pn-col pn-sec co-h-changes">
+					{loaded.status === "loading" && <p className="pn-meta">Working out what would change…</p>}
+					{loaded.status === "error" && <p className="pn-meta history-wrap">History doesn't say how it was then, so it can't go back to this.</p>}
+					{preview && lines.length === 0 && !preview.gone && <p className="pn-meta">It's already how it was then.</p>}
+					{preview && (lines.length > 0 || preview.gone) && (
+						<>
+							<section className="history-changes">
+								<h4 className="pn-sec-h">{preview.gone ? "It comes back as" : "What would change"}</h4>
+								<ul className="history-change-list">
+									{lines.map((line, i) => (
+										<ChangeLineItem key={i} line={line} toOnly={preview.gone} />
+									))}
+								</ul>
+							</section>
+							<p className="pn-meta co-h-note">{goBackNote(item.entity, preview)}</p>
+						</>
+					)}
+				</section>
+			</div>
 			{preview && (lines.length > 0 || preview.gone) && (
 				<div className="pn-foot co-foot">
 					<button type="button" className="pn-btn" disabled={going} onClick={onCancel}>
@@ -242,7 +247,7 @@ function ItemHistory({ item, backLabel, bringBack = false, onBack, onWentBack }:
 	return (
 		<section className="co-body pn-sec">
 			<BackButton label={backLabel} onClick={onBack} />
-			<h3 className="co-h-heading history-item-title">History of {name || "this one"}</h3>
+			<h3 className="co-h-heading history-item-title">History of {name ? censorText(name) : "this one"}</h3>
 			{loaded.status === "loading" && <p className="pn-meta">Loading…</p>}
 			{loaded.status === "error" && <p className="pn-meta">Couldn't load its history.</p>}
 			{timeline && timeline.versions.length === 0 && <p className="pn-meta">Nothing recorded for this one yet.</p>}
@@ -250,7 +255,7 @@ function ItemHistory({ item, backLabel, bringBack = false, onBack, onWentBack }:
 				byDay(timeline.versions, (iso) => dayHeading(iso, now)).map((day) => (
 					<section key={day.heading} aria-label={day.heading}>
 						<h4 className="pn-sec-h history-day">{day.heading}</h4>
-						<ul className="co-list">
+						<ul className="co-list co-h-list">
 							{day.items.map((version) => {
 								const lines = asLines(version.changes, timeline.groups);
 								return (

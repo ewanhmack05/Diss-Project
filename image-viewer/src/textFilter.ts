@@ -1,4 +1,13 @@
-import { RegExpMatcher, TextCensor, englishDataset, englishRecommendedTransformers } from "obscenity";
+import {
+	DataSet,
+	RegExpMatcher,
+	TextCensor,
+	asteriskCensorStrategy,
+	englishDataset,
+	englishRecommendedBlacklistMatcherTransformers,
+	englishRecommendedTransformers,
+	remapCharactersTransformer,
+} from "obscenity";
 
 // Real names and places the dataset blocks. Found by running surnames that
 // trip filters through it - the list in textFilter.names.test.ts. The
@@ -31,7 +40,31 @@ const matcher = new RegExpMatcher({
 	whitelistedTerms: [...(dataset.whitelistedTerms ?? []), ...REAL_NAMES],
 	...englishRecommendedTransformers,
 });
-const censor = new TextCensor();
+
+// Words the list blocks that belong on a slide - "anal canal", "ABO group",
+// "ejaculatory duct". Fine in text, still turned down as a name.
+const CLINICAL_WORDS = new Set(["abo", "anal", "anus", "ejaculate", "penis", "semen", "sex", "vagina"]);
+
+// The same for ones that are only clinical in a longer word or phrase.
+const CLINICAL_PHRASES = ["assmann", "dickkopf", "faggot cell", "growth retard", "prick test", "retardation", "spastic colon", "spasticity", "vandyke"];
+
+// Leetspeak without 2, 4, 5, 6, 7, ( and /, as text here is full of ids and
+// units - the library's reads "(um)", "block A55" and "slide 455" as swearing.
+const textLeetspeak = remapCharactersTransformer({ a: "@", e: "3", i: "1!", o: "0", s: "$" });
+const LEETSPEAK_STEP = 1;
+
+const textDataset = new DataSet<{ originalWord: string }>()
+	.addAll(englishDataset)
+	.removePhrasesIf((phrase) => CLINICAL_WORDS.has(phrase.metadata!.originalWord))
+	.build();
+const textMatcher = new RegExpMatcher({
+	...textDataset,
+	whitelistedTerms: [...(textDataset.whitelistedTerms ?? []), ...REAL_NAMES, ...CLINICAL_PHRASES],
+	blacklistMatcherTransformers: englishRecommendedBlacklistMatcherTransformers.map((step, i) => (i === LEETSPEAK_STEP ? textLeetspeak : step)),
+	whitelistMatcherTransformers: englishRecommendedTransformers.whitelistMatcherTransformers,
+});
+// Stars, as the default picks random symbols and they'd change on every render.
+const censor = new TextCensor().setStrategy(asteriskCensorStrategy());
 
 // "f u c k", "f.u.c.k" - three or more single letters with a gap between each.
 // Only runs of single letters, so "Ana L Smith" doesn't become "analsmith".
@@ -61,8 +94,10 @@ function isClean(text: string): boolean {
 	return !matcher.hasMatch(text) && !matcher.hasMatch(closeUp(text));
 }
 
+// For showing what someone typed - a label, notes, a message, a session's name.
+// Only where it's shown: edit boxes, files and the store keep what was typed.
 function censorText(text: string): string {
-	return censor.applyTo(text, matcher.getAllMatches(text));
+	return censor.applyTo(text, textMatcher.getAllMatches(text));
 }
 
 // Null when the name is fine, otherwise what to tell the person.

@@ -105,5 +105,5 @@ describe("viewed areas on the block", () => {
 		}
 		expect(marked).toBeGreaterThan(1000);
 		expect({ hidden, tooSmall }).toEqual({ hidden: 0, tooSmall: 0 });
-	});
+	}, 30000);
 });

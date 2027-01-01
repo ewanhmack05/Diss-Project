@@ -10,6 +10,7 @@ import { useToolbarContext } from "../../context/ToolbarContext";
 import { ListDetails } from "../panel/GroupedList";
 import { CLICK_TOLERANCE_PX, featureAt } from "./Select/selection";
 import { annotationFacts, sizeFacts } from "./annotationFacts";
+import { censorText } from "../../textFilter";
 import "./AnnotationHover.css";
 
 // Gap between the pointer and the box, in screen pixels.
@@ -135,7 +136,7 @@ function AnnotationHover({ mapRef, mapVersion, active, clickable, mppX, mppY }: 
 		<div className="annotation-hover" role="tooltip" style={hover.style}>
 			<p className="annotation-hover-name">
 				<span className="annotation-hover-colour" style={{ background: annotation.colour }} />
-				{annotation.label}
+				{censorText(annotation.label)}
 			</p>
 			<ListDetails
 				facts={[...sizeFacts(geometry, mppX, mppY), ...(group ? [["Group", group.name] as [string, string]] : []), ...annotationFacts(annotation, user.id)]}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NAME_MAX, nameProblem, tidyName } from "../../textFilter";
+import { NAME_MAX, censorText, nameProblem, tidyName } from "../../textFilter";
 import { fetchGuestInvite, requestGuestPass, type GuestInvite, type GuestPass } from "./guestPass";
 import "../realtime/InviteGate.css";
 import "./GuestJoin.css";
@@ -126,7 +126,7 @@ function GuestJoin({ storeUrl, hubUrl, code, onJoined, onSignIn }: GuestJoinProp
 			>
 				<span className="invite-eyebrow">Invite</span>
 				<h1 className="invite-title">
-					{invite.hostName || "Someone"} invited you to {invite.collectionName}
+					{invite.hostName || "Someone"} invited you to {censorText(invite.collectionName)}
 				</h1>
 				<dl className="invite-facts">
 					<dt>Slide</dt>

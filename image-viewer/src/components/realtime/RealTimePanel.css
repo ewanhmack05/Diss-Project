@@ -46,6 +46,11 @@
 	overflow: hidden;
 }
 
+/* Even, or they'd change width with each tab. */
+[data-layout^="wide"] .rt-cols > .rt-view.pn-col {
+	flex: 1 1 0;
+}
+
 .rt-col-h {
 	flex: none;
 	margin: 0;
@@ -67,6 +72,18 @@
 	display: flex;
 	flex-direction: column;
 	gap: 0.5em;
+}
+
+/* With the width to, each option goes beside its label. */
+[data-layout="wide-full"] .rt-options {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: center;
+	column-gap: 1em;
+}
+
+[data-layout="wide-full"] .rt-options > :is(.rt-line, .pn-note) {
+	grid-column: 1 / -1;
 }
 
 .rt-line {

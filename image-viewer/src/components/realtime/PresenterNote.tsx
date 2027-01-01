@@ -4,6 +4,7 @@ import { useAnnotationStoreContext } from "../../context/AnnotationStoreContext"
 import { useCellCountStoreContext } from "../../context/CellCountStoreContext";
 import type { ToolId } from "../../context/ToolbarContext";
 import { sketchFor } from "./realtime";
+import { censorText } from "../../textFilter";
 import "./PresenterNote.css";
 
 // First tab of each panel - what it's on when the host hasn't picked one.
@@ -49,7 +50,7 @@ function PresenterNote({ panel }: { panel: "annotations" | "cellcount" }) {
 	if (!text) return null;
 	return (
 		<p className="presenter-note" style={{ borderLeftColor: leader.colour }}>
-			{text}
+			{censorText(text)}
 		</p>
 	);
 }

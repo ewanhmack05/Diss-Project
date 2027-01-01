@@ -4,6 +4,7 @@ import { RightClickRow, useRightClickMenu } from "./RightClickMenu";
 import { managedGroupItems } from "./menuItems";
 import type { Eye } from "./GroupedList";
 import Icon from "../../icons/Icon";
+import { censorText } from "../../textFilter";
 import chevronDownSvg from "../../icons/chevron-down.svg?raw";
 import chevronRightSvg from "../../icons/chevron-right.svg?raw";
 import eyeSvg from "../../icons/eye.svg?raw";
@@ -118,7 +119,7 @@ function GroupManager({ groups, picked, onCreate, noun }: GroupManagerProps) {
 												className={`gl-swatch${group.id === null ? " loose" : ""}`}
 												style={group.colour ? { background: group.colour } : undefined}
 											/>
-											<span className="gl-group-name">{group.name}</span>
+											<span className="gl-group-name">{censorText(group.name)}</span>
 											<span className="pn-count">{group.count.toLocaleString()}</span>
 										</button>
 									)}
@@ -126,7 +127,7 @@ function GroupManager({ groups, picked, onCreate, noun }: GroupManagerProps) {
 										<button
 											type="button"
 											className={`pn-ib${group.eye.on ? " on" : ""}`}
-											aria-label={group.eye.label}
+											aria-label={censorText(group.eye.label)}
 											aria-pressed={group.eye.on}
 											title={group.eye.disabledReason}
 											disabled={!!group.eye.disabledReason}
@@ -161,7 +162,7 @@ function RenameField({ name, onDone }: { name: string; onDone: (name: string | n
 		>
 			<input
 				className="pn-field"
-				aria-label={`Rename ${name}`}
+				aria-label={censorText(`Rename ${name}`)}
 				value={text}
 				maxLength={64}
 				autoFocus
@@ -191,7 +192,7 @@ function MemberRow({ member, noun, menu, children }: { member: Member; noun: str
 		<li className={`gm-member${isOpen ? " menu-open" : ""}`} onContextMenu={onContextMenu}>
 			<span className="gl-glyph">{member.glyph}</span>
 			<span className="gl-text">
-				<span className="gl-name">{member.name || `Unnamed ${noun}`}</span>
+				<span className="gl-name">{censorText(member.name) || `Unnamed ${noun}`}</span>
 				{member.meta && <span className="pn-meta gl-meta">{member.meta}</span>}
 			</span>
 			{children}
@@ -219,7 +220,7 @@ function GroupMembers({ members, more, onRemove, menu, noun }: GroupMembersProps
 						<button
 							type="button"
 							className="pn-ib"
-							aria-label={`Take ${m.name || `this ${noun}`} out of the group`}
+							aria-label={`Take ${censorText(m.name) || `this ${noun}`} out of the group`}
 							title="Take out"
 							onClick={() => onRemove(m.id)}
 						>

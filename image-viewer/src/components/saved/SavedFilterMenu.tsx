@@ -6,6 +6,7 @@ import { useRightClickMenu } from "../panel/RightClickMenu";
 import { chipMenuItems, filterButtonMenuItems } from "./filterMenus";
 import { CUSTOM_COLOUR, NO_FILTERS, NO_GROUP, PALETTE, activeFilterCount, coloursPicked, pickColours, toggled, type SavedFilters } from "./filters";
 import type { SavedFacets } from "./useSavedFacets";
+import { censorText } from "../../textFilter";
 
 interface ShapeChoice {
 	value: string;
@@ -225,7 +226,7 @@ function SavedFilterMenu({
 									onClick={() => set({ groups: toggled(filters.groups, group.id) })}
 									menu={chipMenu(group.name, group.id, groups.map(({ id }) => id), filters.groups, (picked) => set({ groups: picked }))}
 								>
-									{group.name}
+									{censorText(group.name)}
 									<span className="saved-filter-count">{group.count.toLocaleString()}</span>
 								</Chip>
 							))}

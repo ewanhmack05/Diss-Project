@@ -23,6 +23,12 @@
 	padding: 0 0.9em;
 }
 
+/* Too short for a list, so a day's changes go across then down. */
+[data-layout^="wide"] .co-h-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(22em, 1fr));
+}
+
 .co-h-label {
 	flex: 1;
 	min-width: 0;

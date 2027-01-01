@@ -4,6 +4,7 @@ import Icon from "../../icons/Icon";
 import chevronLeftSvg from "../../icons/chevron-left.svg?raw";
 import chevronRightSvg from "../../icons/chevron-right.svg?raw";
 import { openedItems, opensPage, type MenuItem } from "./menuItems";
+import { censorText } from "../../textFilter";
 
 // annotation-store's limit on a group's name, and on a tag.
 const MAX_TYPED = 64;
@@ -115,7 +116,7 @@ function Menu({ label, items, anchor, opener, openerToggles, keepsFocus, fontSiz
 	const back = page && (
 		<button type="button" className="pn-menu-back" onClick={() => setPath(path.slice(0, opened.length - 1))}>
 			<Icon svg={chevronLeftSvg} size={12} />
-			{page.label}
+			{censorText(page.label)}
 		</button>
 	);
 
@@ -145,7 +146,7 @@ function Menu({ label, items, anchor, opener, openerToggles, keepsFocus, fontSiz
 					}}
 				/>
 			) : (
-				<ul className="pn-menu-list" role="menu" aria-label={page?.label ?? label}>
+				<ul className="pn-menu-list" role="menu" aria-label={censorText(page?.label ?? label)}>
 					{listed.map((item, i) => (
 						<li key={i} role="none">
 							<button
@@ -161,7 +162,7 @@ function Menu({ label, items, anchor, opener, openerToggles, keepsFocus, fontSiz
 									item.onSelect?.();
 								}}
 							>
-								<span className="pn-menu-label">{item.label}</span>
+								<span className="pn-menu-label">{censorText(item.label)}</span>
 								{opensPage(item) && <Icon svg={chevronRightSvg} size={12} />}
 							</button>
 						</li>

@@ -15,6 +15,7 @@ import { useSliceContext } from "../../../context/SliceContext";
 import { useRightClickMenu } from "../../panel/RightClickMenu";
 import { useCountMenu } from "../useCountMenu";
 import CountColour from "./CountColour";
+import { censorText } from "../../../textFilter";
 import "./CellCounter.css";
 
 const NO_ONE_TO_COUNT_WITH = "Needs someone else on the slide, and nothing already running";
@@ -94,7 +95,7 @@ function CellCounterToolPicker() {
 					{recentCellCount ? (
 						<p className="cc-recent" onContextMenu={onContextMenu}>
 							<CellCountColourSwatch breakdown={countSummary(recentCellCount).colours} className="cc-swatch" />
-							<span className="cc-recent-label">{recentCellCount.label}</span>
+							<span className="cc-recent-label">{censorText(recentCellCount.label)}</span>
 							<span className="pn-num">{recentCellCount.count}</span>
 						</p>
 					) : (

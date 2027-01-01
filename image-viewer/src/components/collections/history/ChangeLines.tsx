@@ -3,15 +3,17 @@ import arrowSvg from "../../../icons/arrow-right.svg?raw";
 import { useRightClickMenu } from "../../panel/RightClickMenu";
 import { useCopyText } from "../../panel/useCopyText";
 import { valueMenuItems, type ChangeLine, type Shown } from "./changes";
+import { censorText } from "../../../textFilter";
 
 function Value({ shown }: { shown: Shown }) {
 	const copyText = useCopyText();
+	const text = censorText(shown.text);
 	const { onContextMenu, popup } = useRightClickMenu("Options for this value", valueMenuItems(shown, copyText));
 	return (
 		<>
-			<span className={`history-change-value${shown.empty ? " empty" : ""}`} title={shown.text} onContextMenu={onContextMenu}>
+			<span className={`history-change-value${shown.empty ? " empty" : ""}`} title={text} onContextMenu={onContextMenu}>
 				{shown.colour && <span className="history-swatch" style={{ background: shown.colour }} />}
-				{shown.text}
+				{text}
 			</span>
 			{popup}
 		</>
@@ -45,7 +47,7 @@ function ChangeLineItem({ line, rows, toOnly }: { line: ChangeLine; rows?: strin
 		<li className="history-change">
 			<div className="history-change-head">
 				<span className="history-change-field">{line.field}</span>
-				{rows && <span className="pn-meta history-change-rows">{rows}</span>}
+				{rows && <span className="pn-meta history-change-rows">{censorText(rows)}</span>}
 			</div>
 			<ChangeValues line={line} toOnly={toOnly} />
 		</li>

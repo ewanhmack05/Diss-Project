@@ -15,6 +15,7 @@ import useSavedPage from "../saved/useSavedPage";
 import { slideTagApi, slidesText, type TagView } from "../gallery/slideTags";
 import type { Staged } from "./messages";
 import { LIST_TITLES, annotationText, cellCountText, matching, sendMenuItems, staged, type SendList } from "./attachable";
+import { censorText } from "../../textFilter";
 
 // How many of a list show at once - searching narrows the rest.
 const SHOWN = 8;
@@ -130,10 +131,10 @@ function PickList({ list, onPick, onBack }: PickListProps) {
 					type="button"
 					role="menuitem"
 					className="ms-attach-item ms-attach-row"
-					title={row.text}
+					title={censorText(row.text)}
 					onClick={() => onPick(row.pick)}
 				>
-					{row.text}
+					{censorText(row.text)}
 				</button>
 			))}
 			{total > rows.length && <p className="pn-meta ms-attach-note">{(total - rows.length).toLocaleString("en-GB")} more - search</p>}

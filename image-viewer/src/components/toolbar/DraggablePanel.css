@@ -110,7 +110,10 @@
 	display: flex;
 	align-items: center;
 	margin-left: 0.75em;
-	cursor: default;
+}
+
+.draggable-panel-lead-items {
+	display: contents;
 }
 
 .draggable-panel-lead:empty {
@@ -155,8 +158,10 @@
      Saved lists) so the tabs, a flex sibling of that scrolling area rather
      than an ancestor of it, are never carried along with it - the panel's
      single child (AnnotationsPanel/CellCountPanel) just needs a real height
-     to grow into, which display:flex here provides. */
-	max-height: 45em;
+     to grow into, which display:flex here provides. Less when there isn't
+     the room between a top dock and the toolbar: 3.69em for that, 3.4em for
+     the header, 16px for PANEL_MARGIN at both ends. */
+	max-height: min(45em, calc(100vh - var(--dock-top-inset, 0em) - 7.09em - 16px));
 	overflow: hidden;
 	display: flex;
 	flex-direction: column;

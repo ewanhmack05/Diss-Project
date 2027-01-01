@@ -538,7 +538,7 @@ all. Scripts: the marker sketch.
 - **Guests.** They can view, so they'd see cameras and follow. Their own
   camera, sent to everyone, is new information about them. Fine, as their
   2D viewport already goes out. It's in
-  [ethics.md](ethics.md#where-people-are-looking-live).
+  [ethics.md](ethics.md#whos-looking-at-what).
 
 ## 8. Verification log
 

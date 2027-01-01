@@ -4,6 +4,7 @@ import moreSvg from "../../icons/more.svg?raw";
 import type { Size } from "../colour-picker/popupPosition";
 import Menu from "./Menu";
 import type { MenuItem } from "./menuItems";
+import { censorText } from "../../textFilter";
 
 // The "more" button and its menu. Fixed to the screen so a panel's scrolling
 // body can't clip it.
@@ -22,7 +23,7 @@ function MoreMenu({ label, items }: { label: string; items: MenuItem[] }) {
 				ref={button}
 				type="button"
 				className={`pn-ib${opener ? " on" : ""}`}
-				aria-label={label}
+				aria-label={censorText(label)}
 				aria-haspopup="menu"
 				aria-expanded={!!opener}
 				onClick={(event) => setOpener(opener ? null : event.currentTarget)}

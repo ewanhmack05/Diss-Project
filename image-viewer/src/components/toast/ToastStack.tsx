@@ -1,4 +1,5 @@
 import { useToastContext } from "../../context/ToastContext";
+import { censorText } from "../../textFilter";
 import "./ToastStack.css";
 
 function ToastStack() {
@@ -10,7 +11,7 @@ function ToastStack() {
 		<div className="toast-stack">
 			{toasts.map((toast) => (
 				<div key={toast.id} className={`toast toast--${toast.variant}`} role="status">
-					<span className="toast-message">{toast.message}</span>
+					<span className="toast-message">{censorText(toast.message)}</span>
 					{toast.actions.length > 0 && (
 						<div className="toast-actions">
 							{toast.actions.map((action) => (

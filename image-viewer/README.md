@@ -404,11 +404,20 @@ catching leetspeak, lookalike letters and stretched words.
 - `nameProblem(name)` - null if the name is fine, otherwise the message to
   show. 2 to 24 characters after trimming, letters and numbers in any
   script plus space `-` `_` `.` `'`, and nothing rude.
-- `isClean(text)` / `censorText(text)` - for other text. `censorText` hides
-  rude words in what the Messages panel shows (messages, people's names,
-  session names). Labels and notes aren't checked yet. `isClean` also
-  catches spaced-out letters ("f u c k"); `censorText` doesn't, since it can
-  only hide the exact spans it found.
+- `censorText(text)` - puts stars over rude words where other text is shown:
+  messages, labels, notes, and group, session and collection names. Only what's
+  on screen changes. Edit boxes, Copy, GeoJSON files and the database keep what
+  was typed.
+- `isClean(text)` - also catches spaced-out letters ("f u c k"). `censorText`
+  doesn't, since it can only hide the exact spans it found.
+
+`censorText` is gentler than the name check, as this is a pathology viewer.
+"Anal canal", "penis" and "ABO group" are left alone (`CLINICAL_WORDS`,
+`CLINICAL_PHRASES`), and so are block ids and units like "A55" and "40 (um)".
+The cost: swaps that use 2, 4, 5, 6, 7 or a bracket ("f4g") get through. Both
+are still refused in a guest's name.
+
+Anything new that shows a label, note or name has to call `censorText` itself.
 
 Real names the list blocks (Dickinson, Cumming, Fukuda, Penistone...) are
 let through by `REAL_NAMES` in the same file.
@@ -424,8 +433,6 @@ backend skips it. The backend only checks for SQL and special characters.
 - Rotation and image adjustments are only shared in Present, not live
   otherwise
 - Whether someone's viewport box is on or off isn't kept past a reload
-- Labels, notes and group names aren't run through the text filter yet -
-  only names people type, and what the Messages panel shows
 - Exporting a collection to a GeoJSON file leaves cell count groups out.
   Sending one keeps them
 - The backend paths are fixed on the page's own origin, so every service

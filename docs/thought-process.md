@@ -186,5 +186,6 @@ Built for guest names - details in [guests.md](guests.md):
 - **Making an account to edit** - from the guest's own tab, or when the host
   presses "Ask to edit" next to them. They come back to the same link
   signed in.
-- Other text (labels, notes) isn't filtered yet - `isClean` and
-  `censorText` are there for it.
+- **Other text is starred, not refused** - labels, notes, and group and session
+  names keep what was typed and only hide it on screen. A pathologist has to be
+  able to write "anal canal", so clinical words are let through there.

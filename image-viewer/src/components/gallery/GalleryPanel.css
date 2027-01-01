@@ -431,7 +431,7 @@
 }
 
 /* Up in the header beside the title (PanelLead). */
-.draggable-panel-lead > .gallery-ribbon {
+.draggable-panel-lead .gallery-ribbon {
 	padding: 0;
 	border: 0;
 	flex-direction: row;

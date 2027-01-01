@@ -14,6 +14,7 @@ import { groupChipItems, hereItems, personChipItems } from "../collectionMenus";
 import { useSendCollection } from "../useSendCollection";
 import { groupsIn, peopleIn, reasons, shownInGroup, toggledOnly, type Chip, type Hidden, type Person } from "./layers";
 import { useMapTally } from "./useMapTally";
+import { censorText } from "../../../textFilter";
 import "./OnTheMap.css";
 
 type Row = keyof Hidden;
@@ -34,14 +35,15 @@ interface ChipButtonProps {
 }
 
 function ChipButton({ chip, on, menu, onToggle, onOnly }: ChipButtonProps) {
-	const { onContextMenu, popup } = useRightClickMenu(`Options for ${chip.name}`, menu);
+	const name = censorText(chip.name);
+	const { onContextMenu, popup } = useRightClickMenu(`Options for ${name}`, menu);
 	return (
 		<>
 			<button
 				type="button"
 				className="pn-chip co-chip"
 				aria-pressed={on}
-				aria-label={`${chip.name}, ${plural(chip.count)}`}
+				aria-label={`${name}, ${plural(chip.count)}`}
 				title={`${on ? "Click to hide" : "Click to show"} · double-click for only this one`}
 				onClick={onToggle}
 				// Two clicks have just toggled it and back, so this starts from
@@ -55,7 +57,7 @@ function ChipButton({ chip, on, menu, onToggle, onOnly }: ChipButtonProps) {
 				}}
 				onContextMenu={onContextMenu}
 			>
-				<span className="co-chip-name">{chip.name}</span>
+				<span className="co-chip-name">{name}</span>
 				<span className="co-chip-count pn-num">{chip.count}</span>
 			</button>
 			{popup}
@@ -88,7 +90,7 @@ function OnTheMapTab({
 
 	const counts = useMapTally();
 	const mine = active?.collectionId === personalCollectionId;
-	const title = !active ? "" : mine ? "Your own" : active.kind === "session" ? `Session: ${active.collectionName}` : active.collectionName;
+	const title = !active ? "" : mine ? "Your own" : censorText(active.kind === "session" ? `Session: ${active.collectionName}` : active.collectionName);
 	const headMenu = useRightClickMenu(
 		`Options for ${title}`,
 		active

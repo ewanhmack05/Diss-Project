@@ -6,6 +6,7 @@ import DeletedRowButton from "./DeletedRowButton";
 import DeletedList, { type DeletedView } from "./DeletedList";
 import { changeLines, deletedLine, showAllDeleted, type ChangeSetChanges } from "./changes";
 import type { Item } from "./itemVersions";
+import { censorText } from "../../../textFilter";
 
 type Loaded = { status: "loading" } | { status: "error" } | { status: "ready"; result: ChangeSetChanges };
 
@@ -72,7 +73,7 @@ function ChangeList({
 	return (
 		<section className="history-changes">
 			<h4 className="pn-sec-h">What changed</h4>
-			{rows && <p className="pn-meta history-change-on">{rows}</p>}
+			{rows && <p className="pn-meta history-change-on">{censorText(rows)}</p>}
 			<ul className="history-change-list">
 				{deleted && (
 					<li className="history-change">
@@ -93,7 +94,7 @@ function ChangeList({
 								)}
 							</div>
 						) : (
-							<div className="history-change-values">{deleted}</div>
+							<div className="history-change-values">{censorText(deleted)}</div>
 						)}
 					</li>
 				)}
